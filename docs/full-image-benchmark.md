@@ -1,5 +1,9 @@
 # Full-image benchmark: execution status
 
+**Update, 14 September:** acquisition is complete for all 640 listed test triples.
+The [completed validation stage](completed-validation-stage.md) records the full-split
+original-network evaluation and geometry audit. The subset profiles below are historical.
+
 Latest follow-up: [physical-input audit and shuffled control](physical-input-audit.md).
 
 Latest continuation: [54-case baseline and independent solver diagnosis](solver-diagnosis.md).

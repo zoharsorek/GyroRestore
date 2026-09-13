@@ -67,3 +67,5 @@ Create the `runs` parent first. Preparation expects 640 matching IDs by default,
 `avg_blur`, `sharp`, and `camera_motion_field`. `--expected-count 1` enables a subset smoke,
 not a full benchmark claim. The evaluator uses the authors' RGB scoring convention and
 retains failed IDs. See [the integration guide](../docs/gyrodeblurnet-integration.md).
+
+[Controlled natural-image diagnostics](natural-feasibility.md) reproduce Protocols 012–013.

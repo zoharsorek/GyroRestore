@@ -27,5 +27,15 @@ Protocol010 separates forward-model discrepancy on 54 availability-selected case
 restoration quality on one inspected full-resolution case. Its mask differs from older
 profiles; use its bundled common-mask baseline scores for comparison.
 
-Protocol011 records a frozen 64-case training intake pilot, with missing assets retained.
-It is not a completed training corpus, validation split or restoration experiment.
+Protocol011 preserves the original partial inventory and the later
+[complete 64-case inventory](protocol011-training-intake-complete.json). The pilot is not
+the full training corpus or an independent validation split.
+
+The [completion report](../docs/completed-validation-stage.md) interprets the later evidence:
+
+- Protocol008 full640 manifest, public source IDs, original-network scores and CMF audit.
+- Protocol012 selection, matched acceptance gate and complete gyro/timing feasibility.
+- Protocol013 degradation feasibility, acquisition completion and software validation.
+
+These diagnostic samples were fixed before restoration scores. No confidence intervals,
+new training, or near-SOTA claim follows from these small controlled experiments.

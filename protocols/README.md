@@ -13,5 +13,10 @@ stable. Amend a frozen rule with a dated explanation; preserve the original outc
 | [006](006-real-capture-smoke.md) | Explicitly provisional real-camera smoke |
 | [007](007-ircnn-parameter-learning.md) | IRCNN parity and eight-penalty MPS pilot |
 | [008](008-full-image-benchmark.md) | Full-image benchmark and spatial-versus-uniform controls |
+| [009](009-solver-diagnosis.md) | Independent convergence diagnosis |
+| [010](010-physical-input-controls.md) | Physical-input audit and shuffled control |
+| [011](011-training-data-development.md) | Frozen training intake and controlled development gates |
+| [012](012-natural-image-feasibility.md) | Four-image matched, gyro and timing feasibility |
+| [013](013-degradation-feasibility.md) | Two-image temporal, noise, saturation and moving-overlay feasibility |
 
 See [results](../docs/results.md) for outcomes and [reports](../reports/README.md) for raw evidence.

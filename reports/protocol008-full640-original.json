@@ -1,0 +1,13 @@
+{
+  "status": "complete",
+  "source_revision": "ff8beec5d0af6e8e132bbff1db19ce46247ce869",
+  "checkpoint_sha256": "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283",
+  "manifest_sha256": "e07c2582a04b58d575abd4c62c6bad70327afae44f6575599e28efd56dcc8a58",
+  "device": "mps",
+  "samples": 640,
+  "failures": 0,
+  "mean_psnr_db": 27.275913612219362,
+  "mean_ssim": 0.7802029870290612,
+  "benchmark_claim": "requires independently audited official split and reproduction gates",
+  "timing": "includes transfer and inference; no warmup; excludes model loading and file IO"
+}

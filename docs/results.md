@@ -1,18 +1,14 @@
 # Current results
 
-Latest follow-up: [physical-input audit and shuffled control](physical-input-audit.md).
+The [completed validation stage](completed-validation-stage.md) is the current evidence:
+all 640 original GyroDeblurNet test images reproduced at **27.2759 dB / 0.780203 SSIM**,
+all 640 blur fields passing the geometry audit, a complete 64-case training intake pilot,
+and controlled natural-image mismatch diagnostics. Those diagnostics are exploratory;
+they do not establish independent validation or near-SOTA performance for our pipeline.
 
-Latest continuation: [54-case baseline and independent solver diagnosis](solver-diagnosis.md).
-The older measurements below are retained as historical evidence.
-
-**Latest stage:** [full-image benchmark execution](full-image-benchmark.md) documents
-the first full-resolution spatial/uniform comparison, solver failures and incomplete
-640-image acquisition. The procedural pilot below remains a separate historical result.
-
-The latest completed experiment is [Protocol 007](../protocols/007-ircnn-parameter-learning.md):
-frozen original IRCNN denoisers with eight learned HQS penalties, trained on native MPS.
-The detailed [experiment report](ircnn-parameter-learning.md) records the methods,
-validation gates, settings, numerical correction and interpretation.
+The older measurements below preserve the procedural parameter-learning stage. They are
+not the latest benchmark result. Its [detailed report](ircnn-parameter-learning.md) records
+the fixed protocols and the negative result against shared tuning and DPIR.
 
 ## Controlled paired pilot
 
@@ -45,8 +41,8 @@ public benchmark scores. [Exact per-case controls](../reports/protocol007-contro
 
 ## Still unestablished
 
-No full public benchmark has been reproduced, no new method has demonstrated near-SOTA
-performance, and real-camera calibration remains unvalidated. Public paired-data learning
+The published GyroDeblurNet benchmark is now reproduced. Our new model-based pipeline
+has not demonstrated near-SOTA performance, and real-camera calibration remains unvalidated. Public paired-data learning
 and physical uncertainty experiments follow the [roadmap](roadmap.md).
 
 The [report index](../reports/README.md) preserves numerical evidence and negative results.

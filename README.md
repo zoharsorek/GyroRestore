@@ -22,18 +22,17 @@ flowchart LR
 
 ## Status
 
-The two components are integrated. Eight scalar penalties were trained on MPS, and both
-fixed and learned IRCNN passed a real-capture smoke test. On four held-out procedural
-pairs, learned IRCNN improved on fixed IRCNN but lost to shared-scalar tuning and DPIR.
-Full public-benchmark reproduction, validated camera calibration and near-SOTA results
-remain pending. See [measured results and limits](docs/results.md).
-The [full-image benchmark stage](docs/full-image-benchmark.md) has started: acquisition is
-incomplete. The [54-case baseline and solver diagnosis](docs/solver-diagnosis.md) now
-separate numerical convergence evidence from restoration-quality claims.
-The [physical-input audit and shuffled control](docs/physical-input-audit.md) show that
-matching motion helps, while input-model mismatch and restoration quality remain unresolved.
-[Training-data intake](docs/training-data-intake.md) has begun; the independent validation
-split and controlled natural-image experiments remain pending.
+The two components are integrated, with native Apple MPS support. The **full 640-image
+original GyroDeblurNet benchmark is reproduced**: 27.2759 dB PSNR / 0.780203 SSIM, within
+the frozen paper tolerances. All 640 released blur fields pass the geometry-interface gate.
+
+The 64-case training intake pilot is complete. Controlled full-image diagnostics test
+matched motion, gyro/timing error, temporal sampling, noise, saturation and moving overlays.
+These are small exploratory experiments; independent validation grouping, public-data
+parameter training, real-camera calibration and near-SOTA results for our model-based
+pipeline remain unestablished. The earlier learned procedural schedule lost to shared
+scalar tuning and DPIR. See the [completed validation stage](docs/completed-validation-stage.md)
+for evidence, protocols and remaining gates, and [historical results](docs/results.md).
 
 ## Install
 

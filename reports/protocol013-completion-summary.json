@@ -1,0 +1,320 @@
+{
+  "scope": "Descriptive means on all fixed feasibility cases; no independent validation or confidence intervals",
+  "published_reproduction": {
+    "target_psnr_db": 27.28,
+    "target_ssim": 0.7803,
+    "psnr_tolerance_db": 0.05,
+    "ssim_tolerance": 0.001,
+    "measured_psnr_db": 27.275913612219362,
+    "measured_ssim": 0.7802029870290612,
+    "delta_psnr_db": -0.004086387780638745,
+    "delta_ssim": -9.701297093878125e-05,
+    "passed": true,
+    "failures": 0,
+    "scope": "Full listed official test split, original checkpoint and scoring; not our physical pipeline",
+    "timing_limit": "Concurrent MPS workloads; no isolated latency or peak-device-memory claim"
+  },
+  "natural": [
+    {
+      "method": "ircnn_fixed",
+      "condition": "matched",
+      "cases": 4,
+      "psnr_db": 36.33277039328597,
+      "ssim": 0.941980242729187,
+      "delta_input_psnr_db": 13.501463907391313,
+      "delta_matched_psnr_db": 0.0,
+      "delta_matched_ssim": 0.0,
+      "forward_rmse": 0.009998807916417718,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_fixed",
+      "condition": "gyro_005",
+      "cases": 4,
+      "psnr_db": 35.987136777141224,
+      "ssim": 0.9381695091724396,
+      "delta_input_psnr_db": 13.15583029124657,
+      "delta_matched_psnr_db": -0.3456336161447435,
+      "delta_matched_ssim": -0.0038107335567474365,
+      "forward_rmse": 0.010077466955408454,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_fixed",
+      "condition": "gyro_020",
+      "cases": 4,
+      "psnr_db": 33.05828589971768,
+      "ssim": 0.8930213153362274,
+      "delta_input_psnr_db": 10.226979413823024,
+      "delta_matched_psnr_db": -3.2744844935682886,
+      "delta_matched_ssim": -0.048958927392959595,
+      "forward_rmse": 0.011072481283918023,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_fixed",
+      "condition": "time_1ms",
+      "cases": 4,
+      "psnr_db": 34.13206018007884,
+      "ssim": 0.9018982350826263,
+      "delta_input_psnr_db": 11.30075369418418,
+      "delta_matched_psnr_db": -2.200710213207132,
+      "delta_matched_ssim": -0.04008200764656067,
+      "forward_rmse": 0.010917618637904525,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_fixed",
+      "condition": "time_5ms",
+      "cases": 4,
+      "psnr_db": 25.15691259379262,
+      "ssim": 0.6731698960065842,
+      "delta_input_psnr_db": 2.3256061078979666,
+      "delta_matched_psnr_db": -11.175857799493347,
+      "delta_matched_ssim": -0.26881034672260284,
+      "forward_rmse": 0.019529885379597545,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_shared",
+      "condition": "matched",
+      "cases": 4,
+      "psnr_db": 35.58366810681564,
+      "ssim": 0.9373241662979126,
+      "delta_input_psnr_db": 12.752361620920983,
+      "delta_matched_psnr_db": 0.0,
+      "delta_matched_ssim": 0.0,
+      "forward_rmse": 0.009998807916417718,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_shared",
+      "condition": "gyro_005",
+      "cases": 4,
+      "psnr_db": 35.41985626881342,
+      "ssim": 0.9355814158916473,
+      "delta_input_psnr_db": 12.588549782918765,
+      "delta_matched_psnr_db": -0.16381183800221955,
+      "delta_matched_ssim": -0.0017427504062652588,
+      "forward_rmse": 0.010077466955408454,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_shared",
+      "condition": "gyro_020",
+      "cases": 4,
+      "psnr_db": 33.41691601465159,
+      "ssim": 0.9091007560491562,
+      "delta_input_psnr_db": 10.585609528756939,
+      "delta_matched_psnr_db": -2.166752092164045,
+      "delta_matched_ssim": -0.02822341024875641,
+      "forward_rmse": 0.011072481283918023,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_shared",
+      "condition": "time_1ms",
+      "cases": 4,
+      "psnr_db": 34.093898172818655,
+      "ssim": 0.9108885079622269,
+      "delta_input_psnr_db": 11.262591686923997,
+      "delta_matched_psnr_db": -1.4897699339969854,
+      "delta_matched_ssim": -0.02643565833568573,
+      "forward_rmse": 0.010917618637904525,
+      "failures": 0
+    },
+    {
+      "method": "ircnn_shared",
+      "condition": "time_5ms",
+      "cases": 4,
+      "psnr_db": 25.58887205226632,
+      "ssim": 0.7077587246894836,
+      "delta_input_psnr_db": 2.7575655663716683,
+      "delta_matched_psnr_db": -9.994796054549315,
+      "delta_matched_ssim": -0.22956544160842896,
+      "forward_rmse": 0.019529885379597545,
+      "failures": 0
+    },
+    {
+      "method": "dpir",
+      "condition": "matched",
+      "cases": 4,
+      "psnr_db": 36.30179107463712,
+      "ssim": 0.9524587094783783,
+      "delta_input_psnr_db": 13.470484588742472,
+      "delta_matched_psnr_db": 0.0,
+      "delta_matched_ssim": 0.0,
+      "forward_rmse": 0.009998807916417718,
+      "failures": 0
+    },
+    {
+      "method": "dpir",
+      "condition": "gyro_005",
+      "cases": 4,
+      "psnr_db": 35.97436386622498,
+      "ssim": 0.9493828564882278,
+      "delta_input_psnr_db": 13.14305738033032,
+      "delta_matched_psnr_db": -0.32742720841215167,
+      "delta_matched_ssim": -0.0030758529901504517,
+      "forward_rmse": 0.010077466955408454,
+      "failures": 0
+    },
+    {
+      "method": "dpir",
+      "condition": "gyro_020",
+      "cases": 4,
+      "psnr_db": 33.05042856224574,
+      "ssim": 0.9039114564657211,
+      "delta_input_psnr_db": 10.21912207635109,
+      "delta_matched_psnr_db": -3.251362512391383,
+      "delta_matched_ssim": -0.048547253012657166,
+      "forward_rmse": 0.011072481283918023,
+      "failures": 0
+    },
+    {
+      "method": "dpir",
+      "condition": "time_1ms",
+      "cases": 4,
+      "psnr_db": 34.194749021729606,
+      "ssim": 0.918611004948616,
+      "delta_input_psnr_db": 11.363442535834952,
+      "delta_matched_psnr_db": -2.107042052907519,
+      "delta_matched_ssim": -0.03384770452976227,
+      "forward_rmse": 0.010917618637904525,
+      "failures": 0
+    },
+    {
+      "method": "dpir",
+      "condition": "time_5ms",
+      "cases": 4,
+      "psnr_db": 25.233439087139836,
+      "ssim": 0.7086779028177261,
+      "delta_input_psnr_db": 2.4021326012451816,
+      "delta_matched_psnr_db": -11.06835198749729,
+      "delta_matched_ssim": -0.24378080666065216,
+      "forward_rmse": 0.019529885379597545,
+      "failures": 0
+    }
+  ],
+  "degradation": [
+    {
+      "condition": "matched",
+      "cases": 2,
+      "paired_control": "matched",
+      "psnr_db": 36.91640138305215,
+      "ssim": 0.9497505724430084,
+      "delta_control_psnr_db": 0.0,
+      "delta_control_ssim": 0.0,
+      "forward_rmse": 0.010000022128224373,
+      "failures": 0
+    },
+    {
+      "condition": "temporal_9",
+      "cases": 2,
+      "paired_control": "temporal_129",
+      "psnr_db": 30.219961711474518,
+      "ssim": 0.8232574164867401,
+      "delta_control_psnr_db": -3.0117312773827756,
+      "delta_control_ssim": -0.025666117668151855,
+      "forward_rmse": 0.01299726776778698,
+      "failures": 0
+    },
+    {
+      "condition": "temporal_33",
+      "cases": 2,
+      "paired_control": "temporal_129",
+      "psnr_db": 34.42268955621645,
+      "ssim": 0.9028128385543823,
+      "delta_control_psnr_db": 1.1909965673591554,
+      "delta_control_ssim": 0.053889304399490356,
+      "forward_rmse": 0.01000929856672883,
+      "failures": 0
+    },
+    {
+      "condition": "temporal_129",
+      "cases": 2,
+      "paired_control": "temporal_129",
+      "psnr_db": 33.23169298885729,
+      "ssim": 0.848923534154892,
+      "delta_control_psnr_db": 0.0,
+      "delta_control_ssim": 0.0,
+      "forward_rmse": 0.010000023059546947,
+      "failures": 0
+    },
+    {
+      "condition": "signal_0.0005",
+      "cases": 2,
+      "paired_control": "matched",
+      "psnr_db": 25.09070292536423,
+      "ssim": 0.533093273639679,
+      "delta_control_psnr_db": -11.82569845768792,
+      "delta_control_ssim": -0.41665729880332947,
+      "forward_rmse": 0.015825573820620775,
+      "failures": 0
+    },
+    {
+      "condition": "signal_0.002",
+      "cases": 2,
+      "paired_control": "matched",
+      "psnr_db": 16.58164363449219,
+      "ssim": 0.28587405383586884,
+      "delta_control_psnr_db": -20.33475774855996,
+      "delta_control_ssim": -0.6638765186071396,
+      "forward_rmse": 0.02645559422671795,
+      "failures": 0
+    },
+    {
+      "condition": "saturation_2",
+      "cases": 2,
+      "paired_control": "matched",
+      "psnr_db": 29.431590556116166,
+      "ssim": 0.8481218814849854,
+      "delta_control_psnr_db": -7.484810826935984,
+      "delta_control_ssim": -0.10162869095802307,
+      "forward_rmse": 0.05742113431915641,
+      "failures": 0
+    },
+    {
+      "condition": "saturation_4",
+      "cases": 2,
+      "paired_control": "matched",
+      "psnr_db": 16.404984805359383,
+      "ssim": 0.6341830492019653,
+      "delta_control_psnr_db": -20.511416577692763,
+      "delta_control_ssim": -0.3155675232410431,
+      "forward_rmse": 0.16413474455475807,
+      "failures": 0
+    },
+    {
+      "condition": "moving_4",
+      "cases": 2,
+      "paired_control": "matched",
+      "psnr_db": 35.52171674661539,
+      "ssim": 0.9417671859264374,
+      "delta_control_psnr_db": -1.3946846364367609,
+      "delta_control_ssim": -0.007983386516571045,
+      "forward_rmse": 0.010499733965843916,
+      "failures": 0
+    },
+    {
+      "condition": "moving_16",
+      "cases": 2,
+      "paired_control": "matched",
+      "psnr_db": 32.87692932305583,
+      "ssim": 0.9288007616996765,
+      "delta_control_psnr_db": -4.039472059996315,
+      "delta_control_ssim": -0.02094981074333191,
+      "forward_rmse": 0.012026326730847359,
+      "failures": 0
+    }
+  ],
+  "weights": {
+    "ircnn_gray.pth": "a5fb2ea80cf97d84cd539a6c576033c8daaaaee4a9dbf3e6aa9b6c4fcaf68dcf",
+    "drunet_gray.pth": "e27fb29456732c604c8ee3ac3e92ecadd2a7a4e36a8be675e92ebbf93a240de4"
+  },
+  "report_hashes": {
+    "protocol008-full640-original.json": "d4795eaa7a29f2475f07da8c3a25fcfcadcefe6af8301e040d5c282edd403ceb",
+    "protocol012-natural-feasibility.json": "04f9674b6480e98e5a05079cd2ae9ade8631c80e8386dcb59207a5b40ed73961",
+    "protocol013-degradation-feasibility.json": "bc01ea27fa37073de6b71920377a7bc814086de8ad142d768505bad22352e66f"
+  }
+}

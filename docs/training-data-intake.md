@@ -1,4 +1,9 @@
-# GyroBlur-Synth training intake — 13 September 2026
+# GyroBlur-Synth training intake — initial acquisition record
+
+**Update, 14 September:** all 64 frozen candidates (192 assets) are now verified.
+See the [complete inventory](../reports/protocol011-training-intake-complete.json) and
+[completed validation stage](completed-validation-stage.md) for the later controlled
+experiments. The partial counts below are retained as the original acquisition history.
 
 **37 complete training examples, plus two partial examples, are verified on the SSD.**
 They contain 39 sharp images, 38 blurred images and 37 saturation masks: 114 verified

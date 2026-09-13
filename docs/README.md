@@ -16,6 +16,9 @@ Start with [setup](getting-started.md), [workflow examples](../examples/README.m
 
 ## Research and validation
 
+- [Completed validation stage](completed-validation-stage.md): full test release, original-network evaluation and controlled natural-image diagnostics.
+- [Reproduce natural-image diagnostics](../examples/natural-feasibility.md).
+
 - [Full-image benchmark execution](full-image-benchmark.md): current acquisition, physical-interface checks and first full-resolution controls.
 
 - [Current roadmap](roadmap.md): completed work and next acceptance gates.

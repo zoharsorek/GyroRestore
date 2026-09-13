@@ -74,6 +74,9 @@ Machine-readable records: [source/checkpoint parity](reports/gyrodeblurnet-integ
 
 ## Next research stage
 
+[Component 2 selection](docs/component2-selection.md) compares established non-blind
+methods and defines the proposed parameter-only unfolding experiment with frozen priors.
+
 [Paired-data learning and real-camera deployment](docs/paired-to-real-strategy.md) assigns
 GyroBlur-Synth to full-pipeline supervision, other paired datasets to appropriate prior/
 image-only roles, and the SSD recordings to separate deployment checks. Training starts

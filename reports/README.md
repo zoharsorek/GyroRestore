@@ -22,3 +22,7 @@ The remaining `foundation-*`, `protocol002-*`, `protocol003-*`, `protocol004-*`,
 
 Protocol008 available54 reports are an availability-selected subset, not the full benchmark.
 Protocol009 reports diagnose development convergence without selecting image quality.
+
+Protocol010 separates forward-model discrepancy on 54 availability-selected cases from
+restoration quality on one inspected full-resolution case. Its mask differs from older
+profiles; use its bundled common-mask baseline scores for comparison.

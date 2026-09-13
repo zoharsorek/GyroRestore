@@ -1,5 +1,7 @@
 # Benchmark continuation and solver diagnosis — 13 September 2026
 
+Latest follow-up: [physical-input audit and shuffled control](physical-input-audit.md).
+
 The original GyroDeblurNet baseline completed **54 available full-resolution examples**
 on MPS: mean RGB PSNR **27.1158 dB**, SSIM **.759809**, zero execution failures.
 This availability-selected subset is not the complete 640-case benchmark. Downloading

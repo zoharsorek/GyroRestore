@@ -139,3 +139,19 @@ def test_inverse_warp_matches_independent_scalar_renderer():
     actual = op.forward(torch.from_numpy(image)[None])[0].numpy()
     np.testing.assert_array_equal(op.mask.numpy(), valid)
     np.testing.assert_allclose(actual, expected * valid, atol=2e-6, rtol=0)
+
+
+@pytest.mark.parametrize("axis", [0, 1, 2])
+def test_axis_signs_against_independent_rodrigues(axis):
+    rates = np.zeros((11, 3))
+    rates[:, axis] = 0.5
+    field = m.generate(T, rates, K, (16, 16))
+    unit = np.eye(3)[axis]
+    x, y, z = unit
+    skew = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    poses = []
+    for elapsed in np.linspace(-0.025, 0.025, 9):
+        angle = -0.5 * elapsed
+        rotation = np.eye(3) + np.sin(angle) * skew + (1 - np.cos(angle)) * skew @ skew
+        poses.append(K @ rotation @ np.linalg.inv(K))
+    np.testing.assert_allclose(field.point_homographies, poses, atol=1e-12)

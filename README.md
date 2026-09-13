@@ -30,6 +30,8 @@ remain pending. See [measured results and limits](docs/results.md).
 The [full-image benchmark stage](docs/full-image-benchmark.md) has started: acquisition is
 incomplete. The [54-case baseline and solver diagnosis](docs/solver-diagnosis.md) now
 separate numerical convergence evidence from restoration-quality claims.
+The [physical-input audit and shuffled control](docs/physical-input-audit.md) show that
+matching motion helps, while input-model mismatch and restoration quality remain unresolved.
 
 ## Install
 

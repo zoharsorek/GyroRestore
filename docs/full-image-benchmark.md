@@ -1,5 +1,7 @@
 # Full-image benchmark: execution status
 
+Latest follow-up: [physical-input audit and shuffled control](physical-input-audit.md).
+
 Latest continuation: [54-case baseline and independent solver diagnosis](solver-diagnosis.md).
 The older measurements below are retained as historical evidence.
 

@@ -84,3 +84,10 @@ The explicit `spatial_profile.run(cg_steps=...)` option preserves the old defaul
 records the numerical budget. Its dedicated tests reject invalid budgets and confirm
 that both IRCNN and DPIR receive the requested value. `published_run.prepare` excludes
 filesystem metadata; its inventory test includes AppleDouble files in all three folders.
+
+`input_audit.py` diagnoses gyro-slice provenance and forward-model discrepancy on the
+frozen available cases without fitting calibration. `test_input_audit.py` covers exact
+nanosecond parsing, cyclic pairing, bounds/checksum rejection, retained geometry failures
+and an independent scalar translation renderer. `spatial_profile.py` optionally adds the
+next-ID shuffled field and saves the common mask; its dedicated suite verifies that every
+likelihood and score uses that support, and rejects missing or incompatible shuffle inputs.

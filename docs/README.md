@@ -41,3 +41,5 @@ Existing paths are retained so citations and experiment records continue to reso
 [Repository stabilization record](repository-maintenance.md) documents the directory move and checks.
 
 - [Benchmark continuation and solver diagnosis](solver-diagnosis.md)
+
+- [Physical-input audit and shuffled control](physical-input-audit.md)

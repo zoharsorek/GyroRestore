@@ -47,7 +47,15 @@ def regions(prediction, reference, mask):
 
 
 def run(
-    manifest, ircnn_checkpoint, dpir_checkpoint, parameters, output, *, device="mps", cg_steps=100
+    manifest,
+    ircnn_checkpoint,
+    dpir_checkpoint,
+    parameters,
+    output,
+    *,
+    device="mps",
+    cg_steps=100,
+    include_shuffled=False,
 ):
     """Profile only the first frozen ID, at full extent and unchanged Protocol007 settings."""
     if not isinstance(cg_steps, int) or isinstance(cg_steps, bool) or cg_steps < 1:
@@ -56,8 +64,8 @@ def run(
     spec = json.loads(path.read_text())
     sample = spec["samples"][0]
 
-    def asset(kind):
-        item = sample[kind]
+    def asset(kind, record=sample):
+        item = record[kind]
         source = path.parent / item["path"]
         if sha256(source) != item["sha256"]:
             raise ValueError("profile asset checksum mismatch")
@@ -73,6 +81,16 @@ def run(
         "uniform": MotionField(zero, uniform(field.point_homographies, field.shape), field.shape),
         "identity": MotionField(zero, np.broadcast_to(np.eye(3), (9, 3, 3)), field.shape),
     }
+    shuffled_id = None
+    if include_shuffled:
+        ids = [record["id"] for record in spec["samples"]]
+        if len(ids) < 2 or ids != sorted(set(ids)):
+            raise ValueError("shuffling requires at least two distinct sorted IDs")
+        shuffled_id = ids[1]
+        shuffled, _ = decode(np.load(asset("field", spec["samples"][1]), allow_pickle=False))
+        if shuffled.shape != field.shape:
+            raise ValueError("shuffled field geometry differs")
+        fields["shuffled"] = shuffled
     ops = {key: value.operator() for key, value in fields.items()}
     mask = torch.stack([op.mask for op in ops.values()]).all(0)
     ops = {
@@ -94,7 +112,7 @@ def run(
     drunet = load_drunet(dpir_checkpoint, expected_sha256=GRAY_CHECKPOINT_SHA256, device=device)
     output.mkdir(parents=True, exist_ok=False)
     rows = []
-    for name, kind, multiplier in [
+    controls = [
         ("ircnn_fixed_spatial", "spatial", 1),
         ("ircnn_fixed_uniform", "uniform", 1),
         ("ircnn_shared_spatial", "spatial", 4),
@@ -104,7 +122,11 @@ def run(
         ("ircnn_learned_identity", "identity", None),
         ("dpir_spatial", "spatial", None),
         ("dpir_uniform", "uniform", None),
-    ]:
+    ]
+    if include_shuffled:
+        controls.append(("ircnn_learned_shuffled", "shuffled", None))
+    np.save(output / "mask.npy", mask.numpy())
+    for name, kind, multiplier in controls:
         started, failure, solves = perf_counter(), None, []
         op = ops[kind]
         before = dict(op.calls)
@@ -165,7 +187,8 @@ def run(
         "max_cmf_reprojection_px": max(residuals),
         "mask_fraction": float(mask.float().mean()),
         "rows": rows,
-        "shuffled_control": "pending next-case field acquisition",
+        "shuffled_control": {"enabled": include_shuffled, "source_id": shuffled_id},
+        "mask_sha256": sha256(output / "mask.npy"),
     }
     (output / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     return report

@@ -56,6 +56,30 @@ def test_invalid_channels():
         model(torch.ones(2, 4, 4), None, None)
 
 
+@pytest.mark.parametrize("algorithm", ["hqs", "pg", "image", "conditioned"])
+def test_algorithms_fixed_point_diagnostics_and_trainability(algorithm):
+    from gyrorestore.synthetic import make_example
+
+    model = UnrolledRestorer(width=4, stages=2, cg_steps=3, initial_beta=10000, algorithm=algorithm)
+    sample = make_example(9, size=12)
+    noise = sample.noise(sample.observed, "none")
+    result, diagnostics = model(sample.observed, sample.operator, noise, diagnostics=True)
+    assert len(diagnostics) == 2 and all(d["algorithm"] == algorithm for d in diagnostics)
+    if algorithm == "hqs":
+        assert all("converged" in d and d["iterations"] <= 3 for d in diagnostics)
+    else:
+        assert all(d["iterations"] == 0 for d in diagnostics)
+    (result - sample.sharp).square().mean().backward()
+    assert model.prior[-1].weight.grad.abs().sum() > 0
+    op = MotionBlur(torch.eye(3)[None], torch.ones(1), (12, 12))
+    torch.testing.assert_close(model(sample.sharp, op, noise), sample.sharp, atol=1e-5, rtol=1e-5)
+
+
+def test_invalid_algorithm():
+    with pytest.raises(ValueError, match="algorithm"):
+        UnrolledRestorer(algorithm="unknown")
+
+
 def test_masked_data_term_preserves_constant_image_boundaries(motion_case):
     op = MotionBlur(
         motion_case.homographies.float(), motion_case.weights.float(), motion_case.shape

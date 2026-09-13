@@ -1,5 +1,7 @@
 # Foundation verification — 2026-09-13
 
+This is the historical foundation report. Current implementation/execution evidence is in [Protocol 002's execution record](execution-2026-09-13.md). Historical source hashes and metrics below are preserved.
+
 Production source revision: `8e1fe31` (the following documentation/report commit does not change implementation).
 
 ## Software evidence
@@ -24,7 +26,7 @@ Identical training budget: 16 procedural training images, 16 epochs, four disjoi
 
 The basic model improves every development example. Structured uncertainty does not outperform the simpler models in this demonstration. This result does not establish a novel contribution or justify selecting structured uncertainty as the final method. The small prior and procedural data do not establish near-SOTA quality or real-camera recovery.
 
-Exact configurations, source/protocol hashes, training curves, and per-example metrics are in `reports/foundation-{none,diagonal,structured}.json`. Model checkpoints remain local in ignored run folders. Reproduce with `gyrorestore demo --output <new-directory> --uncertainty <mode>` using the default configuration.
+Exact configurations, source/protocol hashes, training curves, and per-example metrics are in `reports/foundation-{none,diagonal,structured}.json`. Model checkpoints remain local in ignored run folders. Reproduce from source revision `8e1fe31` with `gyrorestore demo --output <new-directory> --uncertainty <mode>` and its default configuration. Current streaming/sampler changes define a new experiment and cannot be used to promise the historical numbers.
 
 ## Problems caught and corrected
 

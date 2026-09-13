@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "checked_on": "2026-09-13",
+  "policy": "Code, data and checkpoint rights are separate; absent evidence is not a grant. No external restoration code or weights are bundled.",
+  "assets": [
+    {
+      "name": "NAFNet",
+      "repository": "https://github.com/megvii-research/NAFNet",
+      "source_revision": "2b4af71ebe098a92a75910c233a3965a3e93ede4",
+      "code_terms": "MIT plus BasicSR Apache-2.0",
+      "dataset_terms": "per chosen benchmark",
+      "checkpoint_sha256": null,
+      "checkpoint_terms": "unverified",
+      "environment_lock_sha256": null,
+      "reproduction_status": "not_run",
+      "eligible_for_claim": false
+    },
+    {
+      "name": "GyroDeblurNet",
+      "repository": "https://github.com/hmyang0727/GyroDeblurNet",
+      "source_revision": "ff8beec5d0af6e8e132bbff1db19ce46247ce869",
+      "code_terms": "no explicit grant located",
+      "dataset_terms": "unresolved",
+      "checkpoint_sha256": null,
+      "checkpoint_terms": "unverified",
+      "environment_lock_sha256": null,
+      "reproduction_status": "not_run",
+      "eligible_for_claim": false
+    },
+    {
+      "name": "GyroDVD",
+      "repository": "https://github.com/rimchang/GyroDVD",
+      "source_revision": "67f0e95fe733f2c6ca03c3c87e8a34633aee4440",
+      "code_terms": "no explicit grant located",
+      "dataset_terms": "CC-BY-4.0 dataset",
+      "checkpoint_sha256": null,
+      "checkpoint_terms": "unverified",
+      "environment_lock_sha256": null,
+      "reproduction_status": "not_run",
+      "eligible_for_claim": false
+    },
+    {
+      "name": "AdaRevD",
+      "repository": "https://github.com/INVOKERer/AdaRevD",
+      "source_revision": "6ddc37fcce84467dd4d00d601f4b147397f3ec8e",
+      "code_terms": "Academic Public License; noncommercial research restrictions",
+      "dataset_terms": "per chosen benchmark",
+      "checkpoint_sha256": null,
+      "checkpoint_terms": "unverified",
+      "environment_lock_sha256": null,
+      "reproduction_status": "not_run",
+      "eligible_for_claim": false
+    },
+    {
+      "name": "EVSSM",
+      "repository": "https://github.com/kkkls/EVSSM",
+      "source_revision": "5098a5276640694a39a941119f9e8bcc3ece9fb0",
+      "code_terms": "MIT",
+      "dataset_terms": "per chosen benchmark",
+      "checkpoint_sha256": null,
+      "checkpoint_terms": "unverified",
+      "environment_lock_sha256": null,
+      "reproduction_status": "not_run",
+      "eligible_for_claim": false
+    }
+  ]
+}

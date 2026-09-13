@@ -20,5 +20,11 @@ def image_metrics(prediction: Tensor, reference: Tensor, mask: Tensor) -> dict[s
         raise ValueError("prediction, reference, and boolean mask must have identical shape")
     if not mask.any() or not prediction.isfinite().all() or not reference.isfinite().all():
         raise ValueError("metrics require finite images and a nonempty mask")
-    mse = float((prediction.double()[mask] - reference.double()[mask]).square().mean())
+    # Scientific accumulation is explicitly CPU float64, including MPS predictions.
+    p, r, support = (
+        prediction.detach().cpu().double(),
+        reference.detach().cpu().double(),
+        mask.cpu(),
+    )
+    mse = float((p[support] - r[support]).square().mean())
     return {"mse": mse, "psnr_db": None if mse == 0 else -10 * math.log10(mse)}

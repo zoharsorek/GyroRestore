@@ -3,12 +3,17 @@
 import argparse
 import json
 from dataclasses import fields
+from pathlib import Path
 
 import numpy as np
 import torch
 
 from gyrorestore.data import read_camera, read_yost
 from gyrorestore.experiment import RunConfig, evaluate, train
+from gyrorestore.intake import inventory, load_calibration
+from gyrorestore.restore import restore
+from gyrorestore.study import StudyConfig, run_study
+from gyrorestore.validation import covariance_trial, physics_trial
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,6 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     demo = sub.add_parser("demo", help="train and evaluate procedural development images")
     demo.add_argument("--output", required=True)
+    demo.add_argument("--resume")
+    demo.add_argument("--stop-after-epochs", type=int)
     defaults = RunConfig()
     for field in fields(defaults):
         default = getattr(defaults, field.name)
@@ -28,16 +35,45 @@ def main(argv: list[str] | None = None) -> int:
     replay = sub.add_parser("evaluate", help="replay the checkpoint's evaluation configuration")
     replay.add_argument("checkpoint")
     replay.add_argument("--output", required=True)
+    replay.add_argument("--device", choices=["cpu", "mps"], default="cpu")
     inspect = sub.add_parser(
         "inspect", help="report raw capture facts without guessing synchronization"
     )
     inspect.add_argument("--imu", required=True)
     inspect.add_argument("--camera", required=True)
+    intake = sub.add_parser(
+        "intake", help="checksum and join raw TIFFs, clocks and explicit calibration"
+    )
+    intake.add_argument("--root", required=True)
+    intake.add_argument("--output", required=True)
+    intake.add_argument("--calibration")
+    intake.add_argument(
+        "--identity", help="JSON dataset/group/split/license evidence; absent means unknown"
+    )
+    restoration = sub.add_parser("restore", help="restore an eligible calibrated frame")
+    restoration.add_argument("--root", required=True)
+    restoration.add_argument("--manifest", required=True)
+    restoration.add_argument("--frame-id", type=int, required=True)
+    restoration.add_argument("--output", required=True)
+    restoration.add_argument(
+        "--method", choices=["tikhonov", "tv", "wiener", "separable", "learned"], default="tikhonov"
+    )
+    restoration.add_argument("--strength", type=float, default=0.01)
+    restoration.add_argument("--steps", type=int, default=100)
+    restoration.add_argument("--samples", type=int, default=32)
+    restoration.add_argument("--device", choices=["cpu", "mps"], default="cpu")
+    restoration.add_argument("--checkpoint")
+    validation = sub.add_parser("validate-physics", help="independent simulated G2/G3 diagnostics")
+    validation.add_argument("--output", required=True)
+    study = sub.add_parser("study", help="run the capped procedural architecture/control screen")
+    study.add_argument("--output", required=True)
     args = parser.parse_args(argv)
     torch.set_num_threads(1)
     if args.command == "demo":
         config = RunConfig(**{field.name: getattr(args, field.name) for field in fields(defaults)})
-        report = train(config, args.output)
+        report = train(
+            config, args.output, resume=args.resume, stop_after_epochs=args.stop_after_epochs
+        )
         summary = {
             "status": report["status"],
             "output": args.output,
@@ -45,12 +81,43 @@ def main(argv: list[str] | None = None) -> int:
             "evaluation": report["evaluation"],
         }
     elif args.command == "evaluate":
-        report = evaluate(args.checkpoint, args.output)
+        report = evaluate(args.checkpoint, args.output, device=args.device)
         summary = {
             "status": report["status"],
             "output": args.output,
             "evaluation": report["evaluation"],
         }
+    elif args.command == "intake":
+        identity = {} if args.identity is None else json.loads(Path(args.identity).read_text())
+        calibration = None if args.calibration is None else load_calibration(args.calibration)
+        report = inventory(args.root, identity=identity, calibration=calibration)
+        with Path(args.output).open("x") as stream:
+            stream.write(json.dumps(report, indent=2, allow_nan=False) + "\n")
+        summary = {
+            "output": args.output,
+            "frames": len(report["frames"]),
+            "eligible": sum(row["eligible"] for row in report["frames"]),
+        }
+    elif args.command == "restore":
+        summary = restore(
+            args.root,
+            args.manifest,
+            args.frame_id,
+            args.output,
+            method=args.method,
+            strength=args.strength,
+            steps=args.steps,
+            samples=args.samples,
+            device=args.device,
+            checkpoint=args.checkpoint,
+        )
+    elif args.command == "validate-physics":
+        summary = {"physics": physics_trial(), "uncertainty": covariance_trial()}
+        with Path(args.output).open("x") as stream:
+            stream.write(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+    elif args.command == "study":
+        report = run_study(StudyConfig(), args.output)
+        summary = {"status": report["status"], "output": args.output, "scope": report["scope"]}
     else:
         imu, camera = read_yost(args.imu), read_camera(args.camera)
         delta = np.diff(imu.ticks)

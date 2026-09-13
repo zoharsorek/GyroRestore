@@ -10,7 +10,13 @@ readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = "LicenseRef-Proprietary"
 license-files = ["LICENSE"]
-dependencies = ["numpy==2.4.1", "torch==2.10.0"]
+dependencies = [
+    "numpy==2.4.1",
+    "scikit-image==0.25.2",
+    "scipy>=1.16,<1.19",
+    "tifffile==2025.10.16",
+    "torch==2.10.0",
+]
 
 [project.optional-dependencies]
 dev = ["pytest==9.1.1", "pytest-cov==7.1.0", "ruff==0.16.7", "build==1.6.1", "setuptools==84.0.0"]
@@ -41,7 +47,7 @@ select = ["E", "F", "I", "B", "UP"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-gyrorestore = ["protocol.md"]
+gyrorestore = ["protocol.md", "protocol002.md"]
 
 # Keep the validated Linux/Windows environment CPU-only; accelerator profiling is separate.
 [tool.uv.sources]

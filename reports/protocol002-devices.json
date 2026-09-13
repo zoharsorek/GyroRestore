@@ -1,0 +1,181 @@
+{
+  "hardware": "Apple M4 Pro, 24 GiB unified memory",
+  "checkpoint_sha256": "04c86ef7dfef1ca77c6913f9e93b4586f86b66d8d68f35ee6157671df9fd7313",
+  "scope": "resized procedural input; in-memory transform/geometry/covariance/transfer/restoration/output transfer; excludes raw disk IO and calibration estimation",
+  "source": {
+    "python": "3.12.10",
+    "torch": "2.10.0",
+    "numpy": "2.4.1",
+    "device": "cpu",
+    "placement": {
+      "geometry_and_sensitivity": "cpu",
+      "metrics": "cpu-float64",
+      "restoration": "cpu",
+      "global_mps_fallback": false
+    },
+    "threads": 1,
+    "source_sha256": {
+      "__init__.py": "160f0e25c9c80212ff484066221117f3a9ac37e74d95812803ddfcf9bfbc7d0f",
+      "analysis.py": "0225bd10d7f36c9bc946d3f9e8eef3f8fec79c09ac4188d1142ecc7ba04e5d31",
+      "baselines.py": "e2678c4d5b1b2c61dd9611753868c40583f65431c527bea196d5ef374a59a526",
+      "benchmark.py": "eebe2812783537f4f05a63c907a1db2c4fe6799014d60b43ef209c9748c3f65c",
+      "cli.py": "f868cdbd171091d49e6a2ad318de33c2963508837a92385f352d9a193af8f5e3",
+      "data.py": "804c9300dbd8cf68dd02e5da127474ff199bf0619aec32943d3e42a983d1ab49",
+      "device.py": "c556a94c491cd6252f3d7754f006e76d949892d6da36c410929127ac1363f482",
+      "experiment.py": "70e84bcf58ecb42d50bf8bec1e665b7b5423a56f70a3bcbd902852b278317b5f",
+      "geometry.py": "988da43e2c3256d825246429c3b714cf15e47e98c7be5c46b2e161e3417a8f98",
+      "intake.py": "ed7beedfc23a80f814de5e6fa676f36c49692b0bafdf25031c091cf6c32d9e6d",
+      "metrics.py": "aac47bd7ea2357b6084d2e0569ce5c9cd7cef4e82e790e21afff2c687b74fffd",
+      "model.py": "7d44928e8814e6ca44cf3f57a69e13072cfd569e1ff16c8c7dfe99861b9fcb8c",
+      "operator.py": "ff70c1997f27082a6d43f457e7e17bd1387494127a88636a2bdac168f1148b13",
+      "restore.py": "c02df29b614d0fd3fdb5712188bedbc16d70cbe354cfefb1749754a2d578f24d",
+      "solver.py": "a44319cbd8ce41d35ae9368fe2120b3cb28580f2cf0b7c4d1ac92115bcf6c822",
+      "study.py": "2c1442b3c192933251ecfbd22820e399f8363e9af5d016d9174237380a10c51b",
+      "synthetic.py": "9e0a469fee93b87e779dbba3a7299a42c6dc04deab8dcff2f27c9b80a85d1417",
+      "transforms.py": "c2f2276cc4675ef168aeb9624edd8957803d08cf5fd158de05039c5691fd568d",
+      "uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
+      "validation.py": "9ed963c4f38fa1f7e9885a1a92a4c9f19d323cfc74926e1b60321cb461edd1fd"
+    },
+    "protocol_sha256": "551f4a3f83c2331fd2f9cbe3c085747c3416875e5201850c472e77bb0bc52203",
+    "execution_protocol_sha256": "c0f7c7fcf1e5ae367c037370efa31e82981406b0a01f29b72d85402b6b303b70"
+  },
+  "rows": [
+    {
+      "shape_hw": [
+        256,
+        256
+      ],
+      "device": "cpu",
+      "median_total_ms": 85.99087502807379,
+      "p95_total_ms": 87.7440748270601,
+      "median_restoration_ms": 76.07320795068517,
+      "p95_restoration_ms": 77.93405040865764,
+      "operator_calls": {
+        "forward": 3,
+        "adjoint": 3
+      },
+      "process_lifetime_peak_rss_bytes": 311001088,
+      "peak_memory_scope": "process high-water includes earlier cases; not isolated per-run peak",
+      "output_finite": true
+    },
+    {
+      "shape_hw": [
+        256,
+        256
+      ],
+      "device": "mps",
+      "median_total_ms": 44.85579102765769,
+      "p95_total_ms": 47.44828302646056,
+      "median_restoration_ms": 28.981917013879865,
+      "p95_restoration_ms": 30.544308596290648,
+      "operator_calls": {
+        "forward": 3,
+        "adjoint": 3
+      },
+      "process_lifetime_peak_rss_bytes": 407912448,
+      "peak_memory_scope": "process high-water includes earlier cases; not isolated per-run peak",
+      "output_finite": true
+    },
+    {
+      "shape_hw": [
+        512,
+        512
+      ],
+      "device": "cpu",
+      "median_total_ms": 330.298250017222,
+      "p95_total_ms": 335.8032665797509,
+      "median_restoration_ms": 293.55654201935977,
+      "p95_restoration_ms": 298.9004750153981,
+      "operator_calls": {
+        "forward": 3,
+        "adjoint": 3
+      },
+      "process_lifetime_peak_rss_bytes": 640466944,
+      "peak_memory_scope": "process high-water includes earlier cases; not isolated per-run peak",
+      "output_finite": true
+    },
+    {
+      "shape_hw": [
+        512,
+        512
+      ],
+      "device": "mps",
+      "median_total_ms": 109.71095901913941,
+      "p95_total_ms": 120.07394160609692,
+      "median_restoration_ms": 67.87112494930625,
+      "p95_restoration_ms": 72.00932479463518,
+      "operator_calls": {
+        "forward": 3,
+        "adjoint": 3
+      },
+      "process_lifetime_peak_rss_bytes": 663912448,
+      "peak_memory_scope": "process high-water includes earlier cases; not isolated per-run peak",
+      "output_finite": true
+    },
+    {
+      "shape_hw": [
+        1200,
+        1920
+      ],
+      "device": "cpu",
+      "median_total_ms": 3111.1957500106655,
+      "p95_total_ms": 3174.619791598525,
+      "median_restoration_ms": 2778.864792024251,
+      "p95_restoration_ms": 2833.485624799505,
+      "operator_calls": {
+        "forward": 3,
+        "adjoint": 3
+      },
+      "process_lifetime_peak_rss_bytes": 2873212928,
+      "peak_memory_scope": "process high-water includes earlier cases; not isolated per-run peak",
+      "output_finite": true
+    },
+    {
+      "shape_hw": [
+        1200,
+        1920
+      ],
+      "device": "mps",
+      "median_total_ms": 996.1924999952316,
+      "p95_total_ms": 1078.3937999978662,
+      "median_restoration_ms": 665.0298330350779,
+      "p95_restoration_ms": 665.6732499832287,
+      "operator_calls": {
+        "forward": 3,
+        "adjoint": 3
+      },
+      "process_lifetime_peak_rss_bytes": 2873212928,
+      "peak_memory_scope": "process high-water includes earlier cases; not isolated per-run peak",
+      "output_finite": true
+    }
+  ],
+  "resolution_parity": [
+    {
+      "shape_hw": [
+        256,
+        256
+      ],
+      "max_abs_output_difference": 2.384185791015625e-07,
+      "psnr_difference_db": 2.721001521877042e-07,
+      "scope": "paired device validation on resized procedural fixture; not real-image quality"
+    },
+    {
+      "shape_hw": [
+        512,
+        512
+      ],
+      "max_abs_output_difference": 6.258487701416016e-07,
+      "psnr_difference_db": 5.733847530109415e-08,
+      "scope": "paired device validation on resized procedural fixture; not real-image quality"
+    },
+    {
+      "shape_hw": [
+        1200,
+        1920
+      ],
+      "max_abs_output_difference": 2.1457672119140625e-06,
+      "psnr_difference_db": 1.0311971649912266e-06,
+      "scope": "paired device validation on resized procedural fixture; not real-image quality"
+    }
+  ]
+}

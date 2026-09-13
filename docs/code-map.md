@@ -2,15 +2,24 @@
 
 | Production module | Justification | Dedicated tests |
 | --- | --- | --- |
+| `study.py` | Execute a capped architecture/control study with matched training exposure and measured physical operator calls. | `test_study.py`: complete candidate accounting, config hash, baseline paths, failure report and synchronized MPS timing. |
+| `validation.py` | Execute independent simulation checks of projected motion, quadrature and small-error covariance before scaling. | `test_validation.py`: analytic independent ODE, curved multi-axis G2 fixture, Monte Carlo G3 covariance/coverage and directional MTF. |
+| `analysis.py` | Keep temporal frames and repeated training seeds from becoming false independent evidence. | `test_analysis.py`: unequal group sizes, balanced seeds/IDs, one-campaign refusal, deterministic bootstrap and known Holm corrections. |
+| `restore.py` | Connect a checksummed real frame and explicit calibration to deterministic restoration and reviewable outputs. | `test_restore.py`: all baseline paths, lossless scientific output, mask/preview, calibration refusal, metadata/checksum mismatch and path escape. |
+| `device.py` | Make accelerator placement explicit and prohibit hidden global fallback. | `test_device.py`: dispatch errors, all covariance modes, real MPS forward/gradient/optimizer parity and fixed-output PSNR. |
+| `benchmark.py` | Prevent byte conversion, temporal trimming, orientation or failure filtering from changing a benchmark. | `test_benchmark.py`: hand PSNR/SSIM, clipping/truncation, GT rotation, 7,392 IDs and complete failure accounting. |
+| `baselines.py` | Provide inspectable deterministic controls before interpreting learned gains. | `test_baselines.py`: dense Tikhonov, independent difference matrix, adjoint, analytic TV, convergence limits, center PSF sign and dense circular Wiener. |
+| `transforms.py` | Keep intrinsics and sampling poses consistent with explicit image crops, resize and orientation. | `test_transforms.py`: analytic pixel centers, all orientations, intrinsics, crop halo equivalence and malformed geometry. |
+| `intake.py` | Preserve raw TIFF values and bind images, timestamps and declared calibration with hashes and explicit exclusions. | `test_intake.py`: six exposure regimes, radiometry, raw formats, clock coverage/gaps, calibration round trip, missing/corrupt/duplicate images. |
 | `data.py` | Preserve acquisition evidence and require explicit clock/event calibration. | `test_data.py`: raw nested CSV, bad records, integer precision, device ordering, exposure semantics. |
 | `geometry.py` | Convert body rates and calibration into reference-pose exposure geometry. | `test_geometry.py`: analytic rotations, irregular intervals, calibration, gradients, zero motion, timing degeneracy. |
 | `operator.py` | Supply the exact forward/transpose pair required by model-based optimization. | `test_operator.py`: independent dense oracle, translations, linearity, adjoint, masks, gradients, small motion at large coordinates. |
 | `uncertainty.py` | Use shared physical error directions without allocating an image-sized dense covariance. | `test_uncertainty.py`: dense algebra, Gaussian normalization, diagonal control, physical sensitivities, invalid covariance. |
 | `solver.py` | Solve the explicit HQS normal equations and expose convergence diagnostics. | `test_solver.py`: dense solutions/derivatives, iteration limits, zero RHS, non-SPD and invalid inputs. |
-| `model.py` | Connect physical data updates with a trainable compact image prior. | `test_model.py`: fixed point, learning/parameter gradients, operator dependence, serialization, configuration. |
+| `model.py` | Connect shared priors to HQS/proximal-gradient updates and matched no-solve controls. | `test_model.py`: fixed points, gradients, operator dependence, serialization, algorithm controls and stage diagnostics. |
 | `synthetic.py` | Exercise the complete research path without third-party assets or a shared blur renderer. | `test_synthetic.py`: determinism, continuous rendering convergence, independent observations, uncertainty controls. |
 | `metrics.py` | Prevent hidden clipping, registration, masks, and nonstandard JSON values from changing scores. | `test_metrics.py`: hand-calculated MSE/PSNR, perfect match, fixed support, malformed inputs. |
-| `experiment.py` | Make training, failures, checkpoints, and evaluation traceable and replayable. | `test_experiment.py`: disjoint seeds, protocol packaging, replay, deterministic runs, failure recording, non-overwrite. |
+| `experiment.py` | Make streaming training, resumable optimizer state, devices and evaluation traceable. | `test_experiment.py`: disjoint seeds, both packaged protocols, exact CPU resume, source/config checks, portable MPS checkpoints, failures and non-overwrite. |
 | `cli.py` | Provide a small executable surface for the validated workflows. | `test_cli.py`: real command parsing, train/replay, read-only capture inspection, invalid commands. |
 
 `__init__.py` is a package docstring only. The scalar dense reference in `tests/conftest.py` is exercised by the analytic interpolation and dense-solver comparisons; it does not call the production interpolation code.

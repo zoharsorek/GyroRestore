@@ -55,6 +55,7 @@ class MotionBlur:
         if not mask.any():
             raise ValueError("exposure has no valid observations")
         self.mask = mask.detach().clone()
+        self.calls = {"forward": 0, "adjoint": 0}
 
     def _stencil(self, pose: Tensor) -> tuple[Tensor, Tensor, Tensor]:
         h, w = self.shape
@@ -81,6 +82,7 @@ class MotionBlur:
 
     def forward(self, image: Tensor) -> Tensor:
         self._check_image(image)
+        self.calls["forward"] += 1
         flat = image.flatten(1)
         result = torch.zeros_like(flat)
         for pose, weight in zip(self.homographies, self.weights, strict=True):
@@ -90,6 +92,7 @@ class MotionBlur:
 
     def adjoint(self, residual: Tensor) -> Tensor:
         self._check_image(residual)
+        self.calls["adjoint"] += 1
         flat = (residual * self.mask).flatten(1)
         result = torch.zeros_like(flat)
         for pose, weight in zip(self.homographies, self.weights, strict=True):

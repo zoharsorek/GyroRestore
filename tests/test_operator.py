@@ -5,6 +5,15 @@ from conftest import dense_blur
 from gyrorestore.operator import MotionBlur
 
 
+def test_operation_counting(motion_case):
+    assert motion_case.calls == {"forward": 0, "adjoint": 0}
+    image = torch.ones(1, *motion_case.shape, dtype=motion_case.weights.dtype)
+    motion_case.forward(image)
+    motion_case.adjoint(image)
+    motion_case.forward(image)
+    assert motion_case.calls == {"forward": 2, "adjoint": 1}
+
+
 def test_identity_and_known_translation():
     pose = torch.eye(3, dtype=torch.float64)[None]
     weights = torch.ones(1, dtype=torch.float64)

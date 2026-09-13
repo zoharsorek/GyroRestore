@@ -14,7 +14,7 @@ The raw observed image retains all camera pixels for initialization and prior co
 
 The initial HQS penalty is an explicit experiment setting. For the demonstration's sensor variance of 1e-4, the default penalty is 1e4. A development run with a penalty of 100 amplified noise and worsened reconstruction despite decreasing training loss. The default was selected using development images; these images must not later be called an untouched confirmatory holdout.
 
-`UnrolledRestorer` starts from the observation. A shared residual CNN consumes the current image, observation, scaled physical backprojection, and blur magnitude. Each stage then solves `(Hᵀ C⁻¹ H + beta I)x = Hᵀ C⁻¹ y + beta prior`. Softplus keeps beta positive. The residual head starts at zero. Covariance is fixed across the current call; updating it at successive pilot reconstructions is a later controlled experiment.
+`UnrolledRestorer` starts from the observation. A shared residual CNN consumes the current image, observation, scaled physical backprojection, and blur magnitude. HQS then solves `(Hᵀ C⁻¹ H + beta I)x = Hᵀ C⁻¹ y + beta prior`. Proximal-gradient takes a scaled data-gradient step before the common prior. Image-only and gyro-conditioned controls omit the solve, with identical allocated prior capacity. Softplus keeps beta positive but does not certify a safe gradient-step Lipschitz bound. The residual head starts at zero. Optional per-stage output records beta, iterations, residuals and convergence. Covariance stays fixed per call; pilot-quality experiments are explicitly controlled diagnostics.
 
 ## Numerical choices
 
@@ -27,7 +27,7 @@ The initial HQS penalty is an explicit experiment setting. For the demonstration
 
 ## Current boundaries
 
-The validated execution path is CPU. Device-compatible tensor operations do not establish CUDA/MPS validation or full-resolution throughput. The reference operator favors correctness over a fused implementation. Full-resolution memory/runtime, quadrature choice, and accelerated/tiled alternatives require separate profiling.
+CPU and MPS float32 forward/backward/optimizer paths are validated on defined fixtures, including portable checkpoints and PSNR parity. Scientific metrics run explicitly in CPU float64; geometry and sensitivity construction stay on CPU. Rank-zero covariance skips the small factorization; nonzero rank uses native triangular solves with gradients. Global MPS fallback is refused. This is not CUDA validation or a full-resolution training guarantee. The operator favors correctness over a fused implementation; full learned tiling and training-memory planning remain separate work.
 
 Only rotational static-scene/global-shutter blur is modeled. Intrinsics, extrinsics, timestamps, exposure semantics, linear radiometry, and noise calibration are supplied, not estimated by this first implementation. The existing capture may be inspected but is not automatically declared calibrated or paired.
 

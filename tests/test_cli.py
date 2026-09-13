@@ -59,3 +59,64 @@ def test_cli_requires_valid_commands():
     with pytest.raises(SystemExit) as error:
         main([])
     assert error.value.code == 2
+
+
+@pytest.mark.parametrize("calibrated", [False, True])
+def test_cli_intake_and_restore(tmp_path, capsys, calibrated):
+    from dataclasses import asdict
+
+    from test_intake import calibration, capture
+
+    root = tmp_path / "raw"
+    capture(root)
+    calibration_file = tmp_path / "calibration.json"
+    calibration_file.write_text(json.dumps(asdict(calibration())))
+    identity = tmp_path / "identity.json"
+    identity.write_text(json.dumps({"split": "development"}))
+    manifest = tmp_path / "manifest.json"
+    args = ["intake", "--root", str(root), "--output", str(manifest)]
+    if calibrated:
+        args += ["--calibration", str(calibration_file), "--identity", str(identity)]
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out)["eligible"] == int(calibrated)
+    if calibrated:
+        assert (
+            main(
+                [
+                    "restore",
+                    "--root",
+                    str(root),
+                    "--manifest",
+                    str(manifest),
+                    "--frame-id",
+                    "7",
+                    "--output",
+                    str(tmp_path / "restored"),
+                    "--steps",
+                    "2",
+                    "--samples",
+                    "4",
+                ]
+            )
+            == 0
+        )
+        assert json.loads(capsys.readouterr().out)["status"] == "complete"
+
+
+def test_cli_independent_validation(tmp_path, capsys):
+    output = tmp_path / "physics.json"
+    assert main(["validate-physics", "--output", str(output)]) == 0
+    assert json.loads(capsys.readouterr().out) == json.loads(output.read_text())
+
+
+def test_cli_study_dispatch(tmp_path, capsys, monkeypatch):
+    from gyrorestore import cli
+    from gyrorestore.study import StudyConfig
+
+    def run(config, output):
+        assert config == StudyConfig() and output == str(tmp_path)
+        return {"status": "complete", "scope": "fixture"}
+
+    monkeypatch.setattr(cli, "run_study", run)
+    assert main(["study", "--output", str(tmp_path)]) == 0
+    assert json.loads(capsys.readouterr().out)["scope"] == "fixture"

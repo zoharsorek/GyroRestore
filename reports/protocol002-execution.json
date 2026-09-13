@@ -1,0 +1,104 @@
+{
+  "status": "software and bounded development execution complete; external scientific gates pending",
+  "date": "2026-09-13",
+  "tests": {
+    "all": 251,
+    "cpu_host_emulation_passed": 243,
+    "hardware_only_skipped_in_cpu_emulation": 8,
+    "statement_and_branch_percent": 100.0,
+    "statements": 1307,
+    "branches": 394
+  },
+  "source": {
+    "python": "3.12.10",
+    "torch": "2.10.0",
+    "numpy": "2.4.1",
+    "device": "cpu",
+    "placement": {
+      "geometry_and_sensitivity": "cpu",
+      "metrics": "cpu-float64",
+      "restoration": "cpu",
+      "global_mps_fallback": false
+    },
+    "threads": 10,
+    "source_sha256": {
+      "__init__.py": "160f0e25c9c80212ff484066221117f3a9ac37e74d95812803ddfcf9bfbc7d0f",
+      "analysis.py": "0225bd10d7f36c9bc946d3f9e8eef3f8fec79c09ac4188d1142ecc7ba04e5d31",
+      "baselines.py": "e2678c4d5b1b2c61dd9611753868c40583f65431c527bea196d5ef374a59a526",
+      "benchmark.py": "eebe2812783537f4f05a63c907a1db2c4fe6799014d60b43ef209c9748c3f65c",
+      "cli.py": "f868cdbd171091d49e6a2ad318de33c2963508837a92385f352d9a193af8f5e3",
+      "data.py": "804c9300dbd8cf68dd02e5da127474ff199bf0619aec32943d3e42a983d1ab49",
+      "device.py": "c556a94c491cd6252f3d7754f006e76d949892d6da36c410929127ac1363f482",
+      "experiment.py": "70e84bcf58ecb42d50bf8bec1e665b7b5423a56f70a3bcbd902852b278317b5f",
+      "geometry.py": "988da43e2c3256d825246429c3b714cf15e47e98c7be5c46b2e161e3417a8f98",
+      "intake.py": "ed7beedfc23a80f814de5e6fa676f36c49692b0bafdf25031c091cf6c32d9e6d",
+      "metrics.py": "aac47bd7ea2357b6084d2e0569ce5c9cd7cef4e82e790e21afff2c687b74fffd",
+      "model.py": "7d44928e8814e6ca44cf3f57a69e13072cfd569e1ff16c8c7dfe99861b9fcb8c",
+      "operator.py": "ff70c1997f27082a6d43f457e7e17bd1387494127a88636a2bdac168f1148b13",
+      "restore.py": "c02df29b614d0fd3fdb5712188bedbc16d70cbe354cfefb1749754a2d578f24d",
+      "solver.py": "a44319cbd8ce41d35ae9368fe2120b3cb28580f2cf0b7c4d1ac92115bcf6c822",
+      "study.py": "2c1442b3c192933251ecfbd22820e399f8363e9af5d016d9174237380a10c51b",
+      "synthetic.py": "9e0a469fee93b87e779dbba3a7299a42c6dc04deab8dcff2f27c9b80a85d1417",
+      "transforms.py": "c2f2276cc4675ef168aeb9624edd8957803d08cf5fd158de05039c5691fd568d",
+      "uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
+      "validation.py": "9ed963c4f38fa1f7e9885a1a92a4c9f19d323cfc74926e1b60321cb461edd1fd"
+    },
+    "protocol_sha256": "551f4a3f83c2331fd2f9cbe3c085747c3416875e5201850c472e77bb0bc52203",
+    "execution_protocol_sha256": "c0f7c7fcf1e5ae367c037370efa31e82981406b0a01f29b72d85402b6b303b70"
+  },
+  "lock_sha256": "2007d89767102053a28aedfe590d7638d91728afa2fb4a9c97b3127452e087d2",
+  "packages": {
+    "torch": "2.10.0",
+    "numpy": "2.4.1",
+    "tifffile": "2025.10.16",
+    "scikit-image": "0.25.2",
+    "scipy": "1.18.1",
+    "pytest": "9.1.1",
+    "ruff": "0.16.7"
+  },
+  "capture": {
+    "frames": 681,
+    "unique_join": true,
+    "eligible_for_calibrated_restoration": 0,
+    "unlocated_recordings": 5,
+    "manifest_sha256": "6c36bb354fe9dd310a4e005ec957598413d0b3628351a9ff8e2a0e373c7d58f1"
+  },
+  "development": {
+    "best_model": {
+      "algorithm": "pg",
+      "width": 12,
+      "stages": 3,
+      "mean_psnr_db": 38.39219019884406,
+      "checkpoint_sha256": "04c86ef7dfef1ca77c6913f9e93b4586f86b66d8d68f35ee6157671df9fd7313"
+    },
+    "best_deterministic": {
+      "method": "tikhonov",
+      "strength": 100.0,
+      "mean_psnr_db": 35.3601218504576
+    },
+    "input_mean_psnr_db": 31.651943901844096,
+    "all_12_deterministic_candidates_converged": true,
+    "evaluation_images": 2,
+    "claim": "procedural development only"
+  },
+  "gates": {
+    "G0": "software fixtures and mounted inventory passed; calibration/other captures pending",
+    "G1": "numerical fixture tests passed; full learned tiling not certified",
+    "G2": "independent simulation passed; physical hardware/MTF gate pending",
+    "G3": "small-error oracle-pilot covariance/coverage passed; reconstruction benefit unsupported",
+    "G4": "analytic/dense tests and all bounded development candidates converged",
+    "G5": "evaluator fixtures passed; official checkpoint/asset reproduction pending",
+    "G6": "CPU resume and defined MPS output/gradient/optimizer/checkpoint gates passed; full training memory plan pending",
+    "G7": "analysis software tested; freezes and confirmatory data incomplete"
+  },
+  "github": {
+    "remote": "https://github.com/zoharsorek/thesis",
+    "upload": "not completed; CLI account zohar-sorek cannot access requested private remote"
+  },
+  "claims": {
+    "near_sota": false,
+    "novelty_validated": false,
+    "real_camera_recovery_validated": false,
+    "public_benchmark_evaluated": false
+  }
+}

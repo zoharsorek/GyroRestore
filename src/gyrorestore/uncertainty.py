@@ -46,18 +46,26 @@ class LowRankNoise:
         self._u = modes.reshape(len(modes), variance.numel())[:, self.mask.flatten()].T
         self._weighted_u = self._u / self._d[:, None]
         gram = torch.eye(len(modes), dtype=variance.dtype, device=variance.device)
-        self._chol = torch.linalg.cholesky(gram + self._u.T @ self._weighted_u)
+        self._chol = (
+            torch.linalg.cholesky(gram + self._u.T @ self._weighted_u) if len(modes) else None
+        )
 
     def apply(self, residual: Tensor) -> Tensor:
         if residual.shape != self.variance.shape or residual.dtype != self.variance.dtype:
             raise ValueError("residual must match variance shape and dtype")
         weighted = residual[self.mask] / self._d
-        correction = torch.cholesky_solve((self._u.T @ weighted)[:, None], self._chol)[:, 0]
-        result = weighted - self._weighted_u @ correction
+        result = weighted
+        if self._chol is not None:
+            # Native triangular solves support MPS and retain covariance gradients.
+            rhs = (self._u.T @ weighted)[:, None]
+            first = torch.linalg.solve_triangular(self._chol, rhs, upper=False)
+            correction = torch.linalg.solve_triangular(self._chol.T, first, upper=True)[:, 0]
+            result = weighted - self._weighted_u @ correction
         return torch.zeros_like(residual).masked_scatter(self.mask, result)
 
     def logdet(self) -> Tensor:
-        return self._d.log().sum() + 2 * self._chol.diag().log().sum()
+        correction = 0 if self._chol is None else 2 * self._chol.diag().log().sum()
+        return self._d.log().sum() + correction
 
     def nll(self, residual: Tensor) -> Tensor:
         """Normalized Gaussian negative log likelihood on valid observations."""

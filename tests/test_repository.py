@@ -1,5 +1,7 @@
 """Distribution contents are part of the reproducibility contract."""
 
+import hashlib
+import json
 import subprocess
 import sys
 import tarfile
@@ -24,6 +26,11 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
     with tarfile.open(next(tmp_path.glob("*.tar.gz"))) as archive:
         names = {"/".join(name.split("/")[1:]) for name in archive.getnames()}
         assert {"tests/conftest.py", "protocols/001-foundation.md", "docs/design.md"} <= names
+        assert {
+            "configs/data-registry.json",
+            "configs/external-assets.json",
+            "manifests/120113.json",
+        } <= names
 
 
 def test_each_production_module_has_a_dedicated_test_and_justification():
@@ -34,3 +41,27 @@ def test_each_production_module_has_a_dedicated_test_and_justification():
             continue
         assert (root / "tests" / f"test_{module.stem}.py").is_file()
         assert f"`{module.name}`" in code_map
+
+
+def test_data_registry_and_external_asset_claims():
+    root = Path(__file__).resolve().parents[1]
+    registry = json.loads((root / "configs/data-registry.json").read_text())
+    assert len(registry["recordings"]) == 6
+    assert sorted(r["exposure_ms_from_notes"] for r in registry["recordings"]) == [
+        2,
+        8,
+        16,
+        30,
+        90,
+        190,
+    ]
+    present = registry["recordings"][0]
+    manifest = root / present["manifest"]
+    assert hashlib.sha256(manifest.read_bytes()).hexdigest() == present["manifest_sha256"]
+    records = json.loads(manifest.read_text())["frames"]
+    assert len(records) == 681 and not any(r["eligible"] for r in records)
+    assets = json.loads((root / "configs/external-assets.json").read_text())["assets"]
+    assert len(assets) == 5
+    for asset in assets:
+        assert len(asset["source_revision"]) == 40
+        assert not asset["eligible_for_claim"] and asset["reproduction_status"] == "not_run"

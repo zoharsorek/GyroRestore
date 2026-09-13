@@ -96,3 +96,17 @@ likelihood and score uses that support, and rejects missing or incompatible shuf
 reuse and overlapping gyro windows before any split. `test_training_intake.py` covers
 complete assets, pixel duplicates, touching/disjoint windows, missing/corrupt images and
 invalid manifests/slices. It deliberately does not claim independent scenes from hashes.
+
+`public_asset.py` retrieves public release assets atomically using their observed download
+URLs. `test_public_asset.py` verifies validated reuse, PNG/CMF parsing, and rejection of
+HTML errors or malformed files before promotion. No private credentials are extracted.
+
+`natural_feasibility.py` runs Protocol012's preregistered matched-case gate before gyro/time
+mismatches, using an independent SciPy renderer. `test_natural_feasibility.py` checks renderer
+and adjoint tolerances, fixed noise/hypotheses, provenance and coverage rejection, quality
+and convergence gates across both groups, and failure-preserving conditional execution.
+
+`degradation_feasibility.py` supplies Protocol013's fixed temporal/noise/clipping/overlay
+controls, guarded by the matched-case result. `test_degradation_feasibility.py` checks
+analytic rotation interpolation, midpoint overlay identity, deterministic degradation
+recipes, failed-gate/provenance rejection and retained restoration failures.

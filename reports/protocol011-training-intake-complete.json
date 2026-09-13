@@ -1,0 +1,2806 @@
+{
+  "scope": "training intake only; no train/validation assignments",
+  "manifest_sha256": "579239fa3f3c3038f274235a2d398674c15b002d8dc07270f7df5e3982c9a712",
+  "gyro_sha256": "b067cc9f299bb3ec8c8185ffe279f284db08379596fa9a2e143eee75d4bd8b73",
+  "starting_points_sha256": "ad0281403621920104718591fb935e9b851a7fc1cd59775d73f58317edd0e212",
+  "starting_index_count": 14600,
+  "gyro_samples": 39116,
+  "expected_cases": 64,
+  "complete_cases": 64,
+  "rows": [
+    {
+      "id": "000001",
+      "start_index": 32493,
+      "gyro_span_seconds": 0.047576093,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000001.png",
+          "sha256": "fd69a1bd15b550d43ad1fe1d62b4501d8c6973612249072587b47794a1545c63",
+          "pixel_sha256": "3e9dbace9dabadd71e7cad1da66f571c1cd9db248b3302d8179d039c4e11f1b9",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 806965
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000001.png",
+          "sha256": "923940e9b7b04ccf756e9f3112b9eb7e7aa53d9cf436a3703010b50233ced094",
+          "pixel_sha256": "f8a7986d0b24d7e81db307938aedc9edb2e4bd061b5e7312aff149dcdbcdcf33",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 632656
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000001.png",
+          "sha256": "7c497dbefddc79ffef0f9308cdb40a80b8e360e90a88141809bcb81ff180dbf3",
+          "pixel_sha256": "e5cb2a239b91aaeb0370a3eed41239dabccedd456c834cb086a878c16fe19099",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 8480
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000088",
+      "start_index": 17486,
+      "gyro_span_seconds": 0.048525000000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000088.png",
+          "sha256": "cdafafad1f4e44b0ba3e8d1d1b2d0d516f23da73bd7316d9388f55392c48245a",
+          "pixel_sha256": "7514e587feb288be4b3b0529f106c57dfa324a2c04725f57d0bc008dad91a8ec",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1042978
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000088.png",
+          "sha256": "059e890a59251264a93ff8c310b420f7d5dfa9300121080bb03a447192cca30f",
+          "pixel_sha256": "be76c2b85f612d05764cfc19f946a454eff593e26cb13bcac3ea2c517edd331e",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 775390
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000088.png",
+          "sha256": "fdc3bfb2cdd8c7c9d47327d476c64337ac67482e0d70a317b328b8da8e015f11",
+          "pixel_sha256": "3204a141558fae4993e2ab22ec898afb7132bfb5e3f20bd64b3ce28ad90f1d62",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 53252
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000175",
+      "start_index": 24234,
+      "gyro_span_seconds": 0.047575834000000004,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000175.png",
+          "sha256": "ad1e882648e570f8e11ccad0647fbb6de9f9d004489e30a05530daf3e8e2a9f0",
+          "pixel_sha256": "f69bc512c57caaea25ca77560bbe7da0330564b45021096ce0f7142de5bf4342",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 786394
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000175.png",
+          "sha256": "44dd062fc4febc9d61b40b271fde111a73356facd5f1aeb2aaaaa57b596866f2",
+          "pixel_sha256": "2a220002c850f1dd1aa854266e7f3baa856df2038f6f76a93ee04683a200f49b",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 563238
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000175.png",
+          "sha256": "fdb1718ed862f75872440a83ee91d81285e3460749f10a15aace0bbe6424091d",
+          "pixel_sha256": "263d95c169aa9f2780f87804f4c8f14ebe204affc8287a9486d4ce15f3063e69",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 15010
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000262",
+      "start_index": 27406,
+      "gyro_span_seconds": 0.047576042000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000262.png",
+          "sha256": "cbc4484b90eac1e169fe01a1d0f1c4fb482ff38ed91c178a946b156943127cad",
+          "pixel_sha256": "8c720b3ed19e7c9cefa1c6ec0aa35a3c4fe465354fac4d94ade0a32c21a4ae3d",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1268280
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000262.png",
+          "sha256": "c119e2d74bb67ed15d5cd75640a256dcd2ea6ad53117312e831e7789b62552e0",
+          "pixel_sha256": "548ae300249e00c6ea11f6e220f31453f45ed923a01f0fccfca5357241a383f9",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 844340
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000262.png",
+          "sha256": "a7566370e8af5041e005c09924577396b85b814efc31d68a8ff807cf1d0aca73",
+          "pixel_sha256": "8eade5e18c661425bc6dacdd2e3a8720c30b2afc44a68c5272cc3d2d08c42c34",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 351965
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000350",
+      "start_index": 24705,
+      "gyro_span_seconds": 0.047575938000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000350.png",
+          "sha256": "febd60bae535b2c3bd1e2d99161f759155ddebe4db05f114cf9d2202936d3605",
+          "pixel_sha256": "a4138f2389a875402e1903ced9c2a618800ca1f20feb61419838365c14539614",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1148734
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000350.png",
+          "sha256": "890e595c9dc5e834affb3192e96a06e6ff922536a4d602571928f6c2f7f108bb",
+          "pixel_sha256": "bf0938c77aa532dcf0a5e7107f60735de41bb7eca85cdd85b89b9b3efc6cfb68",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 821297
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000350.png",
+          "sha256": "3b02cdc01313eef5e6bc4619492c5985601d814307c6beedd4f89fcef378cc6b",
+          "pixel_sha256": "a46e69f892c181308c45ef232d99e5874aaacfba5b9bc0b73195748baa9048d6",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 222992
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000437",
+      "start_index": 33827,
+      "gyro_span_seconds": 0.047575834000000004,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000437.png",
+          "sha256": "3427243bdeba55adaa8ee054e564784baae4989c2b0634ee5b6c00b8d62d6388",
+          "pixel_sha256": "7541219e9133d0accc60c53d2abf84c22be1c8fa7fcd31ad80e50c08e02a2092",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1247361
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000437.png",
+          "sha256": "8673e4c1c71e8d4414e8628889e6075175ef815d92cdac86dedc79f5875403a7",
+          "pixel_sha256": "2ad437bb31bd957bec8a22a78e8aa0535b074b4abe44d7a212367f6db8cea534",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 723232
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000437.png",
+          "sha256": "6ec6a53091bd936c063f70a073c84a7bc91f00771236267f370fe40aaf5b096a",
+          "pixel_sha256": "90f64fe707f0a1a42282ee8de96c08e73f24ff0b8b14c167d6fac0889625ea65",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 129786
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000524",
+      "start_index": 34342,
+      "gyro_span_seconds": 0.047575834000000004,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000524.png",
+          "sha256": "b31904bd8a9fb3ff1d8e28632afa97c538a87a7175146e2926cdc2651ba7779e",
+          "pixel_sha256": "e03f96e8438735d29c1ad85715c87805010fd4e85edeb5163ea0d175fcaf5aa4",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1287313
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000524.png",
+          "sha256": "400fad66063f0ccdf145e383371f7a11742e62ba2f8df4cc34702ac1bedc013c",
+          "pixel_sha256": "17e3b12abaca5016f211f17f5dad054e2f984984fc3bebf2c9d61a44cbdbfe40",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 859338
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000524.png",
+          "sha256": "ef4e18fe15cf1f9ad84d50eeb8059696df65fe7740ef42633c65cf2374ec6c6f",
+          "pixel_sha256": "cb90be2a0e399f024ee3d4fecc132a66cc6deceeff90e59ba7aaa39eca316a2f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 809136
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000612",
+      "start_index": 15628,
+      "gyro_span_seconds": 0.048479792,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000612.png",
+          "sha256": "1891856c63e5301b56169b22d4a943a5c8b52a3b8c3acd7e126cac8d708fa919",
+          "pixel_sha256": "97334f00b2a273813cbda85697ca28096900d38221d118b5029c75fe94ff405a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1444407
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000612.png",
+          "sha256": "63c72bf94a45dbd5317069f91de7ac96947f965fa91b5d4adcc7c8f6c8797d1c",
+          "pixel_sha256": "fca3506c9a970aa6222ff49427838ab660bb14f57966bb905cb2db9bda671efb",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 932227
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000612.png",
+          "sha256": "a1a772eb0bf507a6855bb32d77e95cb923f99f485cfb8bab1d09ae9a9ce0cdee",
+          "pixel_sha256": "01c232fefbe28e7ca13b4319683839e6d9735cec948fd7a5395e2560bdeef3f2",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 77628
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000699",
+      "start_index": 32938,
+      "gyro_span_seconds": 0.047576041000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000699.png",
+          "sha256": "8e1f321dedd846f600b4de5636469dae55c15de4125d82296b6d0102249bf119",
+          "pixel_sha256": "d92add4475ffba4ecf74f89278582d14904fe59c16196b95616f1bcdb3e4f98f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1211032
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000699.png",
+          "sha256": "b12ae234a3c31c8f643df1ef77bda07abd772833ecf0512a51c1b7d34ec4ab6c",
+          "pixel_sha256": "a116849f6a911a69401607cc667ebc4a1801d4fac8b8f30e115a5cb01b9be5d6",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 706570
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000699.png",
+          "sha256": "971db307784c75267be85dad6008b365a3218886277a5a13946d845de77201c5",
+          "pixel_sha256": "c5f2a46bbfe1c8957177da281c6182587ddd5255f5ea4e6bb9a7932fe8a9eb82",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 32761
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000786",
+      "start_index": 26491,
+      "gyro_span_seconds": 0.047575937000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000786.png",
+          "sha256": "ffb35c7b86cf65c598591f9b418144138ecde2293b594981ea9e8c4aaf7ce2ee",
+          "pixel_sha256": "3850cb5289c1a1a3417b20ab2fde2b3f456244975ab9c0afbcf468c67aa4e019",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1371776
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000786.png",
+          "sha256": "599e87f15af38f2af732bf93c227d48141d0c4941f763f43d087d2e392d6f02e",
+          "pixel_sha256": "c3eb638db7d0cfcbedb8d4df097495bade3815032f6e9c40a7565f9611351382",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 827663
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000786.png",
+          "sha256": "0415f2370800fc1c8e7fec237d8851826efb30e18d5a32c6b10a7d30c9d873e5",
+          "pixel_sha256": "616e13522956db1edc79352a37db12af4c8f1c72c3b8a88a1158a6c4413e69c6",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 42188
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000873",
+      "start_index": 36517,
+      "gyro_span_seconds": 0.047575938000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000873.png",
+          "sha256": "7019a8cd2dbc8fa7e5af7d4e02e2f2bd3aa0515a8b82762f58867370729262d4",
+          "pixel_sha256": "6b939370cd18b07a1274683feb0757114b3759debf534aa1b2923acc0b90f154",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1158860
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000873.png",
+          "sha256": "e73abf47beea6c900acfe1049326ae9f14637fdbadae0a64f929f6dd4640c82e",
+          "pixel_sha256": "445bdc798e013c1081e2b4c37f09810ed3f89a1ca206f89a3663aac8ba924d50",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 688791
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000873.png",
+          "sha256": "2358e272c70f062b94a17e64697a38ac5e8edfb087e3599099f4bc740fe65db6",
+          "pixel_sha256": "d8eed04553ca625f6410ca1675e31719710925b4e09a78592611b3e8452a83ec",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 72636
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "000961",
+      "start_index": 26996,
+      "gyro_span_seconds": 0.047576041000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/000961.png",
+          "sha256": "5bb25367eddb2e47286ceea4c3db2a36c9b9861815ce6a28d67ba698ea443cc0",
+          "pixel_sha256": "38735a7c970a309e81f33c2fe02acdb89f43a80a003be9987bb9226c3e311337",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1246040
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/000961.png",
+          "sha256": "833a59f73f677b9b9358fdc76ac561f78b8dcb8fb16636885ea2b0aa47587a11",
+          "pixel_sha256": "a955bc1010e813700f39bc5343fc7bb6e10b8baa18adeac06d43147e457e912a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 786855
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/000961.png",
+          "sha256": "a1b79c720d0566c054dd8e531888455c56a85ade325659697df0036d449b4029",
+          "pixel_sha256": "dab0a9ad20e105f3e2ea6852f46927c71b13a436b6af2c308885ec12855ea471",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 96094
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001048",
+      "start_index": 17026,
+      "gyro_span_seconds": 0.047576042000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001048.png",
+          "sha256": "018dd04ad68ec365a1f772021887fa4127be0dc970779d4653695401a536117d",
+          "pixel_sha256": "9b59dac67b21e4963c6f2685331af44f12d9ecc48227a7df1107b35084874b81",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1035391
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001048.png",
+          "sha256": "62a8edae29c9f862c863f1b4ee51de41db65c0bd07ee78fac0cc84237c62ce11",
+          "pixel_sha256": "4f1899dd4656ae4f93ffc102e58544359d197bd9cbebcf1892ce903cb26a9dd9",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 780502
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001048.png",
+          "sha256": "06d156816a40dfcc810a95049693ae44c1f3358a5cc22565ac21c976c45073ef",
+          "pixel_sha256": "82d026f28a6a92da179dc104776c41f0a642b599e4f87f93654bdb9e47c750aa",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 107793
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001135",
+      "start_index": 12472,
+      "gyro_span_seconds": 0.047575208,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001135.png",
+          "sha256": "84324a8e4ac474d6e886f056df62b85159699062476cbadfba34962ceff4bd3b",
+          "pixel_sha256": "f291f06010d0c6bf361b2243366a3cfea2ae8af6803866af6d57173ee1140799",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1126159
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001135.png",
+          "sha256": "6187795faeb0b48c153d0ec4b57bc4d331df0c1da1b16dc0c7454a31c88f254b",
+          "pixel_sha256": "0a1b5d3167d37fd8f68e31fe6e02a807ffb39f201efb99019f8ab385a9a5fef2",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 778592
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001135.png",
+          "sha256": "3884ae0ec2670b0f2b9f6854df7cb949b34ee41dafffeffd9cbf173d4d6c2d2c",
+          "pixel_sha256": "4a4ae1dceffeb3c40559aa9bf3789fbeceb9e510eee08b5e4adaceb5a78fbae1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 129949
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001223",
+      "start_index": 34611,
+      "gyro_span_seconds": 0.047599479,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001223.png",
+          "sha256": "c06192f70a73b60fdbebde50e3698e699164fed27acbc30db9e78d117ec84551",
+          "pixel_sha256": "1ed98f2a181df5f42d2ecdfbc2c13acb73b2216fb3dbedfa88a668ee2d0f5379",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 976264
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001223.png",
+          "sha256": "98b09765e0d003cd85b4f78907e0570e47069998fb150237f99d714ad21880a3",
+          "pixel_sha256": "63bb4b6f64c38ba2981abac131a01be4c2cfd3c7dbfe8859d295d4a21a6a5eda",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 753489
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001223.png",
+          "sha256": "0081ece1b99504cd99266b3f14a427b331fd6335ce69dbc6a17b9642c698de92",
+          "pixel_sha256": "40e916475d1516f5717523fc37aae802c60f559089b8bca8d34bce786cd2b58b",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 85997
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001310",
+      "start_index": 14442,
+      "gyro_span_seconds": 0.047575364,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001310.png",
+          "sha256": "b342ff59884fe6d141e958e21981f29996080c578a88016b42464acc1aeb24c6",
+          "pixel_sha256": "45de28d196fc86a0bab26ad09ef4b861af7e8e8927a7bbd2c419c3bf7628cf60",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 820033
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001310.png",
+          "sha256": "fd5bc913972048f94afbfa5f249447af7061c5581097e905cf9d0ed8fbf96531",
+          "pixel_sha256": "2d57b51e7ff1efdb6ad38d8222f957c93c9d613334dde7ac98a1ae86bb0881b8",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 712895
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001310.png",
+          "sha256": "59b799405d2459a2645e684223d44548ba170f2ad9f87ff223616d534bd342c8",
+          "pixel_sha256": "be9c537c655cc52e6e0941781644ed8a09496e8a85477d5b1a87fef686b1f148",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 65096
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001397",
+      "start_index": 27403,
+      "gyro_span_seconds": 0.047576042000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001397.png",
+          "sha256": "238ac7fbc6506f4aa87c9e5cce540848c099c2a03abf5bcfa4797106aaea0fc4",
+          "pixel_sha256": "5749dcf4955718feb048dafcadbb1d1abba271921f2eef93438ba11fac10f2d6",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 911984
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001397.png",
+          "sha256": "5332b58003ebc8d4e1f2ab3e13faf766b0490ce90a63cab3b7b6edfa4a03bbf4",
+          "pixel_sha256": "4915d394d95f3bdeff4feee223440afa750b52799a0ba92ec42d1ccaf6ac76ff",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 756875
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001397.png",
+          "sha256": "d6fe4237bb3ec3b263bbdefb98484fc3b7ad3975aafe70814b89a2d24db84659",
+          "pixel_sha256": "c241400855b4daccfc1d9d6a5aff1a0ebcd46f1c02519ee99c7bde37ad2f0c31",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 42718
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001484",
+      "start_index": 10663,
+      "gyro_span_seconds": 0.047575625,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001484.png",
+          "sha256": "2ba61ccbb49b93889913379e65137dcc413f6164403564ea6e98975fc629737b",
+          "pixel_sha256": "227c4b991726eaed2b0afaa0acd508efea4a4c2302046180fbbce8ffa63f52ce",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 892376
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001484.png",
+          "sha256": "c39d2c6af6ced311ed8f88c0ef0f27f87a160d539e63f8f91e5f21b052a5180a",
+          "pixel_sha256": "cdd2eb5a8b02d4497fa6c839a10dd65137f1da779b5f04afa8a9ee8aa0877cb0",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 657850
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001484.png",
+          "sha256": "911f9c19dacba6c213b379e5f5daea96438093718346f1f14a7ac8f72af8a121",
+          "pixel_sha256": "5031acde45dee2086d89b6f7a26070b8f36f2ccca64bde3c80b2a36815ec784d",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 8492
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001572",
+      "start_index": 33966,
+      "gyro_span_seconds": 0.047575625,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001572.png",
+          "sha256": "a26998c3e3aef18dc71ccc04afb7c6529970a68775c4708f4f05dd9be9f425e9",
+          "pixel_sha256": "c0b1a2ce4079725a2f2fb9b53a30eaa0385c3e56412f2f702579ab8c65f1e187",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 802510
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001572.png",
+          "sha256": "a8efd961224eef1107ca2decd5a96aa1b9dc315f14db61996330c3b78dfb3ba6",
+          "pixel_sha256": "564be758960898ec250fae4911d2f6692b3faaff82caaae48bc231f9a2204d8e",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 634734
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001572.png",
+          "sha256": "2ed5435fb9eb3afc92654d2eaf97a7c832f28309fe97e749418abf9563fa2cde",
+          "pixel_sha256": "8f3fe08f9ee26cdb70ee9ed1be6d4daa80ebacbac5e96918aef0559d4eb6cc94",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 99598
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001659",
+      "start_index": 14445,
+      "gyro_span_seconds": 0.04757526,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001659.png",
+          "sha256": "d3e485fd31751ecaca4e012633afe9145cc03fd54342fc86eaff05b507ada900",
+          "pixel_sha256": "b8df8f5a51b25e9a00bc16f8b8e9ae6dfa6e4b5209b31ba9f026e803899a188a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1092023
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001659.png",
+          "sha256": "e21f494a8d3a9c68cc1824dff541182e295794514a2c5e1e0da95457762d6804",
+          "pixel_sha256": "8af9fee097b8df76b02616b12959545fb92d1aa904a4b6bf96bd4ac96247d9c7",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 783329
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001659.png",
+          "sha256": "d534fcc20224a3d6294b91c9e0d7755503b5400d0e9596b55e78c8749f489381",
+          "pixel_sha256": "b881cfcc1d255a330bfa324214b0dc9a1f7cf35642c276897b7b032a4fa459cf",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 50910
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001746",
+      "start_index": 17488,
+      "gyro_span_seconds": 0.048509687,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001746.png",
+          "sha256": "03afb674e451dd2f79b52ba69675fbdf5a3d642d26fb0ddef7858628dfa07c26",
+          "pixel_sha256": "5a02c06f2ff3ff00fdbb019147fa056867ae6897de93298bb336eb6692421c5f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 944090
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001746.png",
+          "sha256": "1e1e444c3c2636f0a4ceb54fbbd9dfe58969469fe1fe8f0ec33f201446f4c3d7",
+          "pixel_sha256": "fdc4af5de757dc96db3e21e4f734f7628e7ec694371ad26e903475059ce46454",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 680801
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001746.png",
+          "sha256": "a43521a7e352cfbef5d62e6e31acbe9e7dfcacaf6f7a0c4a1e2fd262301ee4b8",
+          "pixel_sha256": "bb0674e089d8225209339891315394c3e1aea94b3ab9b9ae1aa1601f5548092a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 27865
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001834",
+      "start_index": 17182,
+      "gyro_span_seconds": 0.04795552,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001834.png",
+          "sha256": "b18520b4642aaa0aa4a25e431ae26615e82afdc275d36d4cc37dc2f907e40f0f",
+          "pixel_sha256": "969a424b297a89bb68c9f71176021c39bffc1b22676cc8ab7f12d1d4a8c50bc9",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1123750
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001834.png",
+          "sha256": "8790e9de2d1288fbfe87196ada9c181a3aef442d233bbbebe550476c8b62ee2b",
+          "pixel_sha256": "6a384cf881ff8dc061e23863d053ac844dc7d944d6b70540f9892a7bc8a26ea1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 868616
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001834.png",
+          "sha256": "155d69af18f0b9aeda34a75922a26d4a8fd7851c605818fb4a4939f15ca0d12f",
+          "pixel_sha256": "9c8459bf1cecd12811b872182049f7a7b6f01bfc927ca5e50321e223fe63fff7",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 17289
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "001921",
+      "start_index": 5956,
+      "gyro_span_seconds": 0.047576875000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/001921.png",
+          "sha256": "f5735101881b198d363159cf9168e8ba5ede2a6378a8f31b4a52d66370de0226",
+          "pixel_sha256": "e3f2756307f1dd87a06275f9685de0da8bed0e5490a396b767c1c1297c59b649",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1138726
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/001921.png",
+          "sha256": "7c53299f720fffcc2ae72ff88b59b83515d68a7dd10bc6b9a8c6b09f23fe3a40",
+          "pixel_sha256": "e6c3f633be697ac06fe58fc2ae5f041b59623c4a116797dc59407aa66434ffe1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 877691
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/001921.png",
+          "sha256": "af658587d2dcc4160d365df239b8a31e06e175ad45487e829667a8ac5ceec244",
+          "pixel_sha256": "d5e5cf5db8bab4fe9297fdf35fef2eb8a8c3c2fc36966f6353460652d9bcc060",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 12842
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002008",
+      "start_index": 26843,
+      "gyro_span_seconds": 0.048287604000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002008.png",
+          "sha256": "612296eee77a9e767eb65ed84ee9da0d769bbdd099ba389f38042d6d8b74ffb8",
+          "pixel_sha256": "2866038126f99d14ec62df66e98d4f9b43f8fc346064bf7222778b43f3e22963",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1362571
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002008.png",
+          "sha256": "090fff5dc39e0b1d44587563b5d55dca8cfb2b087d6bfa9f7339dd81a4243947",
+          "pixel_sha256": "fab205510f8cc9b6edb310c5c8290e1a00eb5f1bb47e02b9805e66e555f1a152",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 867604
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002008.png",
+          "sha256": "9484bc86e403a1dbb4ec23c278b7504ac6c1e6c269e9c7a7fc133772c7f73beb",
+          "pixel_sha256": "9403daf6baf6a8f9ee88407ca0288d91f8f76013ae1fdae45cda5c9ad9b766b1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 194434
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002095",
+      "start_index": 14097,
+      "gyro_span_seconds": 0.047931562000000004,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002095.png",
+          "sha256": "93ccd368cd4a281245e0994c29b49cd653d0c45e1248d620d4b23bdeba7e15a9",
+          "pixel_sha256": "4b8f8f3b510dae411914e623c251ba3a45fd51ec1e995733b69fc5c076678b6f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1406461
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002095.png",
+          "sha256": "f408cb7a599c77634c72538a8cf998483a5e90a1958d396f808cc8e8ecbc721d",
+          "pixel_sha256": "b5a91e493b2d5224d2775a6c172553a6ba271b6c81e25e3facf560ddbeba84e5",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 900545
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002095.png",
+          "sha256": "d2aa9745134ff9be5b9c00670a8d79b33c71b21f76ac037c9561c02c71c35c6b",
+          "pixel_sha256": "efaa952aa4876b39494d8fb0903d38df65bad0b428266471204de5f8ac952b2b",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 281700
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002183",
+      "start_index": 27333,
+      "gyro_span_seconds": 0.047576042000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002183.png",
+          "sha256": "bb3edbf8b69780fa683b538688f0e2c5456f867caeda27ffd9c75dfe088f7f22",
+          "pixel_sha256": "bd6452731c622d678efe5d11e3bab50561db0e43941ad314ff077cde8ee76a37",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1450714
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002183.png",
+          "sha256": "7834bd20d4ec6fb1a912c167cae4d24dd39ee3b06e4278c5b3aa36e6ec337b5d",
+          "pixel_sha256": "bf802ae3d3929b2dd8f8daf5c9e8f09ed92e891cd6f58c461d312d9467873e89",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 836750
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002183.png",
+          "sha256": "3df45fc6c433e70d40389d4091c5dee887ffc42e1dd1456a5e19676026f22477",
+          "pixel_sha256": "b1ba413a7714340d3ae99a34fb57394d45fbba80f5d818afbb1a0392f978dc47",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 242739
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002270",
+      "start_index": 32493,
+      "gyro_span_seconds": 0.047576093,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002270.png",
+          "sha256": "9ca748aa59803559626b5bb466637c6a936635bbd98cb115acd4b4f9b21e1399",
+          "pixel_sha256": "c41d9c1ef9e1c3563951a2a4c91554aa9f4be61cf4212c68132e24c740f4d355",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 825540
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002270.png",
+          "sha256": "63f4d0f5d072275d28a5198893a735cf01c877dde08963f3c0da9a6e1acd416c",
+          "pixel_sha256": "0ccb7f019232fd4967908f6651e6d07175ea82dc14fad60c172ef4ccaed1b7d4",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 620605
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002270.png",
+          "sha256": "850d053d879d00230fe801abdd7dcf3ac93c6a5700565f0a72c164033e9881da",
+          "pixel_sha256": "e07d26ced2f5ad06598815a6c88fdd3db1258773f862b968d24f9145520f89cc",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 36873
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002357",
+      "start_index": 12938,
+      "gyro_span_seconds": 0.047575208,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002357.png",
+          "sha256": "21d39a0803eaccefb6c54c594f80d2e2e5903e8bf0c9ff47d26b4b4900df4e2f",
+          "pixel_sha256": "ac30e57a54254293c734925801c4739d17178c6208a9954ffa42177fc7bedb84",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 743828
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002357.png",
+          "sha256": "0d6aa9f68fbdf0896966eb079504acfabcebb860dc465e65fee192fd6c68f902",
+          "pixel_sha256": "d0610d7222563830e2428e98a37b696082d984ec940feb486dc7dd234d2755ac",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 612222
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002357.png",
+          "sha256": "cc3d677aea5548e69cb6cc66d4a27f708768dc15e9a2aecb7cfcb80684dcc2fd",
+          "pixel_sha256": "7e1cfffb21b5a2f6dda669495da2d473a0a5e7d3d1d388a089ea0fe9fc8a21b8",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 89398
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002445",
+      "start_index": 30808,
+      "gyro_span_seconds": 0.047576459,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002445.png",
+          "sha256": "2437d35e41707e638f3f4653217ba05947cb3889a3cb71c42d4d2475ae7fe2ff",
+          "pixel_sha256": "8c68d99baa149119e0b63c22fa736629b30682eecff7f2a90ecf5819d9e81d41",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 755639
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002445.png",
+          "sha256": "574b0ddbe67cf2e05450b9009677a39cfc10ddbb5c7a2af96faa29856c0f3356",
+          "pixel_sha256": "89a3bfcf245bcbe38d29fd1e1f70726795c816052380475f89095b3855bcc65d",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 530563
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002445.png",
+          "sha256": "d0555d18a62489accb3ff5c78f3b82cd24558e03f2c7baf326f7a7e337f5195f",
+          "pixel_sha256": "d3e59463e5645560d42bc98216da7ec0e41bd1e97e759335c370b9c0da034417",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 34844
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002532",
+      "start_index": 29382,
+      "gyro_span_seconds": 0.047576302,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002532.png",
+          "sha256": "ae30dc71d96dff9b5a117a964062e2d921a88a2580d4eeff55b28dcb77751883",
+          "pixel_sha256": "33b1ddef1f687e3148edece47bfe6e23badfc433b1c23687086673f8b1124cf6",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 602091
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002532.png",
+          "sha256": "a58898b1f59e4e89112987264f24faaef59c6f4fa3b37b3c8ba4174e321dfd51",
+          "pixel_sha256": "5493d32654b9c861a37be782e1bae84a9363a898600ab54e4dc97ba07f1ac76c",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 510369
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002532.png",
+          "sha256": "78ae1b82a5bbea47a09d34859c04ea271a3486e6a272d435b1d5434094121562",
+          "pixel_sha256": "946c07029b380ad6e543d0ac1f092fb78e3a333e521f10880aaca3eb27aa5a89",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 32323
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002619",
+      "start_index": 26777,
+      "gyro_span_seconds": 0.047575938000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002619.png",
+          "sha256": "20819daa1ca1f287577ce9514d3b8a8d0fc942cb176b620d683485ccef9171ae",
+          "pixel_sha256": "2f12209cc993977cfdaddfa14f338aa3e3824fbae6f6673574beba4ecc8a604a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1191409
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002619.png",
+          "sha256": "eb377977c2bf630c14a89d87f0d0cafcabb4ac92b5aea7f3303a6c0c8d518218",
+          "pixel_sha256": "cc7c1634464179f4ac7a27ef62ec8a2ce2cfc48ed52a50999a6f2aa5ec607a65",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 821824
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002619.png",
+          "sha256": "86c804fe0da12a825afa3eb1a3314cb233a7964c4e0c554230ba4cc3fadd08e0",
+          "pixel_sha256": "005e1e07e675e5d58ab10fd40395756458a5e3efe9fdaba6f0ac976932663257",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 204994
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002706",
+      "start_index": 13753,
+      "gyro_span_seconds": 0.047575417,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002706.png",
+          "sha256": "8ddf86cbd9a61cb0a32e102e0e16b11088a638ba1464910ebd04f9a2f4191131",
+          "pixel_sha256": "952687d1c49ca31b1d8f424f537611409d9af51d5c3f484479fd20c9d3e19400",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1369950
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002706.png",
+          "sha256": "28aec165cdc6b6a9974469cc0d6505cbc5f920339aa589ac2cefe6cd24dbb53e",
+          "pixel_sha256": "1b15370c71759c63c23a888ec3b89b34bbbf90fc1c8a55f3de5c15732eaf07e5",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 852440
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002706.png",
+          "sha256": "3692e37e2a696ac8eaf9bbc8466e48a2cea37b550b67fdfca70ae4e3cf0d5fe6",
+          "pixel_sha256": "53f11233ccee425b2d09cd5244e93157232251818cc078ef6c601b79ced29035",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 342555
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002794",
+      "start_index": 7117,
+      "gyro_span_seconds": 0.047576354,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002794.png",
+          "sha256": "5d1ec39728b61f115e47c20d14ee1564db45ecdd0a499242949a6f742220fcbf",
+          "pixel_sha256": "f2fea90217611eecd7a54b42e2c4560c3251d5cfea4d4cd7f8b0a03d998ace03",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1558696
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002794.png",
+          "sha256": "e5b01139d4400f6921e15d1ce4ebaba56b374509f3cd5aca3bb79f3449031d73",
+          "pixel_sha256": "e1dd70922ff6441fd87648a56618b4dc86e36a1be0f4ad575c6e4091897a8ff6",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 928766
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002794.png",
+          "sha256": "b3c7f06f07cb2f59150c99963dc3deb20a8eab2f846d816bd7761880041e9568",
+          "pixel_sha256": "7515eebcb91cb6666cf7a90109c730261d787ef6dcf0a190993ca313a24c9755",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 60058
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002881",
+      "start_index": 37732,
+      "gyro_span_seconds": 0.047575834000000004,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002881.png",
+          "sha256": "364047efed62ca11a183bca39cdeb9377736a2076d5cf50c53ddba447b080db0",
+          "pixel_sha256": "d4d30ef72ab885a2341c3217f5251537695a0290e080a69574c79ed7b8e33933",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1518177
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002881.png",
+          "sha256": "0d2ed0cc48591de0b89dd1ba8663c113c46ef9119dbe7e332e9f8a0d054a54cc",
+          "pixel_sha256": "bfb598912a3728551592d943bf4564f3a187f4ede2a2db7fc39a9944894fd3b3",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 888097
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002881.png",
+          "sha256": "c3cc21eea16f8b1bd8e613147aa76b3a0f62f0de35a4e8ab8de8112138764aac",
+          "pixel_sha256": "312ba48880c8a29f649af8c5e22636db8b70ce95188e269572961b75139ec39d",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 3735
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "002968",
+      "start_index": 12036,
+      "gyro_span_seconds": 0.047575416,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/002968.png",
+          "sha256": "673b148d83f25f1c7efd446df27c0c175873013968f49b5e202b24e27d6d23fb",
+          "pixel_sha256": "4dc7e362a50c176dd01b103dfb7a1f232ff5d1d5268ca8d885573313a5a1a0bf",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1334040
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/002968.png",
+          "sha256": "58949db8ec86e6e927c4d1bf5e9eb4a989e558b87998e9885b1ba3b1ee626617",
+          "pixel_sha256": "0c2d4c3f841fb52cbef3e72038b8cb27a4a32693c68c9ad2bd4b60b35f4f3695",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 907042
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/002968.png",
+          "sha256": "6a238bf2701c43f3bbb898b9c15c8d26e7df66bd1b98b1dab41554cc2c80c4ab",
+          "pixel_sha256": "c4bfb16656ec26ef5bfd21ef72aa079afda3001c0cf888f1ff11d635b4f9db23",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 112824
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003056",
+      "start_index": 10951,
+      "gyro_span_seconds": 0.047575625,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003056.png",
+          "sha256": "fbc638ac06a5ae7918a7b3a12f06a18906564becb97df083d6d02fe903169e20",
+          "pixel_sha256": "5dc4b1e96e8b7d1cd20a15ce1b7e117506bd91ee5b4af471d70a13b0a99db4d1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1499566
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003056.png",
+          "sha256": "af7e1827a140030d65f31cfd546e4eacc0b994ba807b2d20b504aab4030e3efd",
+          "pixel_sha256": "ddbaed2b1d6a06ef2d240fae6a8a6558d20a0fa99a634ec0bd5865799fe7a6ed",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 682357
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003056.png",
+          "sha256": "b59cb33143e9bdac0759cd151e13c68314adae12fe431e06c1931212cba1ea0c",
+          "pixel_sha256": "21b6ecaf5876a419467a5bf10d8a0d4d2af37e84d38965ca94d4defd5f998106",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 177617
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003143",
+      "start_index": 34931,
+      "gyro_span_seconds": 0.047575938000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003143.png",
+          "sha256": "d30d9490e10cb37187c64d72ed333fc63452946e020354d78a1b587cf012dad9",
+          "pixel_sha256": "6e3c3e0ab3f74d19c863d797432b6c9439ef06edd6d47c2e1ce2993a61b8c9f4",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1127544
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003143.png",
+          "sha256": "9dbf5ebe8a704d54b27e1067c806ac93f4cc55a8235bcb261ac126cd900eb381",
+          "pixel_sha256": "d6af72abfe5d8c45843975de766e804aa9ab1e3bd9a8720038b9c6cc19e7f60c",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 663271
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003143.png",
+          "sha256": "2ffceefa4a3256c8a0f5cc0e91d08eb1a69b4d6c56f8fd6ffdcc4c9578a1c7f1",
+          "pixel_sha256": "0ae0f04b3899488be2bdce3f1fd79cd1348f036a27bdac46883e03618e00ffb4",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 29721
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003230",
+      "start_index": 14101,
+      "gyro_span_seconds": 0.048311354,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003230.png",
+          "sha256": "15f8ec9363206f8683a70e4c870e9fcad6023bd4f91763ba951a7452fc864f1b",
+          "pixel_sha256": "2bf12db1ff4e33bce273255d167499293dda9c0fc909439aed3ae618cbe608c5",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 547101
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003230.png",
+          "sha256": "b6bbaf5523b78c3b1740926028e399f25e6d49537e1e78c3fb9314e350de548f",
+          "pixel_sha256": "544a0026a534300dbead14d1d727200b409d12af973fdcaa29e5abfa3f7b4576",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 482473
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003230.png",
+          "sha256": "fe44b2057c5f2ec1806e8681425901b45d004d02e88d640b9a7a45b656f7326c",
+          "pixel_sha256": "67a61183b96acdb2b332341b643cdc0002909152c7cf3ab2795b992b9ed2ef16",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 10155
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003317",
+      "start_index": 5381,
+      "gyro_span_seconds": 0.047956407000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003317.png",
+          "sha256": "7f93a8611089a16dcd6412d9e22f83f15a765c4e0f4c43044ebc62c219a99ac6",
+          "pixel_sha256": "c01a20bd298c068a78fc18bc0c5880e6234a5f53950c9ae801ea1f1edc0e9a05",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 609257
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003317.png",
+          "sha256": "5bf022753a1592a36cee8ede8f15e4d411273e897a1fd10bd3b56cd571d56439",
+          "pixel_sha256": "bca0830afd32b28ebdbbbb0b3d470f7f979663e07e9fca66753d6723b250f4a1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 503813
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003317.png",
+          "sha256": "850211e4c923992df1b5922f586b60dbe61e24b4ef70bf9e19f3935fa8ad3e7c",
+          "pixel_sha256": "d65636b9ba8272e2dd504fbf8208bdedfe641387153c92869ca77ba085e06695",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 18818
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003405",
+      "start_index": 32346,
+      "gyro_span_seconds": 0.047576145,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003405.png",
+          "sha256": "39b8e84cf7937610d6772152231e87e6397699e28aa87c098e8172a43307cf48",
+          "pixel_sha256": "d335533424fd3e40d2ab25fb8a3367f5e2742df821726e443d44ed270dce2433",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 985904
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003405.png",
+          "sha256": "b191b2bfe22973099af57bfe08ef415d6b147f5a2f835c06838ddf10b2a0e16f",
+          "pixel_sha256": "de75baf16959c026d6e47de0bbf61d83bf3f52f26177333b31a2534944af4239",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 686876
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003405.png",
+          "sha256": "2e53f0d987a65e7b64fbe3150b597882e4d73d176317f4136a4482a53f3593e9",
+          "pixel_sha256": "ab658b18a22b4e7519872a1e5803de2a49d1a5c227dac00cbfa11b39bfc17b8c",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 7378
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003492",
+      "start_index": 1657,
+      "gyro_span_seconds": 0.047579167000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003492.png",
+          "sha256": "37b1cc896fb36d6f5458d838a7318deb217184f533e28e6e78107862db7df449",
+          "pixel_sha256": "9bb6dce07a9d9c18619759d2504b9b90021f58ce605638fd8a69ff357e755736",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 979392
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003492.png",
+          "sha256": "19611ec72bd1fd9a79dc6ff84e58e75cbcaea47bd51a6bb8ea67844b963d1f4d",
+          "pixel_sha256": "60d1d72440eaf939d8c918eb62671ace2ea93a935598e4fc142caece6b612ff6",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 650547
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003492.png",
+          "sha256": "a3bc35efc1995209bd58a890318473d01a33f7ec0262b78cf74e4c8fe48febfe",
+          "pixel_sha256": "d26cb319c19631b24e333512e17e94037b03556a9d0fa30ff7966b100bc87309",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 43016
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003579",
+      "start_index": 33260,
+      "gyro_span_seconds": 0.047575833000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003579.png",
+          "sha256": "15712497382a3efb775fb0d1c8df86133e80f3156c06df5bfc902a4919181b9f",
+          "pixel_sha256": "fee77e27bc0eb1f0cae9ea131f64a469ecb2358331b631c43e14420f4ae28f7a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1048938
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003579.png",
+          "sha256": "30c29451b6cebb74b1932cb8f3db0252b66ece13b5a0802d420513dcc96f67a1",
+          "pixel_sha256": "13756675940c27adc145f75281938ad42e2f7f40d0fabc11f45ecfb36edc2fa7",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 506269
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003579.png",
+          "sha256": "ed421698ffa7d0dcd7f57da0bca8da5c3398b8ba96d02be2c5596f85092a1194",
+          "pixel_sha256": "8d69ff906f937eca7e3ab9c3d05f38bf3eda938b0747c9ef8b5fe41e94b51cf3",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 67731
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003667",
+      "start_index": 8676,
+      "gyro_span_seconds": 0.048311562,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003667.png",
+          "sha256": "b1bd1b247f59f0ed170bad90edd645a7707174b3a4ae72f1ece2ae1f9da9e160",
+          "pixel_sha256": "63ab1387c6d5f82edf834384d8ce64a53f02ab879062f56ca8ea458ff927f823",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 529872
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003667.png",
+          "sha256": "2016a7055985cd9a303072962b578e05032eb3cd5b547cc4955e6a7555475591",
+          "pixel_sha256": "ebc21ee0b6ce9c7ff56b692358e4d64c5052166b3c9ef7aeca2e4228964cee0d",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 462933
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003667.png",
+          "sha256": "79e7de528c25bd58d054bb8db06228e49e6be85e067cdf216ed804652e1125fe",
+          "pixel_sha256": "9e6fc68b17ef3e4ac9b241e4b7c2dc4690853afcb75272121183fa0558670195",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 5890
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003754",
+      "start_index": 33018,
+      "gyro_span_seconds": 0.047576041000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003754.png",
+          "sha256": "9ec826a3479e7765c177574583eb5ac60c9465f6cb071e22eecd19cc2f90a820",
+          "pixel_sha256": "44f57ead45b17ec23c9236c5980e42c6542f898ebfa2dba573512a14a07567d1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 775876
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003754.png",
+          "sha256": "78dd48e4bb6e6424c501ee0f70aaefbfdb109146a9cf3fa84b5794ca5c3a0c43",
+          "pixel_sha256": "de7e23861c4b389ec24c781ae7287a908a818640d54a125768bae8cf31fe2706",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 609309
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003754.png",
+          "sha256": "0079f94ad8e5d25a9fcdf68933631528cb8dad508cca888f2a81ffae7435a81b",
+          "pixel_sha256": "1badd5d7e315510156512b946bf744caf1af78e5c45e6b72372e53275de8040f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 2833
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003841",
+      "start_index": 7357,
+      "gyro_span_seconds": 0.04807427,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003841.png",
+          "sha256": "b11fe1c91863c5e03e33f8ffca43994574826f129fc733bad05ec7cb95cb0112",
+          "pixel_sha256": "b8d9183ac95c2f1ec035d8894ec1dc79d43d62b1b0c852ddaf70da220d0f50c3",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1283574
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003841.png",
+          "sha256": "f21e46a83c19cc2d78f4d9e9c4a097901e0ae6cd054b66b55e250f885199d3e9",
+          "pixel_sha256": "7a287ed49cfe75f4f44b93151085a710089333dd79a248d89efc1b01dbf2bb06",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 818324
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003841.png",
+          "sha256": "ed99929c9c1e919154f177a47ac543921ee06a4642aed7f0e61ff31da423bd91",
+          "pixel_sha256": "8b73d5d72b045d267a8e9fb269c2da2e16387d4f7fa6e6f61a19e3ece5d8fdc5",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 30792
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "003928",
+      "start_index": 18143,
+      "gyro_span_seconds": 0.048453855000000004,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/003928.png",
+          "sha256": "d6c47089622b9b8449ece12246c2e944f899937f682d995ec0c839f1c652228f",
+          "pixel_sha256": "2ba209122568e1d4858400e0f918918a2fd01720150a015aa4e2e3b45b1c9ddf",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1104027
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/003928.png",
+          "sha256": "6db63d6aa88a7349b0bc30bba174a083afddef58a925ebcdf677482ace4e8abb",
+          "pixel_sha256": "3989ffd2476fcee377ba709af933653ff4623d20c94d004af9ea79b44059b5c3",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 736801
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/003928.png",
+          "sha256": "e7bea811369e33258602f502490d751988b3801468e2e1809122402cebdf9895",
+          "pixel_sha256": "c7c59f6ce97077eff84dfd6616217ba988d865d9b4ea5133606725f1d714d524",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 155923
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004016",
+      "start_index": 17874,
+      "gyro_span_seconds": 0.04757625,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004016.png",
+          "sha256": "50895b5ae94614ec8b12cd359c7ad0637966773b94fca55de53220568fdc6ce1",
+          "pixel_sha256": "6eb9344639da59f390da1cb96ddea2bc9bcf048992521e803b55a804c0b3a9ab",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 699356
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004016.png",
+          "sha256": "dc00e6588ce8f04b5099b29cb453b72dd7a59343fa43f1dc373425fedc77f07a",
+          "pixel_sha256": "dda1a44a744b3db73c5d7448d3195dac9f97c4cdaa8c1d74af76185e41514172",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 574767
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004016.png",
+          "sha256": "784f712e1bc64e0e309c320972b41413ce0ab350b6bc88d571dce7f7e648691e",
+          "pixel_sha256": "4658c75175095ed1280d72fab119b50843ec8555af340cf30a517a0936958c47",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 56171
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004103",
+      "start_index": 12312,
+      "gyro_span_seconds": 0.047575416,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004103.png",
+          "sha256": "d4b25c637caa9288060c2f5178e13276274c4b2b1e40ddee36e77af28c2d561b",
+          "pixel_sha256": "940bc01bd58fa288672930cc5f7d21d2ff9e75bedd63fbcbb9825712515182cb",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 769205
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004103.png",
+          "sha256": "9526baac16434022c18c09cb0cf8893e71d008d8a3bbe39a0071d3772bee3f82",
+          "pixel_sha256": "9d813512fdb72a9b89ca02d6ff260efc28bf25d7f5e82f5b2dad34f751aa3b3f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 538355
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004103.png",
+          "sha256": "17352b1659f991ac76c2b4e9fecfdc5a8f6e2b5a8300285731f5af803a97988d",
+          "pixel_sha256": "287b308d46a69e9081b64820d3c81d646bbd158fd7f9bfffd6a2e338d40607af",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 102353
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004190",
+      "start_index": 14099,
+      "gyro_span_seconds": 0.048121406000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004190.png",
+          "sha256": "a044c4dc0f332f5b73f6e8a6864aab063ccd64161fd5585afc074fb26a40e425",
+          "pixel_sha256": "63cddd869b6d1cdfdee4269e69c153fd21db542692934aa178dd318e1b204888",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 674019
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004190.png",
+          "sha256": "ea0f52d8743584f9ef5c2883730fa896cb6e1d78e81faee964ab80a3cbc1df08",
+          "pixel_sha256": "eb17fe38265a1ef3b852822097b857d3e84e82ad8ca2ad12c935ffcc66afde5f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 582526
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004190.png",
+          "sha256": "831bc7d564cddb58ba75ff38163268ea611c956ef25f552a8f025a1c864facf6",
+          "pixel_sha256": "09526c79614da38673aac474baf720671e41e94c8a0fe2af8949a006e666852a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 41269
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004278",
+      "start_index": 34339,
+      "gyro_span_seconds": 0.047575833000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004278.png",
+          "sha256": "c0b3b02eaaff34411ee2e41891a9ca11639d7516e180734e0c5875fbf611cad9",
+          "pixel_sha256": "54505ee2ff671664a2422f795afb002b33b7ec69ceb23ea5f0c084f620cf536e",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 476683
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004278.png",
+          "sha256": "45899fb5079421adcbe3e6bbab49920e69d14517a209cf39f01ae5e4e1281cf5",
+          "pixel_sha256": "43d4a7845fa8342ed85a027d23a95b4683ba1b27d21a7a4116c3ee7bb5aec42a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 428548
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004278.png",
+          "sha256": "f8fe37aa27e4c08fdcd3e863010e7aa9a27dff89556589ab280fefea0754f911",
+          "pixel_sha256": "5036f22234a06b07bd53184b8c25e4a9eaf585f064ac01a7465d4d1b88253c99",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 93017
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004365",
+      "start_index": 21371,
+      "gyro_span_seconds": 0.047575833000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004365.png",
+          "sha256": "406d5ae278af1d0692d9a553147f09d9657c569277857c1cfdadd18a9395e8fb",
+          "pixel_sha256": "226600c8d26f2ad01249227335c06f4a1da2cce2353f6d834d1052051c8157e8",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 368051
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004365.png",
+          "sha256": "576abdd07ca0fd7985474b0a69986af59e70707b0492b7ce31b304ba85dd6607",
+          "pixel_sha256": "07c1e331c374947783ee584772b5679ab30d65bb031b03e0c8b617bfa55d8230",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 396273
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004365.png",
+          "sha256": "a583f7fbbbb35275a0fe4c662cf1fd07a347fc9cfce27494f46f552f1e4e90ce",
+          "pixel_sha256": "3aeb3cce62cf80d66d96eab915497e5bb1404c64db3a90d3723ee6fe191416de",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 47587
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004452",
+      "start_index": 30334,
+      "gyro_span_seconds": 0.04757625,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004452.png",
+          "sha256": "e543bd0f16cd4fdbbb90a92b04ffc9149420c6d8c5dcdd72f9d667ce28dd0b9b",
+          "pixel_sha256": "b31e6bff48aa8cd7fed671e3d105119fa3c26f047b468992c5692251bf9f2128",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 587844
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004452.png",
+          "sha256": "ecd54fe6fe36a7735f16a2eb064aff45722d321754d832714c224d0705520c21",
+          "pixel_sha256": "7ad8e191d073a323d19d6112929085e0fb0362a1f6655758f224af4a3a592871",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 508730
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004452.png",
+          "sha256": "f4dcc902b5b2fc9f508e076b54f070801c086a0dbade9e16c329510c0307f87e",
+          "pixel_sha256": "8ac05c18432ecc3e8111d86c1b2553df7c0198539a774d03d4c081399df2c8aa",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 71553
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004539",
+      "start_index": 23639,
+      "gyro_span_seconds": 0.047575938000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004539.png",
+          "sha256": "73dfc4f665cb96748ca2ea317e8886400ea1045f5f854218c12001c6d0a91073",
+          "pixel_sha256": "5a45c1c480438d508dc525195c3d10d7e8deade1b2aa3524a1f8b8c5cb6d2a6f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 588272
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004539.png",
+          "sha256": "b2ad8b11455b7dbe9dfe07964c0ab8efa73d4bbd7784166f53a8d663010b9f15",
+          "pixel_sha256": "f60c6f64f52036c3309c24b6eee96a8c454f31449757946397551d506b4831b1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 461674
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004539.png",
+          "sha256": "35b94d03a11fea0644b9ef809423981a036b750c35086eb1c70f611bcc6afb9b",
+          "pixel_sha256": "0b2817e9b79b4ecaa2ce4db00e38e869a56c9cfb00c9517f4d31ce681d7c452c",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 78220
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004627",
+      "start_index": 10742,
+      "gyro_span_seconds": 0.047575625,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004627.png",
+          "sha256": "40101a60e6bd3a24076549abd6aed4c9bf9d60a8e3f178d58844a9479d4863fe",
+          "pixel_sha256": "a41425a0ac205b091b5adce12f5d0c501cbcceaad28026a86053edef7ac4c39f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 575228
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004627.png",
+          "sha256": "0b851c364361725fd9f81889ff7dfa54e3cfd291efb2f5958d12693a0498bc25",
+          "pixel_sha256": "14c90f2a43864978470468bbd8576dc71e6611201831e7b51536352d9f168809",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 503088
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004627.png",
+          "sha256": "2290854339897bf9968b9f8947e35565f9d3043aa328b023fab2da9eee211e50",
+          "pixel_sha256": "4d8e249f1366452b2494029959dcbcc82d213398ee56fde75c4fa1a0758ce4e0",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 91842
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004714",
+      "start_index": 10742,
+      "gyro_span_seconds": 0.047575625,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004714.png",
+          "sha256": "1201eb18a06bdaa2cd99f96e1aa8872f12e8873b9c067544a1c54bbdf89eeeda",
+          "pixel_sha256": "6897ace2bad2294f1287349f729884b2df5af4807b16e520f2f81ca9b0a4a051",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 304826
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004714.png",
+          "sha256": "93ca97faf405389b47da4836651705f22c21144afe4da4d468cc02b234f178fa",
+          "pixel_sha256": "ea2a8cf7c201ab2ddc4c1bd212dd21a253fb669906e3e7a2e8ef1c01e706d013",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 315292
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004714.png",
+          "sha256": "16ea5ebd93779a33d6da351b447dfed3e978c5ef3d978d3d5ef54e0dab33e310",
+          "pixel_sha256": "290b2a86f18435fc64362ee3831207de8c39e67332bf382dbf34369d467a86c5",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 4709
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004801",
+      "start_index": 12978,
+      "gyro_span_seconds": 0.047575313,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004801.png",
+          "sha256": "88a467593335f11ee65705b39a64417300b8e857e57e3b6f9e09753cfb252185",
+          "pixel_sha256": "113dedcf6042d963ccb75a8dada5709a9d74aabf7b3c77bce2c6f71fd351f6ac",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 1000434
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004801.png",
+          "sha256": "39f61a840faebd53b3d63e316f78ad8ef85cbc540006440a9f2d256c08b1a977",
+          "pixel_sha256": "090845de7bc5938fddc19ce3ae5d0390bd49033e4593d5c2c9ca6e4a3e9086c6",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 754836
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004801.png",
+          "sha256": "68da541618541a6003b84f982bc8e92d75482adc36376ddc917ec7bc369e3649",
+          "pixel_sha256": "02f1ceb7026e5f214b4921e40306c9ec284a43596896c0b78e00f804273cbea1",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 73831
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004889",
+      "start_index": 8501,
+      "gyro_span_seconds": 0.048053750000000006,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004889.png",
+          "sha256": "8804d3e114dab7f10ed2b067aca38f5727dc1e9c0765302fbafd5821a326c0e2",
+          "pixel_sha256": "596022339c1a23f2f215c2d34dd6bb59b85cf0c5c4eea03c1c9d172750ddc3b5",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 965215
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004889.png",
+          "sha256": "626f14eb40d5c087e6bdfcf134980e64faca1615bfdf5f65714fccf28002924c",
+          "pixel_sha256": "8d55ce8351183a8fd1180278a19c7d844532fddfdb58cc21c6baf98318c8283c",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 708963
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004889.png",
+          "sha256": "2f5d5862623c363be80d94cab624628eda6b81467d7a9aa300e05081090f6e5c",
+          "pixel_sha256": "27cf153347b28f39f77be9d58c5dad16e2367aab72e2a5aa4e0f7e30a608b325",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 95090
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "004976",
+      "start_index": 19140,
+      "gyro_span_seconds": 0.047576093,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/004976.png",
+          "sha256": "2ee8feed3ed7b813a0082e0514ca89db5d2597a1d88dd0c4c0a15598315fc145",
+          "pixel_sha256": "fcfbba1a68a6617b39a73e35e458f9cd9767783dc2e4a3608f40bd8d2acfd52a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 898746
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/004976.png",
+          "sha256": "09bdee045c1fa48d96a71bca6fb36c332ce27ff927abfaea97d81d5879e1c3fb",
+          "pixel_sha256": "a710393627c8278aa620b338a4591f8bf5a9495d1500c4430799be3a6e1d933f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 674903
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/004976.png",
+          "sha256": "8cecd4a476004a732f368fd250b8b405502231895924a873f8044150aa6db9a7",
+          "pixel_sha256": "87ea5b10675ac82425be86e2efd15ea4d5506201748106507b447f0967fc27d7",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 49137
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "005063",
+      "start_index": 15494,
+      "gyro_span_seconds": 0.047575208,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/005063.png",
+          "sha256": "079cc94312f7e9efccdfbc2463e7556532cdc0a935b26a3b37ae1473cbe453b4",
+          "pixel_sha256": "fde0f299732310ddb4e34f17f0ea06b35fec0e9602eb3d548fbb9fef98aa0db5",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 814458
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/005063.png",
+          "sha256": "b37e5915abd728de9920c48d7879ac8260dea7fd434bd08d1be5f79a0a224590",
+          "pixel_sha256": "6f3b8ef6a5cd36618698ccc682ea2031152b2e7e6590dc7b8951ae75825363f0",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 604938
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/005063.png",
+          "sha256": "007615ec4107158c88c43dc755946549876f26f697e5b517d52c52f2993d2e05",
+          "pixel_sha256": "254bf2fb22e25a72926617f49c4b5068f53ad58d473d62131d973906badeb42c",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 75968
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "005150",
+      "start_index": 20418,
+      "gyro_span_seconds": 0.047575834000000004,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/005150.png",
+          "sha256": "6338d8942e8278bad1b845faf0e04d1f62436e8f93edd20d354db006c57b514a",
+          "pixel_sha256": "1762f3667c94249e3f31b5798663b72ddec136b3b7ec3f7849abc1ec1e51b043",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 871466
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/005150.png",
+          "sha256": "addaeb8e5a9268483f7573ebaafcff173bb5753afa315a4322793dd9e786aab1",
+          "pixel_sha256": "0d1f6ae92a410dbd28e7549c6361a7f161e054b553207973920c2d311f9ed585",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 662957
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/005150.png",
+          "sha256": "8c7c3024b0c90fb0074502fc44bae3bc93be34bbebde670ee715c662f70f3eff",
+          "pixel_sha256": "185b756dc42a185a1c3784fa3a8cc5efd825703c0381e02af33ef681d0bcef0b",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 58872
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "005238",
+      "start_index": 30888,
+      "gyro_span_seconds": 0.047576459,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/005238.png",
+          "sha256": "b525d860be06cbdaa631dc1e5af689de71e69b4617331b480652e7e52029b694",
+          "pixel_sha256": "620b8a155a930fbdcf94e6f0425dcfee900e6cadf4308309eefb53ea71625cc2",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 227476
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/005238.png",
+          "sha256": "345a74a6192795d20a7cdbbcaf704ba45d61a40097930fdd25a12b9cc8f57581",
+          "pixel_sha256": "b584eaeb2b499755ac81eb68988f6c56d060646ea9d9d4e230a42e24a888db4f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 308693
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/005238.png",
+          "sha256": "7efdbbfeb59ec43fc9584c5027bfb5a906d7980f68ffa20f617083617c6cf574",
+          "pixel_sha256": "822e3a311bc34185394aeb709bb83310f1243089b95cdadc218eee179b1d6f78",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 2759
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "005325",
+      "start_index": 32873,
+      "gyro_span_seconds": 0.047575885000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/005325.png",
+          "sha256": "e6e20aabb4b9932aa2a131db618a20fcb095787fcbbd7a0e6d9e77419bac916c",
+          "pixel_sha256": "3ace048f6d35b4add658a4318e01d7ab07d60cfe075ac99ec39908974e490334",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 538409
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/005325.png",
+          "sha256": "39f0bc2509a324b557a82888f0b6b4cd74c6230abea5aba282cd2ec137df0fde",
+          "pixel_sha256": "a514e34c44e937bdd41c0154307d21010a017e4aa1fc7b53b0a6650c73c7b85f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 488023
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/005325.png",
+          "sha256": "ac196cb92caa0eb3f3d1b03eac52fba41d970332fc6a5b8fb373090cc49a4b6b",
+          "pixel_sha256": "bc1ced0f2d79d74ee099007a660194906f694bef7625357c6935b62973f42aa7",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 50302
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "005412",
+      "start_index": 27095,
+      "gyro_span_seconds": 0.047575990000000005,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/005412.png",
+          "sha256": "d4904cd0f0c7f0cab414ab5926b048569b98b5e0a6efa50e61196bc32d281690",
+          "pixel_sha256": "30b280671c6ad37caed1f6a584958fb7d811e25ff712ef7bf0e392f0d2b01c3f",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 156627
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/005412.png",
+          "sha256": "dc88cee3d57f2f5bee8fd627aca613244d192c1e907914c62e31d6a3ca543ffe",
+          "pixel_sha256": "2932616c5437f7cef25db5d77696a3cabf8eabfdd289887056f6b1f99084fe3a",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 168067
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/005412.png",
+          "sha256": "4cdc18fef249567ba1826ea01e72d704477ec042522952aeea75bf1a3f0beb2c",
+          "pixel_sha256": "f75ce4286177b3430e0d42fc1e8377580185d44541927ca5fb44e294968f4793",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 2988
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    },
+    {
+      "id": "005500",
+      "start_index": 13127,
+      "gyro_span_seconds": 0.047575417,
+      "assets": {
+        "sharp": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sharp/005500.png",
+          "sha256": "4379bfe0fbd42850aa01c30ba9b23b9edf46a91514e3cb117046749468df5ae1",
+          "pixel_sha256": "6f2174beefb0210f05552cc11fffdf49c3cfc14dd5155ad2614f4e9896293320",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 398705
+        },
+        "avg_blur": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/avg_blur/005500.png",
+          "sha256": "673e29cba90001b5a8e5065607c1b3fee2d6adfc95dce2648d03811fb0719b44",
+          "pixel_sha256": "b5c186e3397985cc20579eee97c6a3299bce16ce8da1b818efa482836ecf6464",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 391306
+        },
+        "sat_mask": {
+          "path": "/Volumes/PortableSSD/Zohar Research/benchmarks/GyroBlur-Synth/train/sat_mask/005500.png",
+          "sha256": "d67745e70577f16ecae6f9a778d304a72bb906391b5a631b368cb74d74c2546b",
+          "pixel_sha256": "22749346e81d171356917d4827b1d1103ee7e3065b359f9b75d083dd98c264d3",
+          "size": [
+            1280,
+            720
+          ],
+          "mode": "RGB",
+          "bytes": 22205
+        }
+      },
+      "missing": [],
+      "errors": [],
+      "complete": true
+    }
+  ],
+  "exact_sharp_duplicates": [],
+  "overlapping_gyro_windows": [
+    [
+      "000001",
+      "002270"
+    ],
+    [
+      "000088",
+      "001746"
+    ],
+    [
+      "000262",
+      "001397"
+    ],
+    [
+      "000524",
+      "004278"
+    ],
+    [
+      "001310",
+      "001659"
+    ],
+    [
+      "002095",
+      "003230"
+    ],
+    [
+      "002095",
+      "004190"
+    ],
+    [
+      "003230",
+      "004190"
+    ],
+    [
+      "004627",
+      "004714"
+    ]
+  ],
+  "scene_independence": "unverified; pixel hashes do not establish independent scenes",
+  "index_convention": "zero-based assumption, not independently confirmed",
+  "source_sha256": "941f8a1dbf5539762eb71d328de19b33d6e9f7f86334f6514b21a27c2cf107a0"
+}

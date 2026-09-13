@@ -1,0 +1,40 @@
+{
+  "status": "complete",
+  "source_revision": "ff8beec5d0af6e8e132bbff1db19ce46247ce869",
+  "checkpoint_sha256": "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283",
+  "manifest_sha256": "e55fcaa6a7990acfbc6818b53f442d991b7ae7f92015df4023a8c5cfdf1be80b",
+  "device": "mps",
+  "samples": 1,
+  "failures": 0,
+  "mean_psnr_db": 28.47313388805251,
+  "mean_ssim": 0.8025582643342858,
+  "benchmark_claim": "requires independently audited official split and reproduction gates",
+  "timing": "includes transfer and inference; no warmup; excludes model loading and file IO",
+  "scope": "full-resolution first-case execution and resume check; not full benchmark",
+  "process_peak_rss_bytes": 605700096,
+  "mps_driver_allocated_bytes_after_resume": 2281553920,
+  "memory_caveat": "Darwin process RSS high-water mark; MPS driver snapshot after run, not peak GPU memory",
+  "secondary_linear_luminance_common_mask": {
+    "full": {
+      "pixels": 830458,
+      "mse": 0.0012843694029303025,
+      "psnr_db": 28.913100490233255,
+      "ssim": 0.8276086449623108,
+      "ssim_windows": 819058
+    },
+    "center": {
+      "pixels": 230400,
+      "mse": 0.0014780458705483193,
+      "psnr_db": 28.30312087580646,
+      "ssim": 0.8324717283248901,
+      "ssim_windows": 224436
+    },
+    "periphery": {
+      "pixels": 600058,
+      "mse": 0.0012100048279405664,
+      "psnr_db": 29.17212896837464,
+      "ssim": 0.8253830075263977,
+      "ssim_windows": 582622
+    }
+  }
+}

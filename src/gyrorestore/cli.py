@@ -77,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     published.add_argument("--checkpoint", required=True)
     published.add_argument("--output", required=True)
     published.add_argument("--device", choices=["cpu", "mps"], default="cpu")
+    published.add_argument("--resume", action="store_true")
     preparation = sub.add_parser("prepare-gyroblur", help="freeze released test image/CMF hashes")
     preparation.add_argument("--root", required=True)
     preparation.add_argument("--output", required=True)
@@ -148,7 +149,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "prepare-gyroblur":
         summary = prepare(args.root, args.output, expected_count=args.expected_count)
     elif args.command == "gyrodeblur":
-        summary = published_run(args.manifest, args.checkpoint, args.output, device=args.device)
+        summary = published_run(
+            args.manifest, args.checkpoint, args.output, device=args.device, resume=args.resume
+        )
     elif args.command == "smoke-real":
         summary = real_smoke(
             args.root,

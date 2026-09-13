@@ -1,5 +1,9 @@
 # Current results
 
+**Latest stage:** [full-image benchmark execution](full-image-benchmark.md) documents
+the first full-resolution spatial/uniform comparison, solver failures and incomplete
+640-image acquisition. The procedural pilot below remains a separate historical result.
+
 The latest completed experiment is [Protocol 007](../protocols/007-ircnn-parameter-learning.md):
 frozen original IRCNN denoisers with eight learned HQS penalties, trained on native MPS.
 The detailed [experiment report](ircnn-parameter-learning.md) records the methods,

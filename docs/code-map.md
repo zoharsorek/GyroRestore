@@ -56,3 +56,17 @@ parity. Public-dataset quality is outside this module's claim.
 absent/shuffled-gyro comparisons using one common mask. Its dedicated
 `test_penalty_controls.py` checks identical scored IDs, scalar provenance and retained
 DPIR failures. It does not tune against evaluation targets.
+
+`cmf_operator.py` converts released geometric CMFs into projective point poses, with
+all-grid reprojection checks before use by a physical solver; `test_cmf_operator.py`
+checks original-generator recovery, midpoint-preserving uniform controls and corrupted
+field rejection. Protocol 008 fixes its tolerance before benchmark evaluation.
+
+`spatial_profile.py` measures unchanged full-image physical baselines before committing
+to a costly complete run. `test_spatial_profile.py` checks fixed regional metrics, source
+binding, full-shape execution and retained solver failures. Its output is labeled as a
+one-case engineering profile, never the full benchmark.
+
+Protocol 008 extends `published_run.py` with immutable per-case completion records and
+source-bound resume. Its dedicated tests exercise interruption, prediction corruption
+and changed bindings. `cli.py` exposes the evaluator resume flag.

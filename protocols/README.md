@@ -12,5 +12,6 @@ stable. Amend a frozen rule with a dated explanation; preserve the original outc
 | [005](005-gyrodeblurnet-integration.md) | Original gyro generator and RGB network integration |
 | [006](006-real-capture-smoke.md) | Explicitly provisional real-camera smoke |
 | [007](007-ircnn-parameter-learning.md) | IRCNN parity and eight-penalty MPS pilot |
+| [008](008-full-image-benchmark.md) | Full-image benchmark and spatial-versus-uniform controls |
 
 See [results](../docs/results.md) for outcomes and [reports](../reports/README.md) for raw evidence.

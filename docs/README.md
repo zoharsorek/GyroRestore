@@ -16,6 +16,8 @@ Start with [setup](getting-started.md), [workflow examples](../examples/README.m
 
 ## Research and validation
 
+- [Full-image benchmark execution](full-image-benchmark.md): current acquisition, physical-interface checks and first full-resolution controls.
+
 - [Current roadmap](roadmap.md): completed work and next acceptance gates.
 - [Paired-data strategy](paired-to-real-strategy.md): training versus unpaired deployment.
 - [Data and benchmark contracts](data-and-benchmarks.md): properties, grouping and comparisons.

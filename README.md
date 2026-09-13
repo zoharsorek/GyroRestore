@@ -27,6 +27,8 @@ fixed and learned IRCNN passed a real-capture smoke test. On four held-out proce
 pairs, learned IRCNN improved on fixed IRCNN but lost to shared-scalar tuning and DPIR.
 Full public-benchmark reproduction, validated camera calibration and near-SOTA results
 remain pending. See [measured results and limits](docs/results.md).
+The [full-image benchmark stage](docs/full-image-benchmark.md) has started: acquisition is
+incomplete, and the first full-resolution controls expose solver convergence limits.
 
 ## Install
 

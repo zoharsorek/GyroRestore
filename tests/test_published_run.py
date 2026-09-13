@@ -89,3 +89,47 @@ def test_no_silent_grayscale_conversion(tmp_path, monkeypatch, kind):
     monkeypatch.setattr(p, "predict", lambda model, image, field: image)
     with pytest.raises(ValueError, match="stored RGB"):
         p.run(path, "weights", tmp_path / "result")
+
+
+def test_resume_retains_predictions_and_checks_binding(tmp_path, monkeypatch):
+    path, spec = assets(tmp_path)
+    monkeypatch.setattr(p, "load_network", lambda *a, **k: object())
+    calls = []
+    monkeypatch.setattr(p, "predict", lambda m, x, f: calls.append(1) or x)
+    output = tmp_path / "run"
+    first = p.run(path, "weights", output)
+    assert p.run(path, "weights", output, resume=True) == first
+    assert len(calls) == 1
+    binding = output / "binding.json"
+    original = binding.read_text()
+    binding.write_text("{}")
+    with pytest.raises(ValueError, match="binding"):
+        p.run(path, "weights", output, resume=True)
+    binding.write_text(original)
+    prediction = output / "000000.npy"
+    prediction.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="records"):
+        p.run(path, "weights", output, resume=True)
+
+
+def test_resume_after_interrupted_second_case(tmp_path, monkeypatch):
+    path, spec = assets(tmp_path)
+    spec["samples"].append({**spec["samples"][0], "id": "two"})
+    path.write_text(json.dumps(spec))
+    monkeypatch.setattr(p, "load_network", lambda *a, **k: object())
+    calls = []
+
+    def interrupt(model, image, field):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return image
+
+    monkeypatch.setattr(p, "predict", interrupt)
+    output = tmp_path / "run"
+    with pytest.raises(KeyboardInterrupt):
+        p.run(path, "weights", output)
+    assert len(list(output.glob("case-*.json"))) == 1
+    monkeypatch.setattr(p, "predict", lambda m, x, f: x)
+    report = p.run(path, "weights", output, resume=True)
+    assert report["samples"] == 2 and report["failures"] == 0

@@ -13,7 +13,7 @@ from gyrorestore.gyrodeblur import CHECKPOINT_SHA256, REVISION, load_network, pr
 from gyrorestore.intake import sha256
 
 
-def run(manifest, checkpoint, output, *, device="cpu"):
+def run(manifest, checkpoint, output, *, device="cpu", resume=False):
     """Manifest paths are relative to its parent; hashes bind every input and reference.
 
     The evaluator reads references only after prediction. Failed predictions retain
@@ -25,8 +25,32 @@ def run(manifest, checkpoint, output, *, device="cpu"):
     if not ids or len(set(ids)) != len(ids):
         raise ValueError("manifest requires nonempty unique sample IDs")
     model = load_network(checkpoint, device=device)
-    output.mkdir(parents=True, exist_ok=False)
+    binding = {
+        "manifest_sha256": sha256(path),
+        "checkpoint_sha256": CHECKPOINT_SHA256,
+        "device": device,
+        "sources": {
+            name: sha256(Path(__file__).with_name(name))
+            for name in ("published_run.py", "gyrodeblur.py", "benchmark.py")
+        },
+    }
+    output.mkdir(parents=True, exist_ok=resume)
+    state_path = output / "binding.json"
     rows = []
+    if resume:
+        if json.loads(state_path.read_text()) != binding:
+            raise ValueError("resume binding differs from the original run")
+        for index, record in enumerate(sorted(output.glob("case-*.json"))):
+            row = json.loads(record.read_text())
+            if (
+                index >= len(ids)
+                or row["id"] != ids[index]
+                or sha256(output / f"{index:06d}.npy") != row["prediction_sha256"]
+            ):
+                raise ValueError("resume records or predictions differ")
+            rows.append(row)
+    else:
+        state_path.write_text(json.dumps(binding, indent=2) + "\n")
 
     def asset(record):
         source = (path.parent / record["path"]).resolve()
@@ -35,6 +59,11 @@ def run(manifest, checkpoint, output, *, device="cpu"):
         return source
 
     for index, sample in enumerate(spec["samples"]):
+        if index < len(rows):
+            # Revalidate the original assets even when the prediction is retained.
+            for kind in ("blur", "field", "sharp"):
+                asset(sample[kind])
+            continue
         image_path, field_path = asset(sample["blur"]), asset(sample["field"])
         with Image.open(image_path) as image_file:
             if image_file.mode != "RGB":
@@ -61,10 +90,16 @@ def run(manifest, checkpoint, output, *, device="cpu"):
             {} if failure else {sample["id"]: prediction},
         )[0]
         row.update(inference_error=failure, wall_seconds=elapsed)
-        rows.append(row)
         np.save(output / f"{index:06d}.npy", prediction.numpy())
-        with (output / "scores.jsonl").open("a") as stream:
-            stream.write(json.dumps(row, allow_nan=False) + "\n")
+        row["prediction_sha256"] = sha256(output / f"{index:06d}.npy")
+        temporary = output / "case.tmp"
+        temporary.write_text(json.dumps(row, allow_nan=False) + "\n")
+        temporary.replace(output / f"case-{index:06d}.json")
+        rows.append(row)
+        print(json.dumps({"completed": len(rows), "total": len(ids)}), flush=True)
+    (output / "scores.jsonl").write_text(
+        "".join(json.dumps(row, allow_nan=False) + "\n" for row in rows)
+    )
     report = {
         "status": "complete",
         "source_revision": REVISION,

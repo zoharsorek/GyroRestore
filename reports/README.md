@@ -6,6 +6,7 @@ unless its dataset coverage, calibration and evaluation protocol support that cl
 
 | Experiment | Records |
 |---|---|
+| Full-image benchmark intake and first-case profile | [Acquisition](protocol008-acquisition.json), [profile](protocol008-full-image-profile.json), [original network](protocol008-original-first-case.json) |
 | IRCNN numerical parity | [Protocol 007 parity](protocol007-ircnn-parity.json) |
 | Eight-penalty MPS training | [Learning and selection](protocol007-learning.json) |
 | Matched-mask IRCNN/DPIR/gyro controls | [Controls](protocol007-controls.json) |

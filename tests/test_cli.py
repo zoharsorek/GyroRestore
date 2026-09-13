@@ -125,11 +125,14 @@ def test_cli_study_dispatch(tmp_path, capsys, monkeypatch):
 def test_cli_published_dispatch(tmp_path, monkeypatch, capsys):
     from gyrorestore import cli
 
-    monkeypatch.setattr(cli, "published_run", lambda *a, **k: {"status": "fixture"})
+    monkeypatch.setattr(
+        cli, "published_run", lambda *a, **k: {"status": "fixture", "resume": k["resume"]}
+    )
     assert (
         main(
             [
                 "gyrodeblur",
+                "--resume",
                 "--manifest",
                 "manifest",
                 "--checkpoint",
@@ -140,7 +143,7 @@ def test_cli_published_dispatch(tmp_path, monkeypatch, capsys):
         )
         == 0
     )
-    assert json.loads(capsys.readouterr().out)["status"] == "fixture"
+    assert json.loads(capsys.readouterr().out) == {"status": "fixture", "resume": True}
 
 
 def test_prepare_dispatch(tmp_path, monkeypatch, capsys):

@@ -1,0 +1,277 @@
+{
+  "scope": "available54 geometric representation audit, not ground-truth motion accuracy",
+  "manifest_sha256": "f9dc6f800313b77c2aa71ed0bca3712d59b2cec0183e49fec37b1d52e22501a6",
+  "tolerance_px": 0.001,
+  "rows": [
+    {
+      "id": "000001",
+      "max_reprojection_px": 1.8769744371467045e-06,
+      "failure": null
+    },
+    {
+      "id": "000002",
+      "max_reprojection_px": 9.101104283396107e-07,
+      "failure": null
+    },
+    {
+      "id": "000003",
+      "max_reprojection_px": 1.5995405857516512e-06,
+      "failure": null
+    },
+    {
+      "id": "000004",
+      "max_reprojection_px": 1.8556527845213294e-06,
+      "failure": null
+    },
+    {
+      "id": "000005",
+      "max_reprojection_px": 1.3334521842717197e-06,
+      "failure": null
+    },
+    {
+      "id": "000006",
+      "max_reprojection_px": 1.346934904751176e-06,
+      "failure": null
+    },
+    {
+      "id": "000007",
+      "max_reprojection_px": 1.1255452248091854e-06,
+      "failure": null
+    },
+    {
+      "id": "000008",
+      "max_reprojection_px": 1.7980023737376069e-06,
+      "failure": null
+    },
+    {
+      "id": "000009",
+      "max_reprojection_px": 1.3683723632891524e-06,
+      "failure": null
+    },
+    {
+      "id": "000010",
+      "max_reprojection_px": 1.1569114488074084e-06,
+      "failure": null
+    },
+    {
+      "id": "000011",
+      "max_reprojection_px": 1.4680078183151455e-06,
+      "failure": null
+    },
+    {
+      "id": "000012",
+      "max_reprojection_px": 1.5543108329271765e-06,
+      "failure": null
+    },
+    {
+      "id": "000013",
+      "max_reprojection_px": 1.8715441287994104e-06,
+      "failure": null
+    },
+    {
+      "id": "000014",
+      "max_reprojection_px": 1.8696336354142813e-06,
+      "failure": null
+    },
+    {
+      "id": "000015",
+      "max_reprojection_px": 1.8222635287773799e-06,
+      "failure": null
+    },
+    {
+      "id": "000016",
+      "max_reprojection_px": 1.7130030499080764e-06,
+      "failure": null
+    },
+    {
+      "id": "000017",
+      "max_reprojection_px": 1.0764817310651717e-06,
+      "failure": null
+    },
+    {
+      "id": "000018",
+      "max_reprojection_px": 9.77384547980207e-07,
+      "failure": null
+    },
+    {
+      "id": "000019",
+      "max_reprojection_px": 1.8218329677449163e-06,
+      "failure": null
+    },
+    {
+      "id": "000020",
+      "max_reprojection_px": 1.0492910946534956e-06,
+      "failure": null
+    },
+    {
+      "id": "000021",
+      "max_reprojection_px": 1.942995124124936e-06,
+      "failure": null
+    },
+    {
+      "id": "000022",
+      "max_reprojection_px": 1.5554388295388515e-06,
+      "failure": null
+    },
+    {
+      "id": "000023",
+      "max_reprojection_px": 9.540458113232425e-07,
+      "failure": null
+    },
+    {
+      "id": "000024",
+      "max_reprojection_px": 1.4369820707638024e-06,
+      "failure": null
+    },
+    {
+      "id": "000025",
+      "max_reprojection_px": 9.763249148068415e-07,
+      "failure": null
+    },
+    {
+      "id": "000026",
+      "max_reprojection_px": 1.2886345428893075e-06,
+      "failure": null
+    },
+    {
+      "id": "000027",
+      "max_reprojection_px": 1.4687602065878534e-06,
+      "failure": null
+    },
+    {
+      "id": "000028",
+      "max_reprojection_px": 9.918096807290749e-07,
+      "failure": null
+    },
+    {
+      "id": "000029",
+      "max_reprojection_px": 1.2906159500159757e-06,
+      "failure": null
+    },
+    {
+      "id": "000030",
+      "max_reprojection_px": 1.1394661374115074e-06,
+      "failure": null
+    },
+    {
+      "id": "000031",
+      "max_reprojection_px": 1.924436927738169e-06,
+      "failure": null
+    },
+    {
+      "id": "000032",
+      "max_reprojection_px": 1.0826032344137492e-06,
+      "failure": null
+    },
+    {
+      "id": "000033",
+      "max_reprojection_px": 1.7261941128935508e-06,
+      "failure": null
+    },
+    {
+      "id": "000034",
+      "max_reprojection_px": 9.899772413023806e-07,
+      "failure": null
+    },
+    {
+      "id": "000035",
+      "max_reprojection_px": 9.677695833727626e-07,
+      "failure": null
+    },
+    {
+      "id": "000036",
+      "max_reprojection_px": 1.1542099085747274e-06,
+      "failure": null
+    },
+    {
+      "id": "000037",
+      "max_reprojection_px": 1.7794761163402856e-06,
+      "failure": null
+    },
+    {
+      "id": "000038",
+      "max_reprojection_px": 1.0647753337293273e-06,
+      "failure": null
+    },
+    {
+      "id": "000039",
+      "max_reprojection_px": 1.5588579761013598e-06,
+      "failure": null
+    },
+    {
+      "id": "000040",
+      "max_reprojection_px": 1.0997598320329881e-06,
+      "failure": null
+    },
+    {
+      "id": "000041",
+      "max_reprojection_px": 1.0976699673202808e-06,
+      "failure": null
+    },
+    {
+      "id": "000042",
+      "max_reprojection_px": 1.0924925492612628e-06,
+      "failure": null
+    },
+    {
+      "id": "000043",
+      "max_reprojection_px": 1.8545520340080426e-06,
+      "failure": null
+    },
+    {
+      "id": "000044",
+      "max_reprojection_px": 1.4125056824512338e-06,
+      "failure": null
+    },
+    {
+      "id": "000045",
+      "max_reprojection_px": 1.7760149281473028e-06,
+      "failure": null
+    },
+    {
+      "id": "000046",
+      "max_reprojection_px": 1.8672424437689084e-06,
+      "failure": null
+    },
+    {
+      "id": "000047",
+      "max_reprojection_px": 2.0113299098607884e-06,
+      "failure": null
+    },
+    {
+      "id": "000048",
+      "max_reprojection_px": 1.0603723479309201e-06,
+      "failure": null
+    },
+    {
+      "id": "000049",
+      "max_reprojection_px": 1.818279320320685e-06,
+      "failure": null
+    },
+    {
+      "id": "000050",
+      "max_reprojection_px": 1.3904563229739672e-06,
+      "failure": null
+    },
+    {
+      "id": "000051",
+      "max_reprojection_px": 1.0404842708942372e-06,
+      "failure": null
+    },
+    {
+      "id": "000052",
+      "max_reprojection_px": 1.1561835003477819e-06,
+      "failure": null
+    },
+    {
+      "id": "000053",
+      "max_reprojection_px": 1.8325274413270408e-06,
+      "failure": null
+    },
+    {
+      "id": "000054",
+      "max_reprojection_px": 1.8344397411898658e-06,
+      "failure": null
+    }
+  ]
+}

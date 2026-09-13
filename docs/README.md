@@ -39,3 +39,5 @@ when setting up a new run.
 Existing paths are retained so citations and experiment records continue to resolve.
 
 [Repository stabilization record](repository-maintenance.md) documents the directory move and checks.
+
+- [Benchmark continuation and solver diagnosis](solver-diagnosis.md)

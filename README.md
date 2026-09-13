@@ -28,7 +28,8 @@ pairs, learned IRCNN improved on fixed IRCNN but lost to shared-scalar tuning an
 Full public-benchmark reproduction, validated camera calibration and near-SOTA results
 remain pending. See [measured results and limits](docs/results.md).
 The [full-image benchmark stage](docs/full-image-benchmark.md) has started: acquisition is
-incomplete, and the first full-resolution controls expose solver convergence limits.
+incomplete. The [54-case baseline and solver diagnosis](docs/solver-diagnosis.md) now
+separate numerical convergence evidence from restoration-quality claims.
 
 ## Install
 

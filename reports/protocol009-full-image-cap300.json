@@ -1,0 +1,913 @@
+{
+  "scope": "first frozen case engineering profile; not a 640-image benchmark",
+  "id": "000001",
+  "shape": [
+    720,
+    1280
+  ],
+  "device": "mps",
+  "cg_steps": 300,
+  "rtol": 1e-05,
+  "manifest_sha256": "f9dc6f800313b77c2aa71ed0bca3712d59b2cec0183e49fec37b1d52e22501a6",
+  "parameter_sha256": "a51777050a4334a24a1ac63f68b41dfe7b44e90e957cc5f8bfb9f320018b635c",
+  "max_cmf_reprojection_px": 1.8769744371467045e-06,
+  "mask_fraction": 0.9011046290397644,
+  "rows": [
+    {
+      "id": "000001",
+      "method": "ircnn_fixed_spatial",
+      "failure": null,
+      "wall_seconds": 35.98190558399074,
+      "solves": [
+        {
+          "iterations": 124,
+          "residual_norm": 0.0009639619966037571,
+          "converged": true
+        },
+        {
+          "iterations": 86,
+          "residual_norm": 0.0009512512478977442,
+          "converged": true
+        },
+        {
+          "iterations": 60,
+          "residual_norm": 0.0009597652242518961,
+          "converged": true
+        },
+        {
+          "iterations": 42,
+          "residual_norm": 0.0008778291521593928,
+          "converged": true
+        },
+        {
+          "iterations": 28,
+          "residual_norm": 0.0009573060087859631,
+          "converged": true
+        },
+        {
+          "iterations": 19,
+          "residual_norm": 0.000862083921674639,
+          "converged": true
+        },
+        {
+          "iterations": 13,
+          "residual_norm": 0.0006641615182161331,
+          "converged": true
+        },
+        {
+          "iterations": 9,
+          "residual_norm": 0.0005164827452972531,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 405,
+        "adjoint": 406
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.006394533743396207,
+          "psnr_db": 21.941911165570804,
+          "ssim": 0.36053264141082764,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.008115998766627445,
+          "psnr_db": 20.90658027637575,
+          "ssim": 0.30485227704048157,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.005733555069080596,
+          "psnr_db": 22.41576011867458,
+          "ssim": 0.3817824721336365,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.006501954383020756,
+          "psnr_db": 21.869560817903476,
+          "ssim": 0.36656469106674194,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.008115998766627445,
+          "psnr_db": 20.90658027637575,
+          "ssim": 0.30485227704048157,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.005963939588485193,
+          "psnr_db": 22.244667643673335,
+          "ssim": 0.3870738744735718,
+          "ssim_windows": 673200
+        }
+      }
+    },
+    {
+      "id": "000001",
+      "method": "ircnn_fixed_uniform",
+      "failure": null,
+      "wall_seconds": 35.218379667028785,
+      "solves": [
+        {
+          "iterations": 122,
+          "residual_norm": 0.0009656416368670762,
+          "converged": true
+        },
+        {
+          "iterations": 86,
+          "residual_norm": 0.0009190866257995367,
+          "converged": true
+        },
+        {
+          "iterations": 60,
+          "residual_norm": 0.0009583911742083728,
+          "converged": true
+        },
+        {
+          "iterations": 42,
+          "residual_norm": 0.0008998146513476968,
+          "converged": true
+        },
+        {
+          "iterations": 28,
+          "residual_norm": 0.0009747254080139101,
+          "converged": true
+        },
+        {
+          "iterations": 19,
+          "residual_norm": 0.0009005930623970926,
+          "converged": true
+        },
+        {
+          "iterations": 13,
+          "residual_norm": 0.0007133283652365208,
+          "converged": true
+        },
+        {
+          "iterations": 9,
+          "residual_norm": 0.000601648585870862,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 403,
+        "adjoint": 404
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.007662996823328036,
+          "psnr_db": 21.156013544787292,
+          "ssim": 0.357985258102417,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.008545928715449312,
+          "psnr_db": 20.682407341043742,
+          "ssim": 0.2922748625278473,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.007323983748017411,
+          "psnr_db": 21.352526280724426,
+          "ssim": 0.3829484283924103,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.00768758061039442,
+          "psnr_db": 21.14210317269739,
+          "ssim": 0.36598849296569824,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.008545928715449312,
+          "psnr_db": 20.682407341043742,
+          "ssim": 0.2922748625278473,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.007401464575376122,
+          "psnr_db": 21.306823351244716,
+          "ssim": 0.39040374755859375,
+          "ssim_windows": 673200
+        }
+      }
+    },
+    {
+      "id": "000001",
+      "method": "ircnn_shared_spatial",
+      "failure": null,
+      "wall_seconds": 20.672716375032905,
+      "solves": [
+        {
+          "iterations": 71,
+          "residual_norm": 0.0009916111594066024,
+          "converged": true
+        },
+        {
+          "iterations": 49,
+          "residual_norm": 0.0008669639937579632,
+          "converged": true
+        },
+        {
+          "iterations": 34,
+          "residual_norm": 0.0007894361624494195,
+          "converged": true
+        },
+        {
+          "iterations": 23,
+          "residual_norm": 0.0008065933943726122,
+          "converged": true
+        },
+        {
+          "iterations": 15,
+          "residual_norm": 0.0008866394637152553,
+          "converged": true
+        },
+        {
+          "iterations": 10,
+          "residual_norm": 0.0008487438899464905,
+          "converged": true
+        },
+        {
+          "iterations": 7,
+          "residual_norm": 0.0005525187589228153,
+          "converged": true
+        },
+        {
+          "iterations": 4,
+          "residual_norm": 0.0020631493534892797,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 237,
+        "adjoint": 238
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.005293783307496892,
+          "psnr_db": 22.762338398167692,
+          "ssim": 0.4396308660507202,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.006797547089958372,
+          "psnr_db": 21.676477751581547,
+          "ssim": 0.3957463204860687,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.0047163938293479065,
+          "psnr_db": 23.263899375100728,
+          "ssim": 0.45555683970451355,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.005450298171747817,
+          "psnr_db": 22.635797379430787,
+          "ssim": 0.4439046084880829,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.006797547089958372,
+          "psnr_db": 21.676477751581547,
+          "ssim": 0.3957463204860687,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.005001215199010965,
+          "psnr_db": 23.00924457643456,
+          "ssim": 0.4591887593269348,
+          "ssim_windows": 673200
+        }
+      }
+    },
+    {
+      "id": "000001",
+      "method": "ircnn_shared_uniform",
+      "failure": null,
+      "wall_seconds": 20.639633125043474,
+      "solves": [
+        {
+          "iterations": 71,
+          "residual_norm": 0.0009519208688288927,
+          "converged": true
+        },
+        {
+          "iterations": 49,
+          "residual_norm": 0.0008826401317492127,
+          "converged": true
+        },
+        {
+          "iterations": 34,
+          "residual_norm": 0.0008202597382478416,
+          "converged": true
+        },
+        {
+          "iterations": 23,
+          "residual_norm": 0.0008553480147384107,
+          "converged": true
+        },
+        {
+          "iterations": 15,
+          "residual_norm": 0.000912904622964561,
+          "converged": true
+        },
+        {
+          "iterations": 10,
+          "residual_norm": 0.000879964791238308,
+          "converged": true
+        },
+        {
+          "iterations": 7,
+          "residual_norm": 0.0006145221414044499,
+          "converged": true
+        },
+        {
+          "iterations": 5,
+          "residual_norm": 0.00045170646626502275,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 238,
+        "adjoint": 239
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.0063912250065604114,
+          "psnr_db": 21.944158926083162,
+          "ssim": 0.44243913888931274,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007220005597680661,
+          "psnr_db": 21.41462465721098,
+          "ssim": 0.391836941242218,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.0060730040209321795,
+          "psnr_db": 22.16596431331235,
+          "ssim": 0.4611486494541168,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.006463734273103632,
+          "psnr_db": 21.895165058994515,
+          "ssim": 0.44719770550727844,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007220005597680661,
+          "psnr_db": 21.41462465721098,
+          "ssim": 0.391836941242218,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.006211643831577955,
+          "psnr_db": 22.06793454169313,
+          "ssim": 0.4650611877441406,
+          "ssim_windows": 673200
+        }
+      }
+    },
+    {
+      "id": "000001",
+      "method": "ircnn_learned_spatial",
+      "failure": null,
+      "wall_seconds": 26.477435624983627,
+      "solves": [
+        {
+          "iterations": 115,
+          "residual_norm": 0.0009870859794318676,
+          "converged": true
+        },
+        {
+          "iterations": 60,
+          "residual_norm": 0.0008698945748619735,
+          "converged": true
+        },
+        {
+          "iterations": 41,
+          "residual_norm": 0.0008881344692781568,
+          "converged": true
+        },
+        {
+          "iterations": 29,
+          "residual_norm": 0.0008029756718315184,
+          "converged": true
+        },
+        {
+          "iterations": 18,
+          "residual_norm": 0.0008512503700330853,
+          "converged": true
+        },
+        {
+          "iterations": 12,
+          "residual_norm": 0.0006187714170664549,
+          "converged": true
+        },
+        {
+          "iterations": 8,
+          "residual_norm": 0.0005067781312391162,
+          "converged": true
+        },
+        {
+          "iterations": 5,
+          "residual_norm": 0.0008314394508488476,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 312,
+        "adjoint": 313
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.005642833226555465,
+          "psnr_db": 22.485027850758726,
+          "ssim": 0.4101177155971527,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007274904994247235,
+          "psnr_db": 21.381726739219303,
+          "ssim": 0.3555324077606201,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.005016178244410099,
+          "psnr_db": 22.996270397235183,
+          "ssim": 0.43061092495918274,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.005783918184946663,
+          "psnr_db": 22.37777858880452,
+          "ssim": 0.415803998708725,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007274904994247235,
+          "psnr_db": 21.381726739219303,
+          "ssim": 0.3555324077606201,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.005286922581846472,
+          "psnr_db": 22.76797049065864,
+          "ssim": 0.4355369508266449,
+          "ssim_windows": 673200
+        }
+      }
+    },
+    {
+      "id": "000001",
+      "method": "ircnn_learned_uniform",
+      "failure": null,
+      "wall_seconds": 26.37996012502117,
+      "solves": [
+        {
+          "iterations": 114,
+          "residual_norm": 0.00096896942704916,
+          "converged": true
+        },
+        {
+          "iterations": 59,
+          "residual_norm": 0.0009693498723208904,
+          "converged": true
+        },
+        {
+          "iterations": 41,
+          "residual_norm": 0.000904405489563942,
+          "converged": true
+        },
+        {
+          "iterations": 29,
+          "residual_norm": 0.0008413030300289392,
+          "converged": true
+        },
+        {
+          "iterations": 18,
+          "residual_norm": 0.0008753198781050742,
+          "converged": true
+        },
+        {
+          "iterations": 12,
+          "residual_norm": 0.0006476928829215467,
+          "converged": true
+        },
+        {
+          "iterations": 8,
+          "residual_norm": 0.0005551747744902968,
+          "converged": true
+        },
+        {
+          "iterations": 5,
+          "residual_norm": 0.0010008419631049037,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 310,
+        "adjoint": 311
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.006841289877089021,
+          "psnr_db": 21.648620073896552,
+          "ssim": 0.40800780057907104,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007720379322603082,
+          "psnr_db": 21.123613611064513,
+          "ssim": 0.3475170433521271,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.006503752158657735,
+          "psnr_db": 21.86836016949378,
+          "ssim": 0.4308241009712219,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.006897398217467292,
+          "psnr_db": 21.613146995357585,
+          "ssim": 0.4148760437965393,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007720379322603082,
+          "psnr_db": 21.123613611064513,
+          "ssim": 0.3475170433521271,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.00662307118242203,
+          "psnr_db": 21.789405772848394,
+          "ssim": 0.43703460693359375,
+          "ssim_windows": 673200
+        }
+      }
+    },
+    {
+      "id": "000001",
+      "method": "ircnn_learned_identity",
+      "failure": null,
+      "wall_seconds": 3.081889749970287,
+      "solves": [
+        {
+          "iterations": 0,
+          "residual_norm": 2.8356164420983987e-06,
+          "converged": true
+        },
+        {
+          "iterations": 1,
+          "residual_norm": 1.205442731588846e-05,
+          "converged": true
+        },
+        {
+          "iterations": 1,
+          "residual_norm": 1.215353131556185e-05,
+          "converged": true
+        },
+        {
+          "iterations": 1,
+          "residual_norm": 1.2133243217249401e-05,
+          "converged": true
+        },
+        {
+          "iterations": 1,
+          "residual_norm": 1.2220375538163353e-05,
+          "converged": true
+        },
+        {
+          "iterations": 1,
+          "residual_norm": 1.2433712981874123e-05,
+          "converged": true
+        },
+        {
+          "iterations": 1,
+          "residual_norm": 1.2929381227877457e-05,
+          "converged": true
+        },
+        {
+          "iterations": 1,
+          "residual_norm": 1.445762154617114e-05,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 30,
+        "adjoint": 31
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.006023828389310559,
+          "psnr_db": 22.201274090910665,
+          "ssim": 0.5621660947799683,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007522527892859324,
+          "psnr_db": 21.23636193259875,
+          "ssim": 0.5419067144393921,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.00544838340629619,
+          "psnr_db": 22.637323384337673,
+          "ssim": 0.5690054893493652,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.006208505950698835,
+          "psnr_db": 22.070128982828795,
+          "ssim": 0.5553224682807922,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007522527892859324,
+          "psnr_db": 21.23636193259875,
+          "ssim": 0.5419067144393921,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.005770498636645339,
+          "psnr_db": 22.38786657245159,
+          "ssim": 0.5588381290435791,
+          "ssim_windows": 673200
+        }
+      }
+    },
+    {
+      "id": "000001",
+      "method": "dpir_spatial",
+      "failure": null,
+      "wall_seconds": 38.7308617910021,
+      "solves": [
+        {
+          "iterations": 124,
+          "residual_norm": 0.0009639839408919215,
+          "converged": true
+        },
+        {
+          "iterations": 86,
+          "residual_norm": 0.0009436036343686283,
+          "converged": true
+        },
+        {
+          "iterations": 60,
+          "residual_norm": 0.0009742489783093333,
+          "converged": true
+        },
+        {
+          "iterations": 42,
+          "residual_norm": 0.0009357841336168349,
+          "converged": true
+        },
+        {
+          "iterations": 29,
+          "residual_norm": 0.0009011605870909989,
+          "converged": true
+        },
+        {
+          "iterations": 20,
+          "residual_norm": 0.0008203971083275974,
+          "converged": true
+        },
+        {
+          "iterations": 14,
+          "residual_norm": 0.0006066819187253714,
+          "converged": true
+        },
+        {
+          "iterations": 9,
+          "residual_norm": 0.0009468392818234861,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 408,
+        "adjoint": 409
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.005889761829436318,
+          "psnr_db": 22.299022668857184,
+          "ssim": 0.491184264421463,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.00733829140875479,
+          "psnr_db": 21.344050460958364,
+          "ssim": 0.4643024206161499,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.0053335802351988,
+          "psnr_db": 22.72981167257024,
+          "ssim": 0.5006777048110962,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.006032698639232085,
+          "psnr_db": 22.194883691287345,
+          "ssim": 0.49048155546188354,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.00733829140875479,
+          "psnr_db": 21.344050460958364,
+          "ssim": 0.4643024206161499,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.005597501049391184,
+          "psnr_db": 22.520058163295914,
+          "ssim": 0.4984508752822876,
+          "ssim_windows": 673200
+        }
+      }
+    },
+    {
+      "id": "000001",
+      "method": "dpir_uniform",
+      "failure": null,
+      "wall_seconds": 37.96502149995649,
+      "solves": [
+        {
+          "iterations": 122,
+          "residual_norm": 0.0009656416368670762,
+          "converged": true
+        },
+        {
+          "iterations": 85,
+          "residual_norm": 0.0009886518819257617,
+          "converged": true
+        },
+        {
+          "iterations": 60,
+          "residual_norm": 0.0009880374418571591,
+          "converged": true
+        },
+        {
+          "iterations": 42,
+          "residual_norm": 0.0009764883434399962,
+          "converged": true
+        },
+        {
+          "iterations": 29,
+          "residual_norm": 0.0009752062032930553,
+          "converged": true
+        },
+        {
+          "iterations": 20,
+          "residual_norm": 0.0008940693805925548,
+          "converged": true
+        },
+        {
+          "iterations": 14,
+          "residual_norm": 0.0006877725827507675,
+          "converged": true
+        },
+        {
+          "iterations": 9,
+          "residual_norm": 0.0010945058893412352,
+          "converged": true
+        }
+      ],
+      "operator_calls": {
+        "forward": 405,
+        "adjoint": 406
+      },
+      "masked": {
+        "full": {
+          "pixels": 830458,
+          "mse": 0.0068680965056688165,
+          "psnr_db": 21.631636110671813,
+          "ssim": 0.4955463707447052,
+          "ssim_windows": 819058
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007739571282160214,
+          "psnr_db": 21.11283095512045,
+          "ssim": 0.45884063839912415,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 600058,
+          "mse": 0.006533482537513042,
+          "psnr_db": 21.84855265330734,
+          "ssim": 0.5091695785522461,
+          "ssim_windows": 582622
+        }
+      },
+      "full_support": {
+        "full": {
+          "pixels": 921600,
+          "mse": 0.006952332130090145,
+          "psnr_db": 21.578694887429393,
+          "ssim": 0.49579742550849915,
+          "ssim_windows": 909636
+        },
+        "center": {
+          "pixels": 230400,
+          "mse": 0.007739571282160214,
+          "psnr_db": 21.11283095512045,
+          "ssim": 0.45884063839912415,
+          "ssim_windows": 224436
+        },
+        "periphery": {
+          "pixels": 691200,
+          "mse": 0.006689919079400121,
+          "psnr_db": 21.745791353835287,
+          "ssim": 0.50767582654953,
+          "ssim_windows": 673200
+        }
+      }
+    }
+  ],
+  "shuffled_control": "pending next-case field acquisition",
+  "memory": {
+    "process_peak_rss_bytes": 675282944,
+    "sampled_mps_driver_max_bytes": 3329081344,
+    "sample_interval_seconds": 0.1,
+    "true_peak_gpu_memory": false
+  },
+  "source_hashes": {
+    "spatial_profile.py": "a0e5d0caf0dce45d5275bbb83261f774c0cf23fb4a1ec3b57afafc9e29cc98a0",
+    "penalty.py": "2b67808f988ce8f8f19b82467eeee6e8648e79143df59ac68e869a060c52ec96",
+    "pnp.py": "907d378661329b993b9dbcfdbc4b3425f1bee4b53de0d20b11cad283996a0e1c",
+    "solver.py": "177cdf7839efe76be588be133fd552c3a5c88026a55d7abee245e42b0041ee8b",
+    "cmf_operator.py": "477e12b227985d6c23d920638654e8b7f062edfa2aff6f133becb66b7af62009"
+  }
+}

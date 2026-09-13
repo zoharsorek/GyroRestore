@@ -19,3 +19,6 @@ unless its dataset coverage, calibration and evaluation protocol support that cl
 The remaining `foundation-*`, `protocol002-*`, `protocol003-*`, `protocol004-*`,
 `protocol005-*`, and audit files are historical development evidence. Consult the
 [documentation index](../docs/README.md) for their explanatory reports.
+
+Protocol008 available54 reports are an availability-selected subset, not the full benchmark.
+Protocol009 reports diagnose development convergence without selecting image quality.

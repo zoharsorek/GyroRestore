@@ -70,6 +70,7 @@ def test_prepare_exact_ids_and_hashes(tmp_path):
     ]:
         (tmp_path / folder).mkdir()
         shutil.copyfile(tmp_path / name, tmp_path / folder / ("000001" + (tmp_path / name).suffix))
+        (tmp_path / folder / ("._000001" + (tmp_path / name).suffix)).write_bytes(b"AppleDouble")
     with pytest.raises(ValueError, match="split count"):
         p.prepare(tmp_path, tmp_path / "full.json")
     p.prepare(tmp_path, tmp_path / "frozen.json", expected_count=1)

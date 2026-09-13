@@ -92,3 +92,32 @@ def test_provenance_and_shape_rejection(tmp_path, monkeypatch):
     manifest.write_text(json.dumps(spec))
     with pytest.raises(ValueError, match="geometry"):
         p.run(manifest, "unused", "unused", parameters, tmp_path / "out", device="cpu")
+
+
+@pytest.mark.parametrize("budget", [0, -1, True, 1.5])
+def test_invalid_budget(tmp_path, budget):
+    with pytest.raises(ValueError, match="budget"):
+        p.run("unused", "unused", "unused", "unused", tmp_path, cg_steps=budget)
+
+
+def test_explicit_budget_reaches_both_solvers(tmp_path, monkeypatch):
+    manifest, parameters = setup(tmp_path, monkeypatch)
+    budgets = []
+    original_hqs = p.PenaltyHQS.forward
+    original_pnp = p.restore_pnp
+
+    def hqs(self, *args, **kwargs):
+        budgets.append(self.cg_steps)
+        return original_hqs(self, *args, **kwargs)
+
+    def pnp(*args, **kwargs):
+        budgets.append(kwargs["cg_steps"])
+        return original_pnp(*args, **kwargs)
+
+    monkeypatch.setattr(p.PenaltyHQS, "forward", hqs)
+    monkeypatch.setattr(p, "restore_pnp", pnp)
+    report = p.run(
+        manifest, "unused", "unused", parameters, tmp_path / "out", device="cpu", cg_steps=300
+    )
+    assert budgets == [300] * 9
+    assert report["cg_steps"] == 300 and report["rtol"] == 1e-5

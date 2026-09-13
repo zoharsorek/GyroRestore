@@ -46,8 +46,12 @@ def regions(prediction, reference, mask):
     return results
 
 
-def run(manifest, ircnn_checkpoint, dpir_checkpoint, parameters, output, *, device="mps"):
+def run(
+    manifest, ircnn_checkpoint, dpir_checkpoint, parameters, output, *, device="mps", cg_steps=100
+):
     """Profile only the first frozen ID, at full extent and unchanged Protocol007 settings."""
+    if not isinstance(cg_steps, int) or isinstance(cg_steps, bool) or cg_steps < 1:
+        raise ValueError("require a positive integer CG budget")
     path, output = Path(manifest), Path(output)
     spec = json.loads(path.read_text())
     sample = spec["samples"][0]
@@ -79,9 +83,9 @@ def run(manifest, ircnn_checkpoint, dpir_checkpoint, parameters, output, *, devi
     }
     luma = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     observed = torch.from_numpy(image @ luma)[None].to(device)
-    model = PenaltyHQS(load_stages(ircnn_checkpoint, schedule(0.01, 8)[1], device=device)).to(
-        device
-    )
+    model = PenaltyHQS(
+        load_stages(ircnn_checkpoint, schedule(0.01, 8)[1], device=device), cg_steps=cg_steps
+    ).to(device)
     state = torch.load(parameters, weights_only=True, map_location="cpu")
     if state["checkpoint_sha256"] != CHECKPOINT_SHA256 or state["theta"].shape != (8,):
         raise ValueError("incompatible scalar checkpoint")
@@ -114,7 +118,7 @@ def run(manifest, ircnn_checkpoint, dpir_checkpoint, parameters, output, *, devi
                         lambda x, s: denoise(drunet, x, s),
                         noise_sigma=0.01,
                         stages=8,
-                        cg_steps=100,
+                        cg_steps=cg_steps,
                         mask=op.mask[None],
                     )
                     solves = [
@@ -154,6 +158,8 @@ def run(manifest, ircnn_checkpoint, dpir_checkpoint, parameters, output, *, devi
         "id": sample["id"],
         "shape": list(field.shape),
         "device": device,
+        "cg_steps": cg_steps,
+        "rtol": 1e-5,
         "manifest_sha256": sha256(path),
         "parameter_sha256": sha256(parameters),
         "max_cmf_reprojection_px": max(residuals),

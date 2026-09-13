@@ -70,3 +70,17 @@ one-case engineering profile, never the full benchmark.
 Protocol 008 extends `published_run.py` with immutable per-case completion records and
 source-bound resume. Its dedicated tests exercise interruption, prediction corruption
 and changed bindings. `cli.py` exposes the evaluator resume flag.
+
+`cg_diagnostics.py` supplies an independent SciPy bilinear renderer and direct/SciPy/CG
+comparisons for Protocol 009's development fixtures. `test_cg_diagnostics.py` verifies
+boundary handling, direct-solution agreement, known Jacobi behavior and invalid systems.
+It does not change the production solver or select settings on benchmark image quality.
+
+`solver_study.py` executes Protocol 009's fixed development/precision/budget grid and
+records a candidate cap only from true residual convergence. `test_solver_study.py`
+checks bounded execution, failed-budget retention and independent-renderer rejection.
+
+The explicit `spatial_profile.run(cg_steps=...)` option preserves the old default and
+records the numerical budget. Its dedicated tests reject invalid budgets and confirm
+that both IRCNN and DPIR receive the requested value. `published_run.prepare` excludes
+filesystem metadata; its inventory test includes AppleDouble files in all three folders.

@@ -1,5 +1,8 @@
 # Current results
 
+Latest continuation: [54-case baseline and independent solver diagnosis](solver-diagnosis.md).
+The older measurements below are retained as historical evidence.
+
 **Latest stage:** [full-image benchmark execution](full-image-benchmark.md) documents
 the first full-resolution spatial/uniform comparison, solver failures and incomplete
 640-image acquisition. The procedural pilot below remains a separate historical result.

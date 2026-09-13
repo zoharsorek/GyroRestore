@@ -1,5 +1,8 @@
 # Full-image benchmark: execution status
 
+Latest continuation: [54-case baseline and independent solver diagnosis](solver-diagnosis.md).
+The older measurements below are retained as historical evidence.
+
 13 September 2026. The next validation target is the complete paired GyroBlur-Synth test
 set. [Protocol 008](../protocols/008-full-image-benchmark.md) was committed as `c7a48cf`
 before the new benchmark work. Center-crop execution is no longer the scientific test of

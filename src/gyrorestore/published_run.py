@@ -127,9 +127,15 @@ def prepare(root, output, *, expected_count=640):
     """
     root, output = Path(root).resolve(), Path(output).resolve()
     groups = {
-        "blur": {p.stem: p for p in (root / "avg_blur").glob("*.png")},
-        "sharp": {p.stem: p for p in (root / "sharp").glob("*.png")},
-        "field": {p.stem: p for p in (root / "camera_motion_field").glob("*.npy")},
+        "blur": {
+            p.stem: p for p in (root / "avg_blur").glob("*.png") if not p.name.startswith(".")
+        },
+        "sharp": {p.stem: p for p in (root / "sharp").glob("*.png") if not p.name.startswith(".")},
+        "field": {
+            p.stem: p
+            for p in (root / "camera_motion_field").glob("*.npy")
+            if not p.name.startswith(".")
+        },
     }
     ids = set(groups["blur"])
     if (

@@ -72,6 +72,13 @@ The interface supplies the upstream generator's missing starting index, camera m
 
 Machine-readable records: [source/checkpoint parity](reports/gyrodeblurnet-integration.json), [official one-image smoke](reports/gyrodeblurnet-official-smoke.json), [physical bridge](reports/gyrodeblurnet-dpir-bridge.json). Quality improvement, novelty and near-SOTA remain unestablished.
 
+## Next research stage
+
+[Paired-data learning and real-camera deployment](docs/paired-to-real-strategy.md) assigns
+GyroBlur-Synth to full-pipeline supervision, other paired datasets to appropriate prior/
+image-only roles, and the SSD recordings to separate deployment checks. Training starts
+after the data splits, baseline reproduction, objective and budget are frozen.
+
 ## Tests and repository map
 
 ```bash

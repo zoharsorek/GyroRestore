@@ -1,5 +1,7 @@
 # Research milestones
 
+The user's clarified priority is to improve existing work in both components. The [prior-work-first correction](prior-work-first.md) now governs the immediate sequence: establish DeepGyro preprocessing as a reference, reproduce published non-blind restoration (DPIR first), then test isolated adaptations. The compact custom prototype remains infrastructure and a development control.
+
 The [implementation audit](audit-2026-09-13.md) and [Protocol 002](../protocols/002-data-and-benchmarks.md) define the operative next-stage sequence, all six local exposure regimes, and baseline/benchmark acceptance gates.
 
 The implementation follows the user's clarified scope: independently implement gyro-to-blur physics and our own model-based deblurring method. External restoration networks are optional comparisons after license clarification.

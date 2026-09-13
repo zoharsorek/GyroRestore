@@ -83,3 +83,13 @@ Run the original network and CMF projectivity audit on this explicitly availabil
 subset; do not substitute its mean for the complete benchmark or tune models on it.
 Ignore macOS AppleDouble sidecars (`._*`) during inventory: they are filesystem metadata,
 not extra benchmark samples. The expected full-split requirement remains 640 actual triples.
+
+## Numerically diagnosed budget amendment — 13 September 2026
+
+Protocol009's full-stage development gate passed all 12 cap300 restorations (96 solves),
+whereas cap100 failed 6/12. Before inspecting any new image-quality results, permit a
+new, separate ID000001 engineering profile with CG cap300 and unchanged rtol=1e-5,
+eight stages, priors, parameters, masks and nine controls. Preserve cap100 outputs.
+This tests full-resolution feasibility; no claim of benchmark-wide convergence follows.
+Record process peak RSS and sampled MPS driver allocations, explicitly distinguishing
+sampled allocation from true peak GPU memory. Do not tune settings from profile quality.

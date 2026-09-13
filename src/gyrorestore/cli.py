@@ -56,7 +56,9 @@ def main(argv: list[str] | None = None) -> int:
     restoration.add_argument("--frame-id", type=int, required=True)
     restoration.add_argument("--output", required=True)
     restoration.add_argument(
-        "--method", choices=["tikhonov", "tv", "wiener", "separable", "learned"], default="tikhonov"
+        "--method",
+        choices=["tikhonov", "tv", "wiener", "separable", "learned", "dpir"],
+        default="tikhonov",
     )
     restoration.add_argument("--strength", type=float, default=0.01)
     restoration.add_argument("--steps", type=int, default=100)

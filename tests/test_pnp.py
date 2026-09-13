@@ -1,0 +1,147 @@
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+from conftest import dense_blur
+
+from gyrorestore.pnp import restore_pnp, schedule
+
+
+def test_original_schedule_reference():
+    reference = json.loads((Path(__file__).parent / "fixtures/dpir-reference.json").read_text())
+    rhos, sigmas = schedule(0.03)
+    np.testing.assert_allclose(rhos, reference["rhos"], rtol=1e-6)
+    np.testing.assert_allclose(sigmas, reference["sigmas"], rtol=1e-6)
+    low_rho, low_sigma = schedule(1e-4)
+    assert low_sigma[-1] == np.float32(1e-4)
+    assert low_rho[-1] == pytest.approx(23.0)
+
+
+def test_periodic_update_matches_independent_fft_solution():
+    y = torch.rand(1, 8, 9, dtype=torch.float64)
+    kernel = torch.zeros(8, 9, dtype=y.dtype)
+
+    def forward(x):
+        return 0.2 * x + 0.5 * x.roll(1, -1) + 0.3 * x.roll(2, -1)
+
+    def adjoint(x):
+        return 0.2 * x + 0.5 * x.roll(-1, -1) + 0.3 * x.roll(-2, -1)
+
+    # Exact decimal coefficients on both independent paths.
+    kernel[0, :3] = torch.tensor([0.2, 0.5, 0.3], dtype=y.dtype)
+    spectrum = torch.fft.fft2(kernel)
+    rhos, _ = schedule(0.03, 3)
+    expected = y.clone()
+    for rho in rhos:
+        expected = (
+            torch.fft.ifft2(
+                (spectrum.conj() * torch.fft.fft2(y) + float(rho) * torch.fft.fft2(expected))
+                / (spectrum.abs().square() + float(rho))
+            ).real
+            * 0.9
+        )
+    result = restore_pnp(
+        y, forward, adjoint, lambda x, s: x * 0.9, noise_sigma=0.03, stages=3, rtol=1e-12
+    )
+    assert all(s.converged for s in result.solves)
+    torch.testing.assert_close(result.image, expected, atol=1e-9, rtol=1e-9)
+
+
+def test_spatial_mask_and_stage_order_against_dense_reference(motion_case):
+    op = motion_case
+    y = torch.rand(1, *op.shape, dtype=torch.float64)
+    mask = op.mask[None].clone()
+    mask[:, 2, 2] = False
+    h = dense_blur(op.homographies, op.weights, op.shape, op.mask)
+    h = h[mask.flatten()]
+    observed = y.flatten()[mask.flatten()]
+    expected = y.flatten()
+    rhos, _ = schedule(0.03, 2)
+    for rho in rhos:
+        expected = (
+            torch.linalg.solve(
+                h.T @ h + float(rho) * torch.eye(y.numel(), dtype=y.dtype),
+                h.T @ observed + float(rho) * expected,
+            )
+            - 0.1
+        )
+    result = restore_pnp(
+        y,
+        op.forward,
+        op.adjoint,
+        lambda x, s: x - 0.1,
+        noise_sigma=0.03,
+        stages=2,
+        mask=mask,
+        rtol=1e-12,
+        cg_steps=200,
+    )
+    assert len(result.solves) == 2 and all(s.converged for s in result.solves)
+    torch.testing.assert_close(result.image.flatten(), expected, atol=1e-8, rtol=1e-8)
+    assert not result.image.requires_grad
+    limited = restore_pnp(
+        y,
+        op.forward,
+        op.adjoint,
+        lambda x, s: x,
+        noise_sigma=0.03,
+        stages=1,
+        cg_steps=1,
+        rtol=1e-12,
+    )
+    assert not limited.solves[0].converged
+
+
+@pytest.mark.parametrize(
+    "sigma,stages,start",
+    [(0, 8, 0.2), (-1, 8, 0.2), (0.03, 0, 0.2), (float("nan"), 8, 0.2), (0.03, 8, 0)],
+)
+def test_invalid_schedule(sigma, stages, start):
+    with pytest.raises(ValueError):
+        schedule(sigma, stages, start)
+
+
+@pytest.mark.parametrize(
+    "image",
+    [torch.ones(4, 4), torch.ones(1, 4, 4, dtype=torch.long), torch.full((1, 4, 4), float("nan"))],
+)
+def test_invalid_observation(image):
+    with pytest.raises(ValueError):
+        restore_pnp(image, lambda x: x, lambda x: x, lambda x, s: x, noise_sigma=0.03)
+
+
+@pytest.mark.parametrize(
+    "mask",
+    [
+        torch.ones(1, 4, 4),
+        torch.ones(4, 4, dtype=torch.bool),
+        torch.zeros(1, 4, 4, dtype=torch.bool),
+    ],
+)
+def test_invalid_mask(mask):
+    with pytest.raises(ValueError):
+        restore_pnp(
+            torch.ones(1, 4, 4),
+            lambda x: x,
+            lambda x: x,
+            lambda x, s: x,
+            noise_sigma=0.03,
+            mask=mask,
+        )
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        torch.ones(4, 4),
+        torch.ones(1, 4, 4, dtype=torch.float64),
+        torch.full((1, 4, 4), float("nan")),
+    ],
+)
+def test_invalid_denoiser_output(output):
+    with pytest.raises(ValueError, match="denoiser"):
+        restore_pnp(
+            torch.ones(1, 4, 4), lambda x: x, lambda x: x, lambda x, s: output, noise_sigma=0.03
+        )

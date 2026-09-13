@@ -22,10 +22,12 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
         names = archive.namelist()
         assert "gyrorestore/protocol.md" in names
         assert any(name.endswith("/licenses/LICENSE") for name in names)
+        assert any(name.endswith("/THIRD_PARTY_NOTICES/DPIR.txt") for name in names)
         assert not any("version_0" in name or "background" in name for name in names)
     with tarfile.open(next(tmp_path.glob("*.tar.gz"))) as archive:
         names = {"/".join(name.split("/")[1:]) for name in archive.getnames()}
         assert {"tests/conftest.py", "protocols/001-foundation.md", "docs/design.md"} <= names
+        assert {"tests/fixtures/dpir-reference.json", "protocols/003-published-prior.md"} <= names
         assert {
             "configs/data-registry.json",
             "configs/external-assets.json",
@@ -61,7 +63,14 @@ def test_data_registry_and_external_asset_claims():
     records = json.loads(manifest.read_text())["frames"]
     assert len(records) == 681 and not any(r["eligible"] for r in records)
     assets = json.loads((root / "configs/external-assets.json").read_text())["assets"]
-    assert len(assets) == 5
+    assert {a["name"] for a in assets} == {
+        "NAFNet",
+        "GyroDeblurNet",
+        "GyroDVD",
+        "AdaRevD",
+        "EVSSM",
+        "DPIR",
+    }
     for asset in assets:
         assert len(asset["source_revision"]) == 40
         assert not asset["eligible_for_claim"] and asset["reproduction_status"] == "not_run"

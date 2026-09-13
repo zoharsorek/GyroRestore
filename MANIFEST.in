@@ -6,6 +6,8 @@ include uv.lock
 recursive-include docs *.md
 recursive-include protocols *.md
 recursive-include tests *.py
+recursive-include tests/fixtures *.json
+recursive-include THIRD_PARTY_NOTICES *.txt
 recursive-include .github *.yml
 recursive-include reports *.json
 recursive-include configs *.json

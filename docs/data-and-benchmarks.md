@@ -55,4 +55,4 @@ These named conventions were checked against the official [GyroDeblurNet evaluat
 4. Reproduce the published checkpoint with its official evaluator. Resolve deviations larger than 0.05 dB or 0.001 SSIM before comparing our model.
 5. Keep unchanged external checkpoints, matched-data retraining and real-data adaptation in separate tables. Freeze budgets and independent groups before full training.
 
-The project currently uses independently written restoration code plus separately licensed numerical/image libraries. `tifffile` and `scikit-image` use BSD-style terms; their pinned package distributions carry their notices. Checkpoint/data terms remain asset-specific.
+The project uses independently written physics/solvers and an attributed MIT-licensed DPIR architecture/schedule adaptation. The pretrained grayscale prior has integration evidence, not a reproduced benchmark result; see [DPIR integration](dpir-integration.md). `tifffile` and `scikit-image` use BSD-style terms; their pinned package distributions carry their notices. Checkpoint/data terms remain asset-specific.

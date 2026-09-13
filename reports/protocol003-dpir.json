@@ -1,0 +1,121 @@
+{
+  "protocol": "003-published-prior",
+  "source_revision": "15bca3fcc1f3cc51a1f99ccf027691e278c19354",
+  "checkpoint_url": "https://github.com/cszn/KAIR/releases/download/v1.0/drunet_gray.pth",
+  "checkpoint_sha256": "e27fb29456732c604c8ee3ac3e92ecadd2a7a4e36a8be675e92ebbf93a240de4",
+  "upstream_drunet_max_abs_error": 0.0,
+  "upstream_fixture": "float32 linspace(0,1,1280), 32x40, sigma .03",
+  "parameter_count": 32638656,
+  "scope": "Published prior integration only; no official benchmark or real-camera quality claim",
+  "pretrained_mps_max_abs_error": 1.0132789611816406e-06,
+  "procedural_smoke": {
+    "seed": 20260913,
+    "size": 32,
+    "noise_std": 0.03,
+    "gyro_std": 0,
+    "stages": 8,
+    "cg_steps": 300,
+    "rtol": 1e-08,
+    "solver_dtype": "float64 CPU",
+    "denoiser_dtype": "float32 CPU",
+    "seconds": 0.5468415839713998,
+    "solves": [
+      {
+        "iterations": 73,
+        "residual_norm": 1.301324862290789e-07,
+        "converged": true
+      },
+      {
+        "iterations": 61,
+        "residual_norm": 1.1996786341665764e-07,
+        "converged": true
+      },
+      {
+        "iterations": 49,
+        "residual_norm": 1.0722647282571845e-07,
+        "converged": true
+      },
+      {
+        "iterations": 40,
+        "residual_norm": 9.894582968675489e-08,
+        "converged": true
+      },
+      {
+        "iterations": 32,
+        "residual_norm": 1.0563001557330132e-07,
+        "converged": true
+      },
+      {
+        "iterations": 25,
+        "residual_norm": 1.3877684462846125e-07,
+        "converged": true
+      },
+      {
+        "iterations": 20,
+        "residual_norm": 1.0338280373633489e-07,
+        "converged": true
+      },
+      {
+        "iterations": 16,
+        "residual_norm": 1.2063145621559548e-07,
+        "converged": true
+      }
+    ],
+    "noise_levels": [
+      0.1921568661928177,
+      0.14737936854362488,
+      0.11303617060184479,
+      0.0866958275437355,
+      0.06649346649646759,
+      0.05099877342581749,
+      0.03911474347114563,
+      0.030000001192092896
+    ],
+    "input_psnr": 30.09745068096262,
+    "restored_psnr": 38.56365297071002,
+    "all_solves_converged": true
+  },
+  "upstream_fft_loop": {
+    "max_abs_error": 0.0,
+    "all_solves_converged": true,
+    "scope": "upstream pre_calculate/data_solution and schedule, same pretrained denoiser, 8 stages, 32x40 linspace image, centered [.2,.5,.3] circular kernel; no augmentation or tiling; float64 solves and float32 prior"
+  },
+  "validation": {
+    "tests_passed": 288,
+    "statement_coverage_percent": 100,
+    "branch_coverage_percent": 100,
+    "statements": 1405,
+    "branches": 420
+  },
+  "runtime": {
+    "python": "3.12.10",
+    "torch": "2.10.0",
+    "numpy": "2.4.1",
+    "platform": "macOS-26.6.2-arm64-arm-64bit"
+  },
+  "lock_sha256": "2007d89767102053a28aedfe590d7638d91728afa2fb4a9c97b3127452e087d2",
+  "production_sha256": {
+    "src/gyrorestore/__init__.py": "160f0e25c9c80212ff484066221117f3a9ac37e74d95812803ddfcf9bfbc7d0f",
+    "src/gyrorestore/analysis.py": "0225bd10d7f36c9bc946d3f9e8eef3f8fec79c09ac4188d1142ecc7ba04e5d31",
+    "src/gyrorestore/baselines.py": "e2678c4d5b1b2c61dd9611753868c40583f65431c527bea196d5ef374a59a526",
+    "src/gyrorestore/benchmark.py": "eebe2812783537f4f05a63c907a1db2c4fe6799014d60b43ef209c9748c3f65c",
+    "src/gyrorestore/cli.py": "276b27fae5f8410d6f67c549efda6a7f26213e2e5ab0ef2e37ee7184652d51e9",
+    "src/gyrorestore/data.py": "804c9300dbd8cf68dd02e5da127474ff199bf0619aec32943d3e42a983d1ab49",
+    "src/gyrorestore/device.py": "c556a94c491cd6252f3d7754f006e76d949892d6da36c410929127ac1363f482",
+    "src/gyrorestore/drunet.py": "ba1d9d707c2798abf79fd71f19243e17733eca2b495b0080902fd1f4669fbfd3",
+    "src/gyrorestore/experiment.py": "70e84bcf58ecb42d50bf8bec1e665b7b5423a56f70a3bcbd902852b278317b5f",
+    "src/gyrorestore/geometry.py": "988da43e2c3256d825246429c3b714cf15e47e98c7be5c46b2e161e3417a8f98",
+    "src/gyrorestore/intake.py": "ed7beedfc23a80f814de5e6fa676f36c49692b0bafdf25031c091cf6c32d9e6d",
+    "src/gyrorestore/metrics.py": "aac47bd7ea2357b6084d2e0569ce5c9cd7cef4e82e790e21afff2c687b74fffd",
+    "src/gyrorestore/model.py": "7d44928e8814e6ca44cf3f57a69e13072cfd569e1ff16c8c7dfe99861b9fcb8c",
+    "src/gyrorestore/operator.py": "ff70c1997f27082a6d43f457e7e17bd1387494127a88636a2bdac168f1148b13",
+    "src/gyrorestore/pnp.py": "907d378661329b993b9dbcfdbc4b3425f1bee4b53de0d20b11cad283996a0e1c",
+    "src/gyrorestore/restore.py": "59f9350d1b53267d4caf56c415ce16d0056aa68369f9e1ff1e3c58184a1b018d",
+    "src/gyrorestore/solver.py": "a44319cbd8ce41d35ae9368fe2120b3cb28580f2cf0b7c4d1ac92115bcf6c822",
+    "src/gyrorestore/study.py": "2c1442b3c192933251ecfbd22820e399f8363e9af5d016d9174237380a10c51b",
+    "src/gyrorestore/synthetic.py": "9e0a469fee93b87e779dbba3a7299a42c6dc04deab8dcff2f27c9b80a85d1417",
+    "src/gyrorestore/transforms.py": "c2f2276cc4675ef168aeb9624edd8957803d08cf5fd158de05039c5691fd568d",
+    "src/gyrorestore/uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
+    "src/gyrorestore/validation.py": "9ed963c4f38fa1f7e9885a1a92a4c9f19d323cfc74926e1b60321cb461edd1fd"
+  }
+}

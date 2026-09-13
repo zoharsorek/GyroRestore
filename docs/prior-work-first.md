@@ -12,7 +12,7 @@ Before integration, pin the revision and record the exact preprocessing terms; n
 
 ## Component 2: published non-blind restoration reference
 
-Use [DPIR](https://github.com/cszn/DPIR) as the first reproduction target: published plug-and-play HQS with the DRUNet denoiser, including a grayscale model suitable for the local sensor. Its [repository license](https://github.com/cszn/DPIR/blob/master/LICENSE) is MIT; record checkpoint provenance and applicable terms separately before loading weights. No DPIR reproduction or integration is complete yet.
+Use [DPIR](https://github.com/cszn/DPIR) as the first reproduction target: published plug-and-play HQS with the DRUNet denoiser, including a grayscale model suitable for the local sensor. Its [repository license](https://github.com/cszn/DPIR/blob/master/LICENSE) is MIT. Protocol 003 has now integrated the published prior and verified upstream network/compatible-loop equivalence; [execution details](dpir-integration.md) record checkpoint provenance and the limits of those checks. Full official benchmark reproduction remains pending.
 
 First reproduce the released uniform-kernel deblurring path with fixed source/checkpoint hashes and reference outputs. Then retain its denoiser and schedule while replacing the FFT data step with a tested solve using our spatial operator and adjoint. Validate the iterative replacement against the FFT solution on equivalent circular, uniform-kernel fixtures before testing spatially varying blur. Report this as a DPIR adaptation, separately from the original baseline. Dedicated tests must cover preprocessing, denoiser normalization, schedule, boundaries, solves and CPU/MPS parity.
 

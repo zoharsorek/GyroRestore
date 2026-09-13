@@ -25,3 +25,7 @@
 `__init__.py` is a package docstring only. The scalar dense reference in `tests/conftest.py` is exercised by the analytic interpolation and dense-solver comparisons; it does not call the production interpolation code.
 
 No abstract plugin system, generic trainer framework, or speculative architecture family is included. Add a component only when its experiment and dedicated acceptance test are defined.
+# Published-prior additions
+
+- `drunet.py`: retain the licensed published denoiser architecture and checkpoint compatibility; dedicated upstream-output, padding, checksum and device tests.
+- `pnp.py`: connect DPIR's published schedule and frozen prior to a spatial forward/adjoint pair; dedicated periodic FFT and spatial dense-reference tests.

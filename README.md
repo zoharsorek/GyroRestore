@@ -1,10 +1,10 @@
 # GyroRestore
 
-An independently implemented research system for **gyro → spatial blur → model-based restoration**.
+A research system for **gyro → spatial blur → model-based restoration**, with independently implemented physics and an adapted published DPIR prior.
 
 The physical component integrates calibrated rotational motion and supplies a blur operator with its exact discrete transpose. The restoration component supports HQS and proximal-gradient unfolding, plus matched image-only and gyro-conditioned controls. Ordinary weighting is the development reference; structured uncertainty is a tested mechanism whose restoration benefit remains unsupported.
 
-**Status:** functioning and tested research foundation. The procedural demonstration exercises training and evaluation; it does not establish novelty, near-SOTA performance, or real-camera recovery. No third-party restoration code, dataset, or pretrained weights are included.
+**Status:** functioning and tested research foundation. The procedural demonstration exercises training and evaluation; it does not establish novelty, near-SOTA performance, or real-camera recovery. Licensed DPIR architecture/schedule adaptations are included with attribution; external datasets and pretrained weights remain outside the repository. See the [published-prior integration](docs/dpir-integration.md).
 
 ## Run
 

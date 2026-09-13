@@ -11,10 +11,12 @@ import torch
 from gyrorestore.baselines import center_psf, tikhonov, tv_restore, wiener
 from gyrorestore.data import read_camera, read_yost
 from gyrorestore.device import move_problem
+from gyrorestore.drunet import GRAY_CHECKPOINT_SHA256, denoise, load_drunet
 from gyrorestore.experiment import RunConfig, build_model, provenance
 from gyrorestore.geometry import exposure_homographies
 from gyrorestore.intake import calibration_from_dict, read_raw, sha256
 from gyrorestore.operator import MotionBlur
+from gyrorestore.pnp import restore_pnp
 from gyrorestore.uncertainty import LowRankNoise
 
 
@@ -45,10 +47,10 @@ def restore(
     Calibration is caller-supplied evidence, not hardware validation. Scientific TIFF
     remains float32 without clipping. Preview is linear clip-to-unit-range/uint8 only.
     """
-    if method not in {"tikhonov", "tv", "wiener", "separable", "learned"}:
+    if method not in {"tikhonov", "tv", "wiener", "separable", "learned", "dpir"}:
         raise ValueError("unknown deterministic restoration method")
-    if method == "learned" and checkpoint is None:
-        raise ValueError("learned restoration requires an explicit checkpoint")
+    if method in {"learned", "dpir"} and checkpoint is None:
+        raise ValueError("learned/DPIR restoration requires an explicit checkpoint")
     root, output = Path(root), Path(output)
     record = json.loads(Path(manifest).read_text())
     if record["format_version"] != 1:
@@ -99,7 +101,29 @@ def restore(
     observed, op, noise = move_problem(observed, op, noise, device)
     output.mkdir(parents=True, exist_ok=False)
     with torch.no_grad():
-        if method == "learned":
+        if method == "dpir":
+            if observed.shape[0] != 1:
+                raise ValueError("DPIR CLI currently supports the pinned grayscale checkpoint only")
+            model = load_drunet(checkpoint, expected_sha256=GRAY_CHECKPOINT_SHA256, device=device)
+            result = restore_pnp(
+                observed,
+                op.forward,
+                op.adjoint,
+                lambda x, sigma: denoise(model, x, sigma),
+                noise_sigma=calibration.read_variance**0.5,
+                cg_steps=steps,
+                mask=noise.mask,
+            )
+            restored = result.image
+            diagnostics = {
+                "checkpoint_sha256": GRAY_CHECKPOINT_SHA256,
+                "method": "DPIR spatial adaptation; eight stages, no augmentation/tiling",
+                "noise_levels": list(result.noise_levels),
+                "solves": [
+                    {k: v for k, v in vars(s).items() if k != "image"} for s in result.solves
+                ],
+            }
+        elif method == "learned":
             state = torch.load(checkpoint, map_location="cpu", weights_only=True)
             if state["format_version"] not in {1, 2}:
                 raise ValueError("unsupported checkpoint version")

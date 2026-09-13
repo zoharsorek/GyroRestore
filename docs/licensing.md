@@ -1,6 +1,10 @@
 # Asset provenance and reuse
 
-Checked 2026-09-12; baseline license evidence refreshed 2026-09-13. The production implementation and test fixtures were written independently for this project. No restoration repository was copied or translated; no external pretrained weights, images, or gyro recordings are bundled. NumPy and PyTorch are installed dependencies and retain their own licenses and notices.
+Checked 2026-09-12; baseline license evidence refreshed 2026-09-13. The original foundation was written independently. Protocol 003 now adds attributed adaptations of DPIR's DRUNet architecture and noise schedule. Their MIT notice ships in source and wheel distributions under `THIRD_PARTY_NOTICES/DPIR.txt`. No external pretrained weights, images, or gyro recordings are bundled. NumPy and PyTorch retain their own licenses and notices.
+
+DPIR source is pinned to `15bca3fcc1f3cc51a1f99ccf027691e278c19354`. `drunet.py` specializes upstream `UNetRes` and residual blocks to the released architecture; `pnp.py` adapts the default logarithmic schedule. Its spatial data solve and inference padding differ from the original and are labeled accordingly. Cite Zhang et al., *Plug-and-Play Image Restoration with Deep Denoiser Prior*.
+
+The grayscale checkpoint was obtained from the author's [KAIR v1.0 release](https://github.com/cszn/KAIR/releases/tag/v1.0), asset `drunet_gray.pth`, SHA256 `e27fb29456732c604c8ee3ac3e92ecadd2a7a4e36a8be675e92ebbf93a240de4`. The working reuse basis is the author's MIT-licensed KAIR/DPIR release with no separately stated asset restriction located in the inspected release material. This is an explicit interpretation of the release context, not a separately issued checkpoint license. Weights stay local; the loader requires the declared hash and uses weights-only loading. No benchmark eligibility is inferred from this permission record.
 
 | External asset | Inspected status | Use here |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "checked_on": "2026-09-13",
-  "policy": "Code, data and checkpoint rights are separate; absent evidence is not a grant. No external restoration code or weights are bundled.",
+  "policy": "Code, data and checkpoint rights are recorded separately. DPIR architecture and schedule are adapted with MIT attribution; external weights and datasets are not bundled.",
   "assets": [
     {
       "name": "NAFNet",
@@ -61,6 +61,20 @@
       "checkpoint_terms": "unverified",
       "environment_lock_sha256": null,
       "reproduction_status": "not_run",
+      "eligible_for_claim": false
+    },
+    {
+      "name": "DPIR",
+      "repository": "https://github.com/cszn/DPIR",
+      "source_revision": "15bca3fcc1f3cc51a1f99ccf027691e278c19354",
+      "code_terms": "MIT; THIRD_PARTY_NOTICES/DPIR.txt",
+      "dataset_terms": "per chosen benchmark; none used in integration smoke",
+      "checkpoint_url": "https://github.com/cszn/KAIR/releases/download/v1.0/drunet_gray.pth",
+      "checkpoint_sha256": "e27fb29456732c604c8ee3ac3e92ecadd2a7a4e36a8be675e92ebbf93a240de4",
+      "checkpoint_terms": "Author release in MIT-licensed KAIR; no separate asset restriction located; release-context interpretation, local use only, not bundled",
+      "environment_lock_sha256": null,
+      "reproduction_status": "not_run",
+      "integration_status": "upstream denoiser parity and procedural spatial integration validated",
       "eligible_for_claim": false
     }
   ]

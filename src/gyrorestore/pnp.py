@@ -1,0 +1,91 @@
+"""DPIR schedule and matrix-free plug-and-play HQS for a supplied non-blind operator.
+
+Schedule adapted from cszn/DPIR utils/utils_pnp.py, revision
+15bca3fcc1f3cc51a1f99ccf027691e278c19354. Copyright (c) 2020 Kai Zhang.
+MIT; see THIRD_PARTY_NOTICES/DPIR.txt. Spatial solves are our adaptation.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+import torch
+from torch import Tensor
+
+from gyrorestore.solver import CGResult, conjugate_gradient
+
+
+def schedule(noise_sigma, stages=8, start_sigma=49 / 255):
+    """Original logarithmic DPIR schedule, unit-range standard deviations, w=1."""
+    if (
+        stages < 1
+        or not np.isfinite([noise_sigma, start_sigma]).all()
+        or noise_sigma <= 0
+        or start_sigma <= 0
+    ):
+        raise ValueError("require positive finite noise levels and stage count")
+    levels = np.logspace(np.log10(start_sigma * 255), np.log10(noise_sigma * 255), stages)
+    levels = levels.astype(np.float32) / 255
+    rhos = 0.23 * max(noise_sigma, 0.001) ** 2 / levels**2
+    return rhos, levels
+
+
+@dataclass(frozen=True)
+class PnpResult:
+    image: Tensor
+    solves: tuple[CGResult, ...]
+    noise_levels: tuple[float, ...]
+
+
+@torch.no_grad()
+def restore_pnp(
+    observed,
+    forward,
+    adjoint,
+    denoiser,
+    *,
+    noise_sigma,
+    stages=8,
+    cg_steps=100,
+    rtol=1e-5,
+    mask=None,
+):
+    """Alternate (HᵀMH+rho I) solves and a frozen denoiser; return final denoising.
+
+    Homoscedastic likelihood only. M is a fixed observation mask. Rho follows DPIR's
+    *unweighted* normal equations; do not pass a noise-whitened forward operator.
+    Nonconverged solves remain visible in the result and do not establish acceptance.
+    """
+    if observed.ndim != 3 or not observed.is_floating_point() or not observed.isfinite().all():
+        raise ValueError("observed must be finite floating C×H×W")
+    valid = torch.ones_like(observed, dtype=torch.bool) if mask is None else mask
+    if (
+        valid.shape != observed.shape
+        or valid.dtype != torch.bool
+        or valid.device != observed.device
+    ):
+        raise ValueError("mask must be boolean with the observation shape and device")
+    if not valid.any():
+        raise ValueError("at least one observation is required")
+    rhos, levels = schedule(noise_sigma, stages)
+    rhs_data = adjoint(observed * valid)
+    image = observed.clone()
+    solves = []
+    for rho, sigma in zip(rhos, levels, strict=True):
+        penalty = float(rho)
+        solve = conjugate_gradient(
+            lambda x, penalty=penalty: adjoint(forward(x) * valid) + penalty * x,
+            rhs_data + penalty * image,
+            initial=image,
+            steps=cg_steps,
+            rtol=rtol,
+        )
+        image = denoiser(solve.image, float(sigma))
+        if (
+            image.shape != observed.shape
+            or image.dtype != observed.dtype
+            or image.device != observed.device
+            or not image.isfinite().all()
+        ):
+            raise ValueError("denoiser must return a finite image matching the observation")
+        solves.append(solve)
+    return PnpResult(image, tuple(solves), tuple(float(s) for s in levels))

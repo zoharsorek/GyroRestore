@@ -33,4 +33,4 @@ Only rotational static-scene/global-shutter blur is modeled. Intrinsics, extrins
 
 The procedural renderer evaluates continuous textures under analytic rotation with denser integration. This is independent of the discrete gather operator and introduces modest interpolation mismatch, but is much simpler than real scenes. Its uncertainty test models a constant gyro bias along one axis; the general covariance API supports additional calibrated nuisance directions.
 
-The learned prior is deliberately small and independently written. It is a tested starting model, not a reproduced modern deblurring backbone. No SSIM/LPIPS leaderboard, statistical superiority, real-camera restoration, or novelty claim follows from the demo.
+The original learned prior is deliberately small and independently written. Protocol 003 additionally integrates published DRUNet weights through DPIR's schedule and a spatial CG data solve; see [its declared differences and evidence](dpir-integration.md). Neither the original demo nor the pretrained integration fixture establishes leaderboard quality, statistical superiority, real-camera restoration or novelty.

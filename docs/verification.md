@@ -1,6 +1,6 @@
 # Foundation verification — 2026-09-13
 
-This is the historical foundation report. Current implementation/execution evidence is in [Protocol 002's execution record](execution-2026-09-13.md). Historical source hashes and metrics below are preserved.
+This is the historical foundation report. Current evidence is in [Protocol 003's DPIR integration](dpir-integration.md) and [Protocol 002's execution record](execution-2026-09-13.md). Historical source hashes and metrics below are preserved.
 
 Production source revision: `8e1fe31` (the following documentation/report commit does not change implementation).
 

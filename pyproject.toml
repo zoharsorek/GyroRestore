@@ -9,7 +9,7 @@ description = "Tested camera–IMU physics and model-based image restoration"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = "LicenseRef-Proprietary"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES/*.txt"]
 dependencies = [
     "numpy==2.4.1",
     "scikit-image==0.25.2",

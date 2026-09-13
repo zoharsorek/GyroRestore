@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tarfile
@@ -44,6 +45,11 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
             "docs/design.md",
             "MIDWAY_SUMMARY.md",
             "CITATION.cff",
+            "examples/README.md",
+            "docs/README.md",
+            "docs/getting-started.md",
+            "docs/results.md",
+            "reports/README.md",
             "protocols/005-gyrodeblurnet-integration.md",
         } <= names
         assert {"tests/fixtures/dpir-reference.json", "protocols/003-published-prior.md"} <= names
@@ -62,6 +68,27 @@ def test_each_production_module_has_a_dedicated_test_and_justification():
             continue
         assert (root / "tests" / f"test_{module.stem}.py").is_file()
         assert f"`{module.name}`" in code_map
+
+
+def test_navigation_links_resolve_in_source_distribution():
+    """The entry points must work in a clone and in the packaged research source."""
+    root = Path(__file__).resolve().parents[1]
+    pages = [
+        "README.md",
+        "CONTRIBUTING.md",
+        "docs/README.md",
+        "docs/getting-started.md",
+        "docs/results.md",
+        "docs/roadmap.md",
+        "examples/README.md",
+        "protocols/README.md",
+        "reports/README.md",
+    ]
+    for name in pages:
+        page = root / name
+        for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", page.read_text()):
+            if "://" not in target and not target.startswith("#"):
+                assert (page.parent / target.split("#")[0]).is_file(), (name, target)
 
 
 def test_data_registry_and_external_asset_claims():

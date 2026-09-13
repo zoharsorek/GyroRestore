@@ -14,3 +14,6 @@ recursive-include reports *.json
 recursive-include configs *.json
 recursive-include manifests *.json
 include CITATION.cff
+
+recursive-include examples *.md
+recursive-include reports *.md

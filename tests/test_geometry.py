@@ -1,0 +1,156 @@
+import math
+
+import pytest
+import torch
+
+from gyrorestore.geometry import exposure_homographies, rotation_vector
+
+
+def inputs():
+    times = torch.tensor([0, 0.013, 0.037, 0.061, 0.1], dtype=torch.float64)
+    gyro = torch.tensor([0, 0, 2.0], dtype=torch.float64).repeat(len(times), 1)
+    return times, gyro, torch.eye(3, dtype=torch.float64)
+
+
+def test_axis_rotation_against_analytic():
+    actual = rotation_vector(torch.tensor([0.0, 0.0, math.pi / 2], dtype=torch.float64))
+    expected = torch.tensor([[0.0, -1, 0], [1, 0, 0], [0, 0, 1]], dtype=torch.float64)
+    torch.testing.assert_close(actual, expected, atol=1e-14, rtol=0)
+    assert torch.autograd.gradcheck(
+        rotation_vector, (torch.zeros(3, dtype=torch.float64, requires_grad=True),)
+    )
+
+
+@pytest.mark.parametrize(
+    "v", [torch.zeros(2), torch.tensor([1, 2, 3]), torch.tensor([0.0, 0.0, float("nan")])]
+)
+def test_invalid_rotation(v):
+    with pytest.raises(ValueError):
+        rotation_vector(v)
+
+
+def test_irregular_rate_integration_and_midpoint_reference():
+    times, gyro, k = inputs()
+    poses, weights = exposure_homographies(times, gyro, k, 0.015, 0.085, samples=3)
+    for pose, dt in zip(poses, [-0.035, 0, 0.035], strict=True):
+        theta = 2 * dt
+        expected = torch.tensor(
+            [
+                [math.cos(theta), -math.sin(theta), 0],
+                [math.sin(theta), math.cos(theta), 0],
+                [0, 0, 1],
+            ],
+            dtype=torch.float64,
+        )
+        torch.testing.assert_close(pose, expected, atol=1e-12, rtol=0)
+    torch.testing.assert_close(weights, torch.tensor([0.25, 0.5, 0.25], dtype=torch.float64))
+
+
+def test_sensor_bias_and_alignment_are_physical():
+    times, gyro, k = inputs()
+    phi = torch.tensor([0, 0, 0, 2, 0, 0, 0], dtype=torch.float64)
+    poses, _ = exposure_homographies(times, gyro, k, 0, 0.1, nuisance=phi)
+    torch.testing.assert_close(poses, k.repeat(len(poses), 1, 1), atol=1e-12, rtol=0)
+    alignment = rotation_vector(torch.tensor([math.pi / 2, 0, 0], dtype=torch.float64))
+    rotated, _ = exposure_homographies(times, gyro, k, 0, 0.1, samples=3, camera_from_imu=alignment)
+    expected = (
+        alignment
+        @ rotation_vector(torch.tensor([0.0, 0.0, 0.1], dtype=torch.float64))
+        @ alignment.T
+    )
+    torch.testing.assert_close(rotated[-1], expected, atol=1e-12, rtol=0)
+
+
+def test_nuisance_and_gyro_derivatives():
+    times, gyro, k = inputs()
+    gyro = gyro + torch.stack((times, times.square(), times), dim=1)
+    phi = torch.tensor(
+        [0.001, 0.001, -0.002, 0.003, 0.002, 0.001, -0.001], dtype=torch.float64, requires_grad=True
+    )
+
+    def render(p):
+        return exposure_homographies(times, gyro, k, 0.017, 0.079, samples=3, nuisance=p)[0]
+
+    assert torch.autograd.gradcheck(render, (phi,), atol=1e-5, rtol=1e-3)
+    g = gyro.requires_grad_()
+    assert torch.autograd.gradcheck(
+        lambda rates: exposure_homographies(times, rates, k, 0.02, 0.08, samples=3)[0], (g,)
+    )
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "shape",
+        "dtype",
+        "nonfinite",
+        "order",
+        "interval",
+        "samples",
+        "kshape",
+        "kfinite",
+        "singular",
+        "alignmentshape",
+        "reflection",
+        "phishape",
+        "phifinite",
+        "coverage",
+    ],
+)
+def test_invalid_geometry(case):
+    t, g, k = inputs()
+    kwargs = {}
+    start, end = 0.02, 0.08
+    if case == "shape":
+        g = g[:2]
+    if case == "dtype":
+        g = g.float()
+    if case == "nonfinite":
+        g[0, 0] = float("nan")
+    if case == "order":
+        t[1] = t[0]
+    if case == "interval":
+        end = start
+    if case == "samples":
+        kwargs["samples"] = 1
+    if case == "kshape":
+        k = k[:2]
+    if case == "kfinite":
+        k[0, 0] = float("inf")
+    if case == "singular":
+        k[0, 0] = 0
+    if case == "alignmentshape":
+        kwargs["camera_from_imu"] = k[:2]
+    if case == "reflection":
+        k2 = k.clone()
+        k2[0, 0] = -1
+        kwargs["camera_from_imu"] = k2
+    if case == "phishape":
+        kwargs["nuisance"] = t.new_zeros(6)
+    if case == "phifinite":
+        kwargs["nuisance"] = t.new_full((7,), float("nan"))
+    if case == "coverage":
+        start = -0.01
+    with pytest.raises(ValueError):
+        exposure_homographies(t, g, k, start, end, **kwargs)
+
+
+def test_zero_motion_with_realistic_intrinsics_preserves_full_image():
+    from gyrorestore.operator import MotionBlur
+
+    times = torch.linspace(0, 1, 3)
+    k = torch.tensor([[2318.84, 0, 960.4], [0, 2317.19, 600.2], [0, 0, 1]])
+    poses, weights = exposure_homographies(times, torch.zeros(3, 3), k, 0.1, 0.9)
+    op = MotionBlur(poses, weights, (5, 6))
+    assert op.mask.all()
+    image = torch.randn(1, 5, 6)
+    torch.testing.assert_close(op.forward(image), image, rtol=0, atol=1e-6)
+
+
+def test_constant_rate_timing_offset_is_unobservable():
+    t, gyro, k = inputs()
+    phi = torch.zeros(7, dtype=torch.float64)
+    base = exposure_homographies(t, gyro, k, 0.02, 0.07, samples=4, nuisance=phi)[0]
+    phi[0] = 0.004
+    shifted = exposure_homographies(t, gyro, k, 0.02, 0.07, samples=4, nuisance=phi)[0]
+    torch.testing.assert_close(base, shifted, atol=1e-12, rtol=0)

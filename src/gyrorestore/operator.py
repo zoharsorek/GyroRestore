@@ -1,0 +1,114 @@
+"""Exposure-weighted bilinear gathers and their exact discrete scatter transpose."""
+
+import torch
+from torch import Tensor
+
+
+class MotionBlur:
+    """A matrix-free linear operator on C x H x W images.
+
+    Homographies map observation pixel centers into the reference sharp image.
+    Sampling is zero-extended. By default only full-exposure in-bounds observations
+    are retained. An explicit mask freezes support for parameter sensitivity tests.
+    Stencils are streamed per pose, avoiding Q full-resolution stored grids.
+    """
+
+    def __init__(
+        self,
+        homographies: Tensor,
+        weights: Tensor,
+        shape: tuple[int, int],
+        *,
+        mask: Tensor | None = None,
+    ):
+        if homographies.ndim != 3 or homographies.shape[1:] != (3, 3):
+            raise ValueError("homographies must have shape Q x 3 x 3")
+        if not homographies.is_floating_point() or not homographies.isfinite().all():
+            raise ValueError("homographies must be finite floating-point tensors")
+        if weights.shape != (len(homographies),) or not len(weights):
+            raise ValueError("one weight is required per pose")
+        if weights.dtype != homographies.dtype or weights.device != homographies.device:
+            raise ValueError("weights and poses must share dtype and device")
+        if (
+            not weights.isfinite().all()
+            or (weights < 0).any()
+            or not torch.allclose(weights.sum(), weights.new_tensor(1))
+        ):
+            raise ValueError("weights must be nonnegative and sum to one")
+        if len(shape) != 2 or any(type(n) is not int or n < 2 for n in shape):
+            raise ValueError("image shape must contain two integers >= 2")
+        self.homographies, self.weights, self.shape = homographies, weights, shape
+        h, w = shape
+        y, x = torch.meshgrid(
+            torch.arange(h, device=weights.device),
+            torch.arange(w, device=weights.device),
+            indexing="ij",
+        )
+        self._pixels = torch.stack((x, y, torch.ones_like(x))).reshape(3, -1).to(weights)
+        if mask is None:
+            mask = torch.ones(shape, dtype=torch.bool, device=weights.device)
+            for pose, weight in zip(homographies, weights, strict=True):
+                if weight > 0:
+                    mask = mask & self._stencil(pose)[2].reshape(shape)
+        if mask.shape != shape or mask.dtype != torch.bool or mask.device != weights.device:
+            raise ValueError("mask must be boolean H x W on the operator device")
+        if not mask.any():
+            raise ValueError("exposure has no valid observations")
+        self.mask = mask.detach().clone()
+
+    def _stencil(self, pose: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+        h, w = self.shape
+        points = pose @ self._pixels
+        front = points[2] > 1e-8
+        denominator = torch.where(front, points[2], torch.ones_like(points[2]))
+        u, v = points[0] / denominator, points[1] / denominator
+        valid = front & (u >= 0) & (u <= w - 1) & (v >= 0) & (v <= h - 1)
+        u, v = u.clamp(-1, w), v.clamp(-1, h)
+        left, top = u.floor().long(), v.floor().long()
+        dx, dy = u - left, v - top
+        ix = torch.stack((left, left + 1, left, left + 1))
+        iy = torch.stack((top, top, top + 1, top + 1))
+        coefficients = torch.stack(((1 - dx) * (1 - dy), dx * (1 - dy), (1 - dx) * dy, dx * dy))
+        support = front & (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h)
+        indices = iy.clamp(0, h - 1) * w + ix.clamp(0, w - 1)
+        return indices, coefficients * support, valid
+
+    def _check_image(self, image: Tensor):
+        if image.ndim != 3 or tuple(image.shape[-2:]) != self.shape or image.shape[0] < 1:
+            raise ValueError("image must have shape C x H x W matching the operator")
+        if image.dtype != self.weights.dtype or image.device != self.weights.device:
+            raise ValueError("image and operator must share dtype and device")
+
+    def forward(self, image: Tensor) -> Tensor:
+        self._check_image(image)
+        flat = image.flatten(1)
+        result = torch.zeros_like(flat)
+        for pose, weight in zip(self.homographies, self.weights, strict=True):
+            indices, coefficients, _ = self._stencil(pose)
+            result = result + weight * (flat[:, indices] * coefficients).sum(1)
+        return result.reshape_as(image) * self.mask
+
+    def adjoint(self, residual: Tensor) -> Tensor:
+        self._check_image(residual)
+        flat = (residual * self.mask).flatten(1)
+        result = torch.zeros_like(flat)
+        for pose, weight in zip(self.homographies, self.weights, strict=True):
+            indices, coefficients, _ = self._stencil(pose)
+            source = (flat[:, None, :] * coefficients * weight).flatten(1)
+            result = result.scatter_add(
+                1, indices.flatten()[None].expand(flat.shape[0], -1), source
+            )
+        return result.reshape_as(residual)
+
+    def blur_magnitude(self) -> Tensor:
+        """Weighted RMS trajectory displacement around its mean, in pixel units."""
+        mean = torch.zeros_like(self._pixels[:2])
+        second = torch.zeros_like(mean)
+        for pose, weight in zip(self.homographies, self.weights, strict=True):
+            points = pose @ self._pixels
+            # Center before squaring: large pixel coordinates otherwise erase small motion.
+            coords = points[:2] / points[2].clamp_min(1e-8) - self._pixels[:2]
+            mean = mean + weight * coords
+            second = second + weight * coords.square()
+        variance = (second - mean.square()).clamp_min(0).sum(0)
+        return variance.sqrt().reshape(self.shape) * self.mask

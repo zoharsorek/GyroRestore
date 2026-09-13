@@ -1,0 +1,81 @@
+"""Differentiable matrix-free solves with explicit convergence diagnostics."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import torch
+from torch import Tensor
+
+from gyrorestore.operator import MotionBlur
+from gyrorestore.uncertainty import LowRankNoise
+
+
+@dataclass(frozen=True)
+class CGResult:
+    image: Tensor
+    iterations: int
+    residual_norm: float
+    converged: bool
+
+
+def conjugate_gradient(
+    apply: Callable[[Tensor], Tensor],
+    rhs: Tensor,
+    *,
+    initial: Tensor | None = None,
+    steps: int = 20,
+    rtol: float = 1e-6,
+    atol: float = 1e-10,
+) -> CGResult:
+    """Solve a symmetric positive-definite system; differentiate through executed steps."""
+    if steps < 1 or rtol < 0 or atol < 0:
+        raise ValueError("steps must be positive and tolerances nonnegative")
+    if not rhs.is_floating_point() or not rhs.isfinite().all():
+        raise ValueError("rhs must be finite floating point")
+    x = torch.zeros_like(rhs) if initial is None else initial
+    if x.shape != rhs.shape or x.dtype != rhs.dtype or x.device != rhs.device:
+        raise ValueError("initial iterate must match rhs")
+    residual = rhs - apply(x)
+    direction = residual
+    squared = residual.square().sum()
+    threshold = max(atol, rtol * float(rhs.detach().norm()))
+    count = 0
+    while float(squared.detach().sqrt()) > threshold and count < steps:
+        product = apply(direction)
+        denominator = (direction * product).sum()
+        if not denominator.isfinite() or denominator <= 0:
+            raise ValueError("operator is not positive definite or produced nonfinite values")
+        alpha = squared / denominator
+        x = x + alpha * direction
+        residual = residual - alpha * product
+        next_squared = residual.square().sum()
+        direction = residual + (next_squared / squared) * direction
+        squared = next_squared
+        count += 1
+    norm = float((rhs - apply(x)).detach().norm())
+    if not torch.isfinite(torch.tensor(norm)):
+        raise ValueError("nonfinite solve result")
+    return CGResult(x, count, norm, norm <= threshold)
+
+
+def data_step(
+    operator: MotionBlur,
+    observed: Tensor,
+    prior: Tensor,
+    beta: Tensor,
+    noise: LowRankNoise,
+    *,
+    steps: int = 10,
+    rtol: float = 1e-5,
+) -> CGResult:
+    """Solve (H^T C^-1 H + beta I)x = H^T C^-1 y + beta prior."""
+    if beta.numel() != 1 or not beta.isfinite() or beta <= 0:
+        raise ValueError("beta must be a finite positive scalar")
+    rhs = operator.adjoint(noise.apply(observed)) + beta * prior
+    return conjugate_gradient(
+        lambda x: operator.adjoint(noise.apply(operator.forward(x))) + beta * x,
+        rhs,
+        initial=prior,
+        steps=steps,
+        rtol=rtol,
+    )

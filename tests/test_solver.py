@@ -1,0 +1,70 @@
+import pytest
+import torch
+from conftest import dense_blur
+
+from gyrorestore.solver import conjugate_gradient, data_step
+from gyrorestore.uncertainty import LowRankNoise
+
+
+def test_cg_dense_solution_gradient_and_iteration_limit():
+    a = torch.tensor([[4.0, 1], [1, 3]], dtype=torch.float64)
+    b = torch.tensor([1.0, 2.0], dtype=torch.float64, requires_grad=True)
+    result = conjugate_gradient(lambda x: a @ x, b, steps=4, rtol=1e-12)
+    assert result.converged and result.iterations == 2
+    torch.testing.assert_close(result.image, torch.linalg.solve(a, b))
+    assert torch.autograd.gradcheck(
+        lambda rhs: conjugate_gradient(lambda x: a @ x, rhs, steps=4).image, (b,)
+    )
+    limited = conjugate_gradient(lambda x: a @ x, b, steps=1, rtol=1e-12)
+    assert not limited.converged and limited.iterations == 1
+    zero = conjugate_gradient(lambda x: a @ x, torch.zeros_like(b))
+    assert zero.converged and zero.iterations == 0
+
+
+def test_data_step_matches_dense_normal_equations(motion_case):
+    op = motion_case
+    h = dense_blur(op.homographies, op.weights, op.shape, op.mask)
+    y = torch.randn(1, *op.shape, dtype=torch.float64)
+    v = torch.randn_like(y)
+    beta = torch.tensor(0.4, dtype=torch.float64, requires_grad=True)
+    variance = torch.ones_like(y) * 0.2
+    modes = torch.randn(2, *y.shape, dtype=torch.float64) * 0.1
+    noise = LowRankNoise(variance, modes, mask=op.mask[None])
+    indices = op.mask.flatten()
+    u = modes.flatten(1)[:, indices].T
+    precision = torch.linalg.inv(torch.diag(variance.flatten()[indices]) + u @ u.T)
+    h = h[indices]
+    lhs = h.T @ precision @ h + beta * torch.eye(y.numel(), dtype=y.dtype)
+    rhs = h.T @ precision @ y.flatten()[indices] + beta * v.flatten()
+    result = data_step(op, y, v, beta, noise, steps=60, rtol=1e-12)
+    torch.testing.assert_close(
+        result.image.flatten(), torch.linalg.solve(lhs, rhs), atol=1e-9, rtol=1e-9
+    )
+    assert result.converged
+    assert torch.autograd.gradcheck(
+        lambda b: data_step(op, y, v, b, noise, steps=60, rtol=1e-12).image, (beta,)
+    )
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"steps": 0}, {"rtol": -1}, {"atol": -1}, {"initial": torch.ones(2)}]
+)
+def test_invalid_solver_configuration(kwargs):
+    with pytest.raises(ValueError):
+        conjugate_gradient(lambda x: x, torch.ones(3), **kwargs)
+
+
+def test_solver_rejects_invalid_values_and_non_spd():
+    with pytest.raises(ValueError):
+        conjugate_gradient(lambda x: x, torch.ones(3, dtype=torch.long))
+    with pytest.raises(ValueError):
+        conjugate_gradient(lambda x: -x, torch.ones(3))
+    with pytest.raises(ValueError):
+        conjugate_gradient(lambda x: x * float("nan"), torch.ones(3))
+
+
+@pytest.mark.parametrize("beta", [0.0, -1.0, float("nan")])
+def test_invalid_penalty(motion_case, beta):
+    y = torch.ones(1, *motion_case.shape, dtype=torch.float64)
+    with pytest.raises(ValueError):
+        data_step(motion_case, y, y, torch.tensor(beta), LowRankNoise(y))

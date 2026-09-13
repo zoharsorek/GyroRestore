@@ -27,3 +27,14 @@ use its image quality to choose solver settings. No training or benchmark retuni
 
 CG stopping and preconditioning reference: the official SciPy cg documentation,
 https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.cg.html.
+
+## Full-stage gate, declared after first-stage diagnosis and before execution
+
+Run seeds 91000–91002 at full 128×128 extent, noise .01, the same original-generator
+operator and independent observation renderer, on native MPS float32. Compare caps
+100 and 300 at unchanged rtol=1e-5 for all eight stages of frozen IRCNN fixed,
+shared multiplier 4, previously frozen learned multipliers, and frozen DRUNet/DPIR.
+Accept cap300 as a development candidate only if all 12 restorations finish with
+finite images and every data solve converges. Retain failures at both caps. Inspect
+no sharp-reference quality metric for selection. This gate does not demonstrate
+convergence at 1280×720 or authorize a benchmark budget change by itself.

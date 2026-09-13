@@ -1,5 +1,11 @@
 # Research milestones
 
+The latest direction is [published-baseline iteration](published-baseline-iteration.md),
+governed by [Protocol 004](../protocols/004-published-baselines.md): measure published
+components before research modifications. DeepGyro's core functions have now been
+evaluated; suitability is conditional on its line-motion approximation. Venue policy
+for WACV/TPAMI versus CVPR/ICCV/ECCV is awaiting clarification.
+
 The user's clarified priority is to improve existing work in both components. The [prior-work-first correction](prior-work-first.md) now governs the immediate sequence: establish DeepGyro preprocessing as a reference, reproduce published non-blind restoration (DPIR first), then test isolated adaptations. The compact custom prototype remains infrastructure and a development control.
 
 The [implementation audit](audit-2026-09-13.md) and [Protocol 002](../protocols/002-data-and-benchmarks.md) define the operative next-stage sequence, all six local exposure regimes, and baseline/benchmark acceptance gates.

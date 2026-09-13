@@ -1,0 +1,44 @@
+{
+  "protocol": "004-published-baselines",
+  "source_revision": "65a0c8419a43373dc96a7159f19c00aa147632a3",
+  "source_sha256": {
+    "preprocess/utils.py": "6dea98a51c807bb41b3d1eb84de0172c97811bc2621dd940f9b33eb8ad722a98",
+    "preprocess/generate.py": "12bf7721cb660bc4075808a8c2eda8a99dca7fab5183d0f366c64257a7a9aa76",
+    "preprocess/calibration.py": "72aad9b55c4c2a1bcf75af7b5c0e3d89fd3cd65c215ccda85890fb08f80fa0df"
+  },
+  "reference_execution": "unmodified upstream computeRotations and computeBlurfield; isolated numpy.float/float_ compatibility aliases only",
+  "fixture": {
+    "shape": [
+      12,
+      16
+    ],
+    "focal_pixels": 100,
+    "dt_s": 0.0001,
+    "exposure_s": 0.02,
+    "row_sample_offset_s": 0.0001,
+    "camera_from_imu": "identity",
+    "range": "no encoding overflow in these fixtures"
+  },
+  "constant_rotation": {
+    "rate_rad_s": 2,
+    "max_rotation_frobenius_error": 2.008182922002446e-10,
+    "max_sign_equivalent_vector_error_px": 0.0423259968933958,
+    "mean_sign_equivalent_vector_error_px": 0.012230165375304884,
+    "passed": true
+  },
+  "reversing_motion": {
+    "amplitude_rad": 0.05,
+    "period_s": 0.02,
+    "max_encoded_field_length_px": 0.0,
+    "independent_central_full_path_extent_x_px": 10.008592510230706,
+    "representation_failure_detected": true
+  },
+  "suitability": "conditional: useful linear-motion vector baseline; full trajectory information is lost for reversing motion",
+  "limitations": [
+    "Core numerical reference only, not full upstream CLI or neural checkpoint reproduction.",
+    "Released generator divides readout time by height; global-shutter zero readout needs a declared adapter.",
+    "No physical SSD image\u2013IMU validation performed.",
+    "No explicit repository license found; external source not bundled.",
+    "Venue policy awaiting user clarification: WACV versus strict CVPR/ICCV/ECCV."
+  ]
+}

@@ -11,6 +11,8 @@ from pathlib import Path
 
 def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
     root = Path(__file__).resolve().parents[1]
+    # Preserve original CRLF bytes when Git checks out the vendored authors' files.
+    assert "src/gyrorestore/_vendor/** -text" in (root / ".gitattributes").read_text()
     subprocess.run(
         [sys.executable, "-m", "build", "--no-isolation", "--outdir", str(tmp_path)],
         cwd=root,

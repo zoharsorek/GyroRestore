@@ -13,6 +13,7 @@ from gyrorestore.experiment import RunConfig, evaluate, train
 from gyrorestore.intake import inventory, load_calibration
 from gyrorestore.published_run import prepare
 from gyrorestore.published_run import run as published_run
+from gyrorestore.real_smoke import run as real_smoke
 from gyrorestore.restore import restore
 from gyrorestore.study import StudyConfig, run_study
 from gyrorestore.validation import covariance_trial, physics_trial
@@ -79,6 +80,13 @@ def main(argv: list[str] | None = None) -> int:
     preparation.add_argument("--root", required=True)
     preparation.add_argument("--output", required=True)
     preparation.add_argument("--expected-count", type=int, default=640)
+    smoke = sub.add_parser("smoke-real", help="uncalibrated Mono16 smoke; no quality claims")
+    smoke.add_argument("--root", required=True)
+    smoke.add_argument("--checkpoint", required=True)
+    smoke.add_argument("--output", required=True)
+    smoke.add_argument("--frame-id", type=int, default=1)
+    smoke.add_argument("--size", type=int, default=256)
+    smoke.add_argument("--device", choices=["cpu", "mps"], default="mps")
     validation = sub.add_parser("validate-physics", help="independent simulated G2/G3 diagnostics")
     validation.add_argument("--output", required=True)
     study = sub.add_parser("study", help="run the capped procedural architecture/control screen")
@@ -132,6 +140,15 @@ def main(argv: list[str] | None = None) -> int:
         summary = prepare(args.root, args.output, expected_count=args.expected_count)
     elif args.command == "gyrodeblur":
         summary = published_run(args.manifest, args.checkpoint, args.output, device=args.device)
+    elif args.command == "smoke-real":
+        summary = real_smoke(
+            args.root,
+            args.checkpoint,
+            args.output,
+            frame_id=args.frame_id,
+            size=args.size,
+            device=args.device,
+        )
     elif args.command == "validate-physics":
         summary = {"physics": physics_trial(), "uncertainty": covariance_trial()}
         with Path(args.output).open("x") as stream:

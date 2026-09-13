@@ -35,3 +35,8 @@ No abstract plugin system, generic trainer framework, or speculative architectur
 | `gyrodeblur.py` | Load hash-verified original classes/checkpoint without CUDA-only scripts or global import pollution | source hashes, strict weights, direct forward parity, input/output contracts |
 | `motion_field.py` | Supply starting index, calibrated geometry and exposure samples to original generator; retain poses for physical solver | analytic rotation, asymmetric tracks, short exposure, adjoint, invalid inputs |
 | `published_run.py` | Stream a checksum-bound fixed-ID evaluation without exposing references to inference | score conventions, tamper rejection, duplicate IDs, failures retained |
+
+`real_smoke.py` executes Protocol 006 on real Mono16/gyro data with explicitly provisional
+assumptions, without creating a calibration record. Its dedicated `test_real_smoke.py`
+checks raw preservation, crop geometry, clock/gap refusal, recorded numerical failure,
+output artifacts and absence of sharp-reference claims.

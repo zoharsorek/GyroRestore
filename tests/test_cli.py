@@ -162,3 +162,28 @@ def test_prepare_dispatch(tmp_path, monkeypatch, capsys):
         == 0
     )
     assert json.loads(capsys.readouterr().out)["samples"] == 1
+
+
+def test_real_smoke_dispatch(tmp_path, monkeypatch, capsys):
+    from gyrorestore import cli
+
+    def smoke(*a, **k):
+        assert k == {"frame_id": 1, "size": 256, "device": "mps"}
+        return {"scope": "uncalibrated real-data smoke"}
+
+    monkeypatch.setattr(cli, "real_smoke", smoke)
+    assert (
+        main(
+            [
+                "smoke-real",
+                "--root",
+                "capture",
+                "--checkpoint",
+                "weights",
+                "--output",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    assert "uncalibrated" in json.loads(capsys.readouterr().out)["scope"]

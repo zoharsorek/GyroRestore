@@ -4,7 +4,7 @@
 
 The current baseline uses the official **[GyroDeblurNet (CVPR 2025)](https://hmyang0727.github.io/GyroDeblurNet/)** motion generator. Its source is copied verbatim, pinned and checksum-tested. We connect its camera motion to a non-blind physical solver with the published **DPIR/DRUNet** prior. The complete, unmodified GyroDeblurNet network is a separate end-to-end competitor.
 
-**Research status:** implemented baseline integration, not a new paper or SOTA result. Native CPU and Apple MPS inference work. One official test image has been evaluated; the full 640-image benchmark and physical SSD-camera validation remain pending. DPIR is a **TPAMI journal method**; the model-based branch does not yet meet a strict conference-only selection rule. Historical procedural models remain controls.
+**Research status:** implemented baseline integration, not a new paper or SOTA result. Native CPU and Apple MPS inference work. One official test image has been evaluated; the full 640-image benchmark and physical SSD-camera validation remain pending. A [real SSD capture smoke](docs/real-capture-smoke.md) has also passed with explicitly provisional calibration assumptions. DPIR is a **TPAMI journal method**; the model-based branch does not yet meet a strict conference-only selection rule. Historical procedural models remain controls.
 
 ```mermaid
 flowchart LR
@@ -55,6 +55,8 @@ uv run gyrorestore restore --root /path/to/capture --manifest calibrated-manifes
 ```
 
 Use the [author's DRUNet grayscale checkpoint](https://github.com/cszn/KAIR/releases/download/v1.0/drunet_gray.pth); its hash is checked. This path consumes calibrated grayscale TIFFs and preserves the original sensor data. It saves the CMF, point-motion homographies, unclipped restored TIFF, preview, fixed mask and solver diagnostics. Unknown calibration is rejected; the existing SSD captures currently lack accepted physical calibration evidence.
+
+For execution before physical calibration, `smoke-real` provides the separate [Protocol 006 path](docs/real-capture-smoke.md), preserving the main eligibility checks.
 
 The interface supplies the upstream generator's missing starting index, camera matrix and image grid. For other exposure durations, it explicitly resamples gyro to 11 points before the original eight-increment embedding. Nine inverse point-motion poses and trapezoidal weights define our physical operator. This adaptation is documented and tested; resampling does not add sensor information. See [integration details](docs/gyrodeblurnet-integration.md) for assumptions and [the data registry](configs/data-registry.json) for all six acquisition regimes.
 

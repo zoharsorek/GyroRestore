@@ -74,3 +74,12 @@ established. Keep source hashes and case-level metrics for eventual grouped anal
 
 References: authors' pinned repository and dataset README; CVPR2025 paper at
 https://arxiv.org/html/2404.00916v3. The local real captures remain later transfer evidence.
+
+## Acquisition-limited execution amendment — 13 September 2026
+
+A resumed transfer produced 54 complete triples before Drive refused further downloads.
+Freeze the exact complete-ID intersection and hashes before scoring these available cases.
+Run the original network and CMF projectivity audit on this explicitly availability-selected
+subset; do not substitute its mean for the complete benchmark or tune models on it.
+Ignore macOS AppleDouble sidecars (`._*`) during inventory: they are filesystem metadata,
+not extra benchmark samples. The expected full-split requirement remains 640 actual triples.

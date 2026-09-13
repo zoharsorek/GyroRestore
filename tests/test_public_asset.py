@@ -57,3 +57,44 @@ def test_npy_validation_and_kind_rejection(tmp_path, monkeypatch):
             assert not target.exists()
     with pytest.raises(ValueError, match="kind"):
         p.fetch("https://example.org/asset", tmp_path / "bad", kind="html")
+
+
+@pytest.mark.parametrize("status", [500, 403, None])
+def test_bounded_transient_retries_without_permission_retries(tmp_path, monkeypatch, status):
+    from urllib.error import HTTPError
+
+    attempts, waits = [], []
+
+    def fail(*args, **kwargs):
+        attempts.append(1)
+        if status is None:
+            raise TimeoutError("temporary timeout")
+        raise HTTPError("https://example.org/asset", status, "fixture", {}, None)
+
+    monkeypatch.setattr(p, "urlopen", fail)
+    monkeypatch.setattr(p, "sleep", waits.append)
+    target = tmp_path / "asset.png"
+    with pytest.raises((HTTPError, TimeoutError)):
+        p.fetch("https://example.org/asset", target, kind="png")
+    assert len(attempts) == (1 if status == 403 else 3)
+    assert waits == ([] if status == 403 else [1, 2])
+    assert not target.exists()
+
+
+def test_transient_error_then_valid_asset(tmp_path, monkeypatch):
+    from urllib.error import HTTPError
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (3, 2)).save(buffer, format="PNG")
+    attempts = []
+
+    def response(*args, **kwargs):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise HTTPError("https://example.org/asset", 503, "temporary", {}, None)
+        return io.BytesIO(buffer.getvalue())
+
+    monkeypatch.setattr(p, "urlopen", response)
+    monkeypatch.setattr(p, "sleep", lambda seconds: None)
+    result = p.fetch("https://example.org/asset", tmp_path / "asset.png", kind="png")
+    assert result["shape"] == [3, 2] and len(attempts) == 2

@@ -1,6 +1,8 @@
 """Atomic, validated retrieval of public benchmark assets from observed release URLs."""
 
 from pathlib import Path
+from time import sleep
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 import numpy as np
@@ -17,9 +19,19 @@ def fetch(url, destination, *, kind):
     path.parent.mkdir(parents=True, exist_ok=True)
     candidate = path if path.exists() else path.with_suffix(path.suffix + ".part")
     if candidate != path:
-        with urlopen(url, timeout=60) as response, candidate.open("wb") as output:
-            while block := response.read(1024 * 1024):
-                output.write(block)
+        attempt = 0
+        while True:
+            try:
+                with urlopen(url, timeout=60) as response, candidate.open("wb") as output:
+                    while block := response.read(1024 * 1024):
+                        output.write(block)
+                break
+            except (HTTPError, TimeoutError) as error:
+                transient = isinstance(error, TimeoutError) or error.code in {500, 502, 503, 504}
+                if not transient or attempt == 2:
+                    raise
+                sleep(2**attempt)
+                attempt += 1
     if kind == "png":
         with Image.open(candidate) as image:
             if image.format != "PNG":

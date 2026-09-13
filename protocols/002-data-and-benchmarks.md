@@ -1,0 +1,213 @@
+# Protocol 002: data handling and benchmark validation
+
+**Recorded:** 13 September 2026, before the next implementation stage. **Status:** proposed research protocol; numerical acceptance criteria and implementation order are specified below. Dataset versions, paths, independent groups, baseline assets and compute budgets must be populated in Freeze A before benchmark training. Freeze B precedes confirmatory testing. This document does not retroactively preregister the existing development runs.
+
+The objective remains the July proposal's central question: does a gyro-derived spatially varying operator inside learned iterative restoration improve quality and robustness over deterministic and image-only alternatives? Correlated calibration uncertainty is a secondary mechanism hypothesis until it passes development gates. The [implementation audit](../docs/audit-2026-09-13.md) records the present gaps and negative uncertainty result.
+
+## 1. Six local acquisition regimes
+
+Source: `Data_acquisition_ReadMe.docx`, pages 1–3, visually reviewed on 13 September. The user confirms access to all six recordings. Only suffix `120113` is currently mounted under `/Volumes/PortableSSD/Zohar Research`; the other five paths and actual contents remain unverified. Treat the suffixes as identifiers, not evidence of chronological order or independent sessions.
+
+All six are described as using an OD 1 neutral-density filter, the same nominal 1920 × 1200 Blackfly setup, and a 2 kHz Yost stream. Gain, black level, bit packing, shutter type, actual sampling intervals, focus and mounting must be verified per capture. Record documented settings separately from measured metadata.
+
+| Suffix | Camera rate | Exposure | Exposure duty cycle | Nominal IMU intervals per exposure | Initial role and main concern |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `120113` | 5 Hz | 190 ms | 95% | 380 | Existing development pilot; strongest long-exposure mismatch and integration stress. Already used in legacy tuning. |
+| `120655` | 10 Hz | 90 ms | 90% | 180 | Long-exposure transfer and trajectory-curvature tests; substantial translation may remain. |
+| `122057` | 30 Hz | 30 ms | 90% | 60 | Candidate first practical restoration regime after calibration; compare moderate blur with long exposures. |
+| `120558` | 60 Hz | 16 ms | 96% | 32 | Candidate second practical regime and high-duty temporal diagnostics. Do not infer date/order from the suffix. |
+| `123022` | 60 Hz | 8 ms | 48% | 16 | Blur/noise transition and mild-blur preservation; temporal gaps prevent treating the sequence as continuous exposure samples. |
+| `123513` | 60 Hz | 2 ms | 12% | 4 | Low-blur/noise control, possible reference candidate after acceptance; very sparse sampling of each exposure and substantial inter-frame gaps. |
+
+Counts in the table are nominal interval counts, not a hard sample-count filter. Include samples bracketing exposure boundaries. A 2 ms exposure may span only four nominal 0.5 ms intervals; interpolating to 64 quadrature points cannot recover unmeasured vibration. Report time quantization, bandwidth and dropout sensitivity explicitly.
+
+### 1.1 What exposure changes and what it does not establish
+
+Exposure duration is not a blur label: angular velocity, direction, scene depth, translation, gain and noise also matter. Summarize every regime by measured angular displacement, predicted spatial blur, exposure coverage, calibrated noise, saturation, valid image area and motion residuals. Report per-regime scores and an equal-regime aggregate; also report frame-weighted results separately. Otherwise a long 60 Hz recording can dominate a 5 Hz recording merely by supplying more frames.
+
+The notes give maneuver speeds of 0.4–2.2 m/s and target/reference distances of 25.8–60.2 m from takeoff. As an **illustrative sensitivity calculation**, pure lateral camera translation gives approximately `blur_pixels = focal_pixels × lateral_speed × exposure / depth`, with nominal `focal_pixels = 8 mm / 3.45 µm = 2318.84`. Applying those speed and distance ranges yields:
+
+| Exposure | Illustrative lateral displacement |
+| --- | ---: |
+| 190 ms | 2.93–37.57 pixels |
+| 90 ms | 1.39–17.80 pixels |
+| 30 ms | 0.46–5.93 pixels |
+| 16 ms | 0.25–3.16 pixels |
+| 8 ms | 0.12–1.58 pixels |
+| 2 ms | 0.03–0.40 pixels |
+
+These are not measured blur bounds: speed need not be lateral, listed distances are not per-frame depth, and actual camera poses are unknown. They explain why “gyro is a strong prior” is compatible with “gyro alone may not explain the airborne blur.” Test rotation-dominant and translation/parallax cohorts separately. Retain acceleration for diagnostics; it does not by itself recover velocity, gravity, depth or independently moving objects.
+
+At equal illumination, aperture, filter and gain, 2 ms collects approximately 1/95 the photons of 190 ms. A short frame may therefore be much noisier. Do not normalize each frame by its maximum, label every 2 ms frame sharp, or pair separate recordings by file index. At 60 Hz and 2 ms exposure, only 12% of each frame period is observed: averaging consecutive frames leaves large temporal gaps and is not a physical 190 ms exposure. Any such augmentation is a separately labeled sparse temporal synthesis, with its approximation tested.
+
+The recordings also confound exposure with frame rate, trajectory and possibly session conditions. A leave-one-exposure-out result measures transfer between these recordings; it does not isolate a causal effect of exposure. Use controlled simulations with the same scene and motion, and new repeated capture settings where feasible, for the causal exposure study.
+
+### 1.2 Ingestion and calibration contract
+
+Keep originals read-only outside Git. Create one capture manifest and per-frame records with these required fields:
+
+| Group | Required information |
+| --- | --- |
+| Identity and provenance | Dataset/version, capture, scene, flight/session, rigid mounting/calibration group, frame ID, source-relative paths, checksums, license/consent scope and inspection history. |
+| Raw clocks | Integer camera timestamp, exposure duration, integer IMU counter, host arrival clock, counter units, resets/wraps, timestamp event definition and missing/duplicate records. |
+| Calibration | Intrinsics and distortion with covariance, camera-from-IMU rotation, gyro bias/noise, clock scale/offset/drift, exposure calibration, effective bit depth, black/white levels and noise model. Include source capture IDs and version/hash. |
+| Image geometry | Shape, channels, pixel format, linear/display domain, crop/resize/orientation map, transformed intrinsics, reference pose and valid support. |
+| Eligibility | Calibration status, bracketing/gaps, clipping, motion mismatch, reference quality, exclusion reason and assigned split. Unknown values remain explicit. |
+| References | Optional reference ID, construction method, independent registration, radiometric conversion, residual blur/noise and acceptance results. Absence of reference is valid metadata. |
+
+Use TIFFs for scientific processing; AVI is a viewing aid until its codec and precision are verified. `Mono16` storage does not establish 16 meaningful bits. Convert with calibrated black/white levels, preserving a documented physical intensity scale and saturation flags. Calibrate exposure/gain-dependent Poisson–Gaussian noise using independent dark/flat captures or label provisional estimates. Apply the same radiometric conversion to all methods; provide a documented display-domain adapter for RGB-pretrained baselines. For monochrome use, distinguish RGB channel replication from retraining a one-channel model.
+
+The README's camera/host labels contradict the acquisition code: `time.time_ns()` is host time and `GetTimeStamp()` is camera time. Treat the stored columns according to verified code/SDK semantics. The script's normalized exposure columns and first-frame host offset do not establish synchronization. Confirm the camera timestamp event and sensor units; fit camera↔IMU clock offset and drift using independent excitation. Validate on a separate interval/capture and record identifiability. Constant angular rate alone cannot identify a timing offset in a midpoint-relative rotational blur model.
+
+Share rigid calibration only across unchanged hardware mounting. Allow capture-specific clocks and documented bias/gain changes. Do not estimate new arbitrary extrinsics for every test image. If test-time calibration refinement is evaluated, bound it by the independent calibration uncertainty and permit only deployment-available inputs.
+
+For each included exposure require endpoint bracketing and explain every missing packet. Initially flag gaps longer than four nominal IMU periods; additionally judge their projected-motion uncertainty relative to the exposure. Do not apply the legacy `380 ± 10` sample filter to all six regimes. Timestamp uncertainty inducing more than 0.25 pixel at its estimated 95th percentile belongs to a declared uncertain cohort, rather than silently entering the nominal calibrated set.
+
+### 1.3 References and data splits
+
+Use three distinct real-data products: calibrated motion/MTF targets, accepted paired reconstruction examples, and unpaired transfer recordings. A location marker called a “reference point” in the acquisition notes is not a sharp reference image.
+
+For paired evaluation, use a static scene with a separately validated sharp exposure at the declared reference pose, preferably a synchronized reference camera or controlled repeatable acquisition. Accept pairs before viewing restoration outputs: proposed landmark registration error median ≤0.25 pixel and 95th percentile ≤0.5 pixel; independent residual-blur criterion ≤0.25 pixel on evaluated target ROIs; measured reference noise and fixed saturation/dynamic masks. Noise correction, if needed, is preregistered and reported alongside raw scores. Reference construction cannot use the evaluated restoration method. Registration derived from acquisition/input/reference is fixed for all outputs.
+
+Treat `120113` as development permanently. Until independence is demonstrated, regard all six same-site recordings as one acquisition campaign for scene-generalization claims. Group related content, flights, calibration recordings and duplicate frames across regimes. No adjacent frames, overlapping bursts, scene crops or related raw motion intervals may cross train/development/test boundaries. A holdout recording from the same site can support limited within-site transfer, not a new-scene claim.
+
+Reserve calibration data separately. Preserve official public splits. Build public development partitions from training groups only; audit original source-image and trajectory IDs for overlap. For the local exposure study, use grouped leave-one-regime-out development where possible, with uncertainty reflecting the small number of captures. A final real-camera claim requires new independent scene/session groups or evidence of such groups within the newly available data. Determine sample size using pilot group-level paired variance and the prespecified effect; six file names are not six proven independent experiments.
+
+## 2. Public benchmark tracks
+
+The benchmark is a particular release plus evaluator and permitted inputs. Never pool scores across tracks.
+
+| Track | Data and allowed inference inputs | Purpose and eligibility |
+| --- | --- | --- |
+| **S: primary single-image gyro** | GyroBlur-Synth official split; one blurred RGB image, corresponding gyro and available calibration/exposure metadata. | Direct comparison to GyroDeblurNet. Audit its 11-sample indexing, coordinates and operator compatibility. Data/code/weight rights remain unresolved in inspected public materials; use only once cleared. [Dataset specification](https://github.com/hmyang0727/GyroDeblurNet) |
+| **V1: center-frame transfer** | GyroVD-Syn with one blurred frame and its gyro/metadata, no neighboring image frames. | Tests a newer acquisition distribution and possible translation mismatch. Report zero-shot transfer separately from retraining on its training split. A retrained V1 experiment is not a GyroBlur-Synth result. |
+| **V5: optional video** | GyroVD-Syn with the declared temporal window and gyro available to a video method. | Separate extension only after the single-image study. GyroDVD is an external video reference, not the primary same-input baseline. [Dataset and implementation](https://github.com/rimchang/GyroDVD) |
+| **R: real unpaired gyro** | GyroBlur-Real, GyroVD-Real and accepted local recordings, using only their permitted deployment inputs. | Transfer, fixed visual panels, directional edge diagnostics, failures and degradation residuals. No PSNR/SSIM-to-ground-truth claim without accepted references. |
+| **I: image-only restoration** | GoPro, RealBlur-J/R or RSBlur, with their official image inputs and splits. | Prior pretraining and image-only transfer. Do not invent measured gyro for these datasets. Added simulated trajectories create a separate controlled synthetic task. [RealBlur](https://github.com/rimchang/RealBlur), [RSBlur](https://github.com/rimchang/RSBlur) |
+| **C: controlled mechanism suite** | Licensed sharp scenes, disjoint measured/simulated trajectories, independent dense renderer, known physical parameters and calibrated corruption. | Isolate spatial physics, uncertainty and exposure effects. Include realistic texture, multi-axis vibration, varied depth, noise/saturation and camera response. Separate matched-model tests from deliberately mismatched scenes. |
+
+GyroVD-Syn releases 50,500 training, 5,000 validation and 7,700 test frames; real data has 10,000 frames. Its dataset has an explicit CC BY 4.0 statement. This does not clear the separate code/weights. The release applies validation/test noise and saturation already; do not add them a second time. Its `tau` caches are documented as training-only auxiliaries: prohibit them at ordinary inference unless an input-provenance audit establishes a legitimate deployment equivalent. Raw metadata-derived rotations must also be checked for reference/crop conventions. [Official release](https://github.com/rimchang/GyroDVD)
+
+### 2.1 Reproduce the actual evaluator
+
+**GyroBlur-Synth:** the official test script clamps predictions to [0,1], multiplies by 255 and casts to bytes before RGB PSNR/SSIM. Casting truncates; replacing it with rounding changes scores. Display gamma is applied later. Freeze the evaluator revision, scikit-image version, image mapping, color conventions and output conversion. Its script expects precomputed motion fields, so include field construction in reproducibility and total latency. [Official evaluator](https://raw.githubusercontent.com/hmyang0727/GyroDeblurNet/main/test.py)
+
+**GyroVD-Syn:** the inspected evaluator requires scikit-image 0.17.2, rotates ground truth 90° clockwise, and excludes the first/last two frames of every 100-frame sequence. It expects **77 × 96 = 7,392 scored frames**, not all 7,700 released test frames. It reads saved image outputs and scales bytes to [0,1]. Preserve this orientation, endpoint selection and image mapping for V5; use the same scored center-frame IDs for a directly comparable V1 table, while explicitly stating different allowed image context. Freeze blur-size cohorts from released metadata rather than recomputing favorable partitions from results. [Official evaluator](https://raw.githubusercontent.com/rimchang/GyroDVD/main/evaluation/eval_Syn/evaluate_GyroVD_Syn.py)
+
+**RealBlur:** use its specified alignment/intensity/evaluation convention for a leaderboard-compatible table. The fixed-registration scientific evaluation of our controlled local pairs is a separate protocol. Do not apply output-dependent registration to the latter just because an external benchmark does so. [Official evaluation entry point](https://github.com/rimchang/RealBlur#evaluation)
+
+Before training a new method, verify evaluator behavior with hand-calculated fixtures and round trips, then reproduce an eligible released checkpoint. Require identical scored IDs and no missing outputs. Proposed reproduction tolerance: absolute mean difference ≤0.05 dB PSNR and ≤0.001 SSIM from the corresponding published checkpoint setting. If this fails, investigate version, data and preprocessing; label an unresolved reproduction honestly. Do not modify the evaluator to reach the paper number.
+
+Released-checkpoint reproduction may access the official public test through the fixed evaluator for verification only. Log that access and the reported aggregates; do not inspect its per-case errors to select our architecture, calibration, training schedule or exclusions. Such a benchmark is publicly exposed and must not be described as an unseen private test. The independently held-out controlled and real groups provide the separate confirmatory evidence. Our method's final benchmark run follows Freeze B.
+
+## 3. Baselines and controlled comparisons
+
+Implement only the following initial comparison set. Keep every external repository, environment, checkpoint hash and patch list separate from the production package.
+
+| ID | Method | What it establishes |
+| --- | --- | --- |
+| B0 | Observed image, plus a noise-matched denoising-only control | Prevents calling noise removal or unnecessary sharpening successful deblurring. |
+| B1 | Global and separable gyro-kernel Wiener | Connection to legacy work with consistent radiometry and development-only regularization. |
+| B2 | Spatial H with deterministic Tikhonov; add TV as the stronger deterministic control | Contribution of spatial modeling before a learned prior. Use identical boundary conventions; verify FFT Wiener only in its valid invariant case. |
+| B3 | Capacity-matched image-only residual model | Whether improvement is explained by learned image processing alone. Match parameters within 5% where feasible; also disclose latency and training cost. |
+| B4 | Gyro-conditioned prior without iterative physical solves | Whether explicit H/Hᵀ updates add value beyond motion features. Give it the same available gyro information and a matched optimization budget. |
+| B5 | NAFNet under a declared training/pretraining regime | A practical strong image-only reference. It is a baseline, not a claim about the best model in September 2026. |
+| B6 | Official GyroDeblurNet, once eligible | Direct modern single-image gyro comparator; report official checkpoint and matched-data retraining separately. |
+| M0 | Our current ordinary-weight HQS model, then the selected stronger prior | Primary reference for further development. |
+| M1 | Same prior with proximal-gradient unfolding | Tests the proposal's architecture question with common data and initial state. Compare both equal stage count and matched operator-call/latency budgets. |
+| M2 | Diagonal uncertainty with identical marginal variance to M3 | Isolates the effect of cross-pixel correlation. |
+| M3 | Structured calibration uncertainty | Mechanism hypothesis; presently unsupported by development results. |
+| M4 | Learned pixelwise confidence with normalized likelihood and bounded scale | Stronger uncertainty alternative; cannot define the evaluation mask. |
+| M5 | Bounded nuisance-parameter fitting | Compare marginalization with explicit fitting after a useful ordinary-physics baseline exists. |
+
+Add one higher-capacity image-only challenger, selected on development evidence and feasibility: AdaRevD or EVSSM. Their official repositories provide trained-model paths, but training data, asset terms and exact settings still require inspection. AdaRevD's code license restricts use to noncommercial settings and requires retaining its license for redistribution; NAFNet includes MIT and BasicSR Apache terms; EVSSM includes an MIT license. Preserve component notices and verify weights separately. These are reasons to isolate baseline dependencies, not reasons to copy every network into the new package. [AdaRevD](https://github.com/INVOKERer/AdaRevD), [AdaRevD license](https://github.com/INVOKERer/AdaRevD/blob/master/LICENSE.md), [NAFNet license](https://github.com/megvii-research/NAFNet/blob/main/LICENSE), [EVSSM](https://github.com/kkkls/EVSSM), [EVSSM license](https://github.com/kkkls/EVSSM/blob/master/license)
+
+For causal comparisons, keep training groups, augmentations, pixel exposure, losses, optimizer selection budget, initialization and stopping rules matched. Report parameter and compute differences. Separate (a) external pretrained, unchanged deployment, (b) matched-data retraining, and (c) real-data adaptation tables. A baseline pretrained on extra data cannot silently become an equal-training control. Real adaptation uses development captures only; adapted and zero-shot models receive separate rows.
+
+For B1, first fix the global PSF to the calibrated trajectory at the image center, with support large enough to contain the exposure path; derive the separable control from its normalized horizontal/vertical marginals. An alternative pooled-kernel rule must be selected on development data and named separately. Use the same input calibration for global and spatial methods. Tune regularization per method with equal development search budgets; do not tune a Wiener parameter separately against each test reference. Keep the archived legacy output as historical evidence rather than quietly mixing its 8-bit processing with the new float-domain controls.
+
+Run global versus spatial H, estimated versus oracle H, and correct versus absent/shuffled/wrong gyro controls. Oracle motion/calibration and sharp-derived caches are diagnostic inputs, never deployable results. Useful gyro dependence means correct information improves reconstruction; merely breaking a model with wrong gyro is insufficient. All applicable methods receive identical test corruption draws.
+
+### 3.1 Diagnose uncertainty before scaling
+
+First compare D, diagonal(D + JΣJᵀ) and D + JΣJᵀ with a fixed known sharp image, independent nuisance Monte Carlo draws and dense small-image reference algebra. Then vary pilot quality: known sharp pilot as a clearly labeled oracle, observed image, deterministic reconstruction and the ordinary-weight model. Check covariance scale, linearization range, solve conditioning and whether fixed optimization hyperparameters disadvantage a variant. Give each variant the same bounded development tuning budget.
+
+Reject a claim of calibrated image uncertainty from forward-model covariance alone. Check signal-dependent measurement noise separately. If structured covariance still fails on the intended small-error distribution, retain ordinary/diagonal weighting and report the negative result; do not scale the novelty claim through a larger backbone.
+
+## 4. Validation gates fixed before code
+
+Thresholds below are project decision criteria, not definitions imposed by the literature. If a development feasibility check requires changing one, amend and date the protocol before examining confirmatory outputs.
+
+| Gate | Acceptance criterion |
+| --- | --- |
+| G0: inventory and ingestion | Every included frame maps uniquely to checksummed raw image, exposure, bracketed IMU and calibration version. Malformed clocks, duplicates, gaps and missing values produce explicit outcomes. Every regime gets fixture tests. |
+| G1: numerical physics | Relative adjoint error <1e-9 float64 and <1e-5 float32; derivative error ≤1e-3 away from knots; constant-image error ≤1e-5 on supported pixels. Test non-square/full-size geometry, crop/resize/orientation/halo, masks, multiple axes and curved trajectories. |
+| G2: approximation and physical calibration | Independent renderer relative RMS error ≤1e-3 on declared fixtures; projected trajectory error median ≤0.25 pixel and p95 ≤0.5 pixel. Choose quadrature from 16/32/64/128 against a separately converged reference. Held-out directional MTF mean absolute error ≤0.05 over a calibration-validated part of 0.05–0.40 cycles/pixel. Include stationary optics/sensor response. |
+| G3: uncertainty | Dense solve/logdet agreement within 1e-6 relative error in float64; Monte Carlo calibration-covariance error ≤10% on small fixtures in the declared linear range; nominal predictive coverage error ≤5 percentage points, reported with independent-trial uncertainty. A fixed-covariance update carries no exact marginal-MAP or convergence claim. |
+| G4: deterministic restoration | Dense tiny-problem agreement, declared regularizer/boundary behavior, stable finite output, recorded convergence, and restoration error measured on independent controlled pairs. A failed baseline is investigated before interpreting learned gains. |
+| G5: evaluator and baseline | Frozen scored IDs/domain, hand-verified metric fixtures, byte conversion/orientation tests and released-checkpoint reproduction within 0.05 dB / 0.001 SSIM or an explicit unresolved-discrepancy report. No leaderboard claim under an incompatible evaluator. |
+| G6: practical training and devices | Interrupted/resumed CPU run reproduces uninterrupted training; device-neutral checkpoint replay; MPS output/gradient parity on defined fixtures (initial float32 absolute/relative tolerance 1e-4), complete forward/backward/optimizer smoke tests in every uncertainty mode; paired PSNR difference ≤0.01 dB for fixed checkpoints on a device-validation set. Record fallback operations explicitly. |
+| G7: confirmatory readiness | Immutable manifests, method settings, checkpoint hashes, metric code, corruption draws, analysis and failure policy; final test groups never used for tuning. Baselines and independent physics evidence have passed their applicable gates. |
+
+For G2 physical validation, use multiple target positions, depths and edge orientations on independent data. A single slanted edge supplies a directional response, not a unique 2D kernel. Distinguish “software gate passed,” “simulated physics gate passed” and “physical hardware gate passed”; the last cannot be inferred from the first two.
+
+## 5. Metrics and claim rules
+
+Report official per-image PSNR/SSIM for the named benchmark, with a separate float-domain scientific table on fixed support. Add LPIPS with its pinned implementation, weights and required channel/range conversion. For local monochrome data, channel-replicated LPIPS is secondary. Report MSE, directional MTF, edge overshoot/ringing and thin-detail preservation where references support them. Reblur residual, NIQE/BRISQUE/TopIQ and visual appearance are diagnostics on unpaired data; none establishes recovered truth alone.
+
+The geometric/saturation/reference mask is determined from acquisition and input metadata before output inspection and is common to every method. Report its retained area. A learned confidence map must not decide which pixels count. A physically masked score is not substituted for a full-frame official score. Choose qualitative examples by fixed IDs or quantiles, show failures, and keep display transforms identical.
+
+**Primary thesis hypothesis:** on the controlled calibrated suite, the selected physical unfolding improves over both the spatial deterministic baseline and the matched learned no-solve control by at least 0.20 dB mean paired PSNR, with multiplicity-adjusted lower confidence bounds above zero. Public benchmark competitiveness is assessed independently; success on custom simulation alone does not establish near-SOTA quality.
+
+**Optional uncertainty hypothesis:** structured covariance improves over the matched diagonal control by at least 0.30 dB on the predefined moderate-corruption aggregate, with lower confidence bound above zero, while nominal quality meets the 0.20 dB noninferiority margin. Include learned confidence and nuisance fitting before claiming the mechanism beats those alternatives. This is a new prospective priority ordering; it does not rewrite the earlier development result.
+
+**Near-SOTA criterion:** on a named single-image benchmark, the one-sided 95% lower confidence bound of `PSNR_ours − PSNR_best_eligible_baseline` exceeds −0.20 dB. Also require the SSIM lower bound above −0.005 and LPIPS upper bound below +0.010 where compatible LPIPS evaluation is available. Freeze the strongest eligible baseline using published/reproduced evidence and development data, not favorable final-test outcomes. If several baselines remain credible, apply the criterion against each fixed candidate. Report official frame-level means alongside grouped inference. These margins define this project's claim, not a universal community standard.
+
+If the strongest direct gyro baseline cannot be legally or technically reproduced, report “competitive with the evaluated baselines” rather than near-SOTA. A literature table alone cannot bridge that gap. Refresh the eligible-method search immediately before Freeze B. This audit's candidate list is not an exhaustive September 2026 leaderboard. A SOTA claim additionally requires superiority over the current eligible leaders under matching evaluation; no guarantee is made that this approach will achieve it.
+
+### 5.1 Statistics and failures
+
+Use paired differences on identical samples. Keep official frame-weighted metrics for compatibility, but derive confidence intervals by independent scene/motion/session groups. Use multiway or hierarchical resampling when scenes, motions and repeated methods are crossed. Temporal neighbors and overlapping crops are not independent observations. If only one acquisition campaign exists, do not manufacture a population confidence interval by resampling its frames.
+
+Train three final seeds for the selected model and key learned controls; if resources force fewer, reduce the claim and report the limitation. Treat training-seed variation separately from scene variation and report both. Use 10,000 bootstrap draws with a fixed analysis seed; use one-sided bounds for the stated noninferiority tests and predefined multiplicity control (Holm) for the primary superiority family. Size the independent test collection from development group-level variance before final acquisition/testing. The four existing development examples are excluded from confirmatory inference.
+
+For runtime failures, retain the denominator, report coverage and failure reason, and show failure rate. For aggregate operational quality, use a preregistered return-input fallback and mark those cases; also report quality on completed outputs separately. Do not remove failed methods/cases or dynamically enlarge the timeout based on final-test performance. Numerical nonconvergence is reported distinctly from crashes and nonfinite outputs.
+
+### 5.2 Robustness across exposures
+
+Preserve the unchanged official test as the nominal benchmark. A separate controlled suite varies timing offset (0, ±0.5, ±1, ±2, ±5 ms), gyro bias (0, ±0.01, ±0.05 rad/s per declared axis), extrinsic rotation (0, ±0.1, ±0.5, ±1°), exposure scale (0, ±1, ±5%) and sample-dropout bursts (1, 2, 5, 10 ms). Test factors individually plus a seeded joint distribution, not the full Cartesian product.
+
+Report errors both in physical units and relative to exposure duration/induced pixel motion. A 1 ms timing error is 50% of a 2 ms exposure but about 0.53% of 190 ms; its image effect also depends on angular acceleration and reference convention. Do not give them the same empirical severity label without calibration. Freeze moderate/severe cohorts from independent calibration/development evidence. Out-of-bracket intervals follow the declared rejection/fallback rule; do not extrapolate silently.
+
+Separate translational/parallax, moving-object, rolling-shutter, saturation, radiometric and device-transfer cohorts from small calibration perturbations. Compare absolute quality at each level and an equal-weight moderate-level aggregate. Slow degradation from a poor nominal result is not robustness. Include zero-motion and short-exposure preservation tests so the model is penalized for destroying already useful detail.
+
+## 6. Repository additions and implementation order
+
+Add small modules only when their acceptance test and role are clear. Preserve the existing operator and solver interfaces while extending their inputs and diagnostics.
+
+| Order | Deliverable | Dedicated tests and exit condition |
+| --- | --- | --- |
+| 1 | `datasets/` adapters, manifest schema, calibration records and a real-image inspection report | Schema round trips; all six exposure fixtures; lossless raw values; corrupted/missing inputs; join/exclusion reasons; clock and radiometry conversions. G0. |
+| 2 | Geometry-aware transforms and independent physical/simulation validation | Analytic crop/resize/rotation of intrinsics; halo equivalence; multi-axis reference integration; calibration holdout; directional MTF. G1–G2. |
+| 3 | Deterministic baseline runners and benchmark-specific metrics | Dense Tikhonov/TV references; invariant Wiener equivalence; official metric/orientation/quantization fixtures; exact scored-ID accounting. G4–G5. |
+| 4 | Isolated external baselines and asset ledger | Pinned source/weight checksums, environment and license evidence; known checkpoint reproduction; input-only inference contract. G5. |
+| 5 | Streaming trainer, resume, device selection and solver diagnostics | Tiny interruption/resume equivalence; no split leakage; deterministic sampler; output provenance; per-stage diagnostics; CPU/MPS parity and every mode's backward pass. G6. |
+| 6 | Bounded HQS/proximal-gradient and stronger-prior study | Same data/initialization and tuning budget; unit tests for each stage; train/evaluate smoke tests; compute-matched comparisons. |
+| 7 | Uncertainty diagnosis and full mechanism comparisons | Dense/Monte Carlo tests, fixed-pilot versus updated-pilot study, confidence/refinement controls, matched marginal variances. G3 before claims. |
+| 8 | Freeze B, grouped evaluation and research release | Known synthetic statistical examples, clustering/seed/CI/failure tests, exact replay and complete case accounting. G7; model/dataset cards and result provenance. |
+
+A local `restore` entry point should consume an image plus manifest/calibration and produce a restored image, declared display preview, mask and diagnostics. It must refuse to label unknown calibration as verified. Keep raw materials, credentials, caches and large weights outside Git; the repository stores permitted compact fixtures and content-addressed manifests/configurations. Track license versions per asset, retain notices, and add citation metadata when real author details are available.
+
+Use MPS float32 for supported restoration/training after G6, and CPU float64 for calibration references and scientific metrics. Replace or explicitly offload the small unsupported covariance solve; do not silently turn on broad CPU fallback and label the result GPU-only. Benchmark at 256/512 patches, the public resolution and 1920 × 1200, with warm-up, device synchronization, median/p95 latency, peak memory and hardware/precision recorded. Include image transfer, geometry, covariance construction and iterative solves in total time; report network-only time separately. Full-resolution training needs a measured memory plan and tested halos/tiling. CUDA-only external kernels may need an isolated NVIDIA environment; compare speed only on common hardware or clearly separate hardware tables.
+
+Before full training, profile a representative epoch and set a numeric compute budget in Freeze A. Initial architecture screen: HQS versus proximal-gradient, 3 versus 6 stages, one shared prior and at most two prior widths. Use equal exposure to training pixels and a capped development search per family. Advance at most two configurations to full training; uncertainty variants receive equal tuning budgets. Adding a third family or new pretraining data requires an amendment before final evaluation.
+
+## 7. Freezes, deliverables and open decisions
+
+**Freeze A, before benchmark training:** actual paths and checksums; dataset/code/weight permissions; exact public evaluator revisions; calibration sources and admissible parameter uncertainty; independent groups/splits; permitted inference inputs; radiometry/reference rules; training and architecture search budgets; hardware. The six-regime handling rules and scientific gates above are the implementation specification. Unknown paths, calibration and licenses are explicit unresolved fields, not invented defaults.
+
+**Freeze B, before confirmatory testing:** final method and baseline set, training seeds/checkpoints, all metric/preprocessing code, independent test groups, perturbation draws, analysis/multiplicity rules, numerical tolerance and timeout/fallback policy, fixed visual cases, and dated claim wording. Archive a manifest hash and run exactly that evaluation. Record amendments and deviations; never present a post-test change as preregistered.
+
+The next reviewable deliverables are: a six-regime inventory with calibration eligibility; a physical validation report; deterministic and released-checkpoint baseline reports; a device/memory report; a bounded architecture study; an uncertainty diagnosis; and finally a frozen comparative benchmark with grouped intervals and a claim-by-claim verdict.
+
+Open decisions are the other five capture locations, exact camera/shutter and time semantics, independent calibration/reference availability, scene/session independence, eligible external asset terms, and profiled compute budget. Their absence does not block writing adapters and numerical fixtures; it does block the scientific claims that depend on them.

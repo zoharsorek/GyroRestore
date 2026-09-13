@@ -1,5 +1,7 @@
 # Research milestones
 
+The [implementation audit](audit-2026-09-13.md) and [Protocol 002](../protocols/002-data-and-benchmarks.md) define the operative next-stage sequence, all six local exposure regimes, and baseline/benchmark acceptance gates.
+
 The implementation follows the user's clarified scope: independently implement gyro-to-blur physics and our own model-based deblurring method. External restoration networks are optional comparisons after license clarification.
 
 1. **Executable foundation:** explicit clocks, geometry, exact adjoint, structured covariance, differentiable solves, learned prior, procedural training/evaluation, dedicated tests, packaging, and CI.

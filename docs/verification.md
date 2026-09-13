@@ -9,7 +9,7 @@ Production source revision: `8e1fe31` (the following documentation/report commit
 - Lint and formatting passed; the source distribution and wheel built successfully.
 - A fresh environment installed from `uv.lock`; the full suite also passed in that environment.
 - The installed CLI read the supplied acquisition successfully: 681 camera frames and 271,037 IMU records. It reported unverified synchronization rather than inventing an alignment.
-- CI is configured for Python 3.11/3.12/3.13 on Linux CPU. Remote CI has not run because GitHub publication awaits the owner-account decision.
+- CI is configured for Python 3.11/3.12/3.13 on Linux CPU. The private `zoharsorek/thesis` remote now exists, but code upload and remote CI await matching GitHub CLI authorization. The browser still showed an empty remote during the 13 September audit.
 
 ## Procedural development results
 
@@ -34,3 +34,5 @@ Exact configurations, source/protocol hashes, training curves, and per-example m
 4. An overly weak prior penalty for the synthetic noise scale: expose and record the penalty in the experiment configuration. Early development runs performed worse than the input and were not used as evidence of restoration success.
 
 Real calibration, a licensed benchmark, stronger-prior screening, independent physical tests, and confirmatory statistics remain subsequent research milestones.
+
+The [13 September audit](audit-2026-09-13.md) reran all 136 tests, confirmed the report/source hashes, and defines the remaining gaps. Follow [Protocol 002](../protocols/002-data-and-benchmarks.md) for further data and benchmark work.

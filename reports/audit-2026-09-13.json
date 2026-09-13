@@ -1,0 +1,65 @@
+{
+  "audit_date": "2026-09-13",
+  "audited_commit": "f5a8de2",
+  "production_commit": "8e1fe31",
+  "tests": {
+    "passed": 136,
+    "duration_seconds": 2.7,
+    "coverage": {
+      "covered_lines": 561,
+      "num_statements": 561,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100",
+      "num_branches": 172,
+      "num_partial_branches": 0,
+      "covered_branches": 172,
+      "missing_branches": 0,
+      "percent_branches_covered": 100.0,
+      "percent_branches_covered_display": "100"
+    },
+    "lint": "passed",
+    "format": "passed",
+    "distribution_checks": "passed"
+  },
+  "additional_checks": {
+    "zero_motion_full_resolution": {
+      "invalid_pixels": 0,
+      "max_homography_error": 0.0
+    },
+    "default_demo_parameters": 1863,
+    "saved_reports_match_current_source": true,
+    "mps_available": true,
+    "ordinary_noise_apply": "NotImplementedError: aten::_cholesky_solve_helper is unsupported on MPS in the tested PyTorch 2.10.0 environment.",
+    "metrics": "TypeError: float64 is unsupported on MPS; current metrics request float64 on the input device."
+  },
+  "raw_acquisition_document_sha256": "09a9763909e2adb237acd7fd13ead6630a16a2fd2351d113b2717c8c00669ac5",
+  "local_capture_suffixes_observed": [
+    "120113"
+  ],
+  "additional_capture_suffixes_user_reports_access_to": [
+    "120655",
+    "122057",
+    "120558",
+    "123022",
+    "123513"
+  ],
+  "github": {
+    "repository": "zoharsorek/thesis",
+    "visibility_at_creation": "private",
+    "browser_state_observed": "empty repository",
+    "cli_account_observed": "zohar-sorek",
+    "remote_ci_run": false
+  },
+  "baseline_revisions_inspected": {
+    "hmyang0727/GyroDeblurNet": "ff8beec5d0af6e8e132bbff1db19ce46247ce869",
+    "rimchang/GyroDVD": "67f0e95fe733f2c6ca03c3c87e8a34633aee4440",
+    "megvii-research/NAFNet": "2b4af71ebe098a92a75910c233a3965a3e93ede4",
+    "INVOKERer/AdaRevD": "6ddc37fcce84467dd4d00d601f4b147397f3ec8e",
+    "kkkls/EVSSM": "5098a5276640694a39a941119f9e8bcc3ece9fb0"
+  },
+  "scope": "Audit and prospective plan. No new model training, public baseline execution or real calibration validation."
+}

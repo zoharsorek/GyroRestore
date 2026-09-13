@@ -168,7 +168,13 @@ def test_real_smoke_dispatch(tmp_path, monkeypatch, capsys):
     from gyrorestore import cli
 
     def smoke(*a, **k):
-        assert k == {"frame_id": 1, "size": 256, "device": "mps"}
+        assert k == {
+            "frame_id": 1,
+            "size": 256,
+            "device": "mps",
+            "method": "dpir",
+            "parameters": None,
+        }
         return {"scope": "uncalibrated real-data smoke"}
 
     monkeypatch.setattr(cli, "real_smoke", smoke)
@@ -187,3 +193,15 @@ def test_real_smoke_dispatch(tmp_path, monkeypatch, capsys):
         == 0
     )
     assert "uncalibrated" in json.loads(capsys.readouterr().out)["scope"]
+
+
+def test_penalty_training_dispatch(tmp_path, monkeypatch, capsys):
+    from gyrorestore import cli
+
+    def train(*a, **k):
+        assert k["device"] == "mps"
+        return {"status": "complete", "best_epoch": 1}
+
+    monkeypatch.setattr(cli, "train_penalties", train)
+    assert main(["learn-penalties", "--checkpoint", "bank", "--output", str(tmp_path)]) == 0
+    assert json.loads(capsys.readouterr().out)["best_epoch"] == 1

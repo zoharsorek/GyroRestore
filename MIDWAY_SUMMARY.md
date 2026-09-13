@@ -1,6 +1,11 @@
 # Thesis midway summary
 
-**Current implementation:** [GyroDeblurNet integration](docs/gyrodeblurnet-integration.md).
+**Latest update:** [IRCNN parameter-learning result](docs/ircnn-parameter-learning.md).
+Original frozen IRCNN is integrated, eight penalties were trained on MPS, and fixed/learned
+variants passed the real-data smoke. DPIR and a shared scalar outperformed the learned
+stage penalties in the small procedural comparison. Full benchmark validation remains pending.
+
+**Current Component 1 implementation:** [GyroDeblurNet integration](docs/gyrodeblurnet-integration.md).
 The official CVPR 2025 generator and complete network are now copied verbatim, tested and
 connected through a physical interface to DPIR. CPU/MPS checkpoint parity and one full-size
 official sample have run. This supersedes the earlier literature-only status below.

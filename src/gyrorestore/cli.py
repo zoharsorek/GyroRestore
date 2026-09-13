@@ -11,6 +11,7 @@ import torch
 from gyrorestore.data import read_camera, read_yost
 from gyrorestore.experiment import RunConfig, evaluate, train
 from gyrorestore.intake import inventory, load_calibration
+from gyrorestore.penalty_study import run as train_penalties
 from gyrorestore.published_run import prepare
 from gyrorestore.published_run import run as published_run
 from gyrorestore.real_smoke import run as real_smoke
@@ -87,6 +88,14 @@ def main(argv: list[str] | None = None) -> int:
     smoke.add_argument("--frame-id", type=int, default=1)
     smoke.add_argument("--size", type=int, default=256)
     smoke.add_argument("--device", choices=["cpu", "mps"], default="mps")
+    smoke.add_argument("--method", choices=["dpir", "ircnn"], default="dpir")
+    smoke.add_argument("--parameters")
+    learning = sub.add_parser("learn-penalties", help="Protocol 007: frozen IRCNN, eight scalars")
+    learning.add_argument("--checkpoint", required=True)
+    learning.add_argument("--output", required=True)
+    learning.add_argument("--device", choices=["cpu", "mps"], default="mps")
+    learning.add_argument("--resume")
+    learning.add_argument("--stop-after-epochs", type=int)
     validation = sub.add_parser("validate-physics", help="independent simulated G2/G3 diagnostics")
     validation.add_argument("--output", required=True)
     study = sub.add_parser("study", help="run the capped procedural architecture/control screen")
@@ -148,7 +157,18 @@ def main(argv: list[str] | None = None) -> int:
             frame_id=args.frame_id,
             size=args.size,
             device=args.device,
+            method=args.method,
+            parameters=args.parameters,
         )
+    elif args.command == "learn-penalties":
+        report = train_penalties(
+            args.checkpoint,
+            args.output,
+            device=args.device,
+            resume=args.resume,
+            stop_after_epochs=args.stop_after_epochs,
+        )
+        summary = {"status": report["status"], "best_epoch": report["best_epoch"]}
     elif args.command == "validate-physics":
         summary = {"physics": physics_trial(), "uncertainty": covariance_trial()}
         with Path(args.output).open("x") as stream:

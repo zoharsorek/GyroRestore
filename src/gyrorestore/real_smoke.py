@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 from time import perf_counter
+from types import SimpleNamespace
 
 import numpy as np
 import tifffile
@@ -14,13 +15,20 @@ from gyrorestore.data import ClockMap, read_camera, read_yost
 from gyrorestore.device import select_device
 from gyrorestore.drunet import GRAY_CHECKPOINT_SHA256, denoise, load_drunet
 from gyrorestore.intake import read_raw, sha256
+from gyrorestore.ircnn import CHECKPOINT_SHA256 as IRCNN_SHA256
+from gyrorestore.ircnn import load_stages
 from gyrorestore.motion_field import from_exposure
 from gyrorestore.operator import MotionBlur
-from gyrorestore.pnp import restore_pnp
+from gyrorestore.penalty import PenaltyHQS
+from gyrorestore.pnp import restore_pnp, schedule
 
 
-def run(root, checkpoint, output, *, frame_id=1, size=256, device="mps"):
+def run(
+    root, checkpoint, output, *, frame_id=1, size=256, device="mps", method="dpir", parameters=None
+):
     """Use fixed nominal assumptions; do not create or alter a calibration manifest."""
+    if method not in {"dpir", "ircnn"} or (parameters is not None and method != "ircnn"):
+        raise ValueError("scalar parameters require IRCNN; method must be dpir or ircnn")
     root, output = Path(root), Path(output)
     paths = [
         root / "camera_timestamps.csv",
@@ -65,16 +73,36 @@ def run(root, checkpoint, output, *, frame_id=1, size=256, device="mps"):
     b = torch.randn(image.shape, generator=generator).to(target)
     lhs, rhs = (op.forward(a) * b).sum(), (a * op.adjoint(b)).sum()
     adjoint_error = float((lhs - rhs).abs() / torch.maximum(lhs.abs(), rhs.abs()).clamp_min(1))
-    model = load_drunet(checkpoint, expected_sha256=GRAY_CHECKPOINT_SHA256, device=device)
-    result = restore_pnp(
-        image,
-        op.forward,
-        op.adjoint,
-        lambda x, s: denoise(model, x, s),
-        noise_sigma=2 / 255,
-        mask=mask,
-        cg_steps=100,
-    )
+    multipliers = None
+    if method == "dpir":
+        model = load_drunet(checkpoint, expected_sha256=GRAY_CHECKPOINT_SHA256, device=device)
+        result = restore_pnp(
+            image,
+            op.forward,
+            op.adjoint,
+            lambda x, s: denoise(model, x, s),
+            noise_sigma=2 / 255,
+            mask=mask,
+            cg_steps=100,
+        )
+    else:
+        model = PenaltyHQS(
+            load_stages(checkpoint, schedule(2 / 255, 8)[1], device=device), noise_sigma=2 / 255
+        ).to(device)
+        if parameters is not None:
+            state = torch.load(parameters, weights_only=True, map_location="cpu")
+            if (
+                state["checkpoint_sha256"] != IRCNN_SHA256
+                or state["theta"].shape != (8,)
+                or not state["theta"].isfinite().all()
+            ):
+                raise ValueError("incompatible learned IRCNN parameters")
+            with torch.no_grad():
+                model.theta.copy_(state["theta"].to(device))
+        with torch.no_grad():
+            estimate, records = model(image, op, mask=mask, diagnostics=True)
+        multipliers = model.multipliers().detach().cpu().tolist()
+        result = SimpleNamespace(image=estimate, solves=[SimpleNamespace(**r) for r in records])
     restored = result.image.cpu().numpy()[0]
     elapsed = perf_counter() - started
     unchanged = hashes == {p.name: sha256(p) for p in paths}
@@ -111,7 +139,10 @@ def run(root, checkpoint, output, *, frame_id=1, size=256, device="mps"):
             "noise_sigma": 2 / 255,
             "motion": "GyroDeblurNet; 11 linear resamples, nine inverse poses, trapezoidal weights",
         },
-        "checkpoint_sha256": GRAY_CHECKPOINT_SHA256,
+        "checkpoint_sha256": GRAY_CHECKPOINT_SHA256 if method == "dpir" else IRCNN_SHA256,
+        "restoration_method": method,
+        "penalty_multipliers": multipliers,
+        "parameter_file_sha256": None if parameters is None else sha256(parameters),
         "wall_seconds": elapsed,
         "retained_fraction": float(mask.float().mean()),
         "max_predicted_rms_blur_px": float(op.blur_magnitude().max()),

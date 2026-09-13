@@ -26,3 +26,14 @@ For each external asset, record its exact revision, any available terms, intende
 Original code remains rights-reserved until the owner chooses a distribution license. This is not an open-source release merely because it has a repository.
 
 Protocol 005 adds verbatim GyroDeblurNet source with `THIRD_PARTY_NOTICES/GyroDeblurNet.txt` and an `ORIGIN.json` per-file hash manifest. The official checkpoint hash is `2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283`. The one-image acquisition is recorded in `reports/gyrodeblurnet-official-smoke.json`; the public dataset folder was readable, and no separate terms were obtained from the three downloaded PNG/NPY files. Full archive terms remain unverified. This records the actual reuse without asserting a default academic license.
+
+Protocol 007 adds the original IRCNN architecture, helpers and reference restoration script
+from the same pinned DPIR revision, byte for byte. `src/gyrorestore/_vendor/ircnn/ORIGIN.json`
+records every file hash, and the complete original MIT license ships alongside them.
+Cite Zhang et al., *Learning Deep CNN Denoiser Prior for Image Restoration*, CVPR 2017.
+The [author release](https://github.com/cszn/KAIR/releases/download/v1.0/ircnn_gray.pth)
+provides the grayscale bank, SHA256
+`a5fb2ea80cf97d84cd539a6c576033c8daaaaee4a9dbf3e6aa9b6c4fcaf68dcf`.
+Its reuse basis is the same release-context interpretation recorded for DRUNet; the bank
+stays external. Our differentiable spatial solver and eight learned scalar penalties are
+separate first-party adaptations; neither is presented as unchanged upstream code.

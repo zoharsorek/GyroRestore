@@ -57,3 +57,15 @@ Finally apply fixed and selected learned IRCNN to the same Protocol 006 real cro
 frame 1 of capture120113, keeping its provisional assumptions. Do not tune with that
 image or label reblur consistency as sharp recovery. This remains a transfer smoke.
 The full paired-image training/benchmark step still requires Protocol 002 Freeze A.
+
+## Numerical implementation correction before optimizer updates
+
+The initial baseline check stopped before training: seed 72001's sixth data solve
+terminated after 15 iterations with true residual 0.00015377 versus a threshold of
+0.00015372. CPU and MPS both reproduced this recurrence-roundoff issue. Correct CG to
+verify its true residual before termination and restart from that residual using the
+remaining original budget. The threshold, 100-iteration limit, seeds and training budget
+are unchanged. A separate 16x16 SPD linear-system regression test covers premature
+float32 convergence. No trained/test quality outcome motivated this correction.
+For original FFT parity, use CPU float64 and CG rtol=1e-10 to isolate formula equivalence;
+the actual learning run retains its specified float32 rtol=1e-5.

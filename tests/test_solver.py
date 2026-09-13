@@ -68,3 +68,16 @@ def test_invalid_penalty(motion_case, beta):
     y = torch.ones(1, *motion_case.shape, dtype=torch.float64)
     with pytest.raises(ValueError):
         data_step(motion_case, y, y, torch.tensor(beta), LowRankNoise(y))
+
+
+def test_true_residual_restart_prevents_premature_float32_convergence():
+    generator = torch.Generator().manual_seed(2)
+    q = torch.linalg.qr(torch.randn(16, 16, generator=generator))[0]
+    matrix = q @ torch.diag(torch.logspace(0, 3, 16)) @ q.T
+    rhs = torch.randn(16, generator=generator)
+    result = conjugate_gradient(lambda x: matrix @ x, rhs, steps=200, rtol=1e-5)
+    # The former recurrence stopped at 31 iterations with a true relative error > 2e-5.
+    assert result.converged and result.iterations < 200
+    assert float((rhs - matrix @ result.image).norm()) <= 1e-5 * float(rhs.norm())
+    reference = torch.linalg.solve(matrix.double(), rhs.double())
+    torch.testing.assert_close(result.image.double(), reference, atol=2e-5, rtol=1e-4)

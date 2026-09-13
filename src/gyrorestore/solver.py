@@ -52,6 +52,12 @@ def conjugate_gradient(
         direction = residual + (next_squared / squared) * direction
         squared = next_squared
         count += 1
+        if float(squared.detach().sqrt()) <= threshold:
+            # Verify convergence with the true residual; recurrence drift can stop early.
+            # Restart within the same iteration budget if roundoff hid remaining error.
+            residual = rhs - apply(x)
+            squared = residual.square().sum()
+            direction = residual
     norm = float((rhs - apply(x)).detach().norm())
     if not torch.isfinite(torch.tensor(norm)):
         raise ValueError("nonfinite solve result")

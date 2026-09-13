@@ -2,9 +2,9 @@
 
 **Gyro-guided, spatially varying image deblurring with published baselines and validation before implementation.**
 
-The current baseline uses the official **[GyroDeblurNet (CVPR 2025)](https://hmyang0727.github.io/GyroDeblurNet/)** motion generator. Its source is copied verbatim, pinned and checksum-tested. We connect its camera motion to a non-blind physical solver with the published **DPIR/DRUNet** prior. The complete, unmodified GyroDeblurNet network is a separate end-to-end competitor.
+The current baseline uses the official **[GyroDeblurNet (CVPR 2025)](https://hmyang0727.github.io/GyroDeblurNet/)** motion generator. Its source is copied verbatim, pinned and checksum-tested. We connect its camera motion to non-blind HQS restoration with the original **IRCNN (CVPR 2017)** prior, retaining **DPIR/DRUNet** as a comparison. The complete, unmodified GyroDeblurNet network is a separate end-to-end competitor.
 
-**Research status:** implemented baseline integration, not a new paper or SOTA result. Native CPU and Apple MPS inference work. One official test image has been evaluated; the full 640-image benchmark and physical SSD-camera validation remain pending. A [real SSD capture smoke](docs/real-capture-smoke.md) has also passed with explicitly provisional calibration assumptions. DPIR is a **TPAMI journal method**; the model-based branch does not yet meet a strict conference-only selection rule. Historical procedural models remain controls.
+**Research status:** implemented baseline integration, not a new paper or SOTA result. Native CPU/MPS inference and MPS training of eight IRCNN stage penalties work. One official test image has been evaluated; the full 640-image benchmark and physical SSD-camera validation remain pending. A [real SSD capture smoke](docs/real-capture-smoke.md) has also passed with explicitly provisional calibration assumptions. IRCNN supplies the conference-published baseline; DPIR is a TPAMI journal comparator. The first [parameter-learning pilot](docs/ircnn-parameter-learning.md) is complete: DPIR and shared-scalar IRCNN both beat learned per-stage IRCNN on four procedural evaluation pairs. Public-dataset learning and a novelty claim remain pending.
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,7 @@ flowchart LR
     C --> F[16-channel camera motion field]
     C --> H[Nine camera poses]
     H --> A[Physical blur operator A and exact adjoint]
-    A --> D[Non-blind DPIR: data solve + DRUNet]
+    A --> D[Non-blind HQS: data solve + frozen IRCNN]
     B[Blurred image] --> D
     D --> R[Restored image + mask + diagnostics]
     F --> N[Original GyroDeblurNet network]
@@ -72,7 +72,11 @@ The interface supplies the upstream generator's missing starting index, camera m
 
 Machine-readable records: [source/checkpoint parity](reports/gyrodeblurnet-integration.json), [official one-image smoke](reports/gyrodeblurnet-official-smoke.json), [physical bridge](reports/gyrodeblurnet-dpir-bridge.json). Quality improvement, novelty and near-SOTA remain unestablished.
 
-## Next research stage
+## Parameter learning and next research stage
+
+[IRCNN implementation and measured results](docs/ircnn-parameter-learning.md) documents
+the completed MPS pilot, upstream parity, controls and real-capture transfer. The training
+command is `gyrorestore learn-penalties`; only eight stage penalties are trainable.
 
 [Component 2 selection](docs/component2-selection.md) compares established non-blind
 methods and defines the proposed parameter-only unfolding experiment with frozen priors.

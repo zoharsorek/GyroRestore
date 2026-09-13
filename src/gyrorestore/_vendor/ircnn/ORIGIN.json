@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/cszn/DPIR",
+  "revision": "15bca3fcc1f3cc51a1f99ccf027691e278c19354",
+  "method": "IRCNN CVPR 2017; authors PyTorch implementation",
+  "modifications": "none; verbatim copies",
+  "license": "MIT; LICENSE and THIRD_PARTY_NOTICES/DPIR.txt",
+  "files": {
+    "network_dncnn.py": "073a5931992d8554080d9110f982df25cb37ae139d8b4a4f144e9db90b0a7828",
+    "basicblock.py": "aab51f43fee655fda5c499a0481fffd45bf390bdb8229944262c41e0a900cec1",
+    "main_dpir_deblur.py": "4e1eddde8f31f61707cb6d833a720f2992a12e16298199d98a2dca82727f5f3e",
+    "utils_pnp.py": "1ac53932f7c47c55b622b88453e2440281d338be988a289240573764dd5421a4",
+    "LICENSE": "afd973a2b98d60d178342477feed2c5673640288b0663e83e33e0e63ece9634c",
+    "utils_sisr.py": "87fb504f33eefda5fae0f03aefa606a0be647a1444bd951315db85577ea1f6ad"
+  }
+}

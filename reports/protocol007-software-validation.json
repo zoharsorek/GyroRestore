@@ -1,0 +1,24 @@
+{
+  "date": "2026-09-13",
+  "python": "3.12.10",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "torch": "2.10.0",
+  "mps_available": true,
+  "tests_passed": 339,
+  "tests_skipped": 0,
+  "first_party_statement_and_branch_coverage_percent": 100,
+  "vendor_excluded_from_coverage": true,
+  "published_weights_tested": [
+    "IRCNN grayscale",
+    "GyroDeblurNet GyroBlur-Synth"
+  ],
+  "lint": "passed",
+  "formatting": "passed",
+  "source_and_wheel_packaging": "passed in test_repository",
+  "training_source_hashes_match_current": true,
+  "validation_protocol_commit": "4ff49f5",
+  "training_device": "mps",
+  "training_scope": "8 procedural train draws, 4 validation, 4 evaluation; not public benchmark",
+  "initial_training_attempt": "stopped during fixed baseline validation before optimizer updates; true-residual CG fix documented in Protocol 007",
+  "selected_parameters_sha256": "a51777050a4334a24a1ac63f68b41dfe7b44e90e957cc5f8bfb9f320018b635c"
+}

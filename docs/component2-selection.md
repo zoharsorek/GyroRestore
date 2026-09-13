@@ -1,5 +1,7 @@
 # Component 2: established baseline and parameter-only unfolding
 
+**Execution update:** see [the completed IRCNN/MPS pilot](ircnn-parameter-learning.md) for implementation and results. The assessment below is preserved as the pre-implementation rationale.
+
 Recommendation, 13 September 2026. This is a method-selection assessment, not a new
 implementation or training result. The research authority is the July 22 image-restoration
 PDF, particularly section 3 and references 10–12. The similarly named TeX is an unrelated

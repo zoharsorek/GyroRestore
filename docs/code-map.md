@@ -40,3 +40,19 @@ No abstract plugin system, generic trainer framework, or speculative architectur
 assumptions, without creating a calibration record. Its dedicated `test_real_smoke.py`
 checks raw preservation, crop geometry, clock/gap refusal, recorded numerical failure,
 output artifacts and absence of sharp-reference claims.
+
+`ircnn.py` loads the original IRCNN class/helper and frozen per-stage weight banks;
+`test_ircnn.py` checks verbatim source hashes, strict checkpoint loading, bank boundaries
+and independent weights with input gradients. `penalty.py` learns only bounded HQS
+penalties; `test_penalty.py` checks baseline equivalence, finite-difference derivatives,
+fixed controls and explicit numerical failure. Protocol 007 precedes both modules.
+
+`penalty_study.py` runs the preregistered controlled paired pilot, selects on validation
+only, and saves scalar/optimizer state for replay. `test_penalty_study.py` verifies
+paired construction, failure-retaining metrics, checkpoint/selection and CPU resume
+parity. Public-dataset quality is outside this module's claim.
+
+`penalty_controls.py` executes post-selection DPIR, fixed/shared/learned IRCNN and
+absent/shuffled-gyro comparisons using one common mask. Its dedicated
+`test_penalty_controls.py` checks identical scored IDs, scalar provenance and retained
+DPIR failures. It does not tune against evaluation targets.

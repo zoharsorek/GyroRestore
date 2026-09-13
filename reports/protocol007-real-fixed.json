@@ -1,0 +1,119 @@
+{
+  "scope": "uncalibrated real-data smoke; not physical validation",
+  "status": "passed",
+  "eligible_for_quality_claim": false,
+  "capture": "capture_20251215_120113",
+  "frame_id": 1,
+  "raw_hashes": {
+    "camera_timestamps.csv": "c68fe0d3eb19953c59bd085298d4a083930b714424aa620df5c32f404e7d2cdb",
+    "imu_yost.csv": "6473800d5c6ecb6cd2a04278435f6bbda5a3c44b0a14c534128acc4b272472cc",
+    "frame_000001.tiff": "a6ffe31f9a8714a6ba7579aacd92ec6652cc78856787e8ad7b5c328dc4fd35e0"
+  },
+  "raw_unchanged": true,
+  "crop_xywh": [
+    832,
+    472,
+    256,
+    256
+  ],
+  "device": "mps",
+  "exposure_ms": 190.0,
+  "imu_bracketing_samples": 382,
+  "max_device_gap_ms": 0.5830000000000002,
+  "assumptions": {
+    "clocks": "first host anchors; Yost microseconds; camera event is exposure start",
+    "intrinsics": [
+      [
+        2318.840579710145,
+        0.0,
+        128.0
+      ],
+      [
+        0.0,
+        2318.840579710145,
+        128.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "camera_from_imu": "identity, unverified",
+    "bias": "zero, unverified",
+    "domain": "global shutter, no distortion correction",
+    "radiometry": "Mono16 / 65535; zero black level, unverified",
+    "noise_sigma": 0.00784313725490196,
+    "motion": "GyroDeblurNet; 11 linear resamples, nine inverse poses, trapezoidal weights"
+  },
+  "checkpoint_sha256": "a5fb2ea80cf97d84cd539a6c576033c8daaaaee4a9dbf3e6aa9b6c4fcaf68dcf",
+  "restoration_method": "ircnn",
+  "penalty_multipliers": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "parameter_file_sha256": null,
+  "wall_seconds": 3.5604854580014944,
+  "retained_fraction": 0.97283935546875,
+  "max_predicted_rms_blur_px": 1.134153962135315,
+  "relative_adjoint_error": 0.0,
+  "input_range": [
+    0.04003967344760895,
+    0.9980621337890625
+  ],
+  "output_range": [
+    0.04051903635263443,
+    1.0692161321640015
+  ],
+  "reblur_rmse_input": 0.01925135776400566,
+  "reblur_rmse_output": 0.003323968267068267,
+  "reference_metrics": null,
+  "solves": [
+    {
+      "iterations": 84,
+      "residual_norm": 0.0009781125700101256,
+      "converged": true
+    },
+    {
+      "iterations": 65,
+      "residual_norm": 0.0009473902173340321,
+      "converged": true
+    },
+    {
+      "iterations": 48,
+      "residual_norm": 0.0009156744345091283,
+      "converged": true
+    },
+    {
+      "iterations": 34,
+      "residual_norm": 0.0009602420032024384,
+      "converged": true
+    },
+    {
+      "iterations": 24,
+      "residual_norm": 0.000831806450150907,
+      "converged": true
+    },
+    {
+      "iterations": 16,
+      "residual_norm": 0.0008020466775633395,
+      "converged": true
+    },
+    {
+      "iterations": 10,
+      "residual_norm": 0.0010017406893894076,
+      "converged": true
+    },
+    {
+      "iterations": 6,
+      "residual_norm": 0.0010934179881587625,
+      "converged": true
+    }
+  ]
+}

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import tifffile
+import torch
 
 from gyrorestore import real_smoke as s
 
@@ -60,3 +61,40 @@ def test_shape_and_gap_rejection(tmp_path):
     path.write_text("\n".join([rows[0], *rows[1::20]]) + "\n")
     with pytest.raises(ValueError, match="gap limit"):
         s.run(root, "weights", tmp_path / "out", size=8)
+
+
+def test_ircnn_fixed_learned_and_incompatible_parameters(tmp_path, monkeypatch):
+    from test_penalty_study import Prior
+
+    root = tmp_path / "capture"
+    capture(root)
+    monkeypatch.setattr(s, "load_stages", lambda *a, **k: [Prior() for _ in range(8)])
+    fixed = s.run(root, "bank", tmp_path / "fixed", size=8, device="cpu", method="ircnn")
+    assert fixed["penalty_multipliers"] == [1.0] * 8
+    parameters = tmp_path / "parameters.pt"
+    state = {"checkpoint_sha256": s.IRCNN_SHA256, "theta": torch.zeros(8)}
+    torch.save(state, parameters)
+    learned = s.run(
+        root,
+        "bank",
+        tmp_path / "learned",
+        size=8,
+        device="cpu",
+        method="ircnn",
+        parameters=parameters,
+    )
+    assert learned["parameter_file_sha256"] == s.sha256(parameters)
+    state["checkpoint_sha256"] = "wrong"
+    torch.save(state, parameters)
+    with pytest.raises(ValueError, match="incompatible"):
+        s.run(
+            root,
+            "bank",
+            tmp_path / "wrong",
+            size=8,
+            device="cpu",
+            method="ircnn",
+            parameters=parameters,
+        )
+    with pytest.raises(ValueError, match="require IRCNN"):
+        s.run(root, "bank", tmp_path / "bad", parameters=parameters)

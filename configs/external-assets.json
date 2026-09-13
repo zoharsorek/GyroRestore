@@ -79,6 +79,21 @@
       "reproduction_status": "not_run",
       "integration_status": "upstream denoiser parity and procedural spatial integration validated",
       "eligible_for_claim": false
+    },
+    {
+      "name": "IRCNN",
+      "repository": "https://github.com/cszn/DPIR",
+      "source_revision": "15bca3fcc1f3cc51a1f99ccf027691e278c19354",
+      "code_terms": "MIT; verbatim source and LICENSE under src/gyrorestore/_vendor/ircnn; THIRD_PARTY_NOTICES/DPIR.txt",
+      "dataset_terms": "independently rendered procedural pairs only in Protocol 007",
+      "checkpoint_url": "https://github.com/cszn/KAIR/releases/download/v1.0/ircnn_gray.pth",
+      "checkpoint_sha256": "a5fb2ea80cf97d84cd539a6c576033c8daaaaee4a9dbf3e6aa9b6c4fcaf68dcf",
+      "checkpoint_terms": "Author release in MIT-licensed KAIR; no separate asset restriction located; local use, not redistributed",
+      "environment_lock_sha256": "cb16ba84e7be9790bb752482b4b91e4e656067eac19b94dee817cbf1f80e2559",
+      "reproduction_status": "not_run",
+      "integration_status": "original denoiser and uniform FFT parity verified; eight-penalty MPS procedural training completed; full published benchmark not reproduced",
+      "integration_report": "reports/protocol007-ircnn-parity.json",
+      "eligible_for_claim": false
     }
   ]
 }

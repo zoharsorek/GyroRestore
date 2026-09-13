@@ -22,6 +22,9 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
         names = archive.namelist()
         assert "gyrorestore/protocol.md" in names
         assert "gyrorestore/_vendor/gyrodeblurnet/ORIGIN.json" in names
+        ircnn = "gyrorestore/_vendor/ircnn/"
+        for name, digest in json.loads(archive.read(ircnn + "ORIGIN.json"))["files"].items():
+            assert hashlib.sha256(archive.read(ircnn + name)).hexdigest() == digest
         assert "gyrorestore/_vendor/gyrodeblurnet/model.py" in names
         vendor = "gyrorestore/_vendor/gyrodeblurnet/"
         origin = json.loads(archive.read(vendor + "ORIGIN.json"))
@@ -94,6 +97,7 @@ def test_data_registry_and_external_asset_claims():
         "AdaRevD",
         "EVSSM",
         "DPIR",
+        "IRCNN",
     }
     for asset in assets:
         assert len(asset["source_revision"]) == 40

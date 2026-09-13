@@ -1,0 +1,15 @@
+GyroDeblurNet — Gyro-based Neural Single Image Deblurring, CVPR 2025
+Heemin Yang, Jaesung Rim, Seungyong Lee, Seung-Hwan Baek, Sunghyun Cho
+https://github.com/hmyang0727/GyroDeblurNet
+Revision: ff8beec5d0af6e8e132bbff1db19ce46247ce869
+
+The files listed in src/gyrorestore/_vendor/gyrodeblurnet/ORIGIN.json are verbatim
+copies. Original copyright and attribution notices remain in those files,
+including Megvii and BasicSR notices in arch_util.py. No repository-level license
+text was located at the pinned revision. This notice records provenance; it does
+not assert or create a license grant. GyroRestore's original-code rights statement
+does not relicense these files. Weights and datasets are not redistributed here.
+
+Runtime adaptations (outside these files): starting index, intrinsics/grid,
+calibrated exposure resampling, local module imports, CPU/MPS placement and
+fixed-ID evaluation. See docs/gyrodeblurnet-integration.md.

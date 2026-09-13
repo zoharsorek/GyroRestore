@@ -16,6 +16,7 @@ dependencies = [
     "scipy>=1.16,<1.19",
     "tifffile==2025.10.16",
     "torch==2.10.0",
+    "torchvision==0.25.0",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +32,7 @@ addopts = "-ra --strict-markers --strict-config"
 [tool.coverage.run]
 branch = true
 source = ["gyrorestore"]
+omit = ["*/gyrorestore/_vendor/*"]
 
 [tool.coverage.report]
 fail_under = 100
@@ -39,6 +41,7 @@ show_missing = true
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["src/gyrorestore/_vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
@@ -47,11 +50,12 @@ select = ["E", "F", "I", "B", "UP"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-gyrorestore = ["protocol.md", "protocol002.md"]
+gyrorestore = ["protocol.md", "protocol002.md", "_vendor/gyrodeblurnet/*", "_vendor/gyrodeblurnet/real_data/*"]
 
 # Keep the validated Linux/Windows environment CPU-only; accelerator profiling is separate.
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

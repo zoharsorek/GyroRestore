@@ -1,5 +1,7 @@
 # First iteration: published methods, measured before modification
 
+Update: Protocol 005 now integrates GyroDeblurNet CVPR 2025 as Component 1 and as a separate complete competitor. See [current integration](gyrodeblurnet-integration.md). The DeepGyro results below remain historical suitability evidence.
+
 The operative sequence is now **select → define measurements → reproduce → connect →
 measure → change one component → measure again**. Protocol 004 replaces architecture
 search as the immediate priority. SOTA is an experimental objective, not a promised outcome.

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "checked_on": "2026-09-13",
-  "policy": "Code, data and checkpoint rights are recorded separately. DPIR architecture and schedule are adapted with MIT attribution; external weights and datasets are not bundled.",
+  "policy": "Record code, data and checkpoint terms separately; preserve notices. GyroDeblurNet source is vendored verbatim under explicit user direction, without asserting an absent license grant. Weights/data stay external.",
   "assets": [
     {
       "name": "NAFNet",
@@ -20,12 +20,15 @@
       "repository": "https://github.com/hmyang0727/GyroDeblurNet",
       "source_revision": "ff8beec5d0af6e8e132bbff1db19ce46247ce869",
       "code_terms": "no explicit grant located",
-      "dataset_terms": "unresolved",
-      "checkpoint_sha256": null,
-      "checkpoint_terms": "unverified",
-      "environment_lock_sha256": null,
+      "dataset_terms": "no separate terms obtained from one downloaded test triplet; full dataset terms not audited",
+      "checkpoint_sha256": "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283",
+      "checkpoint_terms": "no separate grant located; official repository checkpoint used locally, not redistributed",
+      "environment_lock_sha256": "cb16ba84e7be9790bb752482b4b91e4e656067eac19b94dee817cbf1f80e2559",
       "reproduction_status": "not_run",
-      "eligible_for_claim": false
+      "eligible_for_claim": false,
+      "integration_status": "verbatim motion/model source integrated; CPU/MPS parity; one official test image executed",
+      "integration_report": "reports/gyrodeblurnet-integration.json",
+      "smoke_report": "reports/gyrodeblurnet-official-smoke.json"
     },
     {
       "name": "GyroDVD",

@@ -1,79 +1,101 @@
 # GyroRestore
 
-Start with the [midway summary](MIDWAY_SUMMARY.md) for the two components, architecture, inputs/outputs, metrics and current SSD data status.
+**Gyro-guided, spatially varying image deblurring with published baselines and validation before implementation.**
 
-A research system for **gyro → spatial blur → model-based restoration**, with independently implemented physics and an adapted published DPIR prior.
+The current baseline uses the official **[GyroDeblurNet (CVPR 2025)](https://hmyang0727.github.io/GyroDeblurNet/)** motion generator. Its source is copied verbatim, pinned and checksum-tested. We connect its camera motion to a non-blind physical solver with the published **DPIR/DRUNet** prior. The complete, unmodified GyroDeblurNet network is a separate end-to-end competitor.
 
-The physical component integrates calibrated rotational motion and supplies a blur operator with its exact discrete transpose. The restoration component supports HQS and proximal-gradient unfolding, plus matched image-only and gyro-conditioned controls. Ordinary weighting is the development reference; structured uncertainty is a tested mechanism whose restoration benefit remains unsupported.
+**Research status:** implemented baseline integration, not a new paper or SOTA result. Native CPU and Apple MPS inference work. One official test image has been evaluated; the full 640-image benchmark and physical SSD-camera validation remain pending. DPIR is a **TPAMI journal method**; the model-based branch does not yet meet a strict conference-only selection rule. Historical procedural models remain controls.
 
-**Status:** functioning and tested research foundation. The procedural demonstration exercises training and evaluation; it does not establish novelty, near-SOTA performance, or real-camera recovery. Licensed DPIR architecture/schedule adaptations are included with attribution; external datasets and pretrained weights remain outside the repository. See the [published-prior integration](docs/dpir-integration.md).
+```mermaid
+flowchart LR
+    G[Gyro + calibrated clocks, axes, intrinsics, exposure] --> C[Official GyroDeblurNet motion generator]
+    C --> F[16-channel camera motion field]
+    C --> H[Nine camera poses]
+    H --> A[Physical blur operator A and exact adjoint]
+    A --> D[Non-blind DPIR: data solve + DRUNet]
+    B[Blurred image] --> D
+    D --> R[Restored image + mask + diagnostics]
+    F --> N[Original GyroDeblurNet network]
+    B --> N
+    N --> E[Separate RGB baseline output]
+```
 
-## Run
+## Reproduce the published RGB baseline
 
-Use Python 3.11–3.13 and uv. CPU and Apple MPS float32 restoration/training are tested. Geometry/sensitivities stay explicitly on CPU, and scientific metrics use CPU float64. The lockfile pins the resolved runtime. MPS availability does not imply a speed advantage.
+Python 3.11–3.13; dependencies are pinned in `uv.lock`. Keep recordings and weights outside Git.
 
 ```bash
 export UV_PROJECT_ENVIRONMENT=.venv-research
 uv sync --frozen --extra dev
-uv run gyrorestore demo --output runs/first
-uv run gyrorestore evaluate runs/first/model.pt --output runs/first/replay.json
+
+# This obtains the exact source and the checkpoint already contained in that revision.
+git clone https://github.com/hmyang0727/GyroDeblurNet.git /path/to/GyroDeblurNet
+git -C /path/to/GyroDeblurNet checkout ff8beec5d0af6e8e132bbff1db19ce46247ce869
+
+# Download the official GyroBlur-Synth test assets from the authors' README.
+# Expected folders: avg_blur/*.png, sharp/*.png, camera_motion_field/*.npy.
+uv run gyrorestore prepare-gyroblur --root /path/to/GyroBlur-Synth/test --output test-manifest.json
+uv run gyrorestore gyrodeblur --manifest test-manifest.json \
+  --checkpoint /path/to/GyroDeblurNet/ckpt_gyroblur_synth_epoch_300.pt \
+  --device mps --output runs/gyroblur-test
 ```
 
-The demo creates a checkpoint and a strict JSON report with disjoint training/evaluation seeds, training losses, per-example MSE/PSNR, configuration, environment, and source/protocol hashes. Existing run directories are never overwritten.
+Use `--device cpu` on other machines. `prepare-gyroblur` requires 640 matching IDs by default. An explicit `--expected-count 1` permits a **subset smoke run**, not a benchmark claim. Moveable manifests may use relative paths; preparation records absolute paths and SHA256. Output directories cannot be overwritten.
 
-The separate `.venv-research` environment preserves any legacy `.venv` already in the thesis folder.
+The evaluator streams images, saves float predictions and per-ID scores, and reads references only after inference. Prediction failures retain their IDs and receive blurred-input fallback scores. It uses the authors' RGB clip → multiply by 255 → truncate-to-byte PSNR/SSIM convention, with no display gamma before scoring. No automatic MPS fallback, resizing, tiling or grayscale-to-RGB adaptation is applied by the network wrapper.
+
+## Run the two-component physical pipeline
 
 ```bash
-uv run gyrorestore demo --output runs/structured --uncertainty structured
-uv run gyrorestore demo --output runs/diagonal --uncertainty diagonal
-uv run gyrorestore inspect --imu /path/to/imu_yost.csv --camera /path/to/camera_timestamps.csv
-uv run gyrorestore demo --device mps --output runs/apple
-uv run gyrorestore demo --epochs 16 --stop-after-epochs 4 --output runs/paused
-uv run gyrorestore demo --epochs 16 --resume runs/paused/checkpoint.pt --output runs/resumed
-uv run gyrorestore validate-physics --output runs/physics.json
-uv run gyrorestore study --output runs/study
+uv run gyrorestore intake --root /path/to/capture --calibration calibration.json \
+  --identity identity.json --output calibrated-manifest.json
+uv run gyrorestore restore --root /path/to/capture --manifest calibrated-manifest.json \
+  --frame-id 7 --motion-source gyrodeblurnet --method dpir \
+  --checkpoint /path/to/drunet_gray.pth --device mps --output runs/frame7
 ```
 
-`inspect` reports capture facts. It does not infer trustworthy synchronization from host packet arrival times. Large data and generated checkpoints belong outside Git.
+Use the [author's DRUNet grayscale checkpoint](https://github.com/cszn/KAIR/releases/download/v1.0/drunet_gray.pth); its hash is checked. This path consumes calibrated grayscale TIFFs and preserves the original sensor data. It saves the CMF, point-motion homographies, unclipped restored TIFF, preview, fixed mask and solver diagnostics. Unknown calibration is rejected; the existing SSD captures currently lack accepted physical calibration evidence.
 
-Training streams one pair at a time and atomically saves the optimizer, weights, completed epoch, deterministic sampler configuration and CPU RNG state after each epoch. Resume requires matching code and configuration; a device change is allowed. CPU resume is exact. The `study` command has a fixed small procedural workload and records every candidate, operator calls, convergence and pilot/gyro diagnostics. It cannot establish benchmark quality.
+The interface supplies the upstream generator's missing starting index, camera matrix and image grid. For other exposure durations, it explicitly resamples gyro to 11 points before the original eight-increment embedding. Nine inverse point-motion poses and trapezoidal weights define our physical operator. This adaptation is documented and tested; resampling does not add sensor information. See [integration details](docs/gyrodeblurnet-integration.md) for assumptions and [the data registry](configs/data-registry.json) for all six acquisition regimes.
 
-```bash
-uv run gyrorestore intake --root /path/to/capture --output runs/manifest.json
-# Supply independently established calibration and group/license evidence when available:
-uv run gyrorestore intake --root /path/to/capture --calibration calibration.json --identity identity.json --output runs/calibrated.json
-uv run gyrorestore restore --root /path/to/capture --manifest runs/calibrated.json --frame-id 7 --method tikhonov --strength 10 --output runs/frame7
-# A procedural checkpoint can exercise deployment; it is not a validated real-camera model:
-uv run gyrorestore restore --root /path/to/capture --manifest runs/calibrated.json --frame-id 7 --method learned --checkpoint runs/first/model.pt --output runs/frame7-learned
-```
+## Measured evidence
 
-`restore` checks file hashes and calibration eligibility, then saves an unclipped float32 TIFF, linear byte preview, fixed mask and diagnostics. It refuses unknown calibration. Real structured-uncertainty deployment additionally needs calibrated parameter covariance and is currently refused. See [data and benchmark contracts](docs/data-and-benchmarks.md) for limitations.
+| Check | Observed result | Scope |
+|---|---|---|
+| CMF against separately executed original generator | 0 px maximum difference | Controlled crop/gyro fixture |
+| Published checkpoint vs direct upstream CPU call | 0 maximum difference | 64×64 RGB fixture |
+| Native MPS vs CPU, published checkpoint | 1.13×10⁻⁶ maximum difference | Same fixture; no fallback |
+| Official test image `000001`, 1280×720 | 28.4731 dB PSNR; 0.802558 SSIM; no failure | One sample; **not the 640-image average** |
+| Physical operator → released DRUNet | Eight stages exercised | Procedural connectivity check |
 
-## Validate
+Machine-readable records: [source/checkpoint parity](reports/gyrodeblurnet-integration.json), [official one-image smoke](reports/gyrodeblurnet-official-smoke.json), [physical bridge](reports/gyrodeblurnet-dpir-bridge.json). Quality improvement, novelty and near-SOTA remain unestablished.
+
+## Tests and repository map
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run python -m pytest --cov=gyrorestore --cov-report=term-missing
+uv run pytest --cov=gyrorestore --cov-report=term-missing
 uv run python -m build
+# Optional published-weight integration, including native MPS when available:
+GYRODEBLUR_CHECKPOINT=/path/to/ckpt_gyroblur_synth_epoch_300.pt \
+  uv run pytest tests/test_gyrodeblur.py -q
 ```
 
-Tests cover analytic motion, independent scalar interpolation matrices, the exact adjoint, parameter derivatives, dense covariance/solver comparisons, invalid inputs, learning, replay, and the CLI. Every production module has a dedicated test module and a purpose recorded in [the code map](docs/code-map.md). CI enforces lint, formatting, tests, 100% statement/branch coverage, and packaging.
+Every first-party production module has a dedicated test and [written justification](docs/code-map.md). CI is configured for lint, formatting, tests, **100% first-party statement/branch coverage**, and wheel/source packaging. Untouched upstream code is excluded from that coverage claim and instead checked for byte integrity and behavior. The full training scripts are preserved as reference source; their original training environment, data perturbations and training results have not been reproduced.
 
-## Research contract
+| Location | Purpose |
+|---|---|
+| `src/gyrorestore/_vendor/gyrodeblurnet/` | Unmodified upstream files and per-file provenance |
+| `src/gyrorestore/{gyrodeblur,motion_field,published_run}.py` | Minimal source, sensor and evaluation adapters |
+| `src/gyrorestore/{operator,pnp,drunet}.py` | Exact discrete physics, non-blind solve, published image prior |
+| `protocols/` | Prospective acceptance criteria, including [Protocol 005](protocols/005-gyrodeblurnet-integration.md) committed before integration |
+| `configs/`, `manifests/` | Source/asset eligibility and data contracts |
+| `tests/`, `reports/` | Dedicated tests, reference fixtures and measured results |
+| `docs/` | [Design](docs/design.md), [data/benchmarks](docs/data-and-benchmarks.md), [prior experiments](docs/verification.md), [reuse terms](docs/licensing.md) |
 
-- [Validation protocol recorded before implementation](protocols/001-foundation.md)
-- [Geometry, interfaces, and numerical limitations](docs/design.md)
-- [Implementation justification and dedicated tests](docs/code-map.md)
-- [Third-party reuse and license status](docs/licensing.md)
-- [Research roadmap and claim boundaries](docs/roadmap.md)
-- [Implementation audit and unresolved gaps](docs/audit-2026-09-13.md)
-- [Six acquisition regimes and benchmark protocol](protocols/002-data-and-benchmarks.md)
-- [Executed checks and honest development results](docs/verification.md)
-- [Protocol 002 execution, amendments and remaining gates](docs/execution-2026-09-13.md)
-- [Checksummed six-regime registry](configs/data-registry.json)
-- [External asset eligibility ledger](configs/external-assets.json)
+The earlier `demo`, `evaluate`, `study`, and `validate-physics` commands remain available for procedural controls. They do not reproduce a published benchmark. Original emails, research documents and `version_0` remain local and outside version control.
 
-The default method starts from the observed image. GyroDeblurNet remains an optional external baseline or initializer after its reuse terms are resolved. The original background materials, legacy implementation, and private project plan remain local and are excluded from Git.
+## Attribution
 
-This repository currently reserves rights in its original code. Select a distribution license before an open-source release; dependency licenses remain separate.
+Cite Yang et al., *Gyro-based Neural Single Image Deblurring*, CVPR 2025, and Zhang et al., *Plug-and-Play Image Restoration with Deep Denoiser Prior*, TPAMI. Software metadata is in `CITATION.cff`; it does not claim a thesis publication. All original upstream notices are preserved. Reuse evidence is recorded separately for code, weights and data; no license grant is invented where the upstream release supplies none. The repository's original code remains rights-reserved pending the owner's distribution-license choice.

@@ -1,11 +1,10 @@
 # Thesis midway summary
 
-**Latest direction:** [Published-baseline first iteration](docs/published-baseline-iteration.md).
-DeepGyro's official numerical preprocessing has now been tested on controlled fixtures;
-it passes the constant-motion check but misses out-and-back blur. This is new suitability
-evidence, not SSD integration. The conference-only requirement also needs venue
-clarification: DeepGyro is WACV, and the existing DPIR integration is a journal method.
-The implementation snapshot below is otherwise preserved.
+**Current implementation:** [GyroDeblurNet integration](docs/gyrodeblurnet-integration.md).
+The official CVPR 2025 generator and complete network are now copied verbatim, tested and
+connected through a physical interface to DPIR. CPU/MPS checkpoint parity and one full-size
+official sample have run. This supersedes the earlier literature-only status below.
+The remainder is a historical snapshot; use the README and integration report for current code.
 
 **As of 13 September 2026.** The two components are connected and tested in software.
 Component 2 now uses an existing published pretrained method. We have not yet validated

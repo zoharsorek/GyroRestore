@@ -11,6 +11,8 @@ import torch
 from gyrorestore.data import read_camera, read_yost
 from gyrorestore.experiment import RunConfig, evaluate, train
 from gyrorestore.intake import inventory, load_calibration
+from gyrorestore.published_run import prepare
+from gyrorestore.published_run import run as published_run
 from gyrorestore.restore import restore
 from gyrorestore.study import StudyConfig, run_study
 from gyrorestore.validation import covariance_trial, physics_trial
@@ -65,6 +67,18 @@ def main(argv: list[str] | None = None) -> int:
     restoration.add_argument("--samples", type=int, default=32)
     restoration.add_argument("--device", choices=["cpu", "mps"], default="cpu")
     restoration.add_argument("--checkpoint")
+    restoration.add_argument(
+        "--motion-source", choices=["gyrorestore", "gyrodeblurnet"], default="gyrorestore"
+    )
+    published = sub.add_parser("gyrodeblur", help="evaluate the official RGB checkpoint")
+    published.add_argument("--manifest", required=True)
+    published.add_argument("--checkpoint", required=True)
+    published.add_argument("--output", required=True)
+    published.add_argument("--device", choices=["cpu", "mps"], default="cpu")
+    preparation = sub.add_parser("prepare-gyroblur", help="freeze released test image/CMF hashes")
+    preparation.add_argument("--root", required=True)
+    preparation.add_argument("--output", required=True)
+    preparation.add_argument("--expected-count", type=int, default=640)
     validation = sub.add_parser("validate-physics", help="independent simulated G2/G3 diagnostics")
     validation.add_argument("--output", required=True)
     study = sub.add_parser("study", help="run the capped procedural architecture/control screen")
@@ -112,7 +126,12 @@ def main(argv: list[str] | None = None) -> int:
             samples=args.samples,
             device=args.device,
             checkpoint=args.checkpoint,
+            motion_source=args.motion_source,
         )
+    elif args.command == "prepare-gyroblur":
+        summary = prepare(args.root, args.output, expected_count=args.expected_count)
+    elif args.command == "gyrodeblur":
+        summary = published_run(args.manifest, args.checkpoint, args.output, device=args.device)
     elif args.command == "validate-physics":
         summary = {"physics": physics_trial(), "uncertainty": covariance_trial()}
         with Path(args.output).open("x") as stream:

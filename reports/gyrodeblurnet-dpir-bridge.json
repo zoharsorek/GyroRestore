@@ -1,0 +1,50 @@
+{
+  "scope": "procedural 32x32 connectivity check; no quality or hardware claim",
+  "component1": "verbatim GyroDeblurNet generator + inverse-pose bridge",
+  "component2": "spatial DPIR + released grayscale DRUNet",
+  "denoiser_checkpoint_sha256": "e27fb29456732c604c8ee3ac3e92ecadd2a7a4e36a8be675e92ebbf93a240de4",
+  "finite_output": true,
+  "retained_fraction": 0.87890625,
+  "solves": [
+    {
+      "iterations": 8,
+      "residual_norm": 0.00012376699305605143,
+      "converged": true
+    },
+    {
+      "iterations": 9,
+      "residual_norm": 7.710126374149695e-05,
+      "converged": true
+    },
+    {
+      "iterations": 9,
+      "residual_norm": 6.371633207891136e-05,
+      "converged": true
+    },
+    {
+      "iterations": 8,
+      "residual_norm": 0.00012495546252466738,
+      "converged": true
+    },
+    {
+      "iterations": 8,
+      "residual_norm": 7.359585288213566e-05,
+      "converged": true
+    },
+    {
+      "iterations": 7,
+      "residual_norm": 0.00012308948498684913,
+      "converged": true
+    },
+    {
+      "iterations": 7,
+      "residual_norm": 5.517466343007982e-05,
+      "converged": true
+    },
+    {
+      "iterations": 6,
+      "residual_norm": 5.4064043069956824e-05,
+      "converged": true
+    }
+  ]
+}

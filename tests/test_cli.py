@@ -120,3 +120,45 @@ def test_cli_study_dispatch(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(cli, "run_study", run)
     assert main(["study", "--output", str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out)["scope"] == "fixture"
+
+
+def test_cli_published_dispatch(tmp_path, monkeypatch, capsys):
+    from gyrorestore import cli
+
+    monkeypatch.setattr(cli, "published_run", lambda *a, **k: {"status": "fixture"})
+    assert (
+        main(
+            [
+                "gyrodeblur",
+                "--manifest",
+                "manifest",
+                "--checkpoint",
+                "weights",
+                "--output",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["status"] == "fixture"
+
+
+def test_prepare_dispatch(tmp_path, monkeypatch, capsys):
+    from gyrorestore import cli
+
+    monkeypatch.setattr(cli, "prepare", lambda *a, **k: {"samples": k["expected_count"]})
+    assert (
+        main(
+            [
+                "prepare-gyroblur",
+                "--root",
+                "data",
+                "--output",
+                str(tmp_path),
+                "--expected-count",
+                "1",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["samples"] == 1

@@ -13,3 +13,4 @@ recursive-include .github *.yml
 recursive-include reports *.json
 recursive-include configs *.json
 recursive-include manifests *.json
+include CITATION.cff

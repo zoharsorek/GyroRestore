@@ -21,6 +21,13 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
     with zipfile.ZipFile(next(tmp_path.glob("*.whl"))) as archive:
         names = archive.namelist()
         assert "gyrorestore/protocol.md" in names
+        assert "gyrorestore/_vendor/gyrodeblurnet/ORIGIN.json" in names
+        assert "gyrorestore/_vendor/gyrodeblurnet/model.py" in names
+        vendor = "gyrorestore/_vendor/gyrodeblurnet/"
+        origin = json.loads(archive.read(vendor + "ORIGIN.json"))
+        for name, digest in origin["files"].items():
+            assert hashlib.sha256(archive.read(vendor + name)).hexdigest() == digest
+        assert any(name.endswith("/THIRD_PARTY_NOTICES/GyroDeblurNet.txt") for name in names)
         assert any(name.endswith("/licenses/LICENSE") for name in names)
         assert any(name.endswith("/THIRD_PARTY_NOTICES/DPIR.txt") for name in names)
         assert not any("version_0" in name or "background" in name for name in names)
@@ -31,6 +38,8 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
             "protocols/001-foundation.md",
             "docs/design.md",
             "MIDWAY_SUMMARY.md",
+            "CITATION.cff",
+            "protocols/005-gyrodeblurnet-integration.md",
         } <= names
         assert {"tests/fixtures/dpir-reference.json", "protocols/003-published-prior.md"} <= names
         assert {

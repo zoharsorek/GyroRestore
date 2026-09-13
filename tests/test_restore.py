@@ -156,3 +156,13 @@ def test_dpir_restoration_path_and_rgb_rejection(tmp_path, monkeypatch):
     manifest.write_text(json.dumps(inventory(root, identity={}, calibration=calibration())))
     with pytest.raises(ValueError, match="grayscale"):
         restore(root, manifest, 7, tmp_path / "rgb", method="dpir", checkpoint="fixture")
+
+
+def test_published_motion_path(tmp_path):
+    root = tmp_path / "raw"
+    manifest = setup(root)
+    report = restore(root, manifest, 7, tmp_path / "gyro", motion_source="gyrodeblurnet", steps=3)
+    assert report["samples"] == 9 and report["motion_source"] == "gyrodeblurnet"
+    assert np.load(tmp_path / "gyro/camera_motion_field.npy").shape == (2, 3, 16)
+    with pytest.raises(ValueError, match="motion source"):
+        restore(root, manifest, 7, tmp_path / "bad", motion_source="bad")

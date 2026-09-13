@@ -14,7 +14,9 @@ from gyrorestore.device import move_problem
 from gyrorestore.drunet import GRAY_CHECKPOINT_SHA256, denoise, load_drunet
 from gyrorestore.experiment import RunConfig, build_model, provenance
 from gyrorestore.geometry import exposure_homographies
+from gyrorestore.gyrodeblur import REVISION
 from gyrorestore.intake import calibration_from_dict, read_raw, sha256
+from gyrorestore.motion_field import from_exposure
 from gyrorestore.operator import MotionBlur
 from gyrorestore.pnp import restore_pnp
 from gyrorestore.uncertainty import LowRankNoise
@@ -41,6 +43,7 @@ def restore(
     samples=32,
     device="cpu",
     checkpoint=None,
+    motion_source="gyrorestore",
 ) -> dict:
     """Run a declared deterministic baseline; no real-reference quality claim.
 
@@ -51,6 +54,8 @@ def restore(
         raise ValueError("unknown deterministic restoration method")
     if method in {"learned", "dpir"} and checkpoint is None:
         raise ValueError("learned/DPIR restoration requires an explicit checkpoint")
+    if motion_source not in {"gyrorestore", "gyrodeblurnet"}:
+        raise ValueError("unknown motion source")
     root, output = Path(root), Path(output)
     record = json.loads(Path(manifest).read_text())
     if record["format_version"] != 1:
@@ -85,21 +90,37 @@ def restore(
         raise ValueError("calibrated IMU bracketing/gap requirement failed")
     image, radiometric_mask = calibration.normalize(read_raw(image_path))
     # Local centering protects precision at long recording offsets, before float32 transfer.
-    poses, weights = exposure_homographies(
-        torch.tensor(times[lo:hi] - start),
-        torch.tensor(imu.gyro[lo:hi] - np.asarray(calibration.bias_rad_s)),
-        torch.tensor(calibration.intrinsics, dtype=torch.float64),
-        0.0,
-        end - start,
-        samples=samples,
-        camera_from_imu=torch.tensor(calibration.camera_from_imu, dtype=torch.float64),
-    )
-    op = MotionBlur(poses.float(), weights.float(), calibration.shape)
+    field = None
+    if motion_source == "gyrodeblurnet":
+        field = from_exposure(
+            times[lo:hi] - start,
+            (imu.gyro[lo:hi] - np.asarray(calibration.bias_rad_s))
+            @ np.asarray(calibration.camera_from_imu).T,
+            calibration.intrinsics,
+            calibration.shape,
+            0.0,
+            end - start,
+        )
+        op = field.operator()
+    else:
+        poses, weights = exposure_homographies(
+            torch.tensor(times[lo:hi] - start),
+            torch.tensor(imu.gyro[lo:hi] - np.asarray(calibration.bias_rad_s)),
+            torch.tensor(calibration.intrinsics, dtype=torch.float64),
+            0.0,
+            end - start,
+            samples=samples,
+            camera_from_imu=torch.tensor(calibration.camera_from_imu, dtype=torch.float64),
+        )
+        op = MotionBlur(poses.float(), weights.float(), calibration.shape)
     mask = op.mask[None] & torch.from_numpy(radiometric_mask)
     observed = torch.from_numpy(image)
     noise = LowRankNoise(torch.full_like(observed, calibration.read_variance), mask=mask)
     observed, op, noise = move_problem(observed, op, noise, device)
     output.mkdir(parents=True, exist_ok=False)
+    if field is not None:
+        np.save(output / "camera_motion_field.npy", field.vectors)
+        np.save(output / "point_homographies.npy", field.point_homographies)
     with torch.no_grad():
         if method == "dpir":
             if observed.shape[0] != 1:
@@ -163,7 +184,12 @@ def restore(
         "frame_id": frame_id,
         "method": method,
         "strength": strength,
-        "samples": samples,
+        "samples": 9 if field is not None else samples,
+        "motion_source": motion_source,
+        "motion_source_revision": REVISION if field is not None else None,
+        "motion_adaptation": "11 linear resamples; inverse point poses; trapezoidal weights"
+        if field is not None
+        else None,
         "steps": steps,
         "device": device,
         "manifest_sha256": sha256(manifest),

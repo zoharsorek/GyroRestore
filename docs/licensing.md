@@ -8,8 +8,8 @@ The grayscale checkpoint was obtained from the author's [KAIR v1.0 release](http
 
 | External asset | Inspected status | Use here |
 | --- | --- | --- |
-| [GyroDeblurNet](https://github.com/hmyang0727/GyroDeblurNet) code | No explicit repository license found, including for the motion-field generator. | Literature reference only. |
-| GyroDeblurNet data and weights | Public download links; explicit terms unresolved in inspected public materials. Archives not audited internally. | Not downloaded or used. |
+| [GyroDeblurNet](https://github.com/hmyang0727/GyroDeblurNet) code | No explicit repository license found, including for the motion-field generator. | Verbatim source integration with preserved notices; no grant invented. |
+| GyroDeblurNet data and weights | Public download links; explicit terms unresolved in inspected public materials. Archives not audited internally. | Published checkpoint and one official test sample used locally; not bundled. |
 | [GyroDVD dataset](https://github.com/rimchang/GyroDVD#license) | Explicit CC BY 4.0 statement. | Candidate later dataset; not used by the procedural demonstration. |
 | GyroDVD code and weights | Dataset license does not establish code/weight permissions. | Not imported or used. |
 | [NAFNet code](https://github.com/megvii-research/NAFNet/blob/2b4af71ebe098a92a75910c233a3965a3e93ede4/LICENSE) | MIT notice and BasicSR Apache 2.0 terms in the license file. Preserve applicable component notices; inspect weights separately. | Planned image-only baseline; not imported. |
@@ -17,10 +17,12 @@ The grayscale checkpoint was obtained from the author's [KAIR v1.0 release](http
 | [EVSSM code](https://github.com/kkkls/EVSSM/blob/5098a5276640694a39a941119f9e8bcc3ece9fb0/license) | MIT notice present. Dependencies and weights still need asset-level review. | Optional isolated baseline; not imported. |
 | [RealBlur dataset](https://github.com/rimchang/RealBlur#license), [RSBlur dataset](https://github.com/rimchang/RSBlur#license) | Both repositories explicitly state CC BY 4.0 for their datasets; this is not a blanket license for accompanying code or weights. | Candidate image-only/realism data; not downloaded. |
 
-The gyro repositories were inspected at `hmyang0727/GyroDeblurNet@ff8beec5d0af6e8e132bbff1db19ce46247ce869` and `rimchang/GyroDVD@67f0e95fe733f2c6ca03c3c87e8a34633aee4440`. No repository-level code grant was found in the inspected material. Archive-internal data/weight terms remain unverified. Record the actual asset grant before running or adapting a baseline.
+The gyro repositories were inspected at `hmyang0727/GyroDeblurNet@ff8beec5d0af6e8e132bbff1db19ce46247ce869` and `rimchang/GyroDVD@67f0e95fe733f2c6ca03c3c87e8a34633aee4440`. No repository-level code grant was found in the inspected material. Archive-internal data/weight terms remain unverified. The user explicitly authorized this academic integration. Record absent terms accurately rather than treating public availability as a license grant.
 
 The published mathematics informs the research design with citation; permission to copy a particular code implementation is a separate issue. The historical `version_0` directory has unresolved source provenance and stays outside version control. A file's local presence does not establish reuse rights.
 
-Before adding an external asset, record its exact revision, license text, permitted scope, and attribution in this document. Do not infer a code license from a paper's citation request or a dataset's license. No author has been contacted by this work.
+For each external asset, record its exact revision, any available terms, intended use and attribution in this document. Do not infer a code license from a paper's citation request or a dataset's license. No author has been contacted by this work.
 
 Original code remains rights-reserved until the owner chooses a distribution license. This is not an open-source release merely because it has a repository.
+
+Protocol 005 adds verbatim GyroDeblurNet source with `THIRD_PARTY_NOTICES/GyroDeblurNet.txt` and an `ORIGIN.json` per-file hash manifest. The official checkpoint hash is `2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283`. The one-image acquisition is recorded in `reports/gyrodeblurnet-official-smoke.json`; the public dataset folder was readable, and no separate terms were obtained from the three downloaded PNG/NPY files. Full archive terms remain unverified. This records the actual reuse without asserting a default academic license.

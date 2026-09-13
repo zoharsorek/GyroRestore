@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If using this research software, cite it and the upstream methods described in README.md."
+type: software
+title: "GyroRestore: gyro-guided model-based image restoration"
+authors:
+  - family-names: Sorek
+    given-names: Zohar
+repository-code: "https://github.com/zoharsorek/thesis"
+version: 0.1.0
+abstract: "Research software for integrating published gyro motion construction with non-blind restoration and prospective validation. No benchmark improvement is claimed."

@@ -1,0 +1,15 @@
+{
+  "scope": "64x64 procedural integration fixture; not benchmark quality",
+  "source_revision": "ff8beec5d0af6e8e132bbff1db19ce46247ce869",
+  "checkpoint_sha256": "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283",
+  "parameters": 16311296,
+  "cpu_direct_max_abs": 0.0,
+  "mps_cpu_max_abs": 1.1324882507324219e-06,
+  "mps_cpu_mean_abs": 1.798083104631587e-07,
+  "cmf_original_max_abs_pixels": 0.0,
+  "cpu_seconds_first_inference": 0.015198042034171522,
+  "mps_seconds_first_inference": 2.0177440409897827,
+  "torch": "2.10.0",
+  "native_mps_no_fallback": true,
+  "benchmark_reproduced": false
+}

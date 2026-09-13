@@ -29,3 +29,9 @@ No abstract plugin system, generic trainer framework, or speculative architectur
 
 - `drunet.py`: retain the licensed published denoiser architecture and checkpoint compatibility; dedicated upstream-output, padding, checksum and device tests.
 - `pnp.py`: connect DPIR's published schedule and frozen prior to a spatial forward/adjoint pair; dedicated periodic FFT and spatial dense-reference tests.
+
+| Published-work integration module | Justification | Dedicated validation |
+|---|---|---|
+| `gyrodeblur.py` | Load hash-verified original classes/checkpoint without CUDA-only scripts or global import pollution | source hashes, strict weights, direct forward parity, input/output contracts |
+| `motion_field.py` | Supply starting index, calibrated geometry and exposure samples to original generator; retain poses for physical solver | analytic rotation, asymmetric tracks, short exposure, adjoint, invalid inputs |
+| `published_run.py` | Stream a checksum-bound fixed-ID evaluation without exposing references to inference | score conventions, tamper rejection, duplicate IDs, failures retained |

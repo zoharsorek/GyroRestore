@@ -1,0 +1,102 @@
+{
+  "status": "complete",
+  "scope": "procedural development only",
+  "config": {
+    "epochs": 16,
+    "train_samples": 16,
+    "eval_samples": 4,
+    "size": 24,
+    "width": 12,
+    "stages": 2,
+    "cg_steps": 6,
+    "learning_rate": 0.001,
+    "initial_beta": 10000.0,
+    "seed": 0,
+    "uncertainty": "diagonal"
+  },
+  "provenance": {
+    "python": "3.12.10",
+    "torch": "2.10.0",
+    "numpy": "2.4.1",
+    "device": "cpu",
+    "threads": 1,
+    "source_sha256": {
+      "__init__.py": "160f0e25c9c80212ff484066221117f3a9ac37e74d95812803ddfcf9bfbc7d0f",
+      "cli.py": "b5c2def52b5a219940afa3f1acab8e8520ec8b722c1a6e1461f9e73f6d9096de",
+      "data.py": "804c9300dbd8cf68dd02e5da127474ff199bf0619aec32943d3e42a983d1ab49",
+      "experiment.py": "45da00fa62444dc354fd4f40f3912d1098e13beb84849df05f2a90046a05afd3",
+      "geometry.py": "988da43e2c3256d825246429c3b714cf15e47e98c7be5c46b2e161e3417a8f98",
+      "metrics.py": "4b85327082851575a88f67cce2f9d6a68d7a5e6f0e607495152d18f9bcf40162",
+      "model.py": "3edaaf09bf4fd910633a1d7c9fd4656fdc304db94b3031c93f040ac90d27409f",
+      "operator.py": "5ae0a9f25b0bba1138fb759b0b7bdd3ad77feea6a9a74b44a5965a51ea57a97d",
+      "solver.py": "a44319cbd8ce41d35ae9368fe2120b3cb28580f2cf0b7c4d1ac92115bcf6c822",
+      "synthetic.py": "9e0a469fee93b87e779dbba3a7299a42c6dc04deab8dcff2f27c9b80a85d1417",
+      "uncertainty.py": "49b05aeab2cf1790cc1e3fcc62ad622441fd9f2b9fe63306a0bfb3939df85b09"
+    },
+    "protocol_sha256": "551f4a3f83c2331fd2f9cbe3c085747c3416875e5201850c472e77bb0bc52203"
+  },
+  "training_mse": [
+    0.0001471672821935499,
+    0.0001400956607540138,
+    0.000138936754410679,
+    0.0001375915148855711,
+    0.00013573257956522866,
+    0.00013254042460175697,
+    0.0001266936128558882,
+    0.00011662241240628646,
+    0.00010351491619076114,
+    8.904594187697512e-05,
+    7.632523011125159e-05,
+    6.652246383964666e-05,
+    6.129782923380844e-05,
+    5.498267910297727e-05,
+    5.2818296126133646e-05,
+    5.1443815436869045e-05
+  ],
+  "evaluation": [
+    {
+      "seed": 14984939153088195757,
+      "input": {
+        "mse": 0.0001016752985263821,
+        "psnr_db": 39.927845437999906
+      },
+      "restored": {
+        "mse": 4.546574063137377e-05,
+        "psnr_db": 43.42315729914893
+      }
+    },
+    {
+      "seed": 15929193441253768322,
+      "input": {
+        "mse": 0.00011319260303544369,
+        "psnr_db": 39.461819527047446
+      },
+      "restored": {
+        "mse": 4.2251194716144534e-05,
+        "psnr_db": 43.74161006210308
+      }
+    },
+    {
+      "seed": 7382709359208038016,
+      "input": {
+        "mse": 0.00015374019379574277,
+        "psnr_db": 38.13212575820617
+      },
+      "restored": {
+        "mse": 3.6018779103391685e-05,
+        "psnr_db": 44.43471012161855
+      }
+    },
+    {
+      "seed": 1933497386367659028,
+      "input": {
+        "mse": 0.0004508041676018149,
+        "psnr_db": 33.46012077634572
+      },
+      "restored": {
+        "mse": 7.138596372655545e-05,
+        "psnr_db": 41.46387173032864
+      }
+    }
+  ]
+}

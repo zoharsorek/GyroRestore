@@ -47,6 +47,7 @@ Tests cover analytic motion, independent scalar interpolation matrices, the exac
 - [Implementation justification and dedicated tests](docs/code-map.md)
 - [Third-party reuse and license status](docs/licensing.md)
 - [Research roadmap and claim boundaries](docs/roadmap.md)
+- [Executed checks and honest development results](docs/verification.md)
 
 The default method starts from the observed image. GyroDeblurNet remains an optional external baseline or initializer after its reuse terms are resolved. The original background materials, legacy implementation, and private project plan remain local and are excluded from Git.
 

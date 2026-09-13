@@ -12,7 +12,7 @@ Images use `C × H × W`, one exposure per operator, float32 or float64, with ma
 
 The raw observed image retains all camera pixels for initialization and prior conditioning. The fixed support masks the likelihood and metrics, not the image fed to the network. Erasing those boundary pixels creates an avoidable inverse-problem boundary artifact; a constant-image regression test protects this distinction.
 
-The initial HQS penalty is an explicit experiment setting. For the demonstration's sensor variance of 1e-4, the default penalty is 1e4. A development run with a penalty of 100 amplified noise and worsened reconstruction despite decreasing training loss. The default was selected using development images; these images must not later be called a untouched confirmatory holdout.
+The initial HQS penalty is an explicit experiment setting. For the demonstration's sensor variance of 1e-4, the default penalty is 1e4. A development run with a penalty of 100 amplified noise and worsened reconstruction despite decreasing training loss. The default was selected using development images; these images must not later be called an untouched confirmatory holdout.
 
 `UnrolledRestorer` starts from the observation. A shared residual CNN consumes the current image, observation, scaled physical backprojection, and blur magnitude. Each stage then solves `(Hᵀ C⁻¹ H + beta I)x = Hᵀ C⁻¹ y + beta prior`. Softplus keeps beta positive. The residual head starts at zero. Covariance is fixed across the current call; updating it at successive pilot reconstructions is a later controlled experiment.
 

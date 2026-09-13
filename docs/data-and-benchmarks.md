@@ -2,6 +2,16 @@
 
 ## Local acquisitions
 
+### Specifications already available
+
+The acquisition README, rechecked on 13 September 2026 (SHA256 `09a9763909e2adb237acd7fd13ead6630a16a2fd2351d113b2717c8c00669ac5`), supplies FLIR Blackfly/NIR-cutoff camera family, 8 mm focal length, 1920×1200 format, 3.45 µm pixel pitch, all six exposure/frame-rate combinations and OD1 filter use. It specifies a Yost 3-Space Data Logger v3 Core, configured at 2 kHz, gyro values in rad/s and acceleration in g. These specifications are known; they should not be requested again as missing inputs.
+
+They imply nominal `fx = fy = 8 / 0.00345 ≈ 2318.84` pixels, assuming the stated pitch/format applies without binning or resizing. A centered principal point `(959.5, 599.5)` is an initialization assumption under zero-based pixel-center coordinates, not a measurement. The README does not supply fitted intrinsics/distortion, camera–IMU rotation, a calibrated common clock, gyro bias/noise or radiometric calibration. Camera family alone also does not identify the exact model's timestamp event/shutter behavior.
+
+The README's camera/PC timestamp descriptions are reversed relative to the supplied acquisition script: `system_time_ns = time.time_ns()` is PC time, whereas `hardware_timestamp_ns = image_result.GetTimeStamp()` is camera time. The script estimates a first-frame offset and assumes exposure-start semantics; neither establishes calibrated camera–IMU synchronization. Retain this discrepancy as acquisition evidence.
+
+The next calibration task is to initialize from the known specifications and assess which remaining quantities are identifiable from the existing development images/IMU. Hold back independent intervals to validate any estimates. Additional acquisition is conditional on missing excitation, reference information or failure to meet the physical validation gates; it is not an automatic prerequisite. Nominal initialization does not make the current manifest physically calibrated.
+
 `configs/data-registry.json` lists all six regimes from the acquisition notes. `manifests/120113.json` records checksums and exact frame/exposure joins for the mounted recording. Raw TIFFs and CSVs remain outside Git. The five missing recordings remain unassigned; no neighboring frames are assigned to an independent test split. Recording 120113 is permanently development data because it was already inspected and used by the legacy work.
 
 Intake preserves uint8/uint16 values and reads one TIFF at a time. It rejects stacks, palettes and undeclared orientation. It reports missing/duplicate/corrupt images, unsupported shape, unbracketed exposures and excessive IMU gaps. Device timestamps remain integers until calibrated clock differences are formed. Batched host arrivals are diagnostic evidence, not a clock estimator.

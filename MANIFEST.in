@@ -1,4 +1,5 @@
 include CONTRIBUTING.md
+include MIDWAY_SUMMARY.md
 include .gitattributes
 include .gitignore
 include .python-version

@@ -1,5 +1,7 @@
 # GyroRestore
 
+Start with the [midway summary](MIDWAY_SUMMARY.md) for the two components, architecture, inputs/outputs, metrics and current SSD data status.
+
 A research system for **gyro → spatial blur → model-based restoration**, with independently implemented physics and an adapted published DPIR prior.
 
 The physical component integrates calibrated rotational motion and supplies a blur operator with its exact discrete transpose. The restoration component supports HQS and proximal-gradient unfolding, plus matched image-only and gyro-conditioned controls. Ordinary weighting is the development reference; structured uncertainty is a tested mechanism whose restoration benefit remains unsupported.

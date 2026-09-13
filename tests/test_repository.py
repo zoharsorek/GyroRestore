@@ -26,7 +26,12 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
         assert not any("version_0" in name or "background" in name for name in names)
     with tarfile.open(next(tmp_path.glob("*.tar.gz"))) as archive:
         names = {"/".join(name.split("/")[1:]) for name in archive.getnames()}
-        assert {"tests/conftest.py", "protocols/001-foundation.md", "docs/design.md"} <= names
+        assert {
+            "tests/conftest.py",
+            "protocols/001-foundation.md",
+            "docs/design.md",
+            "MIDWAY_SUMMARY.md",
+        } <= names
         assert {"tests/fixtures/dpir-reference.json", "protocols/003-published-prior.md"} <= names
         assert {
             "configs/data-registry.json",
@@ -62,6 +67,16 @@ def test_data_registry_and_external_asset_claims():
     assert hashlib.sha256(manifest.read_bytes()).hexdigest() == present["manifest_sha256"]
     records = json.loads(manifest.read_text())["frames"]
     assert len(records) == 681 and not any(r["eligible"] for r in records)
+    partial = next(r for r in registry["recordings"] if r["capture_suffix"] == "123513")
+    snapshot = root / partial["intake_report"]
+    assert hashlib.sha256(snapshot.read_bytes()).hexdigest() == partial["intake_report_sha256"]
+    observed = json.loads(snapshot.read_text())
+    assert observed["available_tiffs"] == len(observed["images"])
+    assert observed["unavailable_expected_tiffs"] == (
+        observed["camera"]["unique_frame_ids"]
+        - observed["available_tiffs"]
+        + len(observed["orphan_tiff_ids"])
+    )
     assets = json.loads((root / "configs/external-assets.json").read_text())["assets"]
     assert {a["name"] for a in assets} == {
         "NAFNet",

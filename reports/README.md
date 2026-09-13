@@ -26,3 +26,6 @@ Protocol009 reports diagnose development convergence without selecting image qua
 Protocol010 separates forward-model discrepancy on 54 availability-selected cases from
 restoration quality on one inspected full-resolution case. Its mask differs from older
 profiles; use its bundled common-mask baseline scores for comparison.
+
+Protocol011 records a frozen 64-case training intake pilot, with missing assets retained.
+It is not a completed training corpus, validation split or restoration experiment.

@@ -91,3 +91,8 @@ nanosecond parsing, cyclic pairing, bounds/checksum rejection, retained geometry
 and an independent scalar translation renderer. `spatial_profile.py` optionally adds the
 next-ID shuffled field and saves the common mask; its dedicated suite verifies that every
 likelihood and score uses that support, and rejects missing or incompatible shuffle inputs.
+
+`training_intake.py` validates the frozen training acquisition pilot and flags exact image
+reuse and overlapping gyro windows before any split. `test_training_intake.py` covers
+complete assets, pixel duplicates, touching/disjoint windows, missing/corrupt images and
+invalid manifests/slices. It deliberately does not claim independent scenes from hashes.

@@ -43,3 +43,5 @@ Existing paths are retained so citations and experiment records continue to reso
 - [Benchmark continuation and solver diagnosis](solver-diagnosis.md)
 
 - [Physical-input audit and shuffled control](physical-input-audit.md)
+
+- [GyroBlur-Synth training intake](training-data-intake.md)

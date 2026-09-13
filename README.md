@@ -32,6 +32,8 @@ incomplete. The [54-case baseline and solver diagnosis](docs/solver-diagnosis.md
 separate numerical convergence evidence from restoration-quality claims.
 The [physical-input audit and shuffled control](docs/physical-input-audit.md) show that
 matching motion helps, while input-model mismatch and restoration quality remain unresolved.
+[Training-data intake](docs/training-data-intake.md) has begun; the independent validation
+split and controlled natural-image experiments remain pending.
 
 ## Install
 

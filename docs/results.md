@@ -39,11 +39,41 @@ public benchmark scores. [Exact per-case controls](../reports/protocol007-contro
 | Fixed and learned IRCNN on SSD capture 120113 | Both smoke runs passed | One provisional 256×256 crop; no sharp reference |
 | Test suite at pilot completion | 339 passed; 100% first-party statement/branch coverage | Software verification, not scientific validation |
 
+## Structured observation uncertainty — re-tested and not supported
+
+[Protocol 014](../protocols/014-uncertainty-comparison-respecification.md) re-ran the
+`none` / `diagonal` / `structured` comparison after three measurements showed Protocol 001's
+configuration could not test it: its residual was near-white (87% injected noise), the
+diagonal and structured arms carried identical total variance, and the divergence was an
+unexplained optimisation effect rather than a wiring defect. The re-specification raised the
+correlated share of observation error until the rank-7 mode subspace covered 97.2% of it.
+
+| Arm | Mean PSNR dB ↑ | Final training MSE |
+|---|---:|---:|
+| diagonal | 46.9271 | 2.95e-05 |
+| none | 46.5473 | 3.10e-05 |
+| structured | 44.6927 | 4.12e-05 |
+
+Structured loses to the matched diagonal control by **2.234 dB**, two-sided 95% interval
+[−2.850, −1.618], failing both the +0.30 dB superiority margin and the −0.20 dB
+noninferiority condition frozen in advance. The deficit narrowed from Protocol 001's
+5.043 dB and the training gap from 2.65× to 1.39×, so the re-specification helped without
+closing anything. Protocol 014 committed beforehand that a loss in this regime is stronger
+evidence against the mechanism than the original, because the error lies almost entirely
+inside the space the method can represent.
+
+Two limits on reading it. The frozen power analysis was wrong: it assumed a paired standard
+deviation of 1.010 dB from four examples, and the measured value is 6.267 dB, so the achieved
+half-width was 0.616 dB rather than 0.099. That does not change the verdict — more samples
+tighten the interval around −2.234 rather than move it — but the sizing was not sound. And
+the optimisation divergence first seen at Protocol 001 is narrowed, not explained; no
+mechanism is claimed. [Full record](../reports/protocol014-uncertainty-comparison.json).
+
 ## Still unestablished
 
 The published GyroDeblurNet benchmark is now reproduced. Our new model-based pipeline
-has not demonstrated near-SOTA performance, and real-camera calibration remains unvalidated. Public paired-data learning
-and physical uncertainty experiments follow the [roadmap](roadmap.md).
+has not demonstrated near-SOTA performance, and real-camera calibration remains unvalidated.
+Public paired-data learning follows the [roadmap](roadmap.md).
 
 The [report index](../reports/README.md) preserves numerical evidence and negative results.
 Repository maintenance does not replace those experiment records with newly claimed metrics.

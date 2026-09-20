@@ -1,0 +1,65 @@
+{
+  "protocol": "014",
+  "scope": "re-specified uncertainty comparison at the frozen configuration; development evidence, no benchmark or near-SOTA claim",
+  "status": "complete",
+  "configuration": {
+    "noise_std": 0.0005,
+    "eval_samples": 400,
+    "train_samples": 16
+  },
+  "device": "cpu",
+  "paired": true,
+  "arm_mean_psnr_db": {
+    "none": 46.54726027471286,
+    "diagonal": 46.927074732788554,
+    "structured": 44.692741498632174
+  },
+  "best_other_arm": "diagonal",
+  "superiority_M3_minus_M2": {
+    "n": 400,
+    "mean_db": -2.2343332341563786,
+    "sd_db": 6.267054523016713,
+    "one_sided_95_lower_db": -2.7509520872505115,
+    "half_width_db": 0.6160286775911489,
+    "margin_db": 0.3,
+    "passed": false,
+    "resolved": false
+  },
+  "noninferiority_M3_minus_best_other": {
+    "n": 400,
+    "mean_db": -2.2343332341563786,
+    "sd_db": 6.267054523016713,
+    "one_sided_95_lower_db": -2.7509520872505115,
+    "half_width_db": 0.6160286775911489,
+    "margin_db": -0.2,
+    "passed": false,
+    "resolved": false
+  },
+  "two_sided_95_ci_M3_minus_M2_db": [
+    -2.8503619117475276,
+    -1.6183045565652296
+  ],
+  "verdict": "hypothesis not supported",
+  "training_mse_final": {
+    "none": 3.0952999907185585e-05,
+    "diagonal": 2.9520851427378147e-05,
+    "structured": 4.1164950999927896e-05
+  },
+  "interpretation": {
+    "outcome": "Both frozen tests fail. The two-sided 95% interval for M3-M2 is entirely below both margins, so the failure is decisive rather than ambiguous.",
+    "protocol_014_advance_statement": "014 committed in advance that a loss under this configuration is materially stronger evidence against the mechanism than Protocol 001's, because 97.2% of the observation error lies inside the method's representable subspace. That clause now applies, and 014 forbids re-litigating it by appeal to configuration.",
+    "resolved_flag_is_a_coding_artifact": "The runner set resolved = (half_width <= |margin|) and therefore printed UNRESOLVED. That reads the precision clause literally; the clause exists to prevent claiming a NULL without power. Here the interval excludes both margins, so both tests resolved as failures. The analysis code was NOT changed after seeing the result; the mislabel is recorded instead.",
+    "power_analysis_was_wrong": "The frozen sizing assumed a paired sd of 1.010 dB, estimated from four examples. The measured paired sd is 6.267 dB - above even that estimate's 95% upper bound of 3.766. Achieved half-width 0.616 dB against a predicted 0.099; a 0.20 dB half-width would need n of about 3772. This does not change the verdict, because more samples would tighten the interval around -2.23 dB rather than move it toward +0.30.",
+    "diagnosis_partly_held": "Structured lost by 2.234 dB here against 5.043 dB at Protocol 001, and the final training-MSE gap against diagonal narrowed from 2.65x to 1.39x. Raising noise_std substantially reduced the deficit without closing it.",
+    "comparator_selection_mattered": "diagonal outperformed none at this configuration, reversing Protocol 001's ordering. Naming the comparator as the best-performing other arm rather than hard-coding none was therefore load-bearing.",
+    "unexplained_divergence_persists": "The optimisation divergence recorded at Protocol 001 is narrowed but not explained. No mechanism is claimed."
+  },
+  "source_sha256": {
+    "examples/run_protocol014.py": "4f8379b71f6229b795a12364f234ca2ff6f7ab642504864518981a9c99e724b7",
+    "src/gyrorestore/experiment.py": "70e84bcf58ecb42d50bf8bec1e665b7b5423a56f70a3bcbd902852b278317b5f",
+    "src/gyrorestore/synthetic.py": "9e0a469fee93b87e779dbba3a7299a42c6dc04deab8dcff2f27c9b80a85d1417",
+    "src/gyrorestore/uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
+    "src/gyrorestore/model.py": "7d44928e8814e6ca44cf3f57a69e13072cfd569e1ff16c8c7dfe99861b9fcb8c",
+    "protocols/014-uncertainty-comparison-respecification.md": "195dcd39e6011c5ef1bc7238f5bf730290bcb977897407d9b3deefd7156f521b"
+  }
+}

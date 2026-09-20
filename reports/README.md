@@ -36,6 +36,7 @@ The [completion report](../docs/completed-validation-stage.md) interprets the la
 - Protocol008 full640 manifest, public source IDs, original-network scores and CMF audit.
 - Protocol012 selection, matched acceptance gate and complete gyro/timing feasibility.
 - Protocol013 degradation feasibility, acquisition completion and software validation.
+- Protocol014 re-specified uncertainty comparison: [result and interpretation](protocol014-uncertainty-comparison.json), [400 paired scores](protocol014-scores.jsonl).
 
 These diagnostic samples were fixed before restoration scores. No confidence intervals,
 new training, or near-SOTA claim follows from these small controlled experiments.

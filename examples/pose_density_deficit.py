@@ -19,7 +19,9 @@ and avg_blur. Fixed here rather than chosen per run, because with a direction th
 marginal, case selection is the remaining lever.
 
 Settings replicate 013's temporal arm: observation rendered at 129 poses by the package's
-independent SciPy renderer, eight stages, sigma .01, cap300, fixed IRCNN at multiplier 1.
+independent SciPy renderer, eight stages, sigma .01, cap300, fixed IRCNN at multiplier 1 --
+not the 4 the project's frozen runs and `select_spacing.py` use, so scores here do not
+compare row for row with that script's.
 Training split only - Protocol 008 bars parameter search on test.
 
     uv run --frozen python examples/pose_density_deficit.py --checkpoint ircnn_gray.pth
@@ -46,6 +48,9 @@ from gyrorestore.spatial_profile import regions
 
 SIGMA, STAGES, CG_STEPS, NOISE = 0.01, 8, 300, 0.01
 SPARSE, DENSE = 33, 129
+# 013 ran at multiplier 1, so replication does too. `select_spacing.py` uses 4, the
+# project's frozen setting: its results are not comparable with these row for row.
+MULTIPLIER = 1
 
 
 def trapezoid(count):
@@ -187,7 +192,7 @@ def main():
                 cg_steps=CG_STEPS,
             ).to(device)
             with torch.no_grad():
-                prediction, _ = model(y, operator, multiplier=1, diagnostics=True)
+                prediction, _ = model(y, operator, multiplier=MULTIPLIER, diagnostics=True)
             predictions[count] = prediction.cpu().numpy()[0]
             if args.predictions:
                 np.save(args.predictions / f"{case}-{count}.npy", predictions[count])
@@ -241,7 +246,7 @@ def main():
                         "cg_steps": CG_STEPS,
                         "noise_std": NOISE,
                         "observation_poses": DENSE,
-                        "multiplier": 1,
+                        "multiplier": MULTIPLIER,
                         "scored_under": f"H_{DENSE}",
                     },
                     "device": device,

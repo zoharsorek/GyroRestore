@@ -82,6 +82,8 @@ from gyrorestore.spatial_profile import regions
 
 CANDIDATES = (2.0, 3.0, 4.0)
 DECIDING_METRIC = "ssim"
+# 4 is the project's frozen data-fidelity setting. `pose_density_deficit.py` uses 1,
+# replicating Protocol 013: its scores are not comparable with these row for row.
 SIGMA, STAGES, CG_STEPS, MULTIPLIER = 0.01, 8, 300, 4.0
 
 

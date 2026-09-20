@@ -58,11 +58,17 @@ own `forward_rmse` shows the same saturation — 0.010015 at 33 against 0.010000
 where 0.01 is the injected noise. Two measurements of different quantities, on different
 data, by different routes, place the knee in the same position.
 
-**The deficit reproduces, and generalises on SSIM.** Replicated at this protocol's configuration —
-eight stages, sigma .01, cap300, fixed IRCNN at multiplier 1 — on the first twelve training
-ids in ascending order, a rule fixed before the run. On 000001, shared with this protocol,
-the arm difference reproduces to 0.016 dB and 0.0004 SSIM. Across the twelve, SSIM favours
-33 poses in 12 of 12, mean +0.0240, sign test p=0.0002.
+**The deficit reproduces, and generalises on SSIM.** Replicated at this protocol's configuration
+— eight stages, sigma .01, cap300, fixed IRCNN at multiplier 1 — on the first twelve training
+ids in ascending order, a rule fixed before the run. **Every figure below is provisional.** The
+restorations were produced by a reimplemented renderer that differs from this protocol's own
+`natural_feasibility.render` in edge handling, which the configuration line above does not
+capture; the effect being measured is small enough — 2.27% of the noise floor — that the
+difference is not obviously smaller than it. A matched re-run through the protocol's own
+renderer is queued as `examples/pose_density_deficit.py`, and these numbers will be replaced
+from it in a further dated note that says what changed. On 000001, shared with this protocol,
+the arm difference reproduces to 0.016 dB and 0.0004 SSIM. Across the twelve, SSIM favours 33
+poses in 12 of 12, mean +0.0240, sign test p=0.0002.
 
 **Over-fitting is excluded as "129 over-fits and 33 does not", and the measurement points
 elsewhere.** Scoring both restorations under the 129-pose operator that generated the

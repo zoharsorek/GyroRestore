@@ -16,8 +16,24 @@ SELECTION RULE, fixed here in advance:
                   sharp and avg_blur on disk.
   Criterion       mean paired PSNR and SSIM against the sharp reference, both computed
                   on the mask common to every arm so the cells are comparable.
-  Decision        select the spacing with the best paired quality. Among candidates
-                  whose paired intervals overlap, take the cheapest - the fewest poses.
+  Eligibility     a candidate is disqualified if its paired PSNR interval lies entirely
+                  below zero - a demonstrated loss disqualifies regardless of SSIM.
+  Deciding metric SSIM, among eligible candidates. SSIM carries the weight for this line
+                  of work because the defect being corrected is structural and PSNR
+                  concealed it; PSNR is retained as the disqualifying guard above rather
+                  than as a second criterion needing a tie-break.
+  Indistinguishable  two candidates are indistinguishable if their SSIM paired-difference
+                  intervals overlap EACH OTHER. Among indistinguishable winners, take the
+                  cheapest - the fewest mean poses.
+  Decline         if no eligible candidate's SSIM interval lies entirely above zero, the
+                  selection is the nine-pose incumbent and the run reports no change.
+                  Stated explicitly because it is the outcome that leaves the work
+                  unrewarded and is therefore the one most likely to be talked around.
+
+The decision is COMPUTED, not described. An earlier version of this file recorded the
+rule as prose and printed a table for a human to apply it to, which left the deciding
+metric, the meaning of overlap, what overlap is measured against, and the decline case
+all to be resolved with the numbers already visible. Four such choices is not a rule.
   Not the floor   the floor measurement narrowed the candidate set and does not decide
                   the winner. This repository's own frozen evidence records floor
                   reduction and restoration quality moving in opposite directions, so
@@ -62,11 +78,52 @@ from gyrorestore.pnp import schedule
 from gyrorestore.spatial_profile import regions
 
 CANDIDATES = (2.0, 3.0, 4.0)
+DECIDING_METRIC = "ssim"
 SIGMA, STAGES, CG_STEPS, MULTIPLIER = 0.01, 8, 300, 4.0
 
 
 def luminance(path):
     return np.array(Image.open(path).convert("RGB"), np.float32) / 255 @ LUMA
+
+
+def decide(summary):
+    """Apply the frozen rule to the paired summaries and return the selected arm.
+
+    Executed rather than interpreted: every branch below was fixed before any number
+    existed, so the table cannot influence which branch is taken.
+    """
+    eligible = {a: v for a, v in summary.items() if v["psnr"]["ci"][1] > 0}
+    disqualified = sorted(set(summary) - set(eligible))
+    improving = {a: v for a, v in eligible.items() if v[DECIDING_METRIC]["ci"][0] > 0}
+    if not improving:
+        return "nine", (
+            "no eligible candidate improves "
+            f"{DECIDING_METRIC} with its interval entirely above zero"
+            + (
+                f"; disqualified on a demonstrated PSNR loss: {', '.join(disqualified)}"
+                if disqualified
+                else ""
+            )
+            + ". The incumbent stands."
+        )
+    best = max(improving, key=lambda a: improving[a][DECIDING_METRIC]["mean"])
+    low, high = improving[best][DECIDING_METRIC]["ci"]
+    tied = [
+        a
+        for a, v in improving.items()
+        if v[DECIDING_METRIC]["ci"][0] <= high and v[DECIDING_METRIC]["ci"][1] >= low
+    ]
+    winner = min(tied, key=lambda a: improving[a]["mean_poses"])
+    return winner, (
+        f"best {DECIDING_METRIC} is {best}; indistinguishable from it: "
+        f"{', '.join(sorted(tied))}; cheapest of those is {winner} at "
+        f"{improving[winner]['mean_poses']:.1f} mean poses"
+        + (
+            f"; disqualified on a demonstrated PSNR loss: {', '.join(disqualified)}"
+            if disqualified
+            else ""
+        )
+    )
 
 
 def main():
@@ -155,6 +212,10 @@ def main():
             line += f"{d.mean():+10.4f}  [{d.mean() - half:+.4f},{d.mean() + half:+.4f}]"
         summary[arm] = out
         print(line)
+
+    winner, reason = decide(summary)
+    print(f"\nSELECTED: {winner}")
+    print(f"  {reason}")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(

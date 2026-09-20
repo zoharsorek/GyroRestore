@@ -64,6 +64,7 @@ is the one to revisit if the benchmark path is ever challenged.
 
 import argparse
 import json
+import subprocess
 import time
 from pathlib import Path
 
@@ -106,6 +107,33 @@ def source_hashes():
     hashes = {name: sha256(package / name) for name in SOURCES}
     hashes[Path(__file__).name] = sha256(Path(__file__))
     return hashes
+
+
+def provenance():
+    """Whether this file was committed when it ran, and at which revision.
+
+    The hash says which version ran; it cannot say whether that version was in the
+    history. Re-selecting at a re-derived sigma means editing SIGMA above, and the
+    rule is only fixed in advance if that edit is committed before the run starts --
+    a step easy to skip because the second run feels like a repeat. Recorded rather
+    than enforced: a refusal to run would block exploratory sweeps, and the artifact
+    saying `committed: false` is what a reader needs either way.
+    """
+
+    def git(*arguments):
+        result = subprocess.run(
+            ("git", *arguments), capture_output=True, text=True, cwd=Path(__file__).parent
+        )
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    revision = git("rev-parse", "HEAD")
+    if revision is None:
+        return {"revision": None, "committed": None, "note": "not a git checkout"}
+    clean = subprocess.run(
+        ("git", "diff", "--quiet", "HEAD", "--", Path(__file__).name),
+        cwd=Path(__file__).parent,
+    )
+    return {"revision": revision, "committed": clean.returncode == 0}
 
 
 def luminance(path):
@@ -311,6 +339,7 @@ def main():
                 "scope": "spacing selection on development data; rule fixed before the run",
                 "rule": describe_rule(),
                 "source_hashes": source_hashes(),
+                "provenance": provenance(),
                 "selected": winner,
                 "selection_reason": reason,
                 "deciding_metric": DECIDING_METRIC,

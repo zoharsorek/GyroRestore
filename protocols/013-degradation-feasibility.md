@@ -58,7 +58,7 @@ own `forward_rmse` shows the same saturation — 0.010015 at 33 against 0.010000
 where 0.01 is the injected noise. Two measurements of different quantities, on different
 data, by different routes, place the knee in the same position.
 
-**The deficit reproduces and generalises.** Replicated at this protocol's configuration —
+**The deficit reproduces, and generalises on SSIM.** Replicated at this protocol's configuration —
 eight stages, sigma .01, cap300, fixed IRCNN at multiplier 1 — on the first twelve training
 ids in ascending order, a rule fixed before the run. On 000001, shared with this protocol,
 the arm difference reproduces to 0.016 dB and 0.0004 SSIM. Across the twelve, SSIM favours

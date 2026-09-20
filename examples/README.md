@@ -73,18 +73,18 @@ retains failed IDs. See [the integration guide](../docs/gyrodeblurnet-integratio
 
 ## 5. Acquisition and diagnostic scripts, outside the coverage gate
 
-`fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py` and `trace_stages.py` carry their
-own logic rather than only calling the CLI, so they sit outside `tests/test_repository.py`'s
-per-module test and `docs/code-map.md` invariants. That placement is a decision, not an
-oversight, and it is bounded: `fetch_gyroblur.py` is the only one of the four that admits
+`fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py`, `pose_density_deficit.py`
+and `trace_stages.py` carry their own logic rather than only calling the CLI, so they sit
+outside `tests/test_repository.py`'s per-module test and `docs/code-map.md` invariants.
+That placement is a decision, not an oversight, and it is bounded: `fetch_gyroblur.py` is the only one of the five that admits
 bytes to the dataset or writes anything the project later reads, and **every byte it admits is
 validated by tested package code**. It delegates download, format checking, atomic rename and
 hashing to `public_asset.fetch`, adding only Drive-specific folder enumeration and throttle
 retry; it writes no manifest of its own, because `prepare-gyroblur` already owns that shape.
 The reason not to promote it to `src/` is that its folder listing is a regex over an
 undocumented Google endpoint: testing that means pinning markup we do not control, which
-yields a passing check that proves nothing and breaks on any page reflow. The other three only
-read, score and render. All four import `LUMA` and `K` from `gyrorestore.input_audit` rather
+yields a passing check that proves nothing and breaks on any page reflow. The other four only
+read, score and render. All five import `LUMA` and `K` from `gyrorestore.input_audit` rather
 than restating them: the luminance weights decide every PSNR and SSIM this project reports,
 and they get one home.
 
@@ -121,6 +121,11 @@ uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gra
 # Same sweep at a pose density rather than the nine raw samples.
 uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gray.pth \
   --cases 000001,000002 --spacing 3.0 --output runs/tune-train-spacing3.json
+
+# Protocol 013's temporal anomaly: does the denser arm fit the data better and score worse?
+uv run --frozen python examples/pose_density_deficit.py --checkpoint /path/to/ircnn_gray.pth \
+  --output runs/pose-density-deficit.json --predictions runs/pose-density-predictions
+uv run --frozen python examples/pose_density_deficit.py --selfcheck
 
 # Per-stage trace: score every data-step and prior-step intermediate. Train by default.
 uv run --frozen python examples/trace_stages.py --checkpoint /path/to/ircnn_gray.pth \

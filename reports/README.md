@@ -15,6 +15,7 @@ unless its dataset coverage, calibration and evaluation protocol support that cl
 | Original GyroDeblurNet integration | [Parity](gyrodeblurnet-integration.json), [one-image smoke](gyrodeblurnet-official-smoke.json), [DPIR bridge](gyrodeblurnet-dpir-bridge.json) |
 | Initial DPIR real smoke | [Capture 120113](capture120113-smoke.json) |
 | Other dataset intake | [Capture 123513 snapshot](capture123513-intake-snapshot.json) |
+| Pose-density spacing selection, 30 training cases | [Selection](spacing-selection.json), [floor-coupling support](density-floor-coupling.json) |
 
 The remaining `foundation-*`, `protocol002-*`, `protocol003-*`, `protocol004-*`,
 `protocol005-*`, and audit files are historical development evidence. Consult the
@@ -22,6 +23,14 @@ The remaining `foundation-*`, `protocol002-*`, `protocol003-*`, `protocol004-*`,
 
 Protocol008 available54 reports are an availability-selected subset, not the full benchmark.
 Protocol009 reports diagnose development convergence without selecting image quality.
+
+The spacing selection chose 4.0 px/sample, 16.9 mean poses, under a rule committed
+before the run: all three candidate SSIM intervals overlapped, so the rule took the
+cheapest. **The choice is conditional on sigma=0.01**, which is measured to understate
+forward-model error, and that mis-specification penalises the denser arms specifically,
+so it biases toward coarser. Re-select at the re-derived sigma before treating 4.0 px
+as settled. The floor-coupling report is exploratory support that returned UNDETECTED
+and cannot decide this either way; it is underpowered at any n worth running.
 
 Protocol010 separates forward-model discrepancy on 54 availability-selected cases from
 restoration quality on one inspected full-resolution case. Its mask differs from older

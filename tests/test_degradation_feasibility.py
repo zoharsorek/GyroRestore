@@ -10,21 +10,6 @@ from gyrorestore import degradation_feasibility as d
 from gyrorestore.motion_field import MotionField
 
 
-def test_slerp_preserves_analytic_path_endpoints_and_midpoint():
-    k = np.array([[100.0, 0, 32], [0, 100.0, 8], [0, 0, 1]])
-
-    def rotation(a):
-        return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-
-    points = np.stack([k @ rotation(a) @ np.linalg.inv(k) for a in np.linspace(-0.02, 0.02, 9)])
-    actual = d.resample(points, 33, k)
-    expected = np.stack([k @ rotation(a) @ np.linalg.inv(k) for a in np.linspace(-0.02, 0.02, 33)])
-    np.testing.assert_allclose(actual, expected, atol=1e-12)
-    np.testing.assert_allclose(actual[16], np.eye(3), atol=1e-12)
-    with pytest.raises(ValueError, match="odd"):
-        d.resample(points, 4, k)
-
-
 def test_overlay_midpoint_and_support():
     sharp = np.arange(16 * 64).reshape(16, 64).astype(float)
     np.testing.assert_array_equal(d.overlay(sharp, 0), sharp)

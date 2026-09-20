@@ -230,3 +230,27 @@ def test_operator_spacing_requires_intrinsics():
     field = m.generate(T, np.zeros((11, 3)), K, (16, 16))
     with pytest.raises(ValueError, match="intrinsics"):
         field.operator(spacing=2.0)
+
+
+def test_slerp_preserves_analytic_path_endpoints_and_midpoint():
+    """Exact analytic reference for resample, and the guard the midpoint rests on.
+
+    This lived in test_degradation_feasibility while that module defined `resample`.
+    The function now belongs to motion_field, and so does its contract - in
+    particular the even-count rejection, which is what makes the midpoint invariant
+    asserted above hold. Keeping the two halves of that argument in one file also
+    makes this test file self-sufficient for its own module: without it,
+    motion_field reaches 100% only through another module's tests.
+    """
+    k = np.array([[100.0, 0, 32], [0, 100.0, 8], [0, 0, 1]])
+
+    def rotation(a):
+        return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+
+    points = np.stack([k @ rotation(a) @ np.linalg.inv(k) for a in np.linspace(-0.02, 0.02, 9)])
+    actual = m.resample(points, 33, k)
+    expected = np.stack([k @ rotation(a) @ np.linalg.inv(k) for a in np.linspace(-0.02, 0.02, 33)])
+    np.testing.assert_allclose(actual, expected, atol=1e-12)
+    np.testing.assert_allclose(actual[16], np.eye(3), atol=1e-12)
+    with pytest.raises(ValueError, match="odd"):
+        m.resample(points, 4, k)

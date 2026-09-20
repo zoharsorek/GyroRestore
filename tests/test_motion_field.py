@@ -155,3 +155,72 @@ def test_axis_signs_against_independent_rodrigues(axis):
         rotation = np.eye(3) + np.sin(angle) * skew + (1 - np.cos(angle)) * skew @ skew
         poses.append(K @ rotation @ np.linalg.inv(K))
     np.testing.assert_allclose(field.point_homographies, poses, atol=1e-12)
+
+
+def test_path_length_sums_increments_not_spread():
+    """Arc length is the sum of increment magnitudes, against an analytic construction.
+
+    This is deliberately not the spread about the mean: sampling adequacy is set by how
+    far a point travels, and a long straight sweep needs more samples than a short one
+    regardless of how far either strays from its own average position.
+    """
+    vectors = np.zeros((4, 6, 16), np.float32)
+    vectors[..., 0::2], vectors[..., 1::2] = 0.75, 1.0
+    field = m.MotionField(vectors, np.broadcast_to(np.eye(3), (9, 3, 3)).copy(), (8, 12))
+    step = float(np.hypot(0.75, 1.0))
+    assert field.path_length() == pytest.approx(8 * step)
+
+
+@pytest.mark.parametrize(
+    ("spacing", "expected"),
+    [(1.0, 9), (0.25, 33), (0.1, 81), (1000.0, 9)],
+)
+def test_pose_count_is_odd_scales_with_density_and_never_coarsens(spacing, expected):
+    """Counts place samples `spacing` apart, stay odd, and floor at the released nine."""
+    vectors = np.zeros((2, 2, 16), np.float32)
+    vectors[..., 0::2] = 1.0  # unit increments: path length is exactly 8 px
+    field = m.MotionField(vectors, np.broadcast_to(np.eye(3), (9, 3, 3)).copy(), (8, 8))
+    assert field.path_length() == pytest.approx(8.0)
+    assert field.pose_count(spacing) == expected
+
+
+@pytest.mark.parametrize("spacing", [0.0, -1.0, float("nan")])
+def test_pose_count_rejects_invalid_spacing(spacing):
+    field = m.generate(T, np.zeros((11, 3)), K, (16, 16))
+    with pytest.raises(ValueError):
+        field.pose_count(spacing)
+
+
+def test_operator_default_unchanged_and_spacing_preserves_endpoints():
+    """Default stays at nine poses; a denser operator keeps the path's endpoints.
+
+    Every frozen report was produced at nine, so the default must not move. Slerp
+    evaluated at its knots returns the original rotations, so the first and last poses
+    of a resampled operator must equal the released ones exactly - a denser sampling
+    of the same path, not a different path.
+    """
+    rates = np.zeros((11, 3))
+    rates[:, 1] = np.linspace(0.4, 1.6, 11)
+    field = m.generate(T, rates, K, (16, 16))
+
+    assert field.operator().homographies.shape[0] == 9
+    count = field.pose_count(0.5)
+    dense = field.operator(spacing=0.5, intrinsics=K)
+    assert dense.homographies.shape[0] == count > 9
+
+    base = np.linalg.inv(field.point_homographies)
+    got = dense.homographies.numpy()
+    for index, reference in ((0, base[0]), (-1, base[-1])):
+        np.testing.assert_allclose(
+            got[index] / got[index][2, 2], reference / reference[2, 2], atol=1e-4
+        )
+    assert dense.weights.sum().item() == pytest.approx(1.0)
+    assert dense.weights[0].item() == pytest.approx(dense.weights[-1].item())
+    assert dense.weights[1].item() == pytest.approx(2 * dense.weights[0].item())
+
+
+def test_operator_spacing_requires_intrinsics():
+    """The poses are K R K^-1, so rotations cannot be recovered without K."""
+    field = m.generate(T, np.zeros((11, 3)), K, (16, 16))
+    with pytest.raises(ValueError, match="intrinsics"):
+        field.operator(spacing=2.0)

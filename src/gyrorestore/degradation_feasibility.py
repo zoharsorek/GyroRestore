@@ -6,27 +6,16 @@ from time import perf_counter
 
 import numpy as np
 import torch
-from scipy.spatial.transform import Rotation, Slerp
 
 from gyrorestore.input_audit import K, read_gyro
 from gyrorestore.intake import sha256
 from gyrorestore.ircnn import load_stages
+from gyrorestore.motion_field import resample
 from gyrorestore.natural_feasibility import prepare_case, render
 from gyrorestore.operator import MotionBlur
 from gyrorestore.penalty import PenaltyHQS
 from gyrorestore.pnp import schedule
 from gyrorestore.spatial_profile import regions
-
-
-def resample(point_poses, count, intrinsics):
-    """Spherical interpolation defines a continuous path through the supplied rotations."""
-    if count < 3 or count % 2 != 1:
-        raise ValueError("require an odd pose count >=3")
-    rotations = np.linalg.inv(intrinsics) @ point_poses @ intrinsics
-    interpolator = Slerp(np.linspace(0, 1, len(rotations)), Rotation.from_matrix(rotations))
-    return (
-        intrinsics @ interpolator(np.linspace(0, 1, count)).as_matrix() @ np.linalg.inv(intrinsics)
-    )
 
 
 def overlay(sharp, displacement):

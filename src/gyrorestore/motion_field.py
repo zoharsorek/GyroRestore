@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import torch
+from scipy.spatial.transform import Rotation, Slerp
 
 from gyrorestore.gyrodeblur import VENDOR, verified_source
 from gyrorestore.operator import MotionBlur
@@ -21,15 +22,65 @@ class MotionField:
     point_homographies: np.ndarray
     shape: tuple[int, int]
 
-    def operator(self):
-        """Inverse point motion samples sharp radiance; trapezoidal exposure integration."""
-        weights = torch.ones(9, dtype=torch.float32)
+    def path_length(self) -> float:
+        """Mean arc length travelled per grid point, in pixels.
+
+        The stored vectors are consecutive displacement increments, so the distance a
+        point sweeps is the sum of their magnitudes - not the spread about the mean,
+        which `MotionBlur.blur_magnitude` reports and which does not determine sampling
+        adequacy. Computable from gyro alone, so a caller can size an operator without
+        a sharp reference.
+        """
+        grid = np.asarray(self.vectors, dtype=np.float64)
+        increments = grid.reshape(grid.shape[0] * grid.shape[1], 8, 2)
+        return float(np.linalg.norm(increments, axis=-1).sum(axis=-1).mean())
+
+    def pose_count(self, spacing: float) -> int:
+        """Odd pose count placing samples `spacing` pixels apart along the path.
+
+        Never below the nine the released field carries, so a denser request cannot
+        silently coarsen an existing operator.
+        """
+        if not np.isfinite(spacing) or spacing <= 0:
+            raise ValueError("spacing must be a positive finite pixel distance")
+        count = int(round(self.path_length() / spacing)) + 1
+        count = max(count, 9)
+        return count if count % 2 else count + 1
+
+    def operator(self, *, spacing: float | None = None, intrinsics=None) -> MotionBlur:
+        """Inverse point motion samples sharp radiance; trapezoidal exposure integration.
+
+        Default is the nine released poses, unchanged: every frozen report was produced
+        at nine, and silently resampling would break their reproducibility from current
+        code. Pass `spacing` to place samples a fixed pixel distance apart along the
+        path instead, which requires `intrinsics` because the poses are K R K^-1 and the
+        rotations cannot be recovered without K. A decoded CMF does not carry K, so the
+        caller supplies it.
+        """
+        if spacing is None:
+            poses = self.point_homographies
+        elif intrinsics is None:
+            raise ValueError("resampling to a spacing requires the camera intrinsics")
+        else:
+            poses = resample(self.point_homographies, self.pose_count(spacing), intrinsics)
+        weights = torch.ones(len(poses), dtype=torch.float32)
         weights[[0, -1]] = 0.5
         return MotionBlur(
-            torch.from_numpy(np.linalg.inv(self.point_homographies)).float(),
+            torch.from_numpy(np.linalg.inv(poses)).float(),
             weights / weights.sum(),
             self.shape,
         )
+
+
+def resample(point_poses, count, intrinsics):
+    """Spherical interpolation defines a continuous path through the supplied rotations."""
+    if count < 3 or count % 2 != 1:
+        raise ValueError("require an odd pose count >=3")
+    rotations = np.linalg.inv(intrinsics) @ point_poses @ intrinsics
+    interpolator = Slerp(np.linspace(0, 1, len(rotations)), Rotation.from_matrix(rotations))
+    return (
+        intrinsics @ interpolator(np.linspace(0, 1, count)).as_matrix() @ np.linalg.inv(intrinsics)
+    )
 
 
 def generate(timestamps_ns, gyro_camera, intrinsics, shape):

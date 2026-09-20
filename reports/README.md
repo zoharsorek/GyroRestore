@@ -35,7 +35,10 @@ re-selection runs. That re-selection is also due at a re-derived sigma, since th
 original choice was made at sigma=0.01, which understates forward-model error and
 penalises the denser arms specifically. The floor-coupling report is exploratory
 support that returned UNDETECTED and cannot decide this either way; it is underpowered
-at any n worth running.
+at any n worth running. The superseded report also records, before the re-selection
+runs, that the amended rule returns 2.0 px on the recorded table — so that outcome
+would confirm nothing, while a shift toward a coarser arm would run against the known
+sigma bias and is the result worth attention.
 
 Protocol010 separates forward-model discrepancy on 54 availability-selected cases from
 restoration quality on one inspected full-resolution case. Its mask differs from older

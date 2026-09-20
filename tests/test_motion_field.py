@@ -192,7 +192,7 @@ def test_pose_count_rejects_invalid_spacing(spacing):
 
 
 def test_operator_default_unchanged_and_spacing_preserves_endpoints():
-    """Default stays at nine poses; a denser operator keeps the path's endpoints.
+    """Default stays at nine poses; a denser operator keeps endpoints AND the midpoint.
 
     Every frozen report was produced at nine, so the default must not move. Slerp
     evaluated at its knots returns the original rotations, so the first and last poses
@@ -214,6 +214,12 @@ def test_operator_default_unchanged_and_spacing_preserves_endpoints():
         np.testing.assert_allclose(
             got[index] / got[index][2, 2], reference / reference[2, 2], atol=1e-4
         )
+    # Protocol 013 requires the midpoint identity as well as the endpoints. Slerp lands
+    # on knot 4 at t=0.5 only when the count is odd, so this pins why odd is required:
+    # an even count would pass the endpoint assertions and silently move the reference.
+    middle = got[len(got) // 2]
+    np.testing.assert_allclose(middle / middle[2, 2], np.eye(3), atol=1e-9)
+
     assert dense.weights.sum().item() == pytest.approx(1.0)
     assert dense.weights[0].item() == pytest.approx(dense.weights[-1].item())
     assert dense.weights[1].item() == pytest.approx(2 * dense.weights[0].item())

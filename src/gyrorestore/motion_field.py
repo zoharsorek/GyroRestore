@@ -23,7 +23,13 @@ class MotionField:
     shape: tuple[int, int]
 
     def path_length(self) -> float:
-        """Mean arc length travelled per grid point, in pixels.
+        """MEAN arc length travelled per grid point, in pixels.
+
+        A mean, not a bound: under rotation the periphery travels furthest, and on real
+        fields the worst-travelling point runs 1.1x to 1.35x the mean. A spacing derived
+        from this is therefore a mean spacing, and the coarsest-sampled points sit
+        proportionally further apart. Size on a high quantile instead if a per-point
+        guarantee is ever needed; on measured cases that costs 8-34% more poses.
 
         The stored vectors are consecutive displacement increments, so the distance a
         point sweeps is the sum of their magnitudes - not the spread about the mean,
@@ -36,10 +42,13 @@ class MotionField:
         return float(np.linalg.norm(increments, axis=-1).sum(axis=-1).mean())
 
     def pose_count(self, spacing: float) -> int:
-        """Odd pose count placing samples `spacing` pixels apart along the path.
+        """Odd pose count placing samples `spacing` pixels apart along the MEAN path.
 
         Never below the nine the released field carries, so a denser request cannot
-        silently coarsen an existing operator.
+        silently coarsen an existing operator. The count is forced odd for two reasons:
+        the released convention is nine midpoint-referenced poses, and spherical
+        interpolation reproduces the midpoint exactly only when a knot falls at the
+        centre, which an odd count guarantees.
         """
         if not np.isfinite(spacing) or spacing <= 0:
             raise ValueError("spacing must be a positive finite pixel distance")

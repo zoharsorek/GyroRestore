@@ -45,6 +45,15 @@ favour either arm. Target: lag-1 autocorrelation dx 0.81, dy 0.83, from `H x_tru
 valid support. Magnitude reference: the same training cases give a forward-residual floor
 of 0.01381 to 0.05952, median 0.02519, across 40 cases.
 
+**The criterion is applied over the enumerated sweep tabulated below, not over a continuum.**
+A finer grid contains a nearer point: `noise_std=0.0004` gives acf dx 0.738, a distance of
+0.072 against 0.0005's 0.079. It is not selected, and the reason is the non-degeneracy clause
+rather than the distance. At 0.0004 the noise share is 1.1% under this document's definition
+(sigma squared over mean residual energy over valid support) and 1.4% under an alternative
+that normalises differently — it clears the 1% floor under both, but by a margin smaller than
+the disagreement between the definitions. 0.0005 clears it unambiguously at 1.7-2.2%. A frozen
+value should not sit where a definitional choice decides compliance.
+
 An alternative criterion — matching the fraction of residual energy the rank-7 mode subspace
 can capture — was proposed and measured rather than dismissed. It selects the same value.
 That agreement is recorded because it is the strongest available objection to the criterion
@@ -55,7 +64,7 @@ above, and it did not change the outcome.
 | Parameter | Value | Basis |
 |---|---|---|
 | `noise_std` | **0.0005** | The criterion selects it: acf 0.731/0.816, noise share 1.7%. The only swept value within 0.08 of the dx target that keeps noise share above 1%. |
-| `eval_samples` | **400** | Paired 95% half-width 0.099 dB at the observed sd, resolving Protocol 002's −0.20 dB margin for any true sd up to 2.03 dB. |
+| `eval_samples` | **400** | Paired 95% half-width 0.099 dB at the observed sd, resolving the +0.30 dB superiority margin for any true sd up to 3.05 dB, and the 0.20 dB noninferiority margin up to 2.03 dB. |
 | `train_samples` | **16** | Unchanged. Nothing measured implicates it; changing an unimplicated parameter inside a freeze is scope creep. |
 | `size`, `width`, `stages`, `cg_steps`, `learning_rate`, `initial_beta` | unchanged | As Protocol 001. |
 
@@ -80,12 +89,53 @@ The paired standard deviation of `structured - diagonal` is 1.010 dB, but it com
 four examples, so it is itself known only to within a factor of 6.6: its 95% confidence
 interval is 0.572 to 3.766 dB. The sample size required for a 0.20 dB half-width across
 that interval runs from 34 to 1365. Sizing at the point estimate would give roughly a
-coin-flip chance of being underpowered for the margin Protocol 002 declares. At 24×24 on
-CPU the cost is negligible, so the binding constraint is statistical; 400 covers true
-standard deviations up to 2.03 dB.
+coin-flip chance of being underpowered for the margins Protocol 002 declares. At 24×24 on
+CPU the cost is negligible, so the binding constraint is statistical; 400 resolves the
++0.30 dB superiority margin for true standard deviations up to 3.05 dB, and the tighter
+0.20 dB noninferiority margin up to 2.03 dB.
 
 **No optional stopping.** If the achieved half-width exceeds 0.20 dB, report the margin as
 unresolved. Do not add samples after seeing the result.
+
+## Decision rule, frozen before the run
+
+Fixing the configuration without fixing the interpretation freezes only the easy half. The
+following is committed in advance; none of it may be revised after seeing a result.
+
+**Hypothesis.** Protocol 002's *optional uncertainty hypothesis*, restated for this fixture:
+structured covariance (`M3`) improves over the matched diagonal control (`M2`, defined there
+as "diagonal uncertainty with identical marginal variance to M3") by at least **0.30 dB mean
+paired PSNR**, with a paired 95% lower confidence bound above zero, while nominal quality
+meets the **0.20 dB noninferiority** margin Protocol 002 states alongside it.
+
+**Metric.** Mean paired PSNR in dB over the valid support mask, computed by `image_metrics`
+as the existing foundation reports compute it, on the evaluation examples only. Paired by
+seed: every arm sees identical examples, as Protocol 001's runs already did. SSIM is reported
+for completeness and carries no acceptance role here.
+
+**Margins and direction.** Superiority margin +0.30 dB for `M3 − M2`, one-sided lower bound
+above zero. Noninferiority margin −0.20 dB on nominal quality. Both are Protocol 002's, not
+new numbers. The earlier draft of this protocol justified its sample size by the −0.20 dB
+figure alone; that is Protocol 002's *near-SOTA* criterion for a different comparison, and
+citing it as the basis here named the wrong quantity. At n=400 the 0.099 dB half-width
+resolves +0.30 dB comfortably, so the sample size is unaffected by the correction.
+
+**What a positive result establishes.** That the method can exploit correlated observation
+error *when that error lies substantially inside its representable subspace*. Limitation 2
+bounds this: it is necessary but not sufficient evidence for the hypothesis, and may not be
+reported as sufficient.
+
+**What a negative result establishes, stated in advance.** A loss or a null under this
+configuration is materially stronger evidence against the mechanism than Protocol 001's
+result was, precisely because of limitation 2: a method that cannot win where 97.2% of the
+observation error lies in its own representable subspace is unlikely to win where less of it
+does. If that is the outcome, it is to be reported as such and not re-litigated by appeal to
+configuration — this protocol exists because the previous result was re-litigated that way,
+and the same move must not be available twice. An unexplained divergence of the kind recorded
+at Protocol 001 remains a possible outcome and would be reported as unexplained.
+
+**Reporting.** All arms, all seeds, all outcomes including negative ones. If the achieved
+half-width exceeds the margin being tested, report unresolved rather than adding samples.
 
 ## Declared limitations
 
@@ -125,3 +175,28 @@ follows from it.
 
 Protocol 001's results are retained unchanged. This protocol adds a separately labelled
 comparison; it does not replace one.
+
+## Amendment — 20 September 2026, before any run
+
+Four omissions corrected while no result exists. None changes a frozen value, and none
+responds to an outcome, because there is none. CONTRIBUTING.md permits amending a frozen
+protocol with a reason and a date, and forbids revising acceptance rules from outcomes;
+both hold here, since the run has not happened. After the run these would be revisions
+rather than amendments, and the distinction is the whole point of writing them now.
+
+1. **Added the decision rule.** The original text froze the configuration and the sample
+   size but stated no hypothesis, named no metric, and fixed no acceptance margin — the half
+   of a preregistration that does the work. Without it the result would have arrived and the
+   question of what it means would have been answered with the number in view.
+2. **Corrected the margin.** The sizing was justified by Protocol 002's −0.20 dB near-SOTA
+   criterion, which governs a different comparison. The governing margin for structured
+   against matched diagonal is Protocol 002's optional uncertainty hypothesis: +0.30 dB
+   superiority with the 0.20 dB noninferiority condition alongside. `eval_samples=400` is
+   unchanged and resolves both.
+3. **Stated what a negative result establishes.** The original bounded a win and was silent
+   on a loss, leaving exactly the asymmetry that allowed Protocol 001's result to be
+   re-litigated.
+4. **Made the criterion reproduce its own value.** As written it implied a continuum, over
+   which `0.0004` is nearer the target. The criterion is applied over the enumerated sweep,
+   and `0.0005` is retained because `0.0004` sits where the non-degeneracy clause's outcome
+   depends on which noise-share definition is used.

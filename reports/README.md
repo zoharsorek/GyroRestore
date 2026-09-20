@@ -24,13 +24,18 @@ The remaining `foundation-*`, `protocol002-*`, `protocol003-*`, `protocol004-*`,
 Protocol008 available54 reports are an availability-selected subset, not the full benchmark.
 Protocol009 reports diagnose development convergence without selecting image quality.
 
-The spacing selection chose 4.0 px/sample, 16.9 mean poses, under a rule committed
-before the run: all three candidate SSIM intervals overlapped, so the rule took the
-cheapest. **The choice is conditional on sigma=0.01**, which is measured to understate
-forward-model error, and that mis-specification penalises the denser arms specifically,
-so it biases toward coarser. Re-select at the re-derived sigma before treating 4.0 px
-as settled. The floor-coupling report is exploratory support that returned UNDETECTED
-and cannot decide this either way; it is underpowered at any n worth running.
+The spacing selection returned 4.0 px/sample under a rule committed before the run.
+**That result is superseded and must not feed anything downstream.** The rule executed
+as written, but its indistinguishability test compared each candidate against the
+common incumbent, and those intervals are wide and almost perfectly correlated
+(r=0.985), so their overlap says nothing about whether the arms differ. Paired
+arm-to-arm, every pair separates: 2.0 px beats 4.0 px by +0.0052 SSIM, 27 of 30,
+p=3e-06. The tie-break is amended to a paired comparison and committed before the
+re-selection runs. That re-selection is also due at a re-derived sigma, since the
+original choice was made at sigma=0.01, which understates forward-model error and
+penalises the denser arms specifically. The floor-coupling report is exploratory
+support that returned UNDETECTED and cannot decide this either way; it is underpowered
+at any n worth running.
 
 Protocol010 separates forward-model discrepancy on 54 availability-selected cases from
 restoration quality on one inspected full-resolution case. Its mask differs from older

@@ -112,6 +112,19 @@ def luminance(path):
     return np.array(Image.open(path).convert("RGB"), np.float32) / 255 @ LUMA
 
 
+def interval(differences, confidence=0.95):
+    """Paired mean and t-interval over the same cases."""
+    half = (
+        stats.t.ppf(0.5 + confidence / 2, len(differences) - 1)
+        * differences.std(ddof=1)
+        / np.sqrt(len(differences))
+    )
+    return {
+        "mean": float(differences.mean()),
+        "ci": [float(differences.mean() - half), float(differences.mean() + half)],
+    }
+
+
 def describe_rule():
     """Render the rule from the constants decide() uses, so it cannot drift from the code.
 
@@ -124,9 +137,11 @@ def describe_rule():
         f"candidates {list(CANDIDATES)} px/sample against the nine-pose incumbent; "
         "a candidate is disqualified if its paired PSNR interval lies entirely below "
         f"zero; among the eligible, {DECIDING_METRIC} decides and must have its interval "
-        f"entirely above zero; candidates whose {DECIDING_METRIC} intervals overlap each "
-        "other are indistinguishable and the fewest mean poses wins; if no eligible "
-        "candidate qualifies, the nine-pose incumbent is selected unchanged"
+        f"entirely above zero; the best {DECIDING_METRIC} arm is then compared with each "
+        "other arm PAIRWISE on the same cases, and an arm counts as unresolved against it "
+        "only if that paired interval contains zero; the fewest mean poses among the "
+        "unresolved set wins; if no eligible candidate qualifies, the nine-pose incumbent "
+        "is selected unchanged"
     )
 
 
@@ -140,11 +155,14 @@ def selfcheck():
     likely to be argued with when it fires.
     """
 
-    def arm(psnr, ssim, poses):
+    def arm(psnr, ssim, poses, versus=None):
         return {
             "mean_poses": poses,
             "psnr": {"mean": sum(psnr) / 2, "ci": list(psnr)},
             DECIDING_METRIC: {"mean": sum(ssim) / 2, "ci": list(ssim)},
+            "versus": {
+                other: {"mean": sum(ci) / 2, "ci": list(ci)} for other, ci in (versus or {}).items()
+            },
         }
 
     winner, reason = decide({"2.0px": arm((-0.1, 0.1), (-0.01, 0.01), 30)})
@@ -154,16 +172,42 @@ def selfcheck():
     assert winner == "nine", "a demonstrated PSNR loss must disqualify regardless of SSIM"
 
     winner, _ = decide(
-        {"2.0px": arm((0.1, 0.3), (0.010, 0.020), 30), "3.0px": arm((0.0, 0.2), (0.001, 0.004), 20)}
+        {
+            "2.0px": arm((0.1, 0.3), (0.010, 0.020), 30, {"3.0px": (0.005, 0.011)}),
+            "3.0px": arm((0.0, 0.2), (0.001, 0.004), 20, {"2.0px": (-0.011, -0.005)}),
+        }
     )
     assert winner == "2.0px", "a clearly better SSIM must win even when it costs more poses"
 
     winner, _ = decide(
-        {"2.0px": arm((0.1, 0.3), (0.010, 0.030), 30), "3.0px": arm((0.1, 0.3), (0.009, 0.029), 20)}
+        {
+            "2.0px": arm((0.1, 0.3), (0.010, 0.030), 30, {"3.0px": (-0.002, 0.003)}),
+            "3.0px": arm((0.1, 0.3), (0.009, 0.029), 20, {"2.0px": (-0.003, 0.002)}),
+        }
     )
-    assert winner == "3.0px", "overlapping SSIM intervals must resolve to the fewest poses"
+    assert winner == "3.0px", "an unresolved paired difference must resolve to the fewest poses"
 
-    print("selfcheck OK: decline, PSNR disqualification, clear winner, overlap-to-cheapest")
+    # Regression for the defect this rule was amended to remove. Both arms carry wide,
+    # heavily overlapping intervals against the COMMON incumbent, while their paired
+    # difference is small, precise and clear of zero. The superseded test read the
+    # overlap and called them indistinguishable, handing the selection to the cheaper
+    # arm; the paired test sees that they separate. These are the real 30-case numbers.
+    winner, reason = decide(
+        {
+            "2.0px": arm((0.38, 0.84), (0.0470, 0.0678), 32.2, {"4.0px": (0.00335, 0.00707)}),
+            "4.0px": arm((0.36, 0.75), (0.0424, 0.0619), 16.9, {"2.0px": (-0.00707, -0.00335)}),
+        }
+    )
+    assert winner == "2.0px", (
+        "arms whose vs-incumbent intervals overlap must not be called unresolved when "
+        f"their paired difference excludes zero; got {winner}: {reason}"
+    )
+    assert "none" in reason, reason
+
+    print(
+        "selfcheck OK: decline, PSNR disqualification, clear winner, "
+        "unresolved-to-cheapest, and overlap-is-not-indistinguishability"
+    )
 
 
 def decide(summary):
@@ -187,17 +231,18 @@ def decide(summary):
             + ". The incumbent stands."
         )
     best = max(improving, key=lambda a: improving[a][DECIDING_METRIC]["mean"])
-    low, high = improving[best][DECIDING_METRIC]["ci"]
-    tied = [
-        a
-        for a, v in improving.items()
-        if v[DECIDING_METRIC]["ci"][0] <= high and v[DECIDING_METRIC]["ci"][1] >= low
-    ]
+
+    def unresolved(other):
+        """The paired difference between `best` and `other` fails to exclude zero."""
+        low, high = improving[best]["versus"][other]["ci"]
+        return low <= 0 <= high
+
+    tied = [best] + [a for a in improving if a != best and unresolved(a)]
     winner = min(tied, key=lambda a: improving[a]["mean_poses"])
     return winner, (
-        f"best {DECIDING_METRIC} is {best}; indistinguishable from it: "
-        f"{', '.join(sorted(tied))}; cheapest of those is {winner} at "
-        f"{improving[winner]['mean_poses']:.1f} mean poses"
+        f"best {DECIDING_METRIC} is {best}; not resolved against it, paired: "
+        f"{', '.join(sorted(a for a in tied if a != best)) or 'none'}; cheapest of the "
+        f"unresolved set is {winner} at {improving[winner]['mean_poses']:.1f} mean poses"
         + (
             f"; disqualified on a demonstrated PSNR loss: {', '.join(disqualified)}"
             if disqualified
@@ -291,14 +336,32 @@ def main():
         out = {"mean_poses": mean_poses}
         line = f"{arm:>8}{mean_poses:12.1f}"
         for name, d in (("psnr", dp), ("ssim", ds)):
-            half = stats.t.ppf(0.975, len(d) - 1) * d.std(ddof=1) / np.sqrt(len(d))
-            out[name] = {
-                "mean": float(d.mean()),
-                "ci": [float(d.mean() - half), float(d.mean() + half)],
-            }
-            line += f"{d.mean():+10.4f}  [{d.mean() - half:+.4f},{d.mean() + half:+.4f}]"
+            out[name] = interval(d)
+            low, high = out[name]["ci"]
+            line += f"{d.mean():+10.4f}  [{low:+.4f},{high:+.4f}]"
+        # Arm against arm, paired on the same cases. The vs-incumbent intervals above
+        # cannot answer this: both carry the full case-to-case variation in how much any
+        # density helps, so they are wide and almost perfectly correlated, and their
+        # difference is small and precise where each is large and noisy.
+        out["versus"] = {
+            other: interval(
+                np.array([r[arm][DECIDING_METRIC] - r[other][DECIDING_METRIC] for r in records])
+            )
+            for other in arms[1:]
+            if other != arm
+        }
         summary[arm] = out
         print(line)
+
+    print(f"\n=== arm against arm, paired on the same cases ({DECIDING_METRIC}) ===")
+    for arm in arms[1:]:
+        for other, entry in summary[arm]["versus"].items():
+            if arm < other:
+                low, high = entry["ci"]
+                print(
+                    f"  {arm} - {other}   {entry['mean']:+.5f}  [{low:+.5f},{high:+.5f}]"
+                    f"   {'separates' if low > 0 or high < 0 else 'not resolved'}"
+                )
 
     winner, reason = decide(summary)
     print(f"\nSELECTED: {winner}")

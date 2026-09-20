@@ -17,6 +17,17 @@ Path length is the confound and is reported: a longer path makes nine poses more
 inadequate, raising both the floor and the benefit, which masks a negative relation. The
 partial correlation removes it linearly.
 
+EXPLORATORY SUPPORT, NOT THE DECIDING TEST. The operational question is whether the
+selected spacing changes when sigma changes, and that is settled by re-running the
+selection at the re-derived sigma on the same cases: within design, binary outcome,
+no power problem. This between-case correlation is a proxy for it, and a weak one --
+even a clean negative would show the coupling is detectable across cases, not that it
+moves the decision. Whatever verdict this returns, the re-selection is the evidence
+the spacing record should rest on.
+
+It is also underpowered at any n worth running: the largest partial observed is -0.32,
+which first excludes zero at about n=40 and only marginally, at [-0.577,-0.005].
+
 Computes no restorations. It reads the spacing selection's own report and measures the
 nine-pose floors from the pairs, so it needs no checkpoint and adds no model error of its
 own.
@@ -292,6 +303,13 @@ def main():
             json.dumps(
                 {
                     "scope": "does density help less where the forward floor is already low",
+                    "standing": (
+                        "exploratory support, not deciding. The operational question -- "
+                        "whether the selected spacing changes when sigma changes -- is "
+                        "settled by re-running the selection at the re-derived sigma on "
+                        "the same cases. This result should not carry weight in the "
+                        "spacing record either way."
+                    ),
                     "prediction": "negative floor-to-benefit relation, from the over-fitting "
                     "mechanism; sigma in the source report was fixed at its value, not tuned",
                     "rule": describe_rule(),

@@ -127,8 +127,9 @@ uv run --frozen python examples/pose_density_deficit.py --checkpoint /path/to/ir
   --output runs/pose-density-deficit.json --predictions runs/pose-density-predictions
 uv run --frozen python examples/pose_density_deficit.py --selfcheck
 
-# Does density help less where the forward floor is already low? Reads the selection's
-# report; computes no restorations, so it needs no checkpoint.
+# Does density help less where the forward floor is already low? Exploratory support
+# only -- the deciding test is re-running the selection at the re-derived sigma.
+# Reads the selection's report; computes no restorations, so it needs no checkpoint.
 uv run --frozen python examples/density_floor_coupling.py --report runs/spacing-selection.json \
   --output runs/density-floor-coupling.json
 uv run --frozen python examples/density_floor_coupling.py --selfcheck

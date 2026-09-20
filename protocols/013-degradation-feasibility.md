@@ -44,3 +44,53 @@ confidence intervals from these two images. Preserve source/input hashes and eve
 
 These checks exercise the previously deferred factors; a complete, independently grouped
 training/validation sweep and real-camera noise calibration remain separate gates.
+
+## Note — 20 September 2026: the 33-versus-129 result, revisited
+
+Appended, changing no outcome and no acceptance rule. The rows above stand as recorded.
+This note adds what later measurements say about the temporal arm's recorded anomaly,
+that 33-pose inference beat 129-pose despite 129 matching the observation renderer.
+
+**The knee is corroborated independently.** A separate forward-residual sweep on training
+cases finds the operator's agreement with the dataset renderer saturating at roughly two
+pixels between consecutive samples, which on these paths is 19 to 43 poses. This protocol's
+own `forward_rmse` shows the same saturation — 0.010015 at 33 against 0.010000 at 129,
+where 0.01 is the injected noise. Two measurements of different quantities, on different
+data, by different routes, place the knee in the same position.
+
+**The deficit reproduces and generalises.** Replicated at this protocol's configuration —
+eight stages, sigma .01, cap300, fixed IRCNN at multiplier 1 — on the first twelve training
+ids in ascending order, a rule fixed before the run. On 000001, shared with this protocol,
+the arm difference reproduces to 0.016 dB and 0.0004 SSIM. Across the twelve, SSIM favours
+33 poses in 12 of 12, mean +0.0240, sign test p=0.0002.
+
+**Over-fitting is excluded as "129 over-fits and 33 does not", and the measurement points
+elsewhere.** Scoring both restorations under the 129-pose operator that generated the
+observation, on the mask common to both arms, the residual gap favours 129 in 12 of 12,
+mean +0.000227, sign test p=0.0002 and paired t=12.3. So the denser arm fits the true data
+*better* while scoring *worse*: the data term separates the arms in the direction opposite
+to quality. The gap is real and small — 2.27% of the floor, against the 14-26% a genuinely
+worse solution shows — and both halves are needed to state it honestly.
+
+**Leading interpretation, untested.** Both arms fit *below* the injected noise: 33 by 9.5%,
+129 by 12.4%. Residual below the noise level is the noise realisation being fitted, so both
+over-fit and the more accurate operator over-fits more. That is the data term being
+over-weighted rather than a prior-side effect, and it connects this anomaly to a separate
+finding — that the assumed sigma understates measurable forward-model error by 1.4x to 6.0x
+on every training case examined — rather than standing apart from it. The mechanism: at a
+fixed sigma, a more accurate forward model drives the residual further below what the noise
+allows, because less model error stands in the way. More accuracy buys more over-fitting
+unless sigma is re-derived. This also covers the original anomaly directly, since 129
+matches the renderer, therefore carries the least model error, therefore over-fits most.
+
+**The discriminator, not yet run.** If the mechanism holds, raising sigma should help the
+129-pose arm more than the 33-pose arm, because 129 sits further past the floor. If it
+helps both equally the mechanism is wrong. This belongs with the sigma re-derivation, where
+it costs almost nothing.
+
+**Standing of these claims.** The comparison and the case-selection rule were fixed before
+the run; the outcome category was not anticipated and the interpretation was formed after
+seeing the numbers. The direction is established; the interpretation is not. Nothing here
+revises this protocol's acceptance rules or its recorded rows, and its own conclusion —
+that improving forward-model accuracy alone is insufficient with a fixed prior and
+schedule — remains the most accurate short statement of the effect.

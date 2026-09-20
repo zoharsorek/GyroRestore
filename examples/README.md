@@ -97,6 +97,8 @@ choosing a stage count or a σ, and Protocol 008 bars parameter search there.
 `tune_on_train.py` sweeps **training** cases only. Protocol 008 forbids parameter search on
 the test split, and `train/` ships no `camera_motion_field`, so its operator is built from the
 raw gyro window. Results from it are exploratory; no setting is adopted from them.
+Pass `--spacing` to build that operator at a pose density instead of the nine raw samples,
+so σ is swept at the density the run being tuned will actually use.
 
 ```bash
 # Fetch the public release into the untracked data/ directory. Resumable.
@@ -115,6 +117,10 @@ uv run --frozen python examples/visualize_case.py --selfcheck
 # Exploratory schedule diagnosis on training cases.
 uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gray.pth \
   --cases 000001,000002 --output runs/tune-train.json
+
+# Same sweep at a pose density rather than the nine raw samples.
+uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gray.pth \
+  --cases 000001,000002 --spacing 3.0 --output runs/tune-train-spacing3.json
 
 # Per-stage trace: score every data-step and prior-step intermediate. Train by default.
 uv run --frozen python examples/trace_stages.py --checkpoint /path/to/ircnn_gray.pth \

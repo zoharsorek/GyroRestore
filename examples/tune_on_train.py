@@ -14,6 +14,10 @@ Two knobs are swept against the blurred input as the reference point to beat:
 
 A setting is only interesting if it beats the blurred input on PSNR *and* SSIM.
 
+`--spacing` builds the operator at a pose density instead of the nine raw samples, so
+sigma can be re-derived at whatever density the spacing selection settles on rather
+than at a density that will not run.
+
     uv run --frozen python examples/tune_on_train.py --cases 000001,000002
 """
 
@@ -55,6 +59,11 @@ def main():
     parser.add_argument("--sigmas", default="0.01,0.03,0.06")
     parser.add_argument("--multipliers", default="0.25,1,4")
     parser.add_argument("--cg-steps", type=int, default=300)
+    parser.add_argument(
+        "--spacing",
+        type=float,
+        help="pixels between consecutive poses; omit for the nine raw gyro samples",
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
@@ -73,7 +82,7 @@ def main():
 
     for case in args.cases.split(","):
         sharp, blur, field, start = load_case(args.root, case, starts, times, rates)
-        built = field.operator()
+        built = field.operator(spacing=args.spacing)
         mask = built.mask
         operator = MotionBlur(
             built.homographies.to(device),
@@ -84,11 +93,15 @@ def main():
         observed = torch.from_numpy(blur)[None].to(device)
 
         baseline = regions(blur, sharp, mask.numpy())["full"]
-        print(f"\n=== case {case}  start {start}  shape {sharp.shape}  device {device}")
+        poses = len(built.weights)
+        print(
+            f"\n=== case {case}  start {start}  shape {sharp.shape}  device {device}  poses {poses}"
+        )
         print(f"    blurred input: {baseline['psnr_db']:.3f} dB  SSIM {baseline['ssim']:.4f}")
         results.append(
             {
                 "case": case,
+                "poses": poses,
                 "setting": "input",
                 "sigma": None,
                 "multiplier": None,
@@ -127,6 +140,7 @@ def main():
                 results.append(
                     {
                         "case": case,
+                        "poses": poses,
                         "setting": "restored",
                         "sigma": sigma,
                         "multiplier": multiplier,
@@ -148,6 +162,7 @@ def main():
                     "scope": "exploratory training-split diagnosis; not a benchmark",
                     "device": device,
                     "cg_steps": args.cg_steps,
+                    "spacing": args.spacing,
                     "motion_source": "generated from raw gyro; train ships no camera motion field",
                     "rows": results,
                 },

@@ -37,8 +37,11 @@ penalises the denser arms specifically. The floor-coupling report is exploratory
 support that returned UNDETECTED and cannot decide this either way; it is underpowered
 at any n worth running. The superseded report also records, before the re-selection
 runs, that the amended rule returns 2.0 px on the recorded table — so that outcome
-would confirm nothing, while a shift toward a coarser arm would run against the known
-sigma bias and is the result worth attention.
+would confirm nothing, while a shift toward a coarser arm is the result worth
+attention. A coarser arm has two possible mechanisms and the paired arm-to-arm
+magnitudes separate them: holding near current values means the sigma bias was not
+what favoured coarser, compressing toward zero means correcting sigma made density
+matter less rather than making a different density right.
 
 Protocol010 separates forward-model discrepancy on 54 availability-selected cases from
 restoration quality on one inspected full-resolution case. Its mask differs from older

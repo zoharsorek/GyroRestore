@@ -266,6 +266,11 @@ def main():
     if args.output is None or args.checkpoint is None:
         parser.error("--checkpoint and --output are required unless --selfcheck is given")
 
+    # Captured before any compute, not at write time: a file edited while the run is in
+    # flight would otherwise be hashed in its edited state and the report would name code
+    # that never ran. That is not hypothetical -- select_spacing.py was edited mid-run
+    # earlier, harmlessly, and would have recorded the wrong hash had it carried this then.
+    recorded_sources, recorded_provenance = source_hashes(), provenance(__file__)
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     root = args.root
     starts = [
@@ -373,8 +378,8 @@ def main():
             {
                 "scope": "spacing selection on development data; rule fixed before the run",
                 "rule": describe_rule(),
-                "source_hashes": source_hashes(),
-                "provenance": provenance(__file__),
+                "source_hashes": recorded_sources,
+                "provenance": recorded_provenance,
                 "selected": winner,
                 "selection_reason": reason,
                 "deciding_metric": DECIDING_METRIC,

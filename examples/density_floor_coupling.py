@@ -273,6 +273,11 @@ def main():
     if args.report is None:
         parser.error("--report is required unless --selfcheck")
 
+    # Captured before any compute, not at write time: a file edited while the run is in
+    # flight would otherwise be hashed in its edited state and the report would name code
+    # that never ran. That is not hypothetical -- select_spacing.py was edited mid-run
+    # earlier, harmlessly, and would have recorded the wrong hash had it carried this then.
+    recorded_sources, recorded_provenance = source_hashes(), provenance(__file__)
     rows = json.loads(args.report.read_text())["rows"]
     cases = [row["case"] for row in rows]
     measured = floors(args.root, cases)
@@ -314,8 +319,8 @@ def main():
                     "mechanism; sigma in the source report was fixed at its value, not tuned",
                     "rule": describe_rule(),
                     "source_report": str(args.report),
-                    "source_hashes": source_hashes(),
-                    "provenance": provenance(__file__),
+                    "source_hashes": recorded_sources,
+                    "provenance": recorded_provenance,
                     "rows": [
                         {
                             "case": case,

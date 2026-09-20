@@ -76,8 +76,8 @@ retains failed IDs. See [the integration guide](../docs/gyrodeblurnet-integratio
 `fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py`, `pose_density_deficit.py`
 and `trace_stages.py` carry their own logic rather than only calling the CLI, so they sit
 outside `tests/test_repository.py`'s per-module test and `docs/code-map.md` invariants.
-That placement is a decision, not an oversight, and it is bounded: `fetch_gyroblur.py` is the only one of the five that admits
-bytes to the dataset or writes anything the project later reads, and **every byte it admits is
+That placement is a decision, not an oversight, and it is bounded: `fetch_gyroblur.py`
+is the only one of the five that admits bytes to the dataset or writes anything the project later reads, and **every byte it admits is
 validated by tested package code**. It delegates download, format checking, atomic rename and
 hashing to `public_asset.fetch`, adding only Drive-specific folder enumeration and throttle
 retry; it writes no manifest of its own, because `prepare-gyroblur` already owns that shape.

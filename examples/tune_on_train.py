@@ -82,7 +82,7 @@ def main():
 
     for case in args.cases.split(","):
         sharp, blur, field, start = load_case(args.root, case, starts, times, rates)
-        built = field.operator(spacing=args.spacing)
+        built = field.operator(spacing=args.spacing, intrinsics=K)
         mask = built.mask
         operator = MotionBlur(
             built.homographies.to(device),

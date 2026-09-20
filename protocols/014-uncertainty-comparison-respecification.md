@@ -105,8 +105,15 @@ following is committed in advance; none of it may be revised after seeing a resu
 **Hypothesis.** Protocol 002's *optional uncertainty hypothesis*, restated for this fixture:
 structured covariance (`M3`) improves over the matched diagonal control (`M2`, defined there
 as "diagonal uncertainty with identical marginal variance to M3") by at least **0.30 dB mean
-paired PSNR**, with a paired 95% lower confidence bound above zero, while nominal quality
-meets the **0.20 dB noninferiority** margin Protocol 002 states alongside it.
+paired PSNR**, with a paired 95% lower confidence bound above zero, while also meeting the
+**0.20 dB noninferiority** condition Protocol 002 states alongside it. The two are a
+conjunction in the source and are treated as one here: both must hold.
+
+Protocol 002 specifies its 0.30 dB on "the predefined moderate-corruption aggregate". This
+protocol reuses that margin on a single uncorrupted fixture configuration, which is a
+different evaluation object. Reusing a declared project margin is preferable to inventing one
+for this run, but the number was not derived for this fixture and should not be read as
+though it were.
 
 **Metric.** Mean paired PSNR in dB over the valid support mask, computed by `image_metrics`
 as the existing foundation reports compute it, on the evaluation examples only. Paired by
@@ -114,8 +121,27 @@ seed: every arm sees identical examples, as Protocol 001's runs already did. SSI
 for completeness and carries no acceptance role here.
 
 **Margins and direction.** Superiority margin +0.30 dB for `M3 − M2`, one-sided lower bound
-above zero. Noninferiority margin −0.20 dB on nominal quality. Both are Protocol 002's, not
-new numbers. The earlier draft of this protocol justified its sample size by the −0.20 dB
+above zero. Noninferiority margin −0.20 dB for **`M3` against the best-performing other arm**,
+that arm identified from the same run. Both margins are Protocol 002's, not new numbers; the
+comparator for the second is named here because Protocol 002 states it in a setting with a
+corruption axis, where "nominal quality" means the uncorrupted operating point against the
+strongest eligible baseline. This fixture has no corruption axis, so that phrase has no
+referent and one must be supplied.
+
+It is supplied from the hypothesis rather than from convenience. The claim under test is that
+modelling correlated observation error helps; a structured arm that loses to modelling no
+uncertainty at all has not shown that, whatever it does against the diagonal control. The
+comparator is written as *the best of the other arms* rather than as `none` so that it does
+not hard-code an assumption about which arm wins — though on Protocol 001's evidence it
+reduces to `none`, which leads at 43.708 dB against `diagonal` at 43.266 and `structured` at
+38.223.
+
+**The live case this settles.** `M3` may improve over `M2` by more than 0.30 dB and remain
+below `none`. Under a rule naming no comparator that outcome would pass on the superiority
+test alone. Under this rule it does not: it fails noninferiority, and is to be reported as a
+gain over the diagonal control that does not survive comparison with modelling no uncertainty
+at all. Deciding this in advance is the point; after the run it would be a judgement call made
+with the number in view. The earlier draft of this protocol justified its sample size by the −0.20 dB
 figure alone; that is Protocol 002's *near-SOTA* criterion for a different comparison, and
 citing it as the basis here named the wrong quantity. At n=400 the 0.099 dB half-width
 resolves +0.30 dB comfortably, so the sample size is unaffected by the correction.
@@ -200,3 +226,20 @@ rather than amendments, and the distinction is the whole point of writing them n
    which `0.0004` is nearer the target. The criterion is applied over the enumerated sweep,
    and `0.0005` is retained because `0.0004` sits where the non-degeneracy clause's outcome
    depends on which noise-share definition is used.
+
+## Second amendment — 20 September 2026, still before any run
+
+One omission in the decision rule added above, found before it could matter.
+
+**The noninferiority condition named no comparator.** It read "while nominal quality meets
+the 0.20 dB noninferiority margin", carried over from Protocol 002, where "nominal" denotes
+the uncorrupted operating point on a corruption axis this fixture does not have. In a
+three-arm fixture the phrase has no referent, and the gap is decisive rather than pedantic:
+`none` is the strongest arm on Protocol 001's evidence, so `M3` could clear +0.30 dB against
+`M2` while remaining well below `none`, and under the unqualified rule that would have
+passed. The comparator is now the best-performing other arm, chosen from the hypothesis —
+modelling correlated error cannot be said to help if it loses to modelling none — and phrased
+so it does not presuppose which arm leads.
+
+Also recorded: Protocol 002's 0.30 dB was calibrated on a moderate-corruption aggregate and
+is reused here on an uncorrupted fixture, a different evaluation object.

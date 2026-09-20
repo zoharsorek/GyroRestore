@@ -72,7 +72,9 @@ import torch
 from PIL import Image
 from scipy import stats
 
+import gyrorestore
 from gyrorestore.input_audit import LUMA, K
+from gyrorestore.intake import sha256
 from gyrorestore.ircnn import load_stages
 from gyrorestore.motion_field import generate
 from gyrorestore.operator import MotionBlur
@@ -85,6 +87,25 @@ DECIDING_METRIC = "ssim"
 # 4 is the project's frozen data-fidelity setting. `pose_density_deficit.py` uses 1,
 # replicating Protocol 013: its scores are not comparable with these row for row.
 SIGMA, STAGES, CG_STEPS, MULTIPLIER = 0.01, 8, 300, 4.0
+# Every module whose code decides a number in the report, this script included. The
+# rule being committed before the run is this script's whole argument, and without
+# the hash the output cannot show which version of the rule produced it.
+SOURCES = (
+    "motion_field.py",
+    "operator.py",
+    "penalty.py",
+    "pnp.py",
+    "spatial_profile.py",
+    "ircnn.py",
+    "input_audit.py",
+)
+
+
+def source_hashes():
+    package = Path(gyrorestore.__file__).parent
+    hashes = {name: sha256(package / name) for name in SOURCES}
+    hashes[Path(__file__).name] = sha256(Path(__file__))
+    return hashes
 
 
 def luminance(path):
@@ -289,6 +310,7 @@ def main():
             {
                 "scope": "spacing selection on development data; rule fixed before the run",
                 "rule": describe_rule(),
+                "source_hashes": source_hashes(),
                 "selected": winner,
                 "selection_reason": reason,
                 "deciding_metric": DECIDING_METRIC,

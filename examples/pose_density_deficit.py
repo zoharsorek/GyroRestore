@@ -37,7 +37,9 @@ import torch
 from PIL import Image
 from scipy import stats
 
+import gyrorestore
 from gyrorestore.input_audit import LUMA, K
+from gyrorestore.intake import sha256
 from gyrorestore.ircnn import load_stages
 from gyrorestore.motion_field import generate, resample
 from gyrorestore.natural_feasibility import render
@@ -51,6 +53,26 @@ SPARSE, DENSE = 33, 129
 # 013 ran at multiplier 1, so replication does too. `select_spacing.py` uses 4, the
 # project's frozen setting: its results are not comparable with these row for row.
 MULTIPLIER = 1
+# Every module whose code decides a number in the report, this script included. Without
+# it the output cannot say which version of the selection rule produced it, and the
+# rule living in the repository rather than in correspondence is this script's point.
+SOURCES = (
+    "natural_feasibility.py",
+    "motion_field.py",
+    "operator.py",
+    "penalty.py",
+    "pnp.py",
+    "spatial_profile.py",
+    "ircnn.py",
+    "input_audit.py",
+)
+
+
+def source_hashes():
+    package = Path(gyrorestore.__file__).parent
+    hashes = {name: sha256(package / name) for name in SOURCES}
+    hashes[Path(__file__).name] = sha256(Path(__file__))
+    return hashes
 
 
 def trapezoid(count):
@@ -250,6 +272,7 @@ def main():
                         "scored_under": f"H_{DENSE}",
                     },
                     "device": device,
+                    "source_hashes": source_hashes(),
                     "rows": records,
                     "summary": summary,
                 },

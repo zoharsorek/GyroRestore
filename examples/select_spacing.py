@@ -30,15 +30,18 @@ SELECTION RULE, fixed here in advance:
                   Stated explicitly because it is the outcome that leaves the work
                   unrewarded and is therefore the one most likely to be talked around.
 
-The decision is COMPUTED, not described. An earlier version of this file recorded the
-rule as prose and printed a table for a human to apply it to, which left the deciding
-metric, the meaning of overlap, what overlap is measured against, and the decline case
-all to be resolved with the numbers already visible. Four such choices is not a rule.
   Not the floor   the floor measurement narrowed the candidate set and does not decide
                   the winner. This repository's own frozen evidence records floor
                   reduction and restoration quality moving in opposite directions, so
                   selecting on the diagnostic rather than on quality would repeat that
                   mistake deliberately.
+
+The decision is COMPUTED by decide(), not described. An earlier version recorded the rule
+as prose and printed a table for a human to apply it to, which left the deciding metric,
+the meaning of overlap, what overlap is measured against, and the decline case all to be
+resolved with the numbers already visible. Four such choices is not a rule. The persisted
+JSON carries the selected arm, the reason, and a rule string rendered from the constants
+decide() uses, so the artifact cannot describe a rule other than the one that ran.
 
 No sample-size calculation, deliberately. A selection has no margin, so there is nothing
 to be underpowered against, and no variance is inherited from another configuration -
@@ -86,6 +89,60 @@ def luminance(path):
     return np.array(Image.open(path).convert("RGB"), np.float32) / 255 @ LUMA
 
 
+def describe_rule():
+    """Render the rule from the constants decide() uses, so it cannot drift from the code.
+
+    An earlier version persisted a hand-written sentence describing a superseded rule.
+    A reader reconstructing the decision from that artifact would have applied the wrong
+    rule to the right table and could have reached a different answer, with nothing in
+    the file revealing the discrepancy.
+    """
+    return (
+        f"candidates {list(CANDIDATES)} px/sample against the nine-pose incumbent; "
+        "a candidate is disqualified if its paired PSNR interval lies entirely below "
+        f"zero; among the eligible, {DECIDING_METRIC} decides and must have its interval "
+        f"entirely above zero; candidates whose {DECIDING_METRIC} intervals overlap each "
+        "other are indistinguishable and the fewest mean poses wins; if no eligible "
+        "candidate qualifies, the nine-pose incumbent is selected unchanged"
+    )
+
+
+def selfcheck():
+    """Drive every branch of decide() on synthetic summaries.
+
+    decide() is pure and needs no data, so the reason examples/ sits outside the
+    per-module test invariant - that Drive scraping cannot be meaningfully tested -
+    does not apply to it. The decline branch matters most: it fires only when the work
+    is unrewarded, so it is the least likely to be exercised by accident and the most
+    likely to be argued with when it fires.
+    """
+
+    def arm(psnr, ssim, poses):
+        return {
+            "mean_poses": poses,
+            "psnr": {"mean": sum(psnr) / 2, "ci": list(psnr)},
+            DECIDING_METRIC: {"mean": sum(ssim) / 2, "ci": list(ssim)},
+        }
+
+    winner, reason = decide({"2.0px": arm((-0.1, 0.1), (-0.01, 0.01), 30)})
+    assert winner == "nine" and "incumbent stands" in reason, reason
+
+    winner, _ = decide({"2.0px": arm((-0.5, -0.2), (0.01, 0.03), 30)})
+    assert winner == "nine", "a demonstrated PSNR loss must disqualify regardless of SSIM"
+
+    winner, _ = decide(
+        {"2.0px": arm((0.1, 0.3), (0.010, 0.020), 30), "3.0px": arm((0.0, 0.2), (0.001, 0.004), 20)}
+    )
+    assert winner == "2.0px", "a clearly better SSIM must win even when it costs more poses"
+
+    winner, _ = decide(
+        {"2.0px": arm((0.1, 0.3), (0.010, 0.030), 30), "3.0px": arm((0.1, 0.3), (0.009, 0.029), 20)}
+    )
+    assert winner == "3.0px", "overlapping SSIM intervals must resolve to the fewest poses"
+
+    print("selfcheck OK: decline, PSNR disqualification, clear winner, overlap-to-cheapest")
+
+
 def decide(summary):
     """Apply the frozen rule to the paired summaries and return the selected arm.
 
@@ -129,10 +186,17 @@ def decide(summary):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default="data/GyroBlur-Synth", type=Path)
-    parser.add_argument("--checkpoint", required=True, type=Path)
+    parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--cases", type=int, default=30)
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--selfcheck", action="store_true", help="exercise decide() and exit")
     args = parser.parse_args()
+
+    if args.selfcheck:
+        selfcheck()
+        return
+    if args.output is None or args.checkpoint is None:
+        parser.error("--checkpoint and --output are required unless --selfcheck is given")
 
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     root = args.root
@@ -222,8 +286,18 @@ def main():
         json.dumps(
             {
                 "scope": "spacing selection on development data; rule fixed before the run",
-                "rule": "best paired quality; cheapest among overlapping intervals; not the floor",
+                "rule": describe_rule(),
+                "selected": winner,
+                "selection_reason": reason,
+                "deciding_metric": DECIDING_METRIC,
                 "candidates_px": list(CANDIDATES),
+                "candidates_compared": len(CANDIDATES),
+                "multiplicity": (
+                    "three candidates against one incumbent; no correction applied, since "
+                    "this is a selection rather than a family of confirmatory claims. "
+                    "Recorded so a reader sees it was a pick among three rather than a "
+                    "single tested contrast."
+                ),
                 "cases": len(records),
                 "summary": summary,
                 "rows": records,

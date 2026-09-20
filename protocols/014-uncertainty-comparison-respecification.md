@@ -126,7 +126,8 @@ that arm identified from the same run. Both margins are Protocol 002's, not new 
 comparator for the second is named here because Protocol 002 states it in a setting with a
 corruption axis, where "nominal quality" means the uncorrupted operating point against the
 strongest eligible baseline. This fixture has no corruption axis, so that phrase has no
-referent and one must be supplied.
+referent and one must be supplied. At n=400 the 0.099 dB half-width resolves +0.30 dB
+comfortably, so naming the correct margin does not change the sample size.
 
 It is supplied from the hypothesis rather than from convenience. The claim under test is that
 modelling correlated observation error helps; a structured arm that loses to modelling no
@@ -136,15 +137,19 @@ not hard-code an assumption about which arm wins — though on Protocol 001's ev
 reduces to `none`, which leads at 43.708 dB against `diagonal` at 43.266 and `structured` at
 38.223.
 
+Selecting the comparator as a maximum makes it data-dependent, so the 95% coverage of the
+noninferiority test is not exact: the larger of two estimates is biased upward. The direction
+is the conservative one — an inflated comparator makes noninferiority harder to pass and so
+errs against claiming success — and the stringent choice is kept deliberately. It is recorded
+rather than corrected because a test that is harder than nominal cannot manufacture a
+positive result, and any claim surviving it survives the exact test too.
+
 **The live case this settles.** `M3` may improve over `M2` by more than 0.30 dB and remain
 below `none`. Under a rule naming no comparator that outcome would pass on the superiority
 test alone. Under this rule it does not: it fails noninferiority, and is to be reported as a
 gain over the diagonal control that does not survive comparison with modelling no uncertainty
 at all. Deciding this in advance is the point; after the run it would be a judgement call made
-with the number in view. The earlier draft of this protocol justified its sample size by the −0.20 dB
-figure alone; that is Protocol 002's *near-SOTA* criterion for a different comparison, and
-citing it as the basis here named the wrong quantity. At n=400 the 0.099 dB half-width
-resolves +0.30 dB comfortably, so the sample size is unaffected by the correction.
+with the number in view.
 
 **What a positive result establishes.** That the method can exploit correlated observation
 error *when that error lies substantially inside its representable subspace*. Limitation 2
@@ -243,3 +248,19 @@ so it does not presuppose which arm leads.
 
 Also recorded: Protocol 002's 0.30 dB was calibrated on a moderate-corruption aggregate and
 is reused here on an uncorrupted fixture, a different evaluation object.
+
+## Third amendment — 20 September 2026, still before any run
+
+Two minor corrections, neither changing a value, a margin or a decision.
+
+1. **Relocated stranded text.** The second amendment inserted the live-case paragraph ahead
+   of three sentences about the earlier draft's sizing error without moving them, leaving a
+   paragraph that opened on the M3-below-`none` case and closed on a citation correction —
+   where "named the wrong quantity" could be misread as referring to the comparator decision.
+   The surviving fact, that naming the correct margin does not change the sample size, moved
+   up into "Margins and direction"; the retrospective is already recorded in the first
+   amendment and is not repeated.
+2. **Recorded the comparator's selection bias.** Choosing the best-performing other arm makes
+   the comparator data-dependent, so nominal 95% coverage is not exact. The bias inflates the
+   comparator and therefore makes the test harder, which is conservative for a success claim;
+   it is kept and disclosed rather than adjusted.

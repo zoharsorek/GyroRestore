@@ -1,8 +1,9 @@
 # Workflow examples
 
 Run these commands from the repository root after [setup](../docs/getting-started.md).
-Replace `/path/to/...` with your local asset paths. Examples invoke tested package commands;
-they do not duplicate implementation logic. `runs/` is ignored by Git.
+Replace `/path/to/...` with your local asset paths. Examples 1–4 invoke tested package
+commands and do not duplicate implementation logic. The scripts in section 5 are the
+declared exception, explained there. `runs/` and `data/` are ignored by Git.
 
 ## 1. Train eight IRCNN penalties
 
@@ -69,3 +70,56 @@ not a full benchmark claim. The evaluator uses the authors' RGB scoring conventi
 retains failed IDs. See [the integration guide](../docs/gyrodeblurnet-integration.md).
 
 [Controlled natural-image diagnostics](natural-feasibility.md) reproduce Protocols 012–013.
+
+## 5. Acquisition and diagnostic scripts, outside the coverage gate
+
+`fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py` and `trace_stages.py` carry their
+own logic rather than only calling the CLI, so they sit outside `tests/test_repository.py`'s
+per-module test and `docs/code-map.md` invariants. That placement is a decision, not an
+oversight, and it is bounded: `fetch_gyroblur.py` is the only one of the four that admits
+bytes to the dataset or writes anything the project later reads, and **every byte it admits is
+validated by tested package code**. It delegates download, format checking, atomic rename and
+hashing to `public_asset.fetch`, adding only Drive-specific folder enumeration and throttle
+retry; it writes no manifest of its own, because `prepare-gyroblur` already owns that shape.
+The reason not to promote it to `src/` is that its folder listing is a regex over an
+undocumented Google endpoint: testing that means pinning markup we do not control, which
+yields a passing check that proves nothing and breaks on any page reflow. The other three only
+read, score and render. All four import `LUMA` and `K` from `gyrorestore.input_audit` rather
+than restating them: the luminance weights decide every PSNR and SSIM this project reports,
+and they get one home.
+
+`trace_stages.py` scores every intermediate of the eight-stage loop — after the data step and
+after the prior step — by wrapping each denoiser, so the real loop runs unmodified. Its
+`--cases` default is **train only**. The test arm exists but must be typed explicitly: scoring
+it spends permanent disclosure and produces per-stage numbers that cannot be un-seen when
+choosing a stage count or a σ, and Protocol 008 bars parameter search there.
+
+`tune_on_train.py` sweeps **training** cases only. Protocol 008 forbids parameter search on
+the test split, and `train/` ships no `camera_motion_field`, so its operator is built from the
+raw gyro window. Results from it are exploratory; no setting is adopted from them.
+
+```bash
+# Fetch the public release into the untracked data/ directory. Resumable.
+uv run --frozen python examples/fetch_gyroblur.py --split test --root data
+
+# Write the manifest with the package's own tested writer, which owns the key names
+# ("blur", "sharp", "field") that every consumer indexes.
+uv run --frozen gyrorestore prepare-gyroblur --root data/GyroBlur-Synth/test \
+  --output runs/test-manifest.json
+
+# Render one case: target, blurred input, restored output, residual, decoded motion field.
+uv run --frozen python examples/visualize_case.py --manifest runs/test-manifest.json \
+  --profile /path/to/spatial_profile/output --output runs/case000001
+uv run --frozen python examples/visualize_case.py --selfcheck
+
+# Exploratory schedule diagnosis on training cases.
+uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gray.pth \
+  --cases 000001,000002 --output runs/tune-train.json
+
+# Per-stage trace: score every data-step and prior-step intermediate. Train by default.
+uv run --frozen python examples/trace_stages.py --checkpoint /path/to/ircnn_gray.pth \
+  --cases train:000001 --output runs/trace.json
+```
+
+`train/` holds 5,500 released images against 14,600 declared gyro windows; `test/` holds 640
+complete triples. Fetched assets stay in `data/`, never in Git.

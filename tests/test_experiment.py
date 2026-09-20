@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from gyrorestore import experiment
+from gyrorestore import experiment, synthetic
 from gyrorestore.experiment import RunConfig, evaluate, example_seed, provenance, train
 
 
@@ -155,3 +155,62 @@ def test_mps_training_checkpoint_is_portable(tmp_path, mode):
 def test_invalid_config(kwargs):
     with pytest.raises(ValueError):
         small_config(**kwargs)
+
+
+def test_zero_modes_collapse_structured_onto_none(tmp_path, monkeypatch):
+    """A structured covariance with zero modes must be the `none` arm, end to end.
+
+    test_uncertainty.py proves LowRankNoise's algebra satisfies the zero-uncertainty
+    limit in isolation. That does not prove experiment.py wires it correctly, and a
+    wiring defect would be invisible to every other test here: the structured arm would
+    simply score worse and read as a modelling outcome. Protocol 001 §7.3 requires the
+    zero-uncertainty limit to be verified, so verify it where the experiment runs it.
+
+    With zero modes `diagonal()` reduces to `variance + 0`, so all three arms must agree
+    exactly — training trajectory and evaluation alike, not merely to a tolerance.
+    """
+    real_modes = synthetic.parameter_modes
+    monkeypatch.setattr(
+        synthetic, "parameter_modes", lambda render, mean, cov: real_modes(render, mean, cov) * 0
+    )
+    config = dict(epochs=2, train_samples=2, eval_samples=2)
+    reports = {
+        mode: train(small_config(uncertainty=mode, **config), tmp_path / mode)
+        for mode in ("none", "diagonal", "structured")
+    }
+    for mode in ("diagonal", "structured"):
+        assert reports[mode]["training_mse"] == reports["none"]["training_mse"], (
+            f"{mode} diverges from none under zero modes: the uncertainty is wired into "
+            "training in a way that does not vanish with the modes"
+        )
+        assert reports[mode]["evaluation"] == reports["none"]["evaluation"], (
+            f"{mode} evaluation diverges from none under zero modes"
+        )
+
+
+def test_structured_perturbation_is_proportionate_to_mode_energy(tmp_path, monkeypatch):
+    """Shrinking the modes must shrink the structured arm's departure from `none`.
+
+    The foundation runs recorded structured losing 5.043 dB to diagonal while carrying
+    identical total observation variance — the modes hold under 1% of it, merely moved
+    off the diagonal. A departure that does not shrink with mode energy is a defect
+    rather than a modelling consequence, and only a scaled run can tell them apart.
+    """
+    real_modes = synthetic.parameter_modes
+
+    def train_at(scale, name):
+        monkeypatch.setattr(
+            synthetic,
+            "parameter_modes",
+            lambda render, mean, cov: real_modes(render, mean, cov) * scale,
+        )
+        config = small_config(uncertainty="structured", epochs=2, train_samples=2, eval_samples=2)
+        return train(config, tmp_path / name)["training_mse"][-1]
+
+    baseline = train_at(0.0, "zero")
+    small = train_at(1e-3, "small")
+    full = train_at(1.0, "full")
+    assert abs(small - baseline) <= abs(full - baseline), (
+        "a thousandfold smaller covariance perturbation moved the fit at least as much "
+        "as the full one; the structured path does not scale with its modes"
+    )

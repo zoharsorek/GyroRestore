@@ -30,3 +30,6 @@ runs/
 *.avi
 *.npy
 *.npz
+
+# Public benchmark release fetched locally; never committed.
+/data/

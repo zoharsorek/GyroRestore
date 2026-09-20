@@ -38,10 +38,11 @@ support that returned UNDETECTED and cannot decide this either way; it is underp
 at any n worth running. The superseded report also records, before the re-selection
 runs, that the amended rule returns 2.0 px on the recorded table — so that outcome
 would confirm nothing, while a shift toward a coarser arm is the result worth
-attention. A coarser arm has two possible mechanisms and the paired arm-to-arm
-magnitudes separate them: holding near current values means the sigma bias was not
-what favoured coarser, compressing toward zero means correcting sigma made density
-matter less rather than making a different density right.
+attention. A coarser arm has two possible mechanisms, separated by the magnitudes the
+rule already computes — and on two scales, not one. Arm-to-arm differences (+0.005)
+say whether marginal density still pays; arm-to-incumbent differences (+0.052 to
++0.057) say whether density matters at all. Compression among the candidates alone
+would leave the case for moving off nine poses untouched.
 
 Protocol010 separates forward-model discrepancy on 54 availability-selected cases from
 restoration quality on one inspected full-resolution case. Its mask differs from older

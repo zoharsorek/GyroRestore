@@ -62,12 +62,22 @@ closing anything. Protocol 014 committed beforehand that a loss in this regime i
 evidence against the mechanism than the original, because the error lies almost entirely
 inside the space the method can represent.
 
-Two limits on reading it. The frozen power analysis was wrong: it assumed a paired standard
-deviation of 1.010 dB from four examples, and the measured value is 6.267 dB, so the achieved
-half-width was 0.616 dB rather than 0.099. That does not change the verdict — more samples
-tighten the interval around −2.234 rather than move it — but the sizing was not sound. And
-the optimisation divergence first seen at Protocol 001 is narrowed, not explained; no
-mechanism is claimed. [Full record](../reports/protocol014-uncertainty-comparison.json).
+The result is robust to its own variance. Median −2.590 against a mean of −2.234, skew
++0.16, excess kurtosis −0.56, a 5% trimmed mean of −2.314, no case below −20 dB, and a
+distribution-free Wilcoxon test at p = 3.7e−11. The large standard deviation is genuine
+case-to-case spread — a wide, overlapping distribution with a consistent negative shift, in
+which structured still wins 156 of 400 individual cases — rather than a tail of catastrophic
+ones.
+
+Two limits on reading it. The frozen power analysis was wrong, and not only because its
+paired standard deviation of 1.010 dB came from four examples. That figure was measured at
+`noise_std=0.01` and applied to a run at 0.0005, so it was transferred across precisely the
+configuration change the protocol existed to make; the measured value at the new
+configuration is 6.267 dB. A perfectly estimated standard deviation at the old setting would
+still not have transferred. The achieved half-width was 0.616 dB rather than 0.099, which
+does not change the verdict — more samples tighten the interval around −2.234 rather than
+move it — but the sizing was not sound. And the optimisation divergence first seen at
+Protocol 001 is narrowed, not explained; no mechanism is claimed. [Full record](../reports/protocol014-uncertainty-comparison.json).
 
 ## Still unestablished
 

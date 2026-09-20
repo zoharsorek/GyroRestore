@@ -11,6 +11,10 @@ protocol, not chosen at runtime:
   superiority   M3 - M2 >= +0.30 dB, one-sided paired 95% lower bound above zero
   noninferior   M3 - best other arm >= -0.20 dB, comparator from the same run
 
+All of these are module constants with no command-line override. They are equally frozen, so
+exposing any one as a flag would let a re-run at a different size still call itself a
+Protocol 014 run.
+
 `noise_std` is not a `RunConfig` field, so it is injected by binding it into
 `experiment.make_example` — the same seam `tests/test_experiment.py` patches. Nothing in
 `src` is modified, and the arms are paired by construction because `example_seed` derives
@@ -32,6 +36,8 @@ from gyrorestore import experiment, synthetic
 from gyrorestore.experiment import RunConfig, train
 
 NOISE_STD = 0.0005
+EVAL_SAMPLES = 400
+TRAIN_SAMPLES = 16
 SUPERIORITY_MARGIN = 0.30
 NONINFERIORITY_MARGIN = -0.20
 ARMS = ("none", "diagonal", "structured")
@@ -69,8 +75,6 @@ def paired(difference, *, margin, side):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--eval-samples", type=int, default=400)
-    parser.add_argument("--train-samples", type=int, default=16)
     args = parser.parse_args()
 
     if args.output.exists():
@@ -85,8 +89,8 @@ def main():
     for arm in ARMS:
         config = RunConfig(
             uncertainty=arm,
-            eval_samples=args.eval_samples,
-            train_samples=args.train_samples,
+            eval_samples=EVAL_SAMPLES,
+            train_samples=TRAIN_SAMPLES,
         )
         print(f"running {arm} ...", flush=True)
         reports[arm] = train(config, args.output / arm)
@@ -127,8 +131,8 @@ def main():
         "protocol": "014",
         "scope": "re-specified uncertainty comparison at the frozen configuration",
         "noise_std": NOISE_STD,
-        "eval_samples": args.eval_samples,
-        "train_samples": args.train_samples,
+        "eval_samples": EVAL_SAMPLES,
+        "train_samples": TRAIN_SAMPLES,
         "arm_mean_psnr_db": means,
         "best_other_arm": best_other,
         "superiority_M3_minus_M2": superiority,

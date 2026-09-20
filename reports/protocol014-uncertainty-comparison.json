@@ -52,7 +52,9 @@
     "power_analysis_was_wrong": "The frozen sizing assumed a paired sd of 1.010 dB, estimated from four examples. The measured paired sd is 6.267 dB - above even that estimate's 95% upper bound of 3.766. Achieved half-width 0.616 dB against a predicted 0.099; a 0.20 dB half-width would need n of about 3772. This does not change the verdict, because more samples would tighten the interval around -2.23 dB rather than move it toward +0.30.",
     "diagnosis_partly_held": "Structured lost by 2.234 dB here against 5.043 dB at Protocol 001, and the final training-MSE gap against diagonal narrowed from 2.65x to 1.39x. Raising noise_std substantially reduced the deficit without closing it.",
     "comparator_selection_mattered": "diagonal outperformed none at this configuration, reversing Protocol 001's ordering. Naming the comparator as the best-performing other arm rather than hard-coding none was therefore load-bearing.",
-    "unexplained_divergence_persists": "The optimisation divergence recorded at Protocol 001 is narrowed but not explained. No mechanism is claimed."
+    "unexplained_divergence_persists": "The optimisation divergence recorded at Protocol 001 is narrowed but not explained. No mechanism is claimed.",
+    "power_failure_is_configuration_transfer": "Calling this small-sample error is incomplete and the incomplete version does not prevent a recurrence. The sd of 1.010 dB was measured on Protocol 001's runs at noise_std=0.01; this run is at 0.0005. The sizing therefore transferred a variance estimate across precisely the configuration change the protocol existed to make. The measured sd at the new configuration is 6.267 dB, so the quantity moved by a factor of six across that change. A perfectly estimated sd at 0.01, from four hundred examples rather than four, would still not have transferred. The lesson that prevents this is 'estimate the sd under the configuration you will run', not 'estimate it on more samples'.",
+    "resolved_flag_must_not_be_fixed": "The runner implements Protocol 014's clause literally, so the mislabel is a drafting imprecision in the protocol rather than a defect in the code. Amending that clause now would revise an acceptance rule after seeing the result, which CONTRIBUTING.md forbids. The correct criterion - separation of the interval from the margin rather than half-width against it - belongs in a future protocol's drafting, not in this one's text."
   },
   "source_sha256": {
     "examples/run_protocol014.py": "4f8379b71f6229b795a12364f234ca2ff6f7ab642504864518981a9c99e724b7",
@@ -61,5 +63,16 @@
     "src/gyrorestore/uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
     "src/gyrorestore/model.py": "7d44928e8814e6ca44cf3f57a69e13072cfd569e1ff16c8c7dfe99861b9fcb8c",
     "protocols/014-uncertainty-comparison-respecification.md": "195dcd39e6011c5ef1bc7238f5bf730290bcb977897407d9b3deefd7156f521b"
+  },
+  "robustness": {
+    "question": "A mean of -2.234 with sd 6.267 invites the objection that a tail of catastrophic cases drives it. It does not.",
+    "median_db": -2.5904196972968734,
+    "trimmed_mean_5pct_db": -2.3140458362735172,
+    "skew": 0.15779338626346037,
+    "excess_kurtosis": -0.5635992818664097,
+    "wilcoxon_signed_rank_p": 3.6544517137198516e-11,
+    "m3_beats_m2_cases": 156,
+    "cases_below_minus_20_db": 0,
+    "reading": "Near-symmetric and light-tailed; trimming moves the mean by 0.08 dB; a distribution-free test agrees at p=3.7e-11. The large sd is genuine case-to-case spread - a wide overlapping distribution with a consistent negative shift - not outliers. M3 still wins 156 of 400 individual cases, which is what a wide overlapping distribution looks like and is not evidence against the shift."
   }
 }

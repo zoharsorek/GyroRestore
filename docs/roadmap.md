@@ -11,7 +11,7 @@ Historical decisions are indexed in the [documentation guide](README.md).
 | Public paired-data training | Pending; 64-case intake and exploratory diagnostics complete | Audit scene/motion groups; freeze manifests, objective, tuning budget and evaluation rules under Protocol 002 |
 | Full published benchmark reproduction | Complete: 640 cases, 27.2759 dB / 0.780203 SSIM, gate passed | Named complete benchmark, original preprocessing, checkpoint provenance, all IDs and failures retained |
 | Real-camera physical validation | Pending; provisional smoke passed | Independent clock, axes, intrinsics and radiometry evidence; accepted calibration manifest |
-| Novel modification | Not established | State a falsifiable hypothesis and compare against fixed/shared/learned IRCNN and DPIR under declared compute budgets |
+| Novel modification | Not established; structured covariance tested and rejected under Protocol 014 | State a falsifiable hypothesis and compare against fixed/shared/learned IRCNN and DPIR under declared compute budgets |
 | Near-SOTA evaluation | Not established | Freeze methods before final evaluation; use eligible benchmarks, independent groups and the prospective statistical comparison |
 
 The [completed validation stage](completed-validation-stage.md) records the full benchmark
@@ -20,7 +20,14 @@ and controlled mismatch findings. Next, follow the [paired-data strategy](paired
 public test sample for training. The unpaired SSD captures measure deployment behavior
 and reblur consistency; they cannot supply sharp-reference PSNR/SSIM.
 
-A candidate research direction is physically constrained gyro/calibration mismatch.
-Learning scalar parameters alone is existing prior art; the current pilot has not shown
-that separate stage penalties are better than shared tuning. Choose the next experiment's
+Structured observation covariance has now been tested under
+[Protocol 014](../protocols/014-uncertainty-comparison-respecification.md) in the regime most
+favourable to it and lost by 2.234 dB, failing both frozen margins. That protocol committed
+in advance that a loss there is stronger evidence against the mechanism than the earlier
+result, so this direction is closed rather than pending. Learning scalar parameters alone is
+existing prior art; the pilot did not show separate stage penalties beat shared tuning.
+
+The open lead is the observation model itself rather than its covariance form: the assumed
+noise level understates measurable forward-model error by 1.4x to 6.0x on every training case
+measured, and that residual is correlated rather than white. Choose the next experiment's
 metrics and budget before implementing it.

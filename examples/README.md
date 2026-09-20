@@ -73,20 +73,20 @@ retains failed IDs. See [the integration guide](../docs/gyrodeblurnet-integratio
 
 ## 5. Acquisition and diagnostic scripts, outside the coverage gate
 
-`fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py`, `pose_density_deficit.py`
-and `trace_stages.py` carry their own logic rather than only calling the CLI, so they sit
-outside `tests/test_repository.py`'s per-module test and `docs/code-map.md` invariants.
-That placement is a decision, not an oversight, and it is bounded: `fetch_gyroblur.py`
-is the only one of the five that admits bytes to the dataset or writes anything the project later reads, and **every byte it admits is
-validated by tested package code**. It delegates download, format checking, atomic rename and
-hashing to `public_asset.fetch`, adding only Drive-specific folder enumeration and throttle
-retry; it writes no manifest of its own, because `prepare-gyroblur` already owns that shape.
-The reason not to promote it to `src/` is that its folder listing is a regex over an
-undocumented Google endpoint: testing that means pinning markup we do not control, which
-yields a passing check that proves nothing and breaks on any page reflow. The other four only
-read, score and render. All five import `LUMA` and `K` from `gyrorestore.input_audit` rather
-than restating them: the luminance weights decide every PSNR and SSIM this project reports,
-and they get one home.
+`fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py`, `pose_density_deficit.py` and
+`trace_stages.py` carry their own logic rather than only calling the CLI, so they sit outside
+`tests/test_repository.py`'s per-module test and `docs/code-map.md` invariants. That placement
+is a decision, not an oversight, and it is bounded: `fetch_gyroblur.py` is the only one of the
+five that admits bytes to the dataset or writes anything the project later reads, and **every
+byte it admits is validated by tested package code**. It delegates download, format checking,
+atomic rename and hashing to `public_asset.fetch`, adding only Drive-specific folder enumeration
+and throttle retry; it writes no manifest of its own, because `prepare-gyroblur` already owns
+that shape. The reason not to promote it to `src/` is that its folder listing is a regex over an
+undocumented Google endpoint: testing that means pinning markup we do not control, which yields
+a passing check that proves nothing and breaks on any page reflow. The other four only read,
+score and render. All five import `LUMA` and `K` from `gyrorestore.input_audit` rather than
+restating them: the luminance weights decide every PSNR and SSIM this project reports, and they
+get one home.
 
 `trace_stages.py` scores every intermediate of the eight-stage loop — after the data step and
 after the prior step — by wrapping each denoiser, so the real loop runs unmodified. Its

@@ -163,8 +163,9 @@ def test_zero_modes_collapse_structured_onto_none(tmp_path, monkeypatch):
     test_uncertainty.py proves LowRankNoise's algebra satisfies the zero-uncertainty
     limit in isolation. That does not prove experiment.py wires it correctly, and a
     wiring defect would be invisible to every other test here: the structured arm would
-    simply score worse and read as a modelling outcome. Protocol 001 §7.3 requires the
-    zero-uncertainty limit to be verified, so verify it where the experiment runs it.
+    simply score worse and read as a modelling outcome. Protocol 001's Covariance
+    acceptance row requires the zero-uncertainty limit to be verified, so verify it
+    where the experiment runs it and not only where the algebra lives.
 
     With zero modes `diagonal()` reduces to `variance + 0`, so all three arms must agree
     exactly — training trajectory and evaluation alike, not merely to a tolerance.

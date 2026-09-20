@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -16,6 +17,50 @@ def sha256(path: str | Path) -> str:
     """Hash in bounded memory, including large raw frames and checkpoints."""
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def provenance(path: str | Path) -> dict:
+    """Whether `path` was committed when it ran, and at which revision.
+
+    A source hash says which version ran. It cannot say whether that version was in
+    the history, which is the distinction that matters when a rule is edited between
+    runs: the rule is fixed in advance only if the edit was committed before the run
+    started.
+
+    `git diff --quiet HEAD -- <path>` is NOT sufficient. An untracked path has no
+    diff against HEAD, so it exits 0 and a never-committed file reports as committed
+    -- the exact case the field exists to catch, and the case every new script is in.
+    `git status --porcelain` reports untracked, modified and staged-not-committed
+    alike, so any output at all means not committed.
+
+    Never raises. A provenance record that can destroy the run it documents is worse
+    than no record, and a missing git binary raises FileNotFoundError rather than
+    returning a code.
+    """
+    path = Path(path)
+    if not path.is_file():
+        # An absent path has no status output either, which would read as committed.
+        return {"revision": None, "committed": None, "note": "no such file"}
+    try:
+        revision = subprocess.run(
+            ("git", "rev-parse", "HEAD"),
+            capture_output=True,
+            text=True,
+            cwd=path.parent,
+        )
+        if revision.returncode != 0:
+            return {"revision": None, "committed": None, "note": "not a git checkout"}
+        status = subprocess.run(
+            ("git", "status", "--porcelain", "--", path.name),
+            capture_output=True,
+            text=True,
+            cwd=path.parent,
+        )
+        if status.returncode != 0:
+            return {"revision": None, "committed": None, "note": "git status failed"}
+    except OSError as error:
+        return {"revision": None, "committed": None, "note": f"git unavailable: {error}"}
+    return {"revision": revision.stdout.strip(), "committed": not status.stdout.strip()}
 
 
 def read_raw(path: str | Path) -> np.ndarray:

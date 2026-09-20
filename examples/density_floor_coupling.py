@@ -47,7 +47,7 @@ from scipy import stats
 
 import gyrorestore
 from gyrorestore.input_audit import LUMA, K
-from gyrorestore.intake import sha256
+from gyrorestore.intake import provenance, sha256
 from gyrorestore.motion_field import generate
 
 DENSEST, COARSEST, INCUMBENT = "2.0px", "4.0px", "nine"
@@ -315,6 +315,7 @@ def main():
                     "rule": describe_rule(),
                     "source_report": str(args.report),
                     "source_hashes": source_hashes(),
+                    "provenance": provenance(__file__),
                     "rows": [
                         {
                             "case": case,

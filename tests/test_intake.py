@@ -1,6 +1,7 @@
 """G0: lossless files, six exposure regimes and explicit calibration eligibility."""
 
 import csv
+import subprocess
 from dataclasses import asdict, replace
 
 import numpy as np
@@ -8,7 +9,14 @@ import pytest
 import tifffile
 
 from gyrorestore.data import ClockMap
-from gyrorestore.intake import Calibration, inventory, load_calibration, read_raw, sha256
+from gyrorestore.intake import (
+    Calibration,
+    inventory,
+    load_calibration,
+    provenance,
+    read_raw,
+    sha256,
+)
 
 
 def calibration(**kwargs):
@@ -152,3 +160,63 @@ def test_calibration_roundtrip_and_raw_contract(tmp_path):
 def test_invalid_calibration(fields):
     with pytest.raises(ValueError):
         replace(calibration(), **fields)
+
+
+def _repo(tmp_path):
+    """A throwaway checkout with one committed file, returned as that file's path."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(("git", "init", "-q", "."), cwd=tmp_path, check=True)
+    for key, value in (("user.email", "t@t"), ("user.name", "t")):
+        subprocess.run(("git", "config", key, value), cwd=tmp_path, check=True)
+    tracked = tmp_path / "tracked.py"
+    tracked.write_text("a = 1\n")
+    subprocess.run(("git", "add", "-A"), cwd=tmp_path, check=True)
+    subprocess.run(("git", "commit", "-qm", "init"), cwd=tmp_path, check=True)
+    return tracked
+
+
+def test_provenance_reports_a_committed_file_with_its_revision(tmp_path):
+    tracked = _repo(tmp_path)
+    record = provenance(tracked)
+    assert record["committed"] is True
+    assert len(record["revision"]) == 40
+
+
+def test_provenance_reports_modified_and_staged_files_as_uncommitted(tmp_path):
+    tracked = _repo(tmp_path)
+    tracked.write_text("a = 2\n")
+    assert provenance(tracked)["committed"] is False
+    subprocess.run(("git", "add", tracked.name), cwd=tmp_path, check=True)
+    assert provenance(tracked)["committed"] is False
+
+
+def test_provenance_reports_an_untracked_file_as_uncommitted(tmp_path):
+    """`git diff --quiet HEAD` exits 0 for an untracked path, which would read as frozen.
+
+    This is the case the field exists for: a newly written, never-committed rule.
+    """
+    _repo(tmp_path)
+    untracked = tmp_path / "untracked.py"
+    untracked.write_text("a = 3\n")
+    assert provenance(untracked)["committed"] is False
+
+
+def test_provenance_declines_outside_a_checkout_and_for_an_absent_path(tmp_path):
+    outside = tmp_path / "loose.py"
+    outside.write_text("a = 4\n")
+    assert provenance(outside)["committed"] is None
+    tracked = _repo(tmp_path / "repo")
+    assert provenance(tracked.with_name("gone.py"))["committed"] is None
+
+
+def test_provenance_survives_git_being_unavailable(tmp_path, monkeypatch):
+    """A record that can destroy the run it documents is worse than no record."""
+    tracked = _repo(tmp_path)
+
+    def missing(*args, **kwargs):
+        raise FileNotFoundError(2, "No such file or directory", "git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    record = provenance(tracked)
+    assert record["committed"] is None
+    assert "git unavailable" in record["note"]

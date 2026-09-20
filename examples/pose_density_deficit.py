@@ -39,7 +39,7 @@ from scipy import stats
 
 import gyrorestore
 from gyrorestore.input_audit import LUMA, K
-from gyrorestore.intake import sha256
+from gyrorestore.intake import provenance, sha256
 from gyrorestore.ircnn import load_stages
 from gyrorestore.motion_field import generate, resample
 from gyrorestore.natural_feasibility import render
@@ -273,6 +273,7 @@ def main():
                     },
                     "device": device,
                     "source_hashes": source_hashes(),
+                    "provenance": provenance(__file__),
                     "rows": records,
                     "summary": summary,
                 },

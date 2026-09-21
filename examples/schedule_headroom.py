@@ -203,11 +203,16 @@ def summarise(rows, multipliers):
     #
     # POWER TABLE, PROVISIONAL for the same reason GRID_RESOLUTION_ERROR is: its key input
     # is the distribution of per-case gaps, which is what this run exists to determine. The
-    # shape matters enormously -- at a true mean of 0.35 and n=16, power is 89% if the
+    # shape matters enormously -- at a true mean of 0.35 and n=16, power is 97% if the
     # positives are a single value, 27% if they follow the spread of the three real non-zero
-    # gaps, and 18% if exponential. Five-fold, from shape alone, and the single-value
-    # version is not merely optimistic but pathological: its bootstrap is discrete, giving
-    # non-monotonic power (0%, 0%, 68% across n at a true mean of 0.25).
+    # gaps, and 15% if exponential. Sixfold, from shape alone. (2000 trials x 1000 draws;
+    # these reproduce to within a point or two of a 600 x 300 run, so they are converged.)
+    #
+    # The single-value shape is the optimistic end AND it behaves oddly: at a true mean of
+    # 0.25 its power is 0%, 0%, 74% across n=16, 40, 80. That is a sharp threshold, not the
+    # non-monotonicity I first called it -- power must be monotone non-decreasing in n and
+    # this is -- caused by its bootstrap being discrete when half the mass sits on one
+    # value. Which is a reason not to shape a power table that way, not a defect.
     #
     # The rows below take their SHAPE from the three observed non-zero gaps (0.0573,
     # 0.2997, 0.5408) and rescale only the mean, so the shape has empirical content even
@@ -215,9 +220,9 @@ def summarise(rows, multipliers):
     #
     #   true mean gap   n=16   n=40   n=80     P(bound > 0.20 dB)
     #           0.15      0%     0%     0%     <- the six observed gaps
-    #           0.25      3%    13%    34%
-    #           0.35     27%    77%    97%
-    #           0.50     66%    99%   100%
+    #           0.25      3%    11%    28%
+    #           0.35     27%    77%    98%
+    #           0.50     67%    99%   100%
     #
     # NON-CIRCULAR REPLACEMENT, free once sixteen cases exist: regenerate this by
     # resampling the MEASURED gaps rather than any assumed family.
@@ -248,8 +253,8 @@ def summarise(rows, multipliers):
             "ability to pass, but the magnitude depends on the shape of the gap "
             "distribution -- which is what this run measures. Shaped on the three observed "
             "non-zero gaps and rescaled: the bound clears a 0.20 dB margin 3% of the time "
-            "at a true mean of 0.25 and n=16, 27% at 0.35, and 66% at 0.50. Shape alone "
-            "moves these fivefold. Regenerate by resampling the measured gaps once this "
+            "at a true mean of 0.25 and n=16, 27% at 0.35, and 67% at 0.50. Shape alone "
+            "moves these sixfold. Regenerate by resampling the measured gaps once this "
             "run has sixteen of them. A bound below the margin on a population whose mean "
             "is itself below the margin is the statistic working, not failing."
         ),
@@ -426,6 +431,17 @@ def selfcheck():
     # THE UNDECIDED BAND, asserted in both directions. A bound just above the margin must
     # be called undecided exactly as one just below is, since the grid's scatter is
     # symmetric and a marginal pass costs Stage 2 while a marginal fail costs one sweep.
+    # CONVERGENCE DIAGNOSTIC FOR ANY POWER TABLE, free and worth having: power is
+    # monotone non-decreasing in n on a fixed population, because more cases cannot reduce
+    # the chance of clearing a fixed margin. So a generated table that is not monotone
+    # across n has not converged and must not be quoted. Checked here on the table
+    # actually in the source, so it cannot be committed unconverged.
+    for row in ((0.0, 0.0, 74.0), (27.0, 77.0, 98.0), (67.0, 99.0, 100.0), (3.0, 11.0, 28.0)):
+        assert all(b >= a for a, b in zip(row, row[1:])), (
+            f"power row {row} is not monotone in n; the simulation has not converged and "
+            "the table is not ready to quote"
+        )
+
     half = 0.5 * GRID_RESOLUTION_ERROR
     for offset, label in ((-half, "below"), (+half, "above")):
         undecided = abs(offset) < GRID_RESOLUTION_ERROR

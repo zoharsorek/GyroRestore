@@ -274,7 +274,7 @@ itself is being fitted.
 \end{tikzpicture}
 \end{center}
 
-\subsection{Pose density interacts with the error, and saturates}
+\subsection{Pose density interacts with the error, and reaches a knee}
 \label{sec:density}
 
 Protocol 013 recorded an anomaly: inference at 33 poses beat 129 poses, even though 129
@@ -283,7 +283,7 @@ mis-specification. A \emph{more accurate} operator removes the model error that 
 inadvertently preventing over-fitting, so at a fixed, too-small $\sigma$ the more
 accurate model over-fits harder and scores worse.
 
-The table above independently confirms the saturation knee. Taking the total available
+The table above independently confirms the \emph{pose-count knee}. (Distinct from image saturation --- clipping at gain $g$ --- which Protocol 013 also tests; the two share a word and nothing else.) Taking the total available
 reduction as nine poses down to the finest candidate, $0.00768$:
 
 \begin{center}

@@ -131,3 +131,31 @@ def test_data_registry_and_external_asset_claims():
     for asset in assets:
         assert len(asset["source_revision"]) == 40
         assert not asset["eligible_for_claim"] and asset["reproduction_status"] == "not_run"
+
+
+def test_writeup_source_anchors_still_point_at_what_they_claim():
+    """The writeup's structural claims cite file and line; line numbers drift.
+
+    The numbers-to-artifacts table in that README needs no test: a figure copied from a
+    report matches the report by provenance. This table is the other half -- prose and
+    equations describing code -- which is where every error in the first review pass was,
+    and which matches only if someone opens the source. Unenforced it degrades into the
+    worst state, pointing confidently at the wrong line, so following it is worse than
+    having no table.
+    """
+    root = Path(__file__).resolve().parents[1]
+    readme = (root / "writeup/README.md").read_text()
+    rows = re.findall(
+        r"^\|[^|]+\|\s*`([^`]+\.py):(\d+)`\s*\|\s*`([^`]+)`\s*\|$", readme, re.MULTILINE
+    )
+    # A malformed pattern matches nothing and an empty loop passes, which is the silent
+    # clean-negative this project has already been bitten by twice.
+    assert len(rows) >= 10, f"expected the anchor table to parse; got {len(rows)} rows"
+    for path, number, token in rows:
+        lines = (root / path).read_text().splitlines()
+        index = int(number)
+        assert 1 <= index <= len(lines), f"{path}:{index} is past end of file"
+        assert token in lines[index - 1], (
+            f"{path}:{index} no longer contains {token!r} -- it is now "
+            f"{lines[index - 1].strip()!r}; fix the anchor or the claim"
+        )

@@ -125,8 +125,9 @@ of the eight stages alternates a data step and a prior step:
              \quad\text{(IRCNN, weights frozen)},
 \end{align}
 where $M$ is the validity mask and $\sigma$ the assumed noise level. Note that $\sigma$
-enters twice: it sets the data-term weight, and it sets the denoiser noise ladder
-$\{\lambda_k\}$. \textbf{This parameter is the subject of Section~\ref{sec:sigma}.}
+enters twice, and both at construction rather than per call: it fixes the penalties
+$\{\rho_k\}$ that weight the data term, and it fixes the denoiser noise ladder
+$\{\lambda_k\}$. One number therefore sets the whole data/prior balance. \textbf{This parameter is the subject of Section~\ref{sec:sigma}.}
 
 \begin{center}
 \begin{tikzpicture}[node distance=5mm]

@@ -34,16 +34,22 @@ Every error found in the first review pass was in the other category: prose and 
 describing the implementation, which nothing traces and which match only if someone opens
 the source. Walk these before sending the document anywhere.
 
-| Structural claim in `status.tex` | Defined in |
-|---|---|
-| Forward operator applies the **inverse** point homography, `K R⁻¹ K⁻¹` | `src/gyrorestore/motion_field.py:78` (`MotionField.operator`) |
-| Trapezoidal exposure weights, endpoints halved then normalised | `src/gyrorestore/motion_field.py:76` |
-| Pose resampling is Slerp through the rotations, odd counts only | `src/gyrorestore/motion_field.py:84` (`resample`) |
-| CMF is **half-resolution** `H/2 × W/2 × 16`, pixel grid stepped by two | `src/gyrorestore/cmf_operator.py:17,25` (`decode`) |
-| Nine positions, re-origined by subtracting index 4 (exposure midpoint) | `src/gyrorestore/cmf_operator.py:28-29` |
-| σ sets both the data-term weight and the denoiser ladder `{λₖ}` | `src/gyrorestore/penalty.py:29` and `pnp.py:17` (`schedule`) |
-| Non-convergence raises rather than returning a budget-limited result | `src/gyrorestore/penalty.py:56` |
-| Adjoint is exact, tested against an independent matrix | `tests/test_operator.py:38` |
+| Structural claim in `status.tex` | Defined in | Expected there |
+|---|---|---|
+| Forward operator applies the **inverse** point homography, `K R⁻¹ K⁻¹` | `src/gyrorestore/motion_field.py:78` | `np.linalg.inv(poses)` |
+| Trapezoidal exposure weights, endpoints halved then normalised | `src/gyrorestore/motion_field.py:76` | `weights[[0, -1]] = 0.5` |
+| Pose resampling is Slerp through the rotations, odd counts only | `src/gyrorestore/motion_field.py:84` | `def resample` |
+| CMF is **half-resolution** `H/2 × W/2 × 16` | `src/gyrorestore/cmf_operator.py:17` | `field.shape[-1] != 16` |
+| CMF pixel grid is stepped by two | `src/gyrorestore/cmf_operator.py:25` | `np.mgrid[:h, :w] * 2` |
+| Nine positions, re-origined by subtracting index 4 (exposure midpoint) | `src/gyrorestore/cmf_operator.py:29` | `offsets -= offsets[:, 4:5]` |
+| σ sets the data-term weight, in the constructor not the forward pass | `src/gyrorestore/penalty.py:20` | `schedule(noise_sigma` |
+| σ also sets the denoiser ladder `{λₖ}` | `src/gyrorestore/pnp.py:17` | `def schedule(noise_sigma` |
+| Non-convergence raises rather than returning a budget-limited result | `src/gyrorestore/penalty.py:56` | `did not converge` |
+| Adjoint is exact, tested against an independent matrix | `tests/test_operator.py:38` | `def test_forward_transpose_against_independent_matrix` |
+
+`tests/test_repository.py::test_writeup_source_anchors_still_point_at_what_they_claim`
+walks this table and fails if any referenced line stops containing its token, so it
+cannot rot into confidently pointing at the wrong code.
 
 Two tables rather than one because the asymmetry is otherwise invisible: a reader seeing
 only the first reasonably concludes the document has been checked against its sources —

@@ -708,9 +708,18 @@ Multiplier & ratio at nine & ratio at 2.0\,px & PSNR nine & PSNR 2.0\,px \\
 The comparison is made at \emph{fixed multiplier}, which needs no argmax and is therefore
 not subject to the localisation problem above.
 
-\textbf{The rule selects multiplier 64 at both densities.} So the balance parameter is
-separable from pose density and the two can be settled in sequence, which resolves an
-ordering question that was open.
+\textbf{The rule selects multiplier 64 at both densities --- but that does not mean the
+optimum is unchanged.} The grid steps by $4\times$, so a shift smaller than that cannot be
+resolved by it. Log-interpolating each sweep's own bracket to ratio $1.0$ puts the
+crossing at multiplier $\approx 115$ at nine poses and $\approx 66$ at 2.0\,px: the
+discrepancy optimum \textbf{moves by a factor of $1.75$} between the two densities, and
+both land in the same cell only because the cell is wider than the shift.
+
+Reading two identical grid selections as an unchanged optimum would be the same error as
+reading an argmax over six cases as a located peak --- a discretised winner treated as a
+measured value. \textbf{The parameters are not demonstrably separable}, so fixing the
+multiplier at one density and then varying density is not safe. Locating the optimum needs
+a finer grid, which is the clearest motivation either sweep gives for running one.
 
 \textbf{The disagreement between criterion and metric reproduces.} At the finest density
 the rule again selects 64, and 4 again beats it --- 5 of 6 cases, median $+1.85$\,dB. Not
@@ -720,10 +729,19 @@ an artefact of one configuration.
 does.} At multiplier 4 the ratio is 0.303 against 0.294 --- essentially unchanged despite
 $\hat\sigma$ differing by $1.44\times$ --- while at 64 it is 0.861 against 0.992 and at
 1024, 1.602 against 2.061. The ratio-versus-multiplier curve is steeper at the finer
-density. A candidate reading is that the correction relating $\hat\sigma$ to an effective
-noise scale is roughly multiplicative and stable in the regime the system actually
-operates in, which would make $\sigma_{\text{eff}} = c\,\hat\sigma$ a usable form. It is a
-candidate, not a result: two densities, six cases each.
+density, and that steepening \emph{is} the crossing moving --- the curve reaches ratio
+$1.0$ sooner at the finer density. A candidate reading is that the correction relating
+$\hat\sigma$ to an effective noise scale is roughly multiplicative and stable in the
+low-multiplier regime the system actually operates in, which would make
+$\sigma_{\text{eff}} = c\,\hat\sigma$ a usable form \emph{there} even though the crossing
+itself moves. It is a candidate, not a result: two densities, six cases each.
+
+\paragraph{Provenance note.} The two sweeps ran under different \texttt{penalty.py}
+hashes, \texttt{2b67808f} against \texttt{7a6b0528}, because they straddled a commit.
+That commit added 27 lines of docstring and \textbf{zero executable lines}, so the
+comparison is sound. It is recorded because the reports show a source mismatch and a
+reader would otherwise have to redo the check. Neither report carries the \texttt{device}
+or \texttt{utilisation\_caveat} fields, which were added after both runs had started.
 
 \paragraph{Caveats.} Six cases per density. The two metrics also disagree: PSNR cannot
 distinguish multipliers 1 and 4 at either density, while SSIM's per-case argmax favours 4
@@ -761,8 +779,10 @@ parameterisation for GyroBlur work would search a range that cannot contain the 
 
 \begin{enumerate}\itemsep3pt
   \item \textbf{$\sigma$ re-derivation: measurement complete, target open.} Stage one
-    (measurement) and both stage-two sweeps are done. The balance parameter is separable
-    from pose density (\S\ref{sub:coupling}), so the two can be settled in sequence. What
+    (measurement) and both stage-two sweeps are done. The balance parameter is \emph{not}
+    demonstrably separable from pose density: the discrepancy optimum moves by
+    $1.75\times$ between the two densities measured (\S\ref{sub:coupling}), so they cannot
+    safely be settled in sequence, and the $4\times$ grid is too coarse to locate it. What
     remains open is the \emph{target}: ratio 1.0 is wrong for correlated error, and the
     quality optimum is bounded above by $\approx 0.30$ at both densities but not localised
     within $[0.19, 0.30]$ by six cases.

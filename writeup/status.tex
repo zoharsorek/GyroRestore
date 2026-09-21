@@ -710,10 +710,21 @@ not subject to the localisation problem above.
 
 \textbf{The rule selects multiplier 64 at both densities --- but that does not mean the
 optimum is unchanged.} The grid steps by $4\times$, so a shift smaller than that cannot be
-resolved by it. Log-interpolating each sweep's own bracket to ratio $1.0$ puts the
-crossing at multiplier $\approx 115$ at nine poses and $\approx 66$ at 2.0\,px: the
-discrepancy optimum \textbf{moves by a factor of $1.75$} between the two densities, and
-both land in the same cell only because the cell is wider than the shift.
+resolved by it. Interpolating each sweep's own bracket to ratio $1.0$ puts the crossing
+near multiplier $115$ at nine poses and $66$ at 2.0\,px: the discrepancy optimum
+\textbf{moves by a factor of $1.75$} between the two densities, and both land in the same
+cell only because the cell is wider than the shift.
+
+\paragraph{How firm are those two numbers?} The shift is firm; the individual crossings
+are not. Chord interpolation over the $64\!\to\!256$ bracket assumes log-linearity, and
+the curve is measurably concave there --- local slopes run $0.33, 0.38, 0.37, 0.26, 0.19$
+at nine poses and $0.40, 0.43, 0.44, 0.30, 0.23$ at 2.0\,px, flattening exactly where the
+crossing sits. Refitting a quadratic over all six points gives $130$ and $78$ instead of
+$115$ and $66$ --- a $13\%$ to $18\%$ disagreement on each value, but $1.66\times$ against
+$1.75\times$ on the \emph{ratio}, because the curvature biases both densities the same way
+and cancels. So the crossings should be read as $\approx\!115$/$\approx\!66$ \emph{under
+chord interpolation}, and a finer grid should bracket roughly $60$--$140$ rather than
+centre on either estimate.
 
 Reading two identical grid selections as an unchanged optimum would be the same error as
 reading an argmax over six cases as a located peak --- a discretised winner treated as a

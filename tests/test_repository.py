@@ -155,6 +155,8 @@ def test_writeup_source_anchors_still_point_at_what_they_claim():
         lines = (root / path).read_text().splitlines()
         index = int(number)
         assert 1 <= index <= len(lines), f"{path}:{index} is past end of file"
+        # Subsumed by the uniqueness assertion below -- kept because its message names
+        # what the line says now, which is the more useful error for a plain drift.
         assert token in lines[index - 1], (
             f"{path}:{index} no longer contains {token!r} -- it is now "
             f"{lines[index - 1].strip()!r}; fix the anchor or the claim"

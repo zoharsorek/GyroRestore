@@ -220,3 +220,21 @@ def test_provenance_survives_git_being_unavailable(tmp_path, monkeypatch):
     record = provenance(tracked)
     assert record["committed"] is None
     assert "git unavailable" in record["note"]
+
+
+def test_provenance_declines_when_git_status_fails_after_rev_parse(tmp_path, monkeypatch):
+    """A repo that answers rev-parse can still fail status -- an index lock, a corrupt
+    tree -- and the record must decline rather than report a revision with no commit
+    state. Forced, because the two commands do not disagree under normal conditions.
+    """
+    tracked = _repo(tmp_path)
+    real = subprocess.run
+
+    def failing(args, **kwargs):
+        if "status" in args:
+            return subprocess.CompletedProcess(args, 1, "", "fatal: index locked")
+        return real(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", failing)
+    record = provenance(tracked)
+    assert record == {"revision": None, "committed": None, "note": "git status failed"}

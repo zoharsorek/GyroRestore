@@ -141,6 +141,28 @@ def discriminate(predicted, observed, sharp, mask):
             }
         )
 
+    # ADDED AFTER THE FIRST RUN, and it answers a question FLAT cannot. FLAT returned
+    # MIXED at 0.508, but "non-geometric" covers two causes with opposite implications:
+    # sensor noise, which is correctly modelled and irreducible, and radiometric model
+    # error, which is a real gap. These separate on the EXACTLY-zero-gradient pixels --
+    # about 16% of the valid area here, so there is no shortage of them. On that set
+    # geometry contributes nothing by construction AND there are no edges, which is the
+    # confound that made SIGNED useless globally. So the signed mean is a valid
+    # discriminator there even though it is not one over the whole frame: a systematic
+    # offset means radiometric, zero-mean scatter means noise. The FLAT verdict and its
+    # thresholds are unchanged; this adds a second question rather than revising the first.
+    exact = magnitude == 0
+    strict = {"share_of_valid": float(exact.mean())}
+    if exact.sum() > 256:
+        values = residual[exact]
+        rms = float(np.sqrt(np.mean(values**2)))
+        strict |= {
+            "rms": rms,
+            "signed_mean": float(values.mean()),
+            "bias_fraction": float(abs(values.mean()) / rms) if rms > 0 else 0.0,
+            "systematic_variance_share": float((values.mean() / rms) ** 2) if rms > 0 else 0.0,
+        }
+
     railed = (intensity >= RAIL) | (observed[mask] >= RAIL)
     area_share = float(railed.mean())
     mass_share = float((residual[railed] ** 2).sum() / (residual**2).sum()) if railed.any() else 0.0
@@ -153,6 +175,7 @@ def discriminate(predicted, observed, sharp, mask):
         "clip_area_share": area_share,
         "clip_mass_share": mass_share,
         "clip_disproportion": mass_share / area_share if area_share > 0 else 0.0,
+        "strict_flat": strict,
     }
 
 
@@ -280,6 +303,27 @@ def main():
             f"{entry['flat_ratio']:8.3f}{entry['signed_bias_fraction']:8.3f}"
             f"{entry['clip_disproportion']:8.2f}{entry['clip_area_share'] * 100:7.2f}%",
             flush=True,
+        )
+
+    strict = [r["strict_flat"] for r in records if "rms" in r["strict_flat"]]
+    if strict:
+        nongeometric = float(np.median([r["flat_ratio"] for r in records])) ** 2
+        systematic = float(np.median([e["systematic_variance_share"] for e in strict]))
+        signs = sum(1 for e in strict if e["signed_mean"] > 0)
+        print(
+            f"\nstrict-flat decomposition over {len(strict)} cases "
+            f"({np.median([e['share_of_valid'] for e in strict]) * 100:.1f}% of valid area, "
+            "exactly zero gradient):"
+        )
+        print(f"  non-geometric share of total variance   <= {nongeometric * 100:.1f}%")
+        print(f"  of that, systematic rather than noise    {systematic * 100:.1f}%")
+        print(
+            f"  so systematic radiometric bias is         ~{nongeometric * systematic * 100:.2f}%"
+            " of total variance"
+        )
+        print(
+            f"  signed mean positive in {signs}/{len(strict)} cases, median "
+            f"{np.median([e['signed_mean'] for e in strict]):+.5f}"
         )
 
     flat = float(np.median([r["flat_ratio"] for r in records]))

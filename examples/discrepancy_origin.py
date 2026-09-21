@@ -34,7 +34,9 @@ blocks -- so that a shift can carry an edge into a patch interior, which is what
 blur does -- the zero-gradient set carries the ENTIRE geometric residual: its rms equals
 the global rms to within 1% at every displacement from 1 to 48 px. On the real data,
 100% of zero-gradient pixels have structure within 30 px while the blur integrates over
-43-72 px, and 80-94% have structure within FIVE pixels. The set is 16% of the valid area
+43-72 px, and 80.5-93.7% have structure within FIVE pixels (cases 000001-000003, distance to the
+nearest nonzero-gradient pixel, measured on the geometric validity mask). The set is 16% of the
+valid area
 and none of it is out of geometry's reach; the count was never the issue.
 
 A strict-flat decomposition built on that set has been REMOVED rather than corrected. It
@@ -44,15 +46,38 @@ nominally-flat pixels -- precisely the confound that made SIGNED useless globall
 escape from it.
 
 Selecting the flat set at motion scale instead -- local standard deviation over a window
-of order the displacement, via separable box filters -- improves it and does not fix it.
-Requiring uniformity over 2x the displacement leaves pure-geometric FLAT at 0.292 at
-64 px; requiring 4x drives it to zero but leaves NO surviving pixels at that scale on
-real scenes. There is no window that is both large enough to exclude leakage and small
-enough to retain a sample.
+of order the displacement, via separable box filters -- improves it without clearly
+rescuing it. Two measured points on one synthetic image: at 2x the displacement,
+pure-geometric FLAT is 0.292 against a 0.30 threshold, which reads geometry correctly but
+with 0.008 of margin; at 4x it goes to zero and no pixels survive at 64 px. Two points
+cannot support "no window works", and the 2x surviving-pixel count on real scenes is the
+number that would settle it and was not measured. The claim here is only that the margin
+at 2x is too thin to rely on and that the empirical null below is a better instrument
+regardless.
 
-WHAT SURVIVES, independent of the gradient footprint: CLIP measured 0.00 with 0.00% of
-pixels at the rail across all twelve cases, so clipping contributes nothing to the
-discrepancy. That result stands.
+WHAT SURVIVES, independent of the gradient footprint, AND ONLY FOR THE TRAINING SPLIT:
+CLIP measured 0.00 with 0.00% of pixels at the rail across all twelve cases. That is
+correct here and it is narrower than it sounds.
+
+The dataset ships a `sat_mask` per case, nonzero over 0.2-3.5% of the frame, which looks
+at first like evidence that saturation is present and CLIP is blind to it. It is not a
+record of clipping that occurred: the vendor's training pipeline ADDS it,
+`_vendor/gyrodeblurnet/train.py:198` being `blur += alpha * sat_mask` followed by a clip.
+Its values top out at 38-83 of 255, so nothing in it is near a rail either.
+
+And the vendor README states the asymmetry plainly: for the TEST split "saturations have
+already been added to the blurred images", for train they have not. Measured: train
+avg_blur peaks at luma 0.74-0.85 with ZERO pixels above 0.90 in six cases, while test
+avg_blur case 000005 reaches 0.9997 with 0.084% at or above 0.99. So the training blurs
+this probe measured genuinely contain no saturation, and the finding is sound for them.
+
+THE REAL CONSEQUENCE IS A TRAIN/TEST FORWARD-MODEL MISMATCH, not a defect in CLIP. Test
+blurs contain synthesised saturation that a purely linear operator cannot represent;
+training blurs do not. Every measurement in this project is on train. The benchmark is on
+test. Protocol 002 requires a "geometric/saturation/reference mask" common to every
+method, and the mask in use is the geometric one only -- harmless on train where nothing
+is saturated, not harmless on test. The two splits also differ in mean luma, about 0.33
+against 0.08, which is a large radiometric difference in its own right.
 
 WHAT THE RIGHT INSTRUMENT LOOKS LIKE: an empirical null rather than a threshold. Render
 the sharp image through the operator at two slightly different pose sets and measure
@@ -340,8 +365,15 @@ def selfcheck():
     )
     print("rule:", describe_rule())
     print(
-        "\nselfcheck OK: geometric read as geometric, radiometric as radiometric, "
-        "SIGNED pinned as non-discriminating, FLAT robust to the ramp"
+        "\nselfcheck OK on the synthetic constructions: geometric read as geometric, "
+        "radiometric as radiometric, SIGNED pinned as non-discriminating."
+    )
+    # The invalidity is the last thing printed, because it is the last thing that should
+    # be read. An earlier version closed on "selfcheck OK ... FLAT robust to the ramp",
+    # a reassuring summary on a probe the same run had just declared unusable.
+    print(
+        "*** BUT THE PROBE IS STILL NOT VALID ON THIS DATASET: the three defects above "
+        "are confirmed, not fixed. Do not read its verdict. ***"
     )
 
 

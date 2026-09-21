@@ -36,6 +36,8 @@ visible, and they select nothing.
 
 import argparse
 import json
+import resource
+import time
 from pathlib import Path
 
 import numpy as np
@@ -86,6 +88,11 @@ def describe_rule():
 
 def luminance(path):
     return np.array(Image.open(path).convert("RGB"), np.float32) / 255 @ LUMA
+
+
+def cpu_seconds():
+    used = resource.getrusage(resource.RUSAGE_SELF)
+    return used.ru_utime + used.ru_stime
 
 
 def aggregate(values):
@@ -271,6 +278,7 @@ def sweep(args, sigmas):
             noise_sigma=sigma,
             cg_steps=CG_STEPS,
         ).to(device)
+        started, started_cpu = time.monotonic(), cpu_seconds()
         for multiplier in MULTIPLIERS:
             with torch.no_grad():
                 prediction, solves = model(
@@ -296,6 +304,19 @@ def sweep(args, sigmas):
                 f"{score['psnr_db']:9.3f}{score['ssim']:9.4f}",
                 flush=True,
             )
+        # Utilisation per case, recorded because the last long run on this machine failed
+        # SILENTLY: alive, in uninterruptible wait, producing nothing, and only visible as
+        # file mtimes falling behind the clock. CPU time against wall time collapses the
+        # moment a run starts thrashing, so printing it makes the failure legible from the
+        # log instead of requiring someone to think to look. No threshold is asserted --
+        # the healthy value for MPS work here has never been measured, and inventing a
+        # cutoff would be a number nobody calibrated.
+        wall = time.monotonic() - started
+        print(
+            f"         wall {wall:6.1f}s   cpu {cpu_seconds() - started_cpu:6.1f}s   "
+            f"utilisation {(cpu_seconds() - started_cpu) / wall * 100:5.1f}%",
+            flush=True,
+        )
 
     chosen, reason = select(rows)
     print(f"\nSELECTED multiplier: {chosen}\n  {reason}")

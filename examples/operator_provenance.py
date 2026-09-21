@@ -80,6 +80,10 @@ from gyrorestore.motion_field import generate
 # up as a left/right or top/bottom imbalance among them and a scale error does not.
 PROBES = np.array([[640, 360, 1], [0, 0, 1], [1279, 0, 1], [1279, 719, 1], [0, 719, 1]], float)
 PROBE_NAMES = ("centre", "top_left", "top_right", "bottom_right", "bottom_left")
+# Mean of the common-mode fraction under isotropy, simulated over 200k draws of five
+# isotropic unit vectors: 0.4014, against an RMS of 0.4471 which is sqrt(5)/5. The mean is
+# the right reference for a measured mean.
+ISOTROPIC_MEAN = 0.4014
 # Our intrinsic against the two ways it could be wrong. The vendor script hardcodes the
 # principal point of the UNCROPPED 1920x1080 frame; docs/physical-input-audit.md derives
 # ours by subtracting the centre-crop origin (320, 180), and tests/test_motion_field.py:110
@@ -136,10 +140,16 @@ def describe_rule():
         "maximum, since the four corners sit at equal radius and so separate an offset "
         "principal point from a scale error; and the disagreement under two wrong "
         "intrinsics, which a genuinely mistaken intrinsic would win on nearly every case; "
-        "and the common-mode fraction of the SIGNED displacements, one where every probe "
-        "moves the same way as under a rotation common to all poses, against an "
-        "isotropic reference of 0.447, which separates a sub-sample timing offset from an "
-        "axis-mix difference. "
+        "and three readings of the SIGNED displacements -- the common-mode fraction, "
+        "read against the MEAN isotropic reference of 0.401 rather than the 0.447 RMS, "
+        "which distinguishes a pan/tilt differential from a roll-type one and nothing "
+        "else; the alignment of the disagreement with the case's own motion, which "
+        "separates a temporal error from an axis mix because only the former is parallel "
+        "to the angular velocity; and the antisymmetry of the disagreement about the "
+        "midpoint pose, which separates a wrong exposure duration from the rest, since "
+        "both pose sets are re-origined at the midpoint and a duration error is the part "
+        "that survives that. Counts above 0.9 are pre-registered so these read as sign "
+        "tests. "
         "No restoration, no checkpoint, no quality metric and no selection: "
         "this is a forward-model audit and can change no setting"
     )
@@ -201,11 +211,25 @@ def summarise(rows):
             )
             for name in rows[0]["intrinsic_variants_px"]
         },
-        # Near one: the probes move together, a rotation common to every pose, which is
-        # the sub-sample timing offset. Near the 0.447 isotropic reference or below: the
-        # directions disagree, which is an axis-mix difference.
+        # Near one: a near-uniform image-plane shift, so a pan/tilt differential. Near
+        # the isotropic reference or below: a roll-type error about the optical axis.
         "mean_common_mode_fraction": float(np.mean([r["common_mode_fraction"] for r in rows])),
-        "isotropic_reference": float(np.sqrt(5) / 5),
+        # sqrt(5)/5 is the RMS of the fraction under isotropy, NOT its mean, which
+        # simulation over 200k draws of five isotropic unit vectors puts at 0.401 with
+        # median 0.386. A measured MEAN must be read against the mean reference; the two
+        # differ by 11% and a marginal case read against the wrong one would be misread.
+        "isotropic_reference_mean": ISOTROPIC_MEAN,
+        "isotropic_reference_rms": float(np.sqrt(5) / 5),
+        # Pre-registered counts, so these read as a sign test rather than a threshold
+        # chosen after seeing the distribution.
+        "motion_alignment": {
+            "mean": float(np.mean([r["motion_alignment"] for r in rows])),
+            "above_0.9": sum(r["motion_alignment"] > 0.9 for r in rows),
+        },
+        "antisymmetric_share": {
+            "mean": float(np.mean([r["antisymmetric_share"] for r in rows])),
+            "above_0.9": sum(r["antisymmetric_share"] > 0.9 for r in rows),
+        },
         "mean_per_probe_px": {
             name: float(np.mean([r["per_probe_px"][name] for r in rows]))
             for name in rows[0]["per_probe_px"]
@@ -294,6 +318,8 @@ def selfcheck():
                 "per_probe_px": dict.fromkeys(PROBE_NAMES, d),
                 "per_probe_vector_px": dict.fromkeys(PROBE_NAMES, [d, 0.0]),
                 "common_mode_fraction": 1.0,
+                "motion_alignment": 0.95,
+                "antisymmetric_share": 0.95,
                 "intrinsic_variants_px": {"ours": d, "uncropped_principal_point": d + 1},
                 "path_ratio": 1.0 + v,
             }
@@ -340,7 +366,10 @@ def selfcheck():
     assert planted["signed_path_ratio_vs_disagreement"]["rho"] == -1.0, planted
     assert planted["intrinsic_best_counts"]["ours"] == 6, planted
     assert planted["mean_common_mode_fraction"] == 1.0, planted
-    assert abs(planted["isotropic_reference"] - 0.4472) < 1e-3, planted
+    assert abs(planted["isotropic_reference_rms"] - 0.4472) < 1e-3, planted
+    assert abs(planted["isotropic_reference_mean"] - 0.4014) < 1e-3, planted
+    assert planted["motion_alignment"]["above_0.9"] == 6, planted
+    assert planted["antisymmetric_share"]["above_0.9"] == 6, planted
 
     # A single case cannot produce an interval, and must not emit infinity into the JSON.
     lone = summarise(rows([-0.30]))
@@ -428,10 +457,15 @@ def main():
         # COMMON-MODE FRACTION, per pose across the probes and then averaged over poses
         # weighted by that pose's displacement, since the midpoint pose is the shared
         # origin and carries no displacement to measure a direction from. One means every
-        # probe moves the same way, which is what a small extra rotation common to all
-        # poses looks like -- the sub-sample timing offset. Five isotropic random
-        # directions would give sqrt(5)/5 = 0.447, so that is the no-common-mode
-        # reference, and an axis-mix difference should land near it or below.
+        # probe moves the same way.
+        #
+        # THIS DOES NOT SEPARATE A TIMING OFFSET FROM AN AXIS MIX, and an earlier note
+        # here claimed it did. Any small differential rotation about a pan or tilt axis
+        # gives a near-uniform displacement field, so an axis mix produces high common
+        # mode too for ordinary handshake. What this measures is whether the differential
+        # rotation is PAN/TILT or ROLL: a roll-type error rotates the field about the
+        # optical axis and would land near the isotropic reference or below. So a high
+        # value rules out roll and separates nothing else.
         weight = magnitude.sum(axis=1)
         aligned = np.linalg.norm(offsets.sum(axis=1), axis=1)
         common_mode = (
@@ -441,6 +475,36 @@ def main():
             if weight.sum() > 0
             else 0.0
         )
+        # MOTION ALIGNMENT separates a TEMPORAL error from an axis mix. A wrong exposure
+        # duration or centre makes the differential rotation proportional to omega, hence
+        # parallel or antiparallel to the case's own displacement; an axis mix reconstructs
+        # P.omega, so its differential (P - I).omega is not parallel to omega. Weighted
+        # mean of |cos theta| between the common-mode disagreement and the case's own
+        # motion, per pose. Near one is temporal; spread away from it is not.
+        own_motion = (project(gyro_field.point_homographies) - PROBES[:, :2]).mean(axis=1)
+        common_vector = offsets.mean(axis=1)
+        scale = np.linalg.norm(common_vector, axis=1) * np.linalg.norm(own_motion, axis=1)
+        usable = scale > 1e-9
+        alignment = (
+            float(
+                np.abs((common_vector * own_motion).sum(axis=1))[usable].sum() / scale[usable].sum()
+            )
+            if usable.any()
+            else 0.0
+        )
+        # ANTISYMMETRY separates the two temporal parameters from each other. Both pose
+        # sets are re-origined at the midpoint, so a pure exposure-CENTRE shift cancels to
+        # first order -- their pose and ours are both the rotation from the midpoint, and a
+        # constant offset drops out. A wrong exposure DURATION does not cancel: its
+        # differential is proportional to (t_k - t_midpoint), so it is ANTISYMMETRIC about
+        # the midpoint pose. A share near one is a duration error; a large symmetric part
+        # is something else, angular velocity varying within the window being the
+        # candidate, since that is what makes a centre shift survive re-origining at all.
+        arm = np.arange(1, 5)
+        antisymmetric = ((common_vector[4 + arm] - common_vector[4 - arm]) / 2) ** 2
+        symmetric = ((common_vector[4 + arm] + common_vector[4 - arm]) / 2) ** 2
+        total = antisymmetric.sum() + symmetric.sum()
+        antisymmetric_share = float(antisymmetric.sum() / total) if total > 0 else 0.0
         # The single most-displaced pose, whose per-probe vectors are the pattern itself.
         extremal = int(magnitude.mean(axis=1).argmax())
         per_probe_vector = {
@@ -465,6 +529,8 @@ def main():
                 "per_probe_px": per_probe,
                 "per_probe_vector_px": per_probe_vector,
                 "common_mode_fraction": common_mode,
+                "motion_alignment": alignment,
+                "antisymmetric_share": antisymmetric_share,
                 "intrinsic_variants_px": variants,
                 "path_ratio": path_ratio,
                 "common_mask_fraction": float(common.mean()),

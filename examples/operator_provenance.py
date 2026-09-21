@@ -135,7 +135,11 @@ def describe_rule():
         "reading: the per-probe displacements, kept rather than collapsed to their "
         "maximum, since the four corners sit at equal radius and so separate an offset "
         "principal point from a scale error; and the disagreement under two wrong "
-        "intrinsics, which a genuinely mistaken intrinsic would win on nearly every case. "
+        "intrinsics, which a genuinely mistaken intrinsic would win on nearly every case; "
+        "and the common-mode fraction of the SIGNED displacements, one where every probe "
+        "moves the same way as under a rotation common to all poses, against an "
+        "isotropic reference of 0.447, which separates a sub-sample timing offset from an "
+        "axis-mix difference. "
         "No restoration, no checkpoint, no quality metric and no selection: "
         "this is a forward-model audit and can change no setting"
     )
@@ -197,6 +201,11 @@ def summarise(rows):
             )
             for name in rows[0]["intrinsic_variants_px"]
         },
+        # Near one: the probes move together, a rotation common to every pose, which is
+        # the sub-sample timing offset. Near the 0.447 isotropic reference or below: the
+        # directions disagree, which is an axis-mix difference.
+        "mean_common_mode_fraction": float(np.mean([r["common_mode_fraction"] for r in rows])),
+        "isotropic_reference": float(np.sqrt(5) / 5),
         "mean_per_probe_px": {
             name: float(np.mean([r["per_probe_px"][name] for r in rows]))
             for name in rows[0]["per_probe_px"]
@@ -224,7 +233,15 @@ def summarise(rows):
                     "p": float(link.pvalue),
                 }
         # How much disagreement survives where the magnitudes already agree: the part of
-        # the gap that a scale correction could not remove.
+        # the gap that a scale correction could not remove. The filter conditions on equal
+        # TOTAL PATH LENGTH, not on the absence of magnitude error of any kind -- path
+        # length is a scalar summary of a nine-pose trajectory, so a case whose axes
+        # disagree in compensating directions passes it. That is exactly the right
+        # conditional for bounding an EXPOSURE-INTERVAL fit, which is itself a single
+        # scalar on path length, and it makes the ceiling tighter than a general
+        # magnitude-residual reading would. path_ratio is computed deterministically from
+        # the two pose sets, so this selection carries no sampling noise and regression to
+        # the mean does not apply to the floor it reports.
         settled = np.abs(ratio - 1.0) < 0.03
         if settled.any():
             summary["disagreement_at_unit_ratio"] = {
@@ -275,6 +292,8 @@ def selfcheck():
                 "decode_error_px": 0.001,
                 "pose_disagreement_px": d,
                 "per_probe_px": dict.fromkeys(PROBE_NAMES, d),
+                "per_probe_vector_px": dict.fromkeys(PROBE_NAMES, [d, 0.0]),
+                "common_mode_fraction": 1.0,
                 "intrinsic_variants_px": {"ours": d, "uncropped_principal_point": d + 1},
                 "path_ratio": 1.0 + v,
             }
@@ -320,6 +339,8 @@ def selfcheck():
     # mechanism, which is what makes the contrast between the two a real discriminator.
     assert planted["signed_path_ratio_vs_disagreement"]["rho"] == -1.0, planted
     assert planted["intrinsic_best_counts"]["ours"] == 6, planted
+    assert planted["mean_common_mode_fraction"] == 1.0, planted
+    assert abs(planted["isotropic_reference"] - 0.4472) < 1e-3, planted
 
     # A single case cannot produce an interval, and must not emit infinity into the JSON.
     lone = summarise(rows([-0.30]))
@@ -395,11 +416,36 @@ def main():
         # the field is half resolution, so a normalised error is (W/2) full-res pixels.
         fit_px = max(fit_errors) * vectors.shape[1]
         target = project(cmf_field.point_homographies)
-        offsets = np.abs(project(gyro_field.point_homographies) - target)
-        disagreement = float(offsets.max())
+        # SIGNED two-component displacements, (poses, probes, 2). The norm is taken only
+        # where a magnitude is wanted: direction is what separates the two candidates for
+        # the residual, and a norm discards it.
+        offsets = project(gyro_field.point_homographies) - target
+        magnitude = np.linalg.norm(offsets, axis=2)
+        disagreement = float(np.abs(offsets).max())
         # Keep the per-probe displacements rather than only their maximum: collapsing them
         # discards the spatial structure that separates a geometric offset from a scale.
-        per_probe = dict(zip(PROBE_NAMES, offsets.max(axis=(0, 2)).tolist(), strict=True))
+        per_probe = dict(zip(PROBE_NAMES, np.abs(offsets).max(axis=(0, 2)).tolist(), strict=True))
+        # COMMON-MODE FRACTION, per pose across the probes and then averaged over poses
+        # weighted by that pose's displacement, since the midpoint pose is the shared
+        # origin and carries no displacement to measure a direction from. One means every
+        # probe moves the same way, which is what a small extra rotation common to all
+        # poses looks like -- the sub-sample timing offset. Five isotropic random
+        # directions would give sqrt(5)/5 = 0.447, so that is the no-common-mode
+        # reference, and an axis-mix difference should land near it or below.
+        weight = magnitude.sum(axis=1)
+        aligned = np.linalg.norm(offsets.sum(axis=1), axis=1)
+        common_mode = (
+            float(
+                (aligned[weight > 0] / weight[weight > 0] * weight[weight > 0]).sum() / weight.sum()
+            )
+            if weight.sum() > 0
+            else 0.0
+        )
+        # The single most-displaced pose, whose per-probe vectors are the pattern itself.
+        extremal = int(magnitude.mean(axis=1).argmax())
+        per_probe_vector = {
+            name: offsets[extremal, i].tolist() for i, name in enumerate(PROBE_NAMES)
+        }
         path_ratio = cmf_field.path_length() / gyro_field.path_length()
         # Does a different intrinsic fit the released field better than ours?
         variants = {}
@@ -417,6 +463,8 @@ def main():
                 "decode_error_px": fit_px,
                 "pose_disagreement_px": disagreement,
                 "per_probe_px": per_probe,
+                "per_probe_vector_px": per_probe_vector,
+                "common_mode_fraction": common_mode,
                 "intrinsic_variants_px": variants,
                 "path_ratio": path_ratio,
                 "common_mask_fraction": float(common.mean()),

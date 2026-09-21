@@ -263,10 +263,15 @@ def summarise(rows, multipliers):
             "PROVISIONAL. Zero inflation costs power at moderate effects rather than the "
             "ability to pass, but the magnitude depends on the shape of the gap "
             "distribution -- which is what this run measures. Shaped on the three observed "
-            "non-zero gaps and rescaled: the bound clears a 0.20 dB margin 3% of the time "
-            f"at a true mean of 0.25 and n=16, {POWER_AT_MARGIN[0.35][0]:.0f}% at 0.35, and "
-            f"{POWER_AT_MARGIN[0.50][0]:.0f}% at 0.50. Shape alone "
-            "moves these sixfold. Regenerate by resampling the measured gaps once this "
+            "non-zero gaps and rescaled: at n=16 the bound clears a "
+            f"{HEADROOM_MARGIN} dB margin "
+            + ", ".join(
+                f"{POWER_AT_MARGIN[mean][0]:.0f}% of the time at a true mean of {mean}"
+                for mean in sorted(POWER_AT_MARGIN)
+            )
+            + ". The shape of the gap distribution moves these by several fold and is "
+            "unmeasured, which is why the table is provisional. Regenerate by resampling "
+            "the measured gaps once this "
             "run has sixteen of them. A bound below the margin on a population whose mean "
             "is itself below the margin is the statistic working, not failing."
         ),

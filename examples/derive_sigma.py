@@ -276,7 +276,52 @@ def floors(args):
             f"{label:>10}{np.mean(poses[label]):8.1f}{sigma:10.5f}"
             f"{values.min():10.5f}{values.max():10.5f}{sigma / 0.01:9.2f}x"
         )
-    return {"cases": ids, "per_case": measured, "summary": summary}
+    # Report the RESOLVABLE reduction, not a share of the total. A share is a ratio of
+    # differences of three medians, so it is the most sampling-sensitive number here: it
+    # moved eleven points when the sampling changed from head to even, and bootstrapped
+    # over the cases its interval spans sixteen points and exceeds 100% -- which is not a
+    # rounding artifact but resamples in which the denominator's last step inverts. The
+    # absolute steps with an interval on the unresolved one say more and survive.
+    coarsest, finest = labels[1], labels[-1]
+    paired = np.array([measured[coarsest], measured[finest]])
+    rng = np.random.default_rng(0)
+    draws = np.array(
+        [
+            np.diff(np.median(paired[:, rng.integers(0, len(ids), len(ids))], axis=1))[0]
+            for _ in range(4000)
+        ]
+    )
+    gap = summary[coarsest]["sigma"] - summary[finest]["sigma"]
+    interval = [float(np.percentile(-draws, 2.5)), float(np.percentile(-draws, 97.5))]
+    resolvable = {
+        "first_step": {
+            "from": labels[0],
+            "to": coarsest,
+            "reduction": summary[labels[0]]["sigma"] - summary[coarsest]["sigma"],
+        },
+        "remaining_step": {
+            "from": coarsest,
+            "to": finest,
+            "reduction": gap,
+            "ci95": interval,
+            "resolved": bool(interval[0] > 0),
+            "order_inverted_share": float((draws > 0).mean()),
+        },
+    }
+    first = resolvable["first_step"]["reduction"]
+    print(
+        f"\nresolvable reduction: {labels[0]} to {coarsest} is {first:.5f}; all further "
+        f"reduction to {finest} totals {gap:.5f}, 95% CI "
+        f"[{interval[0]:+.5f},{interval[1]:+.5f}] -- "
+        f"{'resolved' if interval[0] > 0 else 'INDISTINGUISHABLE FROM ZERO'} at "
+        f"{len(ids)} cases"
+    )
+    return {
+        "cases": ids,
+        "per_case": measured,
+        "summary": summary,
+        "resolvable_reduction": resolvable,
+    }
 
 
 def sweep(args, sigmas):

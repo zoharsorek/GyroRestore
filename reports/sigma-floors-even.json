@@ -7,10 +7,10 @@
     "penalty.py": "c46af33eda08b2780f4cc96a3f3fbbef3be59369ff7f3998337c5f3cb35c7415",
     "pnp.py": "907d378661329b993b9dbcfdbc4b3425f1bee4b53de0d20b11cad283996a0e1c",
     "spatial_profile.py": "4b069b0ec9658c51ef9131eb1139d647e12792193c22303cf04c5c5867d3f29a",
-    "derive_sigma.py": "6bed34b9a56b86e3e94c3a873f8efcd5bee965b7cc273c5fab5448e9f590dff9"
+    "derive_sigma.py": "11200ab7ee4ca133020a998a82737b9ea83e128cf2d5c4d753062ac56b0ab4ce"
   },
   "provenance": {
-    "revision": "9c1fce2eed983578d0e206a29eac4ca10edb21cc",
+    "revision": "63759fff77ae170185d6f5d3ace6ca237a24f98f",
     "committed": false
   },
   "floors": {
@@ -259,6 +259,31 @@
         "spread": 16.47760523706034,
         "ratio_to_assumed": 1.744189579039812
       }
+    },
+    "resolvable_reduction": {
+      "first_step": {
+        "from": "nine",
+        "to": "4.0px",
+        "reduction": 0.006660150364041328
+      },
+      "remaining_step": {
+        "from": "4.0px",
+        "to": "2.0px",
+        "reduction": 0.0005099084228277206,
+        "ci95": [
+          -8.947029709815979e-05,
+          0.000868896022439003
+        ],
+        "resolved": false,
+        "order_inverted_share": 0.046
+      }
     }
+  },
+  "recorded_after_the_run": {
+    "note": "Added after the run. Everything outside this block is the run's own output.",
+    "sampling": "Forty cases EVENLY SPACED across the training split, not the first forty. The split is ordered by scene: contiguous 12-frame blocks have mean luma from 0.124 to 0.351 with within-block sd of 0.013 to 0.072 against an across-split sd of 0.103, so head sampling collapses the effective sample size rather than merely shifting the mean. The superseded head sample was 28% brighter across 30% of the population range.",
+    "supersedes": "An earlier floors run on the first forty cases gave sigma 0.02519 / 0.01892 / 0.01781 / 0.01751. The medians moved by 0.4% to 5.1%, all downward, so the mis-specification finding is unchanged at 1.74x to 2.46x the assumed 0.01. The per-case range widened from 0.0138-0.0595 to 0.0033-0.0597, which is the head under-representing the population without moving the median.",
+    "do_not_quote_a_knee_share": "A share-of-total-reduction statistic was reported as 81.6% on the head sample and 92.9% here. Do not quote either. It is a ratio of differences of three medians and the most sampling-sensitive number in the set: bootstrapped paired over the forty cases it has a 95% interval of [85.2%, 101.4%], exceeding 100% because the denominator's last step inverts in 4.6% of resamples. The direction is solid (99% of resamples exceed the old 81.6%) and the value is not. Use resolvable_reduction instead: the step from nine poses to 4.0 px/sample is 0.00666, all further reduction to 2.0 px/sample totals 0.00051 with a 95% CI of [-0.00009, +0.00087], indistinguishable from zero. Four pixels per sample captures all the RESOLVABLE reduction, which says more than a percentage and does not divide by noise.",
+    "sampling_asymmetry_with_the_sweeps": "The floors here are evenly spaced; both multiplier sweeps in reports/sigma-sweep-*.json remain on head samples of six cases. They were not re-run because their quantities are within-case -- residual ratios and paired PSNR differences -- so case bias largely cancels. Their MAGNITUDES could still differ on a representative sample, and the two sets are now drawn differently, which a reader should be told rather than left to notice."
   }
 }

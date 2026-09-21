@@ -36,6 +36,7 @@ visible, and they select nothing.
 
 import argparse
 import json
+import os
 import resource
 import time
 from pathlib import Path
@@ -390,6 +391,15 @@ def sweep(args, sigmas):
             "utilisation_median": float(np.median(used)),
             "utilisation_min": float(used.min()),
             "bound_by": "compute",
+            "device": device,
+            "utilisation_caveat": (
+                "Utilisation is a stall signal only for work that should be CPU-bound. "
+                "On mps the GPU does the work off the CPU clock, so a healthy "
+                "compute-bound run sits far below one core -- measured here at 0.15, "
+                "not 1.0. Reading this figure against a CPU-bound expectation would "
+                "call a working run dead. Wall time per case is the device-independent "
+                "signal: a stall shows as a case taking many times its predecessor."
+            ),
             "note": "wall time per case is device-independent, so a stall shows as a case "
             "taking many times its predecessor whatever utilisation does on this hardware. "
             "Utilisation is a stall signal only because this run is compute-bound; for "
@@ -451,7 +461,12 @@ def main():
 
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+        # Atomic: a death mid-write would truncate the file and take the floors
+        # carried forward with it, on exactly the runs that have died silently before.
+        payload = json.dumps(result, indent=2, allow_nan=False) + "\n"
+        temporary = args.output.with_suffix(args.output.suffix + ".part")
+        temporary.write_text(payload)
+        os.replace(temporary, args.output)
         print("\nwrote", args.output)
 
 

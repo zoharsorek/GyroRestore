@@ -645,14 +645,22 @@ Multiplier & residual\,/\,$\hat\sigma$ & $|\ln(\cdot)|$ & PSNR (dB) & SSIM \\
       \fill[good] (\x,\y) circle (1.6pt);
     \draw[dashed,gray] (3,0) -- (3,1.9);
     \node[font=\tiny,gray,align=center] at (3.9,1.75) {selected\\by rule};
-    \node[font=\scriptsize] at (2.6,2.1) {quality peaks at 4};
+    \node[font=\scriptsize] at (2.6,2.1) {quality flat over 1--4, falls above};
   \end{scope}
 \end{tikzpicture}
 \end{center}
 
-\paragraph{The rule selected multiplier 64, and 64 is 2.17\,dB worse than 4.}
-Quality peaks where the project already sits, at a residual ratio of $0.303$, and falls
-monotonically as the residual approaches $\hat\sigma$.
+\paragraph{The rule selected multiplier 64, and 64 is decisively worse than 4.} Paired
+per case, PSNR$(4) -$ PSNR$(64)$ is positive in 6 of 6 cases, median $+2.13$\,dB, range
+$+0.64$ to $+2.34$. That is the robust statement.
+
+\paragraph{What the data does \emph{not} support is a peak at 4.} Per-case PSNR argmax
+splits 3/2/1 across multipliers 1, 4 and 16, and PSNR$(4)-$PSNR$(1)$ has mean
+$-0.016$\,dB with three cases up and three down ($p = 0.91$). Multipliers 1 and 4 are
+indistinguishable at this sample size, so the optimum lies somewhere in $[1, 4]$ ---
+ratio in $[0.19, 0.30]$ --- and six cases cannot localise it further. The honest form is
+that \textbf{quality is flat across multipliers 1 and 4 and falls sharply above}, and
+that the quality-optimal ratio is $\lesssim 0.30$: an upper bound, not a location.
 
 \paragraph{Why this is a result rather than a failure.} The criterion was frozen before
 the data existed and never sees PSNR. Had selection been made on quality, multiplier 4
@@ -669,20 +677,70 @@ matching the residual to $\sigma$ means all signal has been extracted. Our error
 \emph{not} independent --- it is discretisation and calibration error, which is spatially
 correlated. For correlated error the effective number of constraints is far smaller than
 the pixel count, and the residual that indicates a well-fitted solution is correspondingly
-lower than $\sigma$. Measured here, quality wants ratio $\approx 0.3$.
+lower than $\sigma$. Measured here, quality wants ratio $\lesssim 0.3$ --- an upper bound, since the peak is not localised within $[1,4]$.
 
 This is a statement about the observation model, which is where Protocol 014 pointed.
-\textbf{It is a six-case exploratory measurement and selects nothing yet.}
+
+\subsection{The comparison across pose density} \explo
+\label{sub:coupling}
+
+The sweep was repeated at the finest pose density, where $\hat\sigma$ is $1.44\times$
+smaller. The question was whether the chosen balance depends on the density --- if it did,
+$\sigma$ and the spacing would have to be settled jointly rather than in sequence.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Multiplier & ratio at nine & ratio at 2.0\,px & PSNR nine & PSNR 2.0\,px \\
+\midrule
+1    & 0.192 & 0.169 & 20.517 & 20.656 \\
+4    & 0.303 & 0.294 & 20.707 & 20.822 \\
+16   & 0.513 & 0.537 & 19.743 & 20.398 \\
+64   & 0.861 & 0.992 & 18.533 & 19.091 \\
+256  & 1.229 & 1.503 & 17.703 & 18.016 \\
+1024 & 1.602 & 2.061 & 17.301 & 17.455 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The comparison is made at \emph{fixed multiplier}, which needs no argmax and is therefore
+not subject to the localisation problem above.
+
+\textbf{The rule selects multiplier 64 at both densities.} So the balance parameter is
+separable from pose density and the two can be settled in sequence, which resolves an
+ordering question that was open.
+
+\textbf{The disagreement between criterion and metric reproduces.} At the finest density
+the rule again selects 64, and 4 again beats it --- 5 of 6 cases, median $+1.85$\,dB. Not
+an artefact of one configuration.
+
+\textbf{At low multipliers the ratio barely moves with density; at high multipliers it
+does.} At multiplier 4 the ratio is 0.303 against 0.294 --- essentially unchanged despite
+$\hat\sigma$ differing by $1.44\times$ --- while at 64 it is 0.861 against 0.992 and at
+1024, 1.602 against 2.061. The ratio-versus-multiplier curve is steeper at the finer
+density. A candidate reading is that the correction relating $\hat\sigma$ to an effective
+noise scale is roughly multiplicative and stable in the regime the system actually
+operates in, which would make $\sigma_{\text{eff}} = c\,\hat\sigma$ a usable form. It is a
+candidate, not a result: two densities, six cases each.
+
+\paragraph{Caveats.} Six cases per density. The two metrics also disagree: PSNR cannot
+distinguish multipliers 1 and 4 at either density, while SSIM's per-case argmax favours 4
+(4/6 at nine, 3/6 at 2.0\,px). Any target adopted must state which metric calibrated it.
+
+\textbf{Both sweeps are six-case exploratory measurements and select nothing yet.}
 
 \subsection{The learned multiplier cannot reach the optimum} \estab
 \label{sub:bound}
 
 A structural consequence. \texttt{PenaltyHQS} parameterises its learned per-stage scale as
 $\exp(\log 4 \cdot \tanh\theta)$, which $\tanh$ bounds to $(1/4, 4)$ --- measured across
-$\theta \in [-8,8]$ the range is $0.2500$ to $4.0000$. Extrapolating the sweep, the
-discrepancy optimum on real data sits near multiplier 500.
+$\theta \in [-8,8]$ the range is $0.2500$ to $4.0000$. Log-interpolating the sweep table
+between its bracketing points, 64 at ratio $0.861$ and 256 at $1.229$, puts the
+ratio-$1.0$ crossing at multiplier $\approx 115$.
 
-\textbf{The box is short of it by roughly $125\times$, and training cannot close the gap:
+\textbf{The box is short of it by $\approx 29\times$, and training cannot close the gap:
 no $\theta$ reaches it.} Re-deriving $\sigma$ does not rescue this, because the ladder's
 final penalty is $0.23$ for every $\sigma$ (\S\ref{sub:schedule}); only the $1/\sigma^2$
 data weight moves, a $6.3\times$ shift already inside the measured ratios.
@@ -702,17 +760,20 @@ parameterisation for GyroBlur work would search a range that cannot contain the 
 \subsection{Immediate: unblocking the hypothesis test}
 
 \begin{enumerate}\itemsep3pt
-  \item \textbf{Finish the $\sigma$ re-derivation.} Stage one (measurement) is complete.
-    Stage two at nine poses is complete and gave the negative result above. The sweep at
-    2.0\,px/sample is running; comparing the two selections answers whether the chosen
-    balance depends on pose density. If both select the same multiplier the two parameters
-    are separable; if not, they must be settled together.
-  \item \textbf{Decide what $\sigma$ to carry forward}, given that the discrepancy target
-    is wrong for correlated error. Options, in increasing order of ambition: use the
-    measured $\hat\sigma$ with an empirically calibrated target ratio; estimate an
-    effective degrees-of-freedom correction from the residual's spatial autocorrelation;
-    or model the correlation explicitly --- noting that \texttt{M3} already tried a
-    particular form of that and lost.
+  \item \textbf{$\sigma$ re-derivation: measurement complete, target open.} Stage one
+    (measurement) and both stage-two sweeps are done. The balance parameter is separable
+    from pose density (\S\ref{sub:coupling}), so the two can be settled in sequence. What
+    remains open is the \emph{target}: ratio 1.0 is wrong for correlated error, and the
+    quality optimum is bounded above by $\approx 0.30$ at both densities but not localised
+    within $[0.19, 0.30]$ by six cases.
+  \item \textbf{Decide what target to carry forward.} Options in increasing order of
+    ambition: (a) adopt $\sigma_{\text{eff}} = c\,\hat\sigma$ with $c$ calibrated on a
+    larger training run under a rule fixed first --- the two sweeps bound $c \lesssim 0.30$ without localising it;
+    (b) derive $c$ rather than fit it, by estimating the effective degrees of freedom from
+    the residual's spatial autocorrelation, which would make it predictable at inference
+    rather than tuned; (c) model the correlation explicitly --- noting that \texttt{M3}
+    tried one particular form of that and lost by 2.234\,dB, so this route needs a
+    different form and a reason to expect it to behave differently.
   \item \textbf{Re-select pose density} at the corrected balance using the corrected
     pairwise rule. Expected outcomes and their readings are recorded in advance.
   \item \textbf{Complete the twelve-case pose-density diagnostic.} Seven of twelve done;
@@ -828,7 +889,8 @@ Claim & Artifact \\
 640 cases at 27.2759\,dB / 0.780203 SSIM & \texttt{docs/completed-validation-stage.md} \\
 Protocol 014, $-2.234$\,dB & \texttt{reports/protocol014-uncertainty-comparison.json} \\
 Measured $\hat\sigma$ per density, 40 pairs & \texttt{runs/sigma.json} \\
-Discrepancy sweep, nine poses & \texttt{runs/sigma-nine.json} \\
+Discrepancy sweeps, both densities & \texttt{reports/sigma-sweep-nine.json},
+  \texttt{reports/sigma-sweep-dense.json} \\
 Spacing table, 30 cases (superseded) & \texttt{reports/spacing-selection.json} \\
 Residual below the noise floor & \texttt{protocols/013-degradation-feasibility.md} \\
 \bottomrule

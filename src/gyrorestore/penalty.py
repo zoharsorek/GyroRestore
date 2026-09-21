@@ -32,10 +32,12 @@ class PenaltyHQS(nn.Module):
         structural limit on real GyroBlur data.
 
         Measured: at the re-derived noise level the achieved residual sits 4x to 9x
-        BELOW sigma across this whole box, and the discrepancy optimum -- where the
-        residual matches the measured noise -- extrapolates to a multiplier near 500.
-        The box is therefore short of it by about 125x, and training cannot close that;
-        no theta reaches it.
+        BELOW sigma across this whole box. Log-interpolating the swept table between its
+        bracketing points -- multiplier 64 at ratio 0.861 and 256 at 1.229 -- puts the
+        ratio-1.0 crossing near multiplier 115. The box is therefore short of it by
+        about 29x, and training cannot close that; no theta reaches it. (An earlier note
+        said 500 and 125x, extrapolated from the superseded narrow grid before the wide
+        sweep measured the crossing directly.)
 
         Re-deriving sigma does not rescue it. `pnp.schedule` ends its ladder at
         0.23 * sigma^2 / sigma^2 = 0.23 for EVERY sigma, so the final-stage rho is

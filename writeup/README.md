@@ -20,7 +20,7 @@ Every number in it traces to a committed artifact:
 | 640 cases at 27.2759 dB / 0.780203 SSIM | `docs/completed-validation-stage.md` |
 | Protocol 014, −2.234 dB, CI [−2.850, −1.618] | `reports/protocol014-uncertainty-comparison.json` |
 | Measured σ per density, 40 training pairs | `runs/sigma.json` (stage one of `examples/derive_sigma.py`) |
-| Discrepancy sweep at nine poses, multiplier 64 selected | `runs/sigma-nine.json` |
+| Discrepancy sweeps, both densities, multiplier 64 at each | `reports/sigma-sweep-nine.json`, `reports/sigma-sweep-dense.json` |
 | Spacing table, 30 cases, superseded selection | `reports/spacing-selection.json` |
 | Residual 9.5% / 12.4% below the noise floor | `protocols/013-degradation-feasibility.md`, appended note |
 

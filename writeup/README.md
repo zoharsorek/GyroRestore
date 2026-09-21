@@ -44,7 +44,7 @@ the source. Walk these before sending the document anywhere.
 | Nine positions, re-origined by subtracting index 4 (exposure midpoint) | `src/gyrorestore/cmf_operator.py:29` | `offsets -= offsets[:, 4:5]` |
 | σ sets the data-term weight, in the constructor not the forward pass | `src/gyrorestore/penalty.py:20` | `schedule(noise_sigma` |
 | σ also sets the denoiser ladder `{λₖ}` | `src/gyrorestore/pnp.py:17` | `def schedule(noise_sigma` |
-| Non-convergence raises rather than returning a budget-limited result | `src/gyrorestore/penalty.py:56` | `did not converge` |
+| Non-convergence raises rather than returning a budget-limited result | `src/gyrorestore/penalty.py:83` | `did not converge` |
 | Adjoint is exact, tested against an independent matrix | `tests/test_operator.py:38` | `def test_forward_transpose_against_independent_matrix` |
 
 `tests/test_repository.py::test_writeup_source_anchors_still_point_at_what_they_claim`

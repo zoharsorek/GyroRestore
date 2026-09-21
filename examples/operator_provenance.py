@@ -84,6 +84,10 @@ PROBE_NAMES = ("centre", "top_left", "top_right", "bottom_right", "bottom_left")
 # isotropic unit vectors: 0.4014, against an RMS of 0.4471 which is sqrt(5)/5. The mean is
 # the right reference for a measured mean.
 ISOTROPIC_MEAN = 0.4014
+# Chance baseline for a mean |cos theta| between two unrelated directions in the plane.
+# Without it a measured 0.67 reads as "mostly aligned" when it is in fact indistinguishable
+# from no relationship at all.
+RANDOM_ALIGNMENT = 2 / np.pi
 # Our intrinsic against the two ways it could be wrong. The vendor script hardcodes the
 # principal point of the UNCROPPED 1920x1080 frame; docs/physical-input-audit.md derives
 # ours by subtracting the centre-crop origin (320, 180), and tests/test_motion_field.py:110
@@ -145,7 +149,9 @@ def describe_rule():
         "which distinguishes a pan/tilt differential from a roll-type one and nothing "
         "else; the alignment of the disagreement with the case's own motion, which "
         "separates a temporal error from an axis mix because only the former is parallel "
-        "to the angular velocity; and the antisymmetry of the disagreement about the "
+        "to the angular velocity, read against a chance baseline of 2/pi = 0.637 since "
+        "that is what unrelated directions give; and the antisymmetry of the "
+        "disagreement about the "
         "midpoint pose, which separates a wrong exposure duration from the rest, since "
         "both pose sets are re-origined at the midpoint and a duration error is the part "
         "that survives that. Counts above 0.9 are pre-registered so these read as sign "
@@ -225,6 +231,7 @@ def summarise(rows):
         "motion_alignment": {
             "mean": float(np.mean([r["motion_alignment"] for r in rows])),
             "above_0.9": sum(r["motion_alignment"] > 0.9 for r in rows),
+            "chance_baseline": float(RANDOM_ALIGNMENT),
         },
         "antisymmetric_share": {
             "mean": float(np.mean([r["antisymmetric_share"] for r in rows])),
@@ -369,6 +376,7 @@ def selfcheck():
     assert abs(planted["isotropic_reference_rms"] - 0.4472) < 1e-3, planted
     assert abs(planted["isotropic_reference_mean"] - 0.4014) < 1e-3, planted
     assert planted["motion_alignment"]["above_0.9"] == 6, planted
+    assert abs(planted["motion_alignment"]["chance_baseline"] - 0.6366) < 1e-3, planted
     assert planted["antisymmetric_share"]["above_0.9"] == 6, planted
 
     # A single case cannot produce an interval, and must not emit infinity into the JSON.
@@ -480,7 +488,12 @@ def main():
         # parallel or antiparallel to the case's own displacement; an axis mix reconstructs
         # P.omega, so its differential (P - I).omega is not parallel to omega. Weighted
         # mean of |cos theta| between the common-mode disagreement and the case's own
-        # motion, per pose. Near one is temporal; spread away from it is not.
+        # motion, per pose. Near one is temporal; near the 2/pi chance baseline is no
+        # relationship at all. The prediction holds for omega roughly constant across the
+        # exposure, and on this data it is: chord-to-arc ratios run 0.915 to 0.999 and the
+        # angle between the mean angular velocity and the window-edge sample is 9 to 26
+        # degrees, which caps the curvature-induced loss at |cos| of about 0.90. So a value
+        # at chance cannot be explained away as path curvature.
         own_motion = (project(gyro_field.point_homographies) - PROBES[:, :2]).mean(axis=1)
         common_vector = offsets.mean(axis=1)
         scale = np.linalg.norm(common_vector, axis=1) * np.linalg.norm(own_motion, axis=1)

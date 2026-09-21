@@ -1,15 +1,15 @@
 {
   "scope": "forward-model audit on the test split; no restoration, no checkpoint, no quality metric, nothing selected",
-  "rule": "Paired per case on the test split: rms(H_cmf x_true - y) against rms(H_gyro x_true - y), both on the mask common to the two operators. The reading is the MEAN OF THE PER-CASE RATIOS (gyro - cmf) / gyro, two-sided, and the interval is on that mean. The ratio of the mean rms values is a different number and is reported separately as pooled_relative_reduction; it is not the reading. MATERIAL, in whichever direction, when the 95% interval lies entirely beyond 10%: positive means the released field describes the blur better than the captured homographies, negative means the round trip through the field costs us. AGREEMENT is claimed only when that interval lies entirely INSIDE the band of plus or minus 10%, so a wide interval straddling zero reads as UNRESOLVED rather than as a null -- the same guard against a false null as against a spurious effect. Alongside it, the geometric disagreement between the two pose sets -- the largest displacement over the five probe points and the nine poses, in full-resolution pixels -- with its Spearman correlation against the reduction, and the ratio of the two path lengths. decode's own reprojection error is recorded as the evidence that the released representation is projectively exact, not as a candidate mechanism. Two further diagnostics discriminate the mechanism behind the gap without entering the reading: the per-probe displacements, kept rather than collapsed to their maximum, since the four corners sit at equal radius and so separate an offset principal point from a scale error; and the disagreement under two wrong intrinsics, which a genuinely mistaken intrinsic would win on nearly every case; and the common-mode fraction of the SIGNED displacements, one where every probe moves the same way as under a rotation common to all poses, against an isotropic reference of 0.447, which separates a sub-sample timing offset from an axis-mix difference. No restoration, no checkpoint, no quality metric and no selection: this is a forward-model audit and can change no setting",
+  "rule": "Paired per case on the test split: rms(H_cmf x_true - y) against rms(H_gyro x_true - y), both on the mask common to the two operators. The reading is the MEAN OF THE PER-CASE RATIOS (gyro - cmf) / gyro, two-sided, and the interval is on that mean. The ratio of the mean rms values is a different number and is reported separately as pooled_relative_reduction; it is not the reading. MATERIAL, in whichever direction, when the 95% interval lies entirely beyond 10%: positive means the released field describes the blur better than the captured homographies, negative means the round trip through the field costs us. AGREEMENT is claimed only when that interval lies entirely INSIDE the band of plus or minus 10%, so a wide interval straddling zero reads as UNRESOLVED rather than as a null -- the same guard against a false null as against a spurious effect. Alongside it, the geometric disagreement between the two pose sets -- the largest displacement over the five probe points and the nine poses, in full-resolution pixels -- with its Spearman correlation against the reduction, and the ratio of the two path lengths. decode's own reprojection error is recorded as the evidence that the released representation is projectively exact, not as a candidate mechanism. Two further diagnostics discriminate the mechanism behind the gap without entering the reading: the per-probe displacements, kept rather than collapsed to their maximum, since the four corners sit at equal radius and so separate an offset principal point from a scale error; and the disagreement under two wrong intrinsics, which a genuinely mistaken intrinsic would win on nearly every case; and three readings of the SIGNED displacements -- the common-mode fraction, read against the MEAN isotropic reference of 0.401 rather than the 0.447 RMS, which distinguishes a pan/tilt differential from a roll-type one and nothing else; the alignment of the disagreement with the case's own motion, which separates a temporal error from an axis mix because only the former is parallel to the angular velocity; and the antisymmetry of the disagreement about the midpoint pose, which separates a wrong exposure duration from the rest, since both pose sets are re-origined at the midpoint and a duration error is the part that survives that. Counts above 0.9 are pre-registered so these read as sign tests. No restoration, no checkpoint, no quality metric and no selection: this is a forward-model audit and can change no setting",
   "source_hashes": {
     "motion_field.py": "e924504c3d876db58e22e11923f53345c5f98627e344a8f8f57cd071dcd38b9e",
     "cmf_operator.py": "477e12b227985d6c23d920638654e8b7f062edfa2aff6f133becb66b7af62009",
     "operator.py": "ff70c1997f27082a6d43f457e7e17bd1387494127a88636a2bdac168f1148b13",
     "input_audit.py": "547c85710e872142f25a053a935ede1c2d8e8c91283166fb204395d45ef2723a",
-    "operator_provenance.py": "a261c2981d6e9245f30c67766638f89ca4aa2ddf192cbdbd494c0ce542e89d25"
+    "operator_provenance.py": "ef4ea11e15ccbf410a1521974a14167555e7c9d9eaeb4122aae5fcbf398a2458"
   },
   "provenance": {
-    "revision": "a4da53fbc9a9e87f8f09710db899249d08ebaa4e",
+    "revision": "1ae2a475f6e3aeda8c131fd99315366a514359e7",
     "committed": true
   },
   "complete": true,
@@ -36,7 +36,16 @@
       "downscaled_focal": 1
     },
     "mean_common_mode_fraction": 0.815394610446786,
-    "isotropic_reference": 0.447213595499958,
+    "isotropic_reference_mean": 0.4014,
+    "isotropic_reference_rms": 0.447213595499958,
+    "motion_alignment": {
+      "mean": 0.670128596069674,
+      "above_0.9": 9
+    },
+    "antisymmetric_share": {
+      "mean": 0.9080176414447685,
+      "above_0.9": 30
+    },
     "mean_per_probe_px": {
       "centre": 2.9846815451724753,
       "top_left": 4.069751579176382,
@@ -101,6 +110,8 @@
         ]
       },
       "common_mode_fraction": 0.8116202654814676,
+      "motion_alignment": 0.9127166745587445,
+      "antisymmetric_share": 0.9824784300970275,
       "intrinsic_variants_px": {
         "ours": 6.2090983160892605,
         "uncropped_principal_point": 3.6960951534546496,
@@ -146,6 +157,8 @@
         ]
       },
       "common_mode_fraction": 0.940996632166625,
+      "motion_alignment": 0.626525219163104,
+      "antisymmetric_share": 0.9909953850784682,
       "intrinsic_variants_px": {
         "ours": 2.6765175814753093,
         "uncropped_principal_point": 2.3613331484858566,
@@ -191,6 +204,8 @@
         ]
       },
       "common_mode_fraction": 0.9434656958064922,
+      "motion_alignment": 0.9272077181159879,
+      "antisymmetric_share": 0.9687096304947147,
       "intrinsic_variants_px": {
         "ours": 8.509885388257999,
         "uncropped_principal_point": 8.568438131579796,
@@ -236,6 +251,8 @@
         ]
       },
       "common_mode_fraction": 0.8009994598635171,
+      "motion_alignment": 0.3459165133707353,
+      "antisymmetric_share": 0.9990219212844893,
       "intrinsic_variants_px": {
         "ours": 2.4664811045161485,
         "uncropped_principal_point": 2.2167430464627316,
@@ -281,6 +298,8 @@
         ]
       },
       "common_mode_fraction": 0.861322258775988,
+      "motion_alignment": 0.529505198262722,
+      "antisymmetric_share": 0.9952026591448679,
       "intrinsic_variants_px": {
         "ours": 3.3571943411122556,
         "uncropped_principal_point": 0.7972680366584963,
@@ -326,6 +345,8 @@
         ]
       },
       "common_mode_fraction": 0.8903767228357659,
+      "motion_alignment": 0.9978527807551927,
+      "antisymmetric_share": 0.9889238455773822,
       "intrinsic_variants_px": {
         "ours": 3.106645748807569,
         "uncropped_principal_point": 4.220989402498784,
@@ -371,6 +392,8 @@
         ]
       },
       "common_mode_fraction": 0.8710809829302876,
+      "motion_alignment": 0.5779906988888714,
+      "antisymmetric_share": 0.9937642734207077,
       "intrinsic_variants_px": {
         "ours": 11.066943633401756,
         "uncropped_principal_point": 14.149888688328197,
@@ -416,6 +439,8 @@
         ]
       },
       "common_mode_fraction": 0.8939830408152606,
+      "motion_alignment": 0.7057218824183393,
+      "antisymmetric_share": 0.9937698122648316,
       "intrinsic_variants_px": {
         "ours": 5.432145586633819,
         "uncropped_principal_point": 9.993494914700346,
@@ -461,6 +486,8 @@
         ]
       },
       "common_mode_fraction": 0.8227642211277245,
+      "motion_alignment": 0.44693326355893026,
+      "antisymmetric_share": 0.9971403787523798,
       "intrinsic_variants_px": {
         "ours": 2.2914626528459188,
         "uncropped_principal_point": 2.449113036557371,
@@ -506,6 +533,8 @@
         ]
       },
       "common_mode_fraction": 0.7571677438737051,
+      "motion_alignment": 0.713906830801453,
+      "antisymmetric_share": 0.9946422369124095,
       "intrinsic_variants_px": {
         "ours": 6.267992382122706,
         "uncropped_principal_point": 2.189927993532031,
@@ -551,6 +580,8 @@
         ]
       },
       "common_mode_fraction": 0.9853530737817173,
+      "motion_alignment": 0.9749019426471063,
+      "antisymmetric_share": 0.9885893256700451,
       "intrinsic_variants_px": {
         "ours": 7.057225525273443,
         "uncropped_principal_point": 11.558846285228471,
@@ -596,6 +627,8 @@
         ]
       },
       "common_mode_fraction": 0.7979283503159512,
+      "motion_alignment": 0.9260977330191984,
+      "antisymmetric_share": 0.869695038527969,
       "intrinsic_variants_px": {
         "ours": 4.277698880321509,
         "uncropped_principal_point": 7.330000423105147,
@@ -641,6 +674,8 @@
         ]
       },
       "common_mode_fraction": 0.6194520235340665,
+      "motion_alignment": 0.8619924856403246,
+      "antisymmetric_share": 0.9838064127258133,
       "intrinsic_variants_px": {
         "ours": 3.4802830098208233,
         "uncropped_principal_point": 6.51739532980298,
@@ -686,6 +721,8 @@
         ]
       },
       "common_mode_fraction": 0.9458823944817074,
+      "motion_alignment": 0.7787058382676828,
+      "antisymmetric_share": 0.981075348200184,
       "intrinsic_variants_px": {
         "ours": 4.713998880764873,
         "uncropped_principal_point": 8.034048198702074,
@@ -731,6 +768,8 @@
         ]
       },
       "common_mode_fraction": 0.762127339892381,
+      "motion_alignment": 0.6045101598991752,
+      "antisymmetric_share": 0.9953556756378387,
       "intrinsic_variants_px": {
         "ours": 6.819113492882561,
         "uncropped_principal_point": 2.698059439806464,
@@ -776,6 +815,8 @@
         ]
       },
       "common_mode_fraction": 0.32425117632239675,
+      "motion_alignment": 0.5931637315638945,
+      "antisymmetric_share": 0.356641596019983,
       "intrinsic_variants_px": {
         "ours": 0.6050120985744343,
         "uncropped_principal_point": 4.8879230733289845,
@@ -821,6 +862,8 @@
         ]
       },
       "common_mode_fraction": 0.8084279990074127,
+      "motion_alignment": 0.9991732864893352,
+      "antisymmetric_share": 0.9618657737413626,
       "intrinsic_variants_px": {
         "ours": 1.2996406168141768,
         "uncropped_principal_point": 3.881357139285342,
@@ -866,6 +909,8 @@
         ]
       },
       "common_mode_fraction": 0.7368895989870925,
+      "motion_alignment": 0.8803907858284454,
+      "antisymmetric_share": 0.8786040816271589,
       "intrinsic_variants_px": {
         "ours": 5.4195956759590445,
         "uncropped_principal_point": 8.965797846685064,
@@ -911,6 +956,8 @@
         ]
       },
       "common_mode_fraction": 0.9101561213689882,
+      "motion_alignment": 0.8513586296466928,
+      "antisymmetric_share": 0.9764310237434173,
       "intrinsic_variants_px": {
         "ours": 6.421988446233399,
         "uncropped_principal_point": 8.27062093082668,
@@ -956,6 +1003,8 @@
         ]
       },
       "common_mode_fraction": 0.7907270540988712,
+      "motion_alignment": 0.9449264692090951,
+      "antisymmetric_share": 0.14497682092359204,
       "intrinsic_variants_px": {
         "ours": 5.500032666707355,
         "uncropped_principal_point": 8.195302185795647,
@@ -1001,6 +1050,8 @@
         ]
       },
       "common_mode_fraction": 0.905121799637447,
+      "motion_alignment": 0.6717312301543672,
+      "antisymmetric_share": 0.9975267445502753,
       "intrinsic_variants_px": {
         "ours": 5.636123013270662,
         "uncropped_principal_point": 10.94929073236974,
@@ -1046,6 +1097,8 @@
         ]
       },
       "common_mode_fraction": 0.9009193669589459,
+      "motion_alignment": 0.8644729049972721,
+      "antisymmetric_share": 0.9937512988312798,
       "intrinsic_variants_px": {
         "ours": 5.949524281585568,
         "uncropped_principal_point": 2.540324231638351,
@@ -1091,6 +1144,8 @@
         ]
       },
       "common_mode_fraction": 0.9190086672857226,
+      "motion_alignment": 0.3237167678730515,
+      "antisymmetric_share": 0.9252244550029844,
       "intrinsic_variants_px": {
         "ours": 5.984514063959608,
         "uncropped_principal_point": 1.7002634959242116,
@@ -1136,6 +1191,8 @@
         ]
       },
       "common_mode_fraction": 0.5523493674548449,
+      "motion_alignment": 0.8115973302801226,
+      "antisymmetric_share": 0.5139950993120767,
       "intrinsic_variants_px": {
         "ours": 4.083244159382389,
         "uncropped_principal_point": 6.77029528560297,
@@ -1181,6 +1238,8 @@
         ]
       },
       "common_mode_fraction": 0.9530270505474444,
+      "motion_alignment": 0.6526262371982104,
+      "antisymmetric_share": 0.9919048350506797,
       "intrinsic_variants_px": {
         "ours": 2.773795730139227,
         "uncropped_principal_point": 4.0836219996637055,
@@ -1226,6 +1285,8 @@
         ]
       },
       "common_mode_fraction": 0.9012183932263542,
+      "motion_alignment": 0.5559082163981742,
+      "antisymmetric_share": 0.8774880060810919,
       "intrinsic_variants_px": {
         "ours": 6.524907114328826,
         "uncropped_principal_point": 2.130595015017022,
@@ -1271,6 +1332,8 @@
         ]
       },
       "common_mode_fraction": 0.7555620814182892,
+      "motion_alignment": 0.26333473100333143,
+      "antisymmetric_share": 0.9311353741846039,
       "intrinsic_variants_px": {
         "ours": 4.346347631992398,
         "uncropped_principal_point": 2.9365689354781885,
@@ -1316,6 +1379,8 @@
         ]
       },
       "common_mode_fraction": 0.8481587149140732,
+      "motion_alignment": 0.526794292175009,
+      "antisymmetric_share": 0.994880726797381,
       "intrinsic_variants_px": {
         "ours": 1.836907325523189,
         "uncropped_principal_point": 2.9964700869552843,
@@ -1361,6 +1426,8 @@
         ]
       },
       "common_mode_fraction": 0.9409871279681472,
+      "motion_alignment": 0.7677224292359021,
+      "antisymmetric_share": 0.924435158118318,
       "intrinsic_variants_px": {
         "ours": 7.1968550795799295,
         "uncropped_principal_point": 9.024022790622126,
@@ -1406,6 +1473,8 @@
         ]
       },
       "common_mode_fraction": 0.8673482451882698,
+      "motion_alignment": 0.15116639083274355,
+      "antisymmetric_share": 0.9963648131074694,
       "intrinsic_variants_px": {
         "ours": 2.8138082877853776,
         "uncropped_principal_point": 5.958467566614205,
@@ -1451,6 +1520,8 @@
         ]
       },
       "common_mode_fraction": 0.6260861361523411,
+      "motion_alignment": 0.16875856103455072,
+      "antisymmetric_share": 0.8951577346411984,
       "intrinsic_variants_px": {
         "ours": 0.7392032556433321,
         "uncropped_principal_point": 3.2309936859408843,
@@ -1496,6 +1567,8 @@
         ]
       },
       "common_mode_fraction": 0.7923215392072516,
+      "motion_alignment": 0.9938852551284336,
+      "antisymmetric_share": 0.7695514399820683,
       "intrinsic_variants_px": {
         "ours": 4.689019757943242,
         "uncropped_principal_point": 5.0597335935275325,
@@ -1541,6 +1614,8 @@
         ]
       },
       "common_mode_fraction": 0.6491439651596771,
+      "motion_alignment": 0.22110728041687902,
+      "antisymmetric_share": 0.9946062086098842,
       "intrinsic_variants_px": {
         "ours": 1.284215684592695,
         "uncropped_principal_point": 5.245384130762471,
@@ -1586,6 +1661,8 @@
         ]
       },
       "common_mode_fraction": 0.7330217148199062,
+      "motion_alignment": 0.746953478449009,
+      "antisymmetric_share": 0.9952090081822637,
       "intrinsic_variants_px": {
         "ours": 3.088521887796116,
         "uncropped_principal_point": 1.2453039417259077,
@@ -1631,6 +1708,8 @@
         ]
       },
       "common_mode_fraction": 0.8334034772688819,
+      "motion_alignment": 0.5121346341225972,
+      "antisymmetric_share": 0.9997161416699225,
       "intrinsic_variants_px": {
         "ours": 7.11014975213563,
         "uncropped_principal_point": 2.4629505982514814,
@@ -1676,6 +1755,8 @@
         ]
       },
       "common_mode_fraction": 0.8022155682306416,
+      "motion_alignment": 0.22659652303603856,
+      "antisymmetric_share": 0.9986782268769903,
       "intrinsic_variants_px": {
         "ours": 5.997126593637631,
         "uncropped_principal_point": 9.841196104219193,
@@ -1721,6 +1802,8 @@
         ]
       },
       "common_mode_fraction": 0.8979669735282831,
+      "motion_alignment": 0.6648886398545958,
+      "antisymmetric_share": 0.8881947270559827,
       "intrinsic_variants_px": {
         "ours": 5.206116671573176,
         "uncropped_principal_point": 3.726812087435519,
@@ -1766,6 +1849,8 @@
         ]
       },
       "common_mode_fraction": 0.9809892755144302,
+      "motion_alignment": 0.9969256171507666,
+      "antisymmetric_share": 0.9924358266650896,
       "intrinsic_variants_px": {
         "ours": 4.891973241424674,
         "uncropped_principal_point": 2.9809787342367144,
@@ -1811,6 +1896,8 @@
         ]
       },
       "common_mode_fraction": 0.51740876964178,
+      "motion_alignment": 0.6292697336446968,
+      "antisymmetric_share": 0.6114259907938894,
       "intrinsic_variants_px": {
         "ours": 4.04297004881596,
         "uncropped_principal_point": 6.237555577098654,
@@ -1856,6 +1943,8 @@
         ]
       },
       "common_mode_fraction": 0.9645540282812878,
+      "motion_alignment": 0.8560557476961772,
+      "antisymmetric_share": 0.9873341724326515,
       "intrinsic_variants_px": {
         "ours": 4.3548230289649155,
         "uncropped_principal_point": 0.5426978497700929,

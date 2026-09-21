@@ -204,7 +204,20 @@ def cases(root, limit):
     found = sorted(p.stem for p in sharp_dir.glob("*.png") if (blur_dir / p.name).exists())
     if not found:
         raise SystemExit("no complete training pairs on disk")
-    return found[:limit], sharp_dir, blur_dir
+    # Evenly spaced across the split, NOT the head. The split is ordered by scene:
+    # contiguous 12-frame blocks have mean luma from 0.124 to 0.351 with within-block sd
+    # around 0.013-0.072 against an across-split sd of 0.103. So taking the head does not
+    # merely bias the mean -- it collapses the effective sample size, because forty
+    # contiguous frames carry closer to the information of a handful of scenes. Measured:
+    # head[:40] has mean luma 0.3445 over a range of 0.132, against 0.2683 over 0.444
+    # evenly spaced, so the head is 28% brighter across 30% of the population range.
+    #
+    # This file's committed rule fixes the statistic, the grid and the criterion, and says
+    # nothing about WHICH training cases -- so first-N was an implementation detail here,
+    # not a prespecification to protect. select_spacing.py and pose_density_deficit.py are
+    # different: their rules name first-N-ascending explicitly, and that is kept.
+    chosen = np.linspace(0, len(found) - 1, min(limit, len(found))).astype(int)
+    return [found[index] for index in chosen], sharp_dir, blur_dir
 
 
 def gyro(root):

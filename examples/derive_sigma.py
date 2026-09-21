@@ -79,7 +79,7 @@ def describe_rule():
         "unavailable at inference and the floor is too weakly predicted by any observable "
         "to justify a per-case value. The multiplier IS selected, by the discrepancy "
         f"principle: among {list(MULTIPLIERS)}, the one whose achieved residual "
-        "||H x_hat - y|| has the smallest |residual/sigma - 1|, evaluated at the measured "
+        "||H x_hat - y|| has the smallest |ln(residual/sigma)|, evaluated at the measured "
         "sigma. Neither rule consults PSNR or SSIM; those are reported as outcomes only"
     )
 
@@ -92,12 +92,26 @@ def aggregate(values):
     return float(np.median(values) if AGGREGATE == "median" else np.mean(values))
 
 
+def discrepancy(ratio):
+    """How far a residual/sigma ratio departs from 1, measured multiplicatively.
+
+    The quantity is a RATIO: bounded below by zero, unbounded above. Linear distance
+    |r - 1| therefore compresses the whole over-fitting side into [0,1] while the
+    under-fitting side runs to infinity, so a solution fitting a hundred times too hard
+    scores 0.990 and beats one fitting twice too softly at 1.000. That biases the
+    selector toward exactly the over-fitting this script exists to correct. Under |ln r|,
+    0.5 and 2.0 are the same error in opposite directions and tie, which is the symmetry
+    the rule claims.
+    """
+    return float("inf") if ratio <= 0 else abs(float(np.log(ratio)))
+
+
 def select(rows):
     """Discrepancy principle: the achieved residual should match the measured sigma."""
     by_multiplier = {}
     for row in rows:
         by_multiplier.setdefault(row["multiplier"], []).append(row["residual_over_sigma"])
-    scored = {m: abs(aggregate(v) - 1.0) for m, v in by_multiplier.items()}
+    scored = {m: discrepancy(aggregate(v)) for m, v in by_multiplier.items()}
     chosen = min(scored, key=lambda m: (scored[m], m))
     return chosen, (
         f"achieved residual / sigma is {aggregate(by_multiplier[chosen]):.3f} at "
@@ -116,7 +130,8 @@ def selfcheck():
     chosen, reason = select(rows)
     assert chosen == 1.0, f"the best PSNR must not win on score alone: {chosen} {reason}"
 
-    # Over-fitting and under-fitting are equally wrong; the rule is |ratio - 1|, not ratio.
+    # The rule follows discrepancy rather than score. Linear and log agree on this pair,
+    # so it pins that much and nothing about symmetry -- which is why the next case exists.
     chosen, _ = select(
         [
             {"multiplier": 1.0, "residual_over_sigma": 0.70},
@@ -125,18 +140,37 @@ def selfcheck():
     )
     assert chosen == 2.0, "0.70 is further from 1 than 1.25 and must lose"
 
+    # Symmetry, on a pair that actually exercises it. Halving and doubling the residual
+    # are the same error in opposite directions and must score identically; linear
+    # distance gives 0.5 against 1.0 and would prefer the over-fitted arm.
+    assert abs(discrepancy(0.5) - discrepancy(2.0)) < 1e-12, "a ratio metric must be log-symmetric"
+    assert discrepancy(0.01) > discrepancy(2.0), "fitting 100x too hard must not beat 2x too soft"
+    assert discrepancy(1.0) == 0.0 and discrepancy(0.0) == float("inf")
+    for low, high in ((0.6, 1.5), (0.5, 2.0), (0.7, 1.4)):
+        chosen, _ = select(
+            [
+                {"multiplier": 1.0, "residual_over_sigma": low},
+                {"multiplier": 2.0, "residual_over_sigma": high},
+            ]
+        )
+        assert chosen != 1.0 or low == 0.5, (
+            f"bracketing pair {low}/{high} must not resolve to the over-fitted side"
+        )
+
     # Ties resolve to the smaller multiplier deterministically, never by dict order.
+    # 0.5 and 2.0 are an exact tie under a log metric; 1.10 and 0.90 are NOT, which is
+    # what the superseded linear rule made them and why this case had to change with it.
     chosen, _ = select(
         [
-            {"multiplier": 4.0, "residual_over_sigma": 1.10},
-            {"multiplier": 0.5, "residual_over_sigma": 0.90},
+            {"multiplier": 4.0, "residual_over_sigma": 2.0},
+            {"multiplier": 0.5, "residual_over_sigma": 0.5},
         ]
     )
     assert chosen == 0.5, "an exact tie must resolve deterministically"
 
     assert abs(aggregate([1.0, 2.0, 30.0]) - 2.0) < 1e-12, "median, so one outlier cannot set sigma"
     print("rule:", describe_rule())
-    print("\nselfcheck OK: discrepancy over score, symmetric about 1, deterministic tie")
+    print("\nselfcheck OK: discrepancy over score, log-symmetric about 1, deterministic tie")
 
 
 def cases(root, limit):

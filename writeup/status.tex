@@ -85,17 +85,20 @@ The gyroscope window spanning the exposure is integrated into a sequence of came
 orientations. Each orientation induces a homography on the image plane; sampling the
 exposure path at $P$ points and averaging the warps gives the forward operator
 \begin{equation}
-  (Hx)(u) \;=\; \sum_{p=1}^{P} w_p \, x\!\left(\pi\big(K R_p K^{-1} \tilde{u}\big)\right),
+  (Hx)(u) \;=\; \sum_{p=1}^{P} w_p \, x\!\left(\pi\big(K R_p^{-1} K^{-1} \tilde{u}\big)\right),
   \qquad \sum_p w_p = 1,
 \end{equation}
-with trapezoidal exposure weights $w$ (half weight at the endpoints). The adjoint
-$H^{\!\top}$ is implemented exactly and tested against $\langle Hx, y\rangle =
-\langle x, H^{\!\top}y\rangle$.
+with trapezoidal exposure weights $w$ (half weight at the endpoints, normalised). Note
+the direction: each \emph{observed} pixel $u$ gathers from where it came from at pose
+$p$, so the matrix applied is the inverse of the point homography $K R_p K^{-1}$ that
+the motion field stores. The adjoint $H^{\!\top}$ is implemented exactly and tested
+against $\langle Hx, y\rangle = \langle x, H^{\!\top}y\rangle$.
 
 The \emph{Camera Motion Field} (CMF) is the released intermediate representation: a
-$360\times640\times16$ array holding eight consecutive $(dx,dy)$ increments per pixel.
-A cumulative sum gives nine positions, re-origined so that index~4 --- the exposure
-midpoint --- is zero.
+half-resolution $\tfrac{H}{2}\times\tfrac{W}{2}\times16$ array --- $360\times640\times16$
+for the $720\times1280$ benchmark frames --- holding eight consecutive $(dx,dy)$
+increments per grid point. A cumulative sum gives nine positions, re-origined by
+subtracting index~4 so that the exposure midpoint is zero.
 
 \begin{center}
 \begin{tikzpicture}[node distance=6mm]
@@ -280,11 +283,28 @@ mis-specification. A \emph{more accurate} operator removes the model error that 
 inadvertently preventing over-fitting, so at a fixed, too-small $\sigma$ the more
 accurate model over-fits harder and scores worse.
 
-The table above independently confirms the saturation knee: moving from nine poses to
-4.0\,px/sample buys $0.0063$ of the reduction; nearly doubling the pose count again, to
-2.0\,px/sample, buys only $0.0014$. About 82\,\% of the available reduction is captured
-by the coarsest candidate, and an irreducible $\approx 0.0175$ remains that no density
-touches.
+The table above independently confirms the saturation knee. Taking the total available
+reduction as nine poses down to the finest candidate, $0.00768$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Reduction from nine poses & Absolute & Share of total \\
+\midrule
+to 4.0\,px/sample (16.9 poses) & 0.00627 & 81.6\,\% \\
+to 3.0\,px/sample (21.8 poses) & 0.00737 & 96.0\,\% \\
+to 2.0\,px/sample (32.1 poses) & 0.00768 & 100\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+So even the \emph{coarsest} candidate captures 82\,\% and the middle one 96\,\%: the
+82\,\% is the floor of the range across candidates, not a typical value. Nearly doubling
+the pose count from 16.9 to 32.1 buys the last 18\,\%. An irreducible $\approx 0.0175$
+remains that no density touches --- that residue is interpolation, boundaries and
+calibration, not motion sampling.
 
 A spacing selection over 30 training cases found every candidate beating the nine-pose
 incumbent decisively ($+0.052$ to $+0.057$ SSIM). \emph{Its selected arm has been

@@ -308,7 +308,11 @@ def sweep(args, sigmas):
         # SILENTLY: alive, in uninterruptible wait, producing nothing, and only visible as
         # file mtimes falling behind the clock. CPU time against wall time collapses the
         # moment a run starts thrashing, so printing it makes the failure legible from the
-        # log instead of requiring someone to think to look. No threshold is asserted --
+        # log instead of requiring someone to think to look. LOW UTILISATION IS ONLY A
+        # STALL SIGNAL FOR WORK THAT SHOULD BE CPU-BOUND: a network-bound download sits
+        # near zero when perfectly healthy, and reading that as a stall is a mistake we
+        # made on a fetch that was mid-transfer. This sweep is compute-bound, so the
+        # number is interpretable here. No threshold is asserted --
         # the healthy value for MPS work here has never been measured, and inventing a
         # cutoff would be a number nobody calibrated.
         wall, used = time.monotonic() - started, cpu_seconds() - started_cpu
@@ -347,8 +351,12 @@ def sweep(args, sigmas):
             "wall_s_max": float(wall.max()),
             "utilisation_median": float(np.median(used)),
             "utilisation_min": float(used.min()),
+            "bound_by": "compute",
             "note": "wall time per case is device-independent, so a stall shows as a case "
-            "taking many times its predecessor whatever utilisation does on this hardware",
+            "taking many times its predecessor whatever utilisation does on this hardware. "
+            "Utilisation is a stall signal only because this run is compute-bound; for "
+            "I/O-bound work a near-zero value is the healthy one, which is why the binding "
+            "is recorded beside the measurement rather than left for a reader to assume",
         },
         "rows": rows,
     }

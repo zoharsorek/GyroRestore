@@ -73,7 +73,8 @@ retains failed IDs. See [the integration guide](../docs/gyrodeblurnet-integratio
 
 ## 5. Acquisition and diagnostic scripts, outside the coverage gate
 
-`fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py`, `pose_density_deficit.py` and
+`fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py`, `pose_density_deficit.py`,
+`derive_sigma.py` and
 `trace_stages.py` carry their own logic rather than only calling the CLI, so they sit outside
 `tests/test_repository.py`'s per-module test and `docs/code-map.md` invariants. That placement
 is a decision, not an oversight, and it is bounded: `fetch_gyroblur.py` is the only one of the
@@ -121,6 +122,12 @@ uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gra
 # Same sweep at a pose density rather than the nine raw samples.
 uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gray.pth \
   --cases 000001,000002 --spacing 3.0 --output runs/tune-train-spacing3.json
+
+# Re-derive the assumed noise level. Stage one measures sigma and needs no checkpoint;
+# stage two picks the multiplier by discrepancy, never by score.
+uv run --frozen python examples/derive_sigma.py --floors --limit 40 \
+  --output runs/sigma.json
+uv run --frozen python examples/derive_sigma.py --selfcheck
 
 # Protocol 013's temporal anomaly: does the denser arm fit the data better and score worse?
 uv run --frozen python examples/pose_density_deficit.py --checkpoint /path/to/ircnn_gray.pth \

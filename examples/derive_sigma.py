@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""Re-derive the assumed noise level from what the forward model actually leaves behind.
+
+HQS is told a noise level and derives its stage penalties from it. We tell it sigma=0.01.
+Measured on training pairs, the residual the TRUE sharp image leaves under our operator is
+0.019 to 0.042 -- 1.4x to 6.0x larger. The excess is not sensor noise: it is
+discretisation, interpolation, boundary handling and calibration error in the motion, all
+of which the model cannot explain and all of which land in the same term. Kaipio and
+Somersalo's approximation-error argument says to fold exactly that into the noise
+statistics rather than pretend the model is exact.
+
+Under-stating it has a measured consequence. The solver treats the observation as more
+trustworthy than it is, matches it too closely, and drives its residual BELOW the noise --
+9.5% and 12.4% below on the two arms of the pose-density diagnostic, which is only
+possible if the noise realisation itself is being fitted.
+
+TWO QUANTITIES, DERIVED DIFFERENTLY, AND THE DIFFERENCE IS THE POINT.
+
+sigma is MEASURED, never tuned: the rms of H x_true - y over training pairs on the valid
+support. It never consults output quality, so it cannot be fitted to the metric it will
+later be judged by. Ground truth makes it measurable here and unavailable at inference,
+which is why the estimate must be a single constant carried forward rather than a
+per-case value: the floor correlates with path length at only r=+0.30, too weak to
+predict a case's own floor from anything observable at test time.
+
+The multiplier IS selected, by the discrepancy principle: the setting whose ACHIEVED
+residual sits closest to the measured sigma. A solution whose residual is far below the
+noise has fitted noise; far above, it has not fitted the signal. This selection also never
+consults PSNR or SSIM. Those are reported as outcomes so the cost of the correction is
+visible, and they select nothing.
+
+    uv run --frozen python examples/derive_sigma.py --floors --limit 40
+    uv run --frozen python examples/derive_sigma.py --sweep --checkpoint ircnn_gray.pth
+    uv run --frozen python examples/derive_sigma.py --selfcheck
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+
+import gyrorestore
+from gyrorestore.input_audit import LUMA, K
+from gyrorestore.intake import provenance, sha256
+from gyrorestore.ircnn import load_stages
+from gyrorestore.motion_field import generate
+from gyrorestore.operator import MotionBlur
+from gyrorestore.penalty import PenaltyHQS
+from gyrorestore.pnp import schedule
+from gyrorestore.spatial_profile import regions
+
+# Densities the spacing work leaves open, plus the raw nine. sigma is measured at each
+# because the operator's residual depends on how finely the path is sampled, and the
+# density that will run is not yet settled.
+DENSITIES = (None, 4.0, 3.0, 2.0)
+# Fixed before the run: the summary that becomes sigma, and the multipliers swept.
+AGGREGATE = "median"
+MULTIPLIERS = (0.25, 0.5, 1.0, 2.0, 4.0)
+STAGES, CG_STEPS = 8, 300
+SOURCES = ("motion_field.py", "operator.py", "penalty.py", "pnp.py", "spatial_profile.py")
+
+
+def source_hashes():
+    package = Path(gyrorestore.__file__).parent
+    hashes = {name: sha256(package / name) for name in SOURCES}
+    hashes[Path(__file__).name] = sha256(Path(__file__))
+    return hashes
+
+
+def describe_rule():
+    """Render both rules from the constants that implement them, so neither can drift."""
+    return (
+        f"sigma is MEASURED, not selected: the {AGGREGATE} over training cases of "
+        "rms(H x_true - y) on each case's valid support, one constant per pose density "
+        f"in {['nine' if d is None else d for d in DENSITIES]}, because ground truth is "
+        "unavailable at inference and the floor is too weakly predicted by any observable "
+        "to justify a per-case value. The multiplier IS selected, by the discrepancy "
+        f"principle: among {list(MULTIPLIERS)}, the one whose achieved residual "
+        "||H x_hat - y|| has the smallest |residual/sigma - 1|, evaluated at the measured "
+        "sigma. Neither rule consults PSNR or SSIM; those are reported as outcomes only"
+    )
+
+
+def luminance(path):
+    return np.array(Image.open(path).convert("RGB"), np.float32) / 255 @ LUMA
+
+
+def aggregate(values):
+    return float(np.median(values) if AGGREGATE == "median" else np.mean(values))
+
+
+def select(rows):
+    """Discrepancy principle: the achieved residual should match the measured sigma."""
+    by_multiplier = {}
+    for row in rows:
+        by_multiplier.setdefault(row["multiplier"], []).append(row["residual_over_sigma"])
+    scored = {m: abs(aggregate(v) - 1.0) for m, v in by_multiplier.items()}
+    chosen = min(scored, key=lambda m: (scored[m], m))
+    return chosen, (
+        f"achieved residual / sigma is {aggregate(by_multiplier[chosen]):.3f} at "
+        f"multiplier {chosen}, the closest to 1 among "
+        + ", ".join(f"{m}:{aggregate(v):.3f}" for m, v in sorted(by_multiplier.items()))
+    )
+
+
+def selfcheck():
+    """The selector must follow the discrepancy, not the score, and not the extremes."""
+    rows = [
+        {"multiplier": 0.25, "residual_over_sigma": 0.55, "psnr_db": 40.0},
+        {"multiplier": 1.0, "residual_over_sigma": 0.98, "psnr_db": 20.0},
+        {"multiplier": 4.0, "residual_over_sigma": 1.90, "psnr_db": 39.0},
+    ]
+    chosen, reason = select(rows)
+    assert chosen == 1.0, f"the best PSNR must not win on score alone: {chosen} {reason}"
+
+    # Over-fitting and under-fitting are equally wrong; the rule is |ratio - 1|, not ratio.
+    chosen, _ = select(
+        [
+            {"multiplier": 1.0, "residual_over_sigma": 0.70},
+            {"multiplier": 2.0, "residual_over_sigma": 1.25},
+        ]
+    )
+    assert chosen == 2.0, "0.70 is further from 1 than 1.25 and must lose"
+
+    # Ties resolve to the smaller multiplier deterministically, never by dict order.
+    chosen, _ = select(
+        [
+            {"multiplier": 4.0, "residual_over_sigma": 1.10},
+            {"multiplier": 0.5, "residual_over_sigma": 0.90},
+        ]
+    )
+    assert chosen == 0.5, "an exact tie must resolve deterministically"
+
+    assert abs(aggregate([1.0, 2.0, 30.0]) - 2.0) < 1e-12, "median, so one outlier cannot set sigma"
+    print("rule:", describe_rule())
+    print("\nselfcheck OK: discrepancy over score, symmetric about 1, deterministic tie")
+
+
+def cases(root, limit):
+    sharp_dir, blur_dir = root / "train/sharp", root / "train/avg_blur"
+    found = sorted(p.stem for p in sharp_dir.glob("*.png") if (blur_dir / p.name).exists())
+    if not found:
+        raise SystemExit("no complete training pairs on disk")
+    return found[:limit], sharp_dir, blur_dir
+
+
+def gyro(root):
+    starts = [
+        int(x) for x in (root / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()
+    ]
+    rows = [line.split() for line in (root / "gyro_train.txt").read_text().splitlines()]
+    return (
+        starts,
+        np.array([int(r[0]) for r in rows], np.int64),
+        np.array([[float(v) for v in r[1:]] for r in rows]),
+    )
+
+
+def floors(args):
+    """Stage one: measure sigma at every candidate density. No checkpoint, no restoration."""
+    ids, sharp_dir, blur_dir = cases(args.root, args.limit)
+    starts, times, rates = gyro(args.root)
+    print(f"{len(ids)} training pairs; sigma is the {AGGREGATE} of each column\n")
+    labels = ["nine" if d is None else f"{d}px" for d in DENSITIES]
+    print("case    " + "".join(f"{label:>12}" for label in labels))
+
+    measured = {label: [] for label in labels}
+    poses = {label: [] for label in labels}
+    for case in ids:
+        sharp = luminance(sharp_dir / f"{case}.png")
+        blur = luminance(blur_dir / f"{case}.png")
+        start = starts[int(case) - 1]
+        field = generate(times[start : start + 11], rates[start : start + 11], K, sharp.shape)
+        line = f"{case:8}"
+        for density, label in zip(DENSITIES, labels, strict=True):
+            operator = field.operator(spacing=density, intrinsics=K)
+            mask = operator.mask.numpy()
+            with torch.no_grad():
+                predicted = operator.forward(torch.from_numpy(sharp)[None]).numpy()[0]
+            floor = float(np.sqrt(np.mean(((predicted - blur)[mask]) ** 2)))
+            measured[label].append(floor)
+            poses[label].append(len(operator.weights))
+            line += f"{floor:12.5f}"
+        print(line, flush=True)
+
+    summary = {}
+    print(f"\n{'density':>10}{'poses':>8}{'sigma':>10}{'min':>10}{'max':>10}{'vs 0.01':>10}")
+    for label in labels:
+        values = np.array(measured[label])
+        sigma = aggregate(values)
+        summary[label] = {
+            "sigma": sigma,
+            "mean_poses": float(np.mean(poses[label])),
+            "min": float(values.min()),
+            "max": float(values.max()),
+            "spread": float(values.max() / values.min()),
+            "ratio_to_assumed": sigma / 0.01,
+        }
+        print(
+            f"{label:>10}{np.mean(poses[label]):8.1f}{sigma:10.5f}"
+            f"{values.min():10.5f}{values.max():10.5f}{sigma / 0.01:9.2f}x"
+        )
+    return {"cases": ids, "per_case": measured, "summary": summary}
+
+
+def sweep(args, sigmas):
+    """Stage two: at the measured sigma, find the multiplier whose residual matches it."""
+    ids, sharp_dir, blur_dir = cases(args.root, args.sweep_cases)
+    starts, times, rates = gyro(args.root)
+    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    label = "nine" if args.density is None else f"{args.density}px"
+    sigma = sigmas[label]["sigma"]
+    print(f"\ndensity {label}   measured sigma {sigma:.5f}   device {device}   {len(ids)} cases")
+    print(f"{'case':8}{'mult':>7}{'residual':>11}{'res/sigma':>11}{'psnr':>9}{'ssim':>9}")
+
+    rows = []
+    for case in ids:
+        sharp = luminance(sharp_dir / f"{case}.png")
+        blur = luminance(blur_dir / f"{case}.png")
+        start = starts[int(case) - 1]
+        field = generate(times[start : start + 11], rates[start : start + 11], K, sharp.shape)
+        built = field.operator(spacing=args.density, intrinsics=K)
+        mask = built.mask
+        numpy_mask = mask.numpy()
+        operator = MotionBlur(
+            built.homographies.to(device),
+            built.weights.to(device),
+            built.shape,
+            mask=mask.to(device),
+        )
+        observed = torch.from_numpy(blur)[None].to(device)
+        model = PenaltyHQS(
+            load_stages(args.checkpoint, schedule(sigma, STAGES)[1], device=device),
+            noise_sigma=sigma,
+            cg_steps=CG_STEPS,
+        ).to(device)
+        for multiplier in MULTIPLIERS:
+            with torch.no_grad():
+                prediction, solves = model(
+                    observed, operator, multiplier=multiplier, diagnostics=True
+                )
+                reblurred = operator.forward(prediction).cpu().numpy()[0]
+            prediction = prediction.cpu().numpy()[0]
+            residual = float(np.sqrt(np.mean(((reblurred - blur)[numpy_mask]) ** 2)))
+            score = regions(prediction, sharp, numpy_mask)["full"]
+            rows.append(
+                {
+                    "case": case,
+                    "multiplier": multiplier,
+                    "residual": residual,
+                    "residual_over_sigma": residual / sigma,
+                    "psnr_db": score["psnr_db"],
+                    "ssim": score["ssim"],
+                    "cg_iterations": [s.get("iterations") for s in solves],
+                }
+            )
+            print(
+                f"{case:8}{multiplier:7.2f}{residual:11.5f}{residual / sigma:11.3f}"
+                f"{score['psnr_db']:9.3f}{score['ssim']:9.4f}",
+                flush=True,
+            )
+
+    chosen, reason = select(rows)
+    print(f"\nSELECTED multiplier: {chosen}\n  {reason}")
+    print("  quality is reported, not selected:")
+    for multiplier in MULTIPLIERS:
+        subset = [r for r in rows if r["multiplier"] == multiplier]
+        print(
+            f"    mult {multiplier:<5} psnr {aggregate([r['psnr_db'] for r in subset]):7.3f}"
+            f"   ssim {aggregate([r['ssim'] for r in subset]):.4f}"
+        )
+    return {
+        "sigma": sigma,
+        "density": label,
+        "selected_multiplier": chosen,
+        "selection_reason": reason,
+        "rows": rows,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default="data/GyroBlur-Synth", type=Path)
+    parser.add_argument("--limit", type=int, default=40, help="training pairs for the floors")
+    parser.add_argument("--floors", action="store_true", help="stage one: measure sigma")
+    parser.add_argument("--sweep", action="store_true", help="stage two: pick the multiplier")
+    parser.add_argument("--checkpoint", type=Path, help="ircnn_gray.pth, stage two only")
+    parser.add_argument("--density", type=float, help="spacing for stage two; omit for nine")
+    parser.add_argument("--sweep-cases", type=int, default=6)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--selfcheck", action="store_true")
+    args = parser.parse_args()
+
+    if args.selfcheck:
+        selfcheck()
+        return
+    if not (args.floors or args.sweep):
+        parser.error("choose --floors, --sweep, or --selfcheck")
+    if args.sweep and args.checkpoint is None:
+        parser.error("--sweep needs --checkpoint")
+
+    recorded_sources, recorded_provenance = source_hashes(), provenance(__file__)
+    print("rule:", describe_rule(), "\n")
+
+    result = {
+        "scope": "noise-level re-derivation on training data; sigma measured, multiplier "
+        "selected by discrepancy, quality reported only",
+        "rule": describe_rule(),
+        "source_hashes": recorded_sources,
+        "provenance": recorded_provenance,
+    }
+    if args.floors:
+        result["floors"] = floors(args)
+    if args.sweep:
+        if args.floors:
+            sigmas = result["floors"]["summary"]
+        elif args.output and args.output.exists():
+            sigmas = json.loads(args.output.read_text())["floors"]["summary"]
+        else:
+            parser.error("--sweep needs --floors in the same run, or an --output holding them")
+        result["sweep"] = sweep(args, sigmas)
+
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+        print("\nwrote", args.output)
+
+
+if __name__ == "__main__":
+    main()

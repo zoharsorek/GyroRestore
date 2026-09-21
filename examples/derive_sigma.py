@@ -60,7 +60,13 @@ from gyrorestore.spatial_profile import regions
 DENSITIES = (None, 4.0, 3.0, 2.0)
 # Fixed before the run: the summary that becomes sigma, and the multipliers swept.
 AGGREGATE = "median"
-MULTIPLIERS = (0.25, 0.5, 1.0, 2.0, 4.0)
+# Geometric and wide, because the first sweep showed the original grid (0.25 to 4)
+# was short by two orders of magnitude: every candidate landed 4x to 9x BELOW the
+# measured sigma, so the rule would have selected the endpoint and reported a
+# boundary as a match. Measured on case 000001, ratio scales as multiplier^0.296,
+# which puts ratio 1 near 500. This grid brackets that; decide() now refuses to
+# treat an endpoint as a selection, so a grid that misses again says so.
+MULTIPLIERS = (1.0, 4.0, 16.0, 64.0, 256.0, 1024.0)
 STAGES, CG_STEPS = 8, 300
 SOURCES = ("motion_field.py", "operator.py", "penalty.py", "pnp.py", "spatial_profile.py")
 
@@ -82,7 +88,9 @@ def describe_rule():
         "to justify a per-case value. The multiplier IS selected, by the discrepancy "
         f"principle: among {list(MULTIPLIERS)}, the one whose achieved residual "
         "||H x_hat - y|| has the smallest |ln(residual/sigma)|, evaluated at the measured "
-        "sigma. Neither rule consults PSNR or SSIM; those are reported as outcomes only"
+        "sigma. An endpoint of that grid is NOT a selection -- it means the optimum lies "
+        "outside the swept range and the grid must be widened. Neither rule consults "
+        "PSNR or SSIM; those are reported as outcomes only"
     )
 
 
@@ -120,64 +128,74 @@ def select(rows):
         by_multiplier.setdefault(row["multiplier"], []).append(row["residual_over_sigma"])
     scored = {m: discrepancy(aggregate(v)) for m, v in by_multiplier.items()}
     chosen = min(scored, key=lambda m: (scored[m], m))
+    summary = ", ".join(f"{m}:{aggregate(v):.3f}" for m, v in sorted(by_multiplier.items()))
+    # An endpoint winning means the optimum is outside the grid, not that the endpoint
+    # matches. The first sweep would have returned multiplier 4 at a ratio of 0.245 and
+    # called it the closest to 1, which is a boundary reported as a selection.
+    if len(scored) > 1 and chosen in (min(scored), max(scored)):
+        return None, (
+            f"NO SELECTION: multiplier {chosen} is an endpoint of the swept grid, so the "
+            f"discrepancy optimum lies outside it. Ratios were {summary}; widen the grid "
+            "past that end and re-run rather than reading the endpoint as a match"
+        )
     return chosen, (
         f"achieved residual / sigma is {aggregate(by_multiplier[chosen]):.3f} at "
-        f"multiplier {chosen}, the closest to 1 among "
-        + ", ".join(f"{m}:{aggregate(v):.3f}" for m, v in sorted(by_multiplier.items()))
+        f"multiplier {chosen}, the closest to 1 among {summary}"
     )
 
 
 def selfcheck():
-    """The selector must follow the discrepancy, not the score, and not the extremes."""
-    rows = [
-        {"multiplier": 0.25, "residual_over_sigma": 0.55, "psnr_db": 40.0},
-        {"multiplier": 1.0, "residual_over_sigma": 0.98, "psnr_db": 20.0},
-        {"multiplier": 4.0, "residual_over_sigma": 1.90, "psnr_db": 39.0},
-    ]
-    chosen, reason = select(rows)
-    assert chosen == 1.0, f"the best PSNR must not win on score alone: {chosen} {reason}"
+    """The selector must follow the discrepancy, not the score, and refuse boundaries."""
 
-    # The rule follows discrepancy rather than score. Linear and log agree on this pair,
-    # so it pins that much and nothing about symmetry -- which is why the next case exists.
-    chosen, _ = select(
-        [
-            {"multiplier": 1.0, "residual_over_sigma": 0.70},
-            {"multiplier": 2.0, "residual_over_sigma": 1.25},
-        ]
-    )
-    assert chosen == 2.0, "0.70 is further from 1 than 1.25 and must lose"
+    def grid(pairs):
+        return [{"multiplier": m, "residual_over_sigma": r} for m, r in pairs]
 
-    # Symmetry, on a pair that actually exercises it. Halving and doubling the residual
-    # are the same error in opposite directions and must score identically; linear
-    # distance gives 0.5 against 1.0 and would prefer the over-fitted arm.
+    # Discrepancy decides, not quality: the interior arm at 0.98 must beat an endpoint
+    # scoring twenty dB higher. Every case below uses a grid of three or more so the
+    # winner can be interior, since a two-point grid is all boundary.
+    chosen, _ = select(grid([(0.25, 0.55), (1.0, 0.98), (4.0, 1.90)]))
+    assert chosen == 1.0, f"the best PSNR must not win on score alone: {chosen}"
+
+    # Symmetry, on a pair that exercises it. Linear distance would give 0.5 against 1.0
+    # and prefer the over-fitted arm; log gives an exact tie, resolved to the smaller.
     assert abs(discrepancy(0.5) - discrepancy(2.0)) < 1e-12, "a ratio metric must be log-symmetric"
     assert discrepancy(0.01) > discrepancy(2.0), "fitting 100x too hard must not beat 2x too soft"
     assert discrepancy(1.0) == 0.0 and discrepancy(0.0) == float("inf")
-    for low, high in ((0.6, 1.5), (0.5, 2.0), (0.7, 1.4)):
-        chosen, _ = select(
-            [
-                {"multiplier": 1.0, "residual_over_sigma": low},
-                {"multiplier": 2.0, "residual_over_sigma": high},
-            ]
-        )
-        assert chosen != 1.0 or low == 0.5, (
-            f"bracketing pair {low}/{high} must not resolve to the over-fitted side"
+
+    # Bracketing pairs, where linear and log disagree. Both arms are interior, flanked by
+    # deliberately bad endpoints, so the boundary guard cannot mask the comparison.
+    # 0.5/2.0 is an exact tie under a log metric and resolves to the smaller multiplier;
+    # the other two must go to the under-fitted arm, which linear distance would lose.
+    for low, high, expected in ((0.6, 1.5, 2.0), (0.5, 2.0, 1.0), (0.7, 1.4, 2.0)):
+        chosen, _ = select(grid([(0.25, 0.02), (1.0, low), (2.0, high), (256.0, 9.0)]))
+        assert chosen == expected, (
+            f"bracketing pair {low}/{high} chose {chosen}, expected {expected}"
         )
 
-    # Ties resolve to the smaller multiplier deterministically, never by dict order.
-    # 0.5 and 2.0 are an exact tie under a log metric; 1.10 and 0.90 are NOT, which is
-    # what the superseded linear rule made them and why this case had to change with it.
-    chosen, _ = select(
-        [
-            {"multiplier": 4.0, "residual_over_sigma": 2.0},
-            {"multiplier": 0.5, "residual_over_sigma": 0.5},
-        ]
+    # An exact tie resolves to the smaller multiplier, never by dict order.
+    chosen, _ = select(grid([(0.25, 0.02), (1.0, 0.5), (4.0, 2.0), (256.0, 9.0)]))
+    assert chosen == 1.0, "an exact tie must resolve deterministically to the smaller arm"
+
+    # THE BOUNDARY CASE. These are the real ratios the first sweep produced on case
+    # 000001 at the original grid: every candidate 4x to 9x below sigma, so the best is
+    # the largest multiplier and the optimum is outside the grid. Reporting 4.0 as the
+    # closest to 1 would be a boundary dressed as a selection.
+    chosen, reason = select(
+        grid([(0.25, 0.108), (0.5, 0.128), (1.0, 0.155), (2.0, 0.193), (4.0, 0.245)])
     )
-    assert chosen == 0.5, "an exact tie must resolve deterministically"
+    assert chosen is None, f"an endpoint winner is not a selection; got {chosen}"
+    assert "NO SELECTION" in reason and "widen the grid" in reason, reason
+
+    # The same must hold at the low end, or the guard only covers one direction.
+    chosen, _ = select(grid([(1.0, 1.4), (4.0, 2.9), (16.0, 7.0)]))
+    assert chosen is None, "an endpoint winner at the low end is also not a selection"
 
     assert abs(aggregate([1.0, 2.0, 30.0]) - 2.0) < 1e-12, "median, so one outlier cannot set sigma"
     print("rule:", describe_rule())
-    print("\nselfcheck OK: discrepancy over score, log-symmetric about 1, deterministic tie")
+    print(
+        "\nselfcheck OK: discrepancy over score, log-symmetric about 1, deterministic tie, "
+        "endpoints refused at both ends"
+    )
 
 
 def cases(root, limit):
@@ -325,6 +343,25 @@ def sweep(args, sigmas):
 
     chosen, reason = select(rows)
     print(f"\nSELECTED multiplier: {chosen}\n  {reason}")
+    # Spread beside the median, so a reader can tell a decisive pick from a coin flip.
+    # With few cases the median carries real uncertainty; if the two best medians differ
+    # by less than the spread within either, the selection turned on one case and the
+    # report should show that rather than leave it to be reconstructed from the rows.
+    print("  per-multiplier residual/sigma, median [min, max]:")
+    spread = {}
+    for multiplier in MULTIPLIERS:
+        values = np.array([r["residual_over_sigma"] for r in rows if r["multiplier"] == multiplier])
+        if not len(values):
+            continue
+        spread[multiplier] = {
+            "median": aggregate(values),
+            "min": float(values.min()),
+            "max": float(values.max()),
+        }
+        print(
+            f"    mult {multiplier:<7} {aggregate(values):6.3f}  "
+            f"[{values.min():.3f}, {values.max():.3f}]"
+        )
     print("  quality is reported, not selected:")
     for multiplier in MULTIPLIERS:
         subset = [r for r in rows if r["multiplier"] == multiplier]
@@ -339,6 +376,7 @@ def sweep(args, sigmas):
         "density": label,
         "selected_multiplier": chosen,
         "selection_reason": reason,
+        "discrepancy_spread": spread,
         # Kept in the report, not only printed. This is the first sweep to complete on this
         # machine, so it is the baseline a later run compares against, and a baseline that
         # lives in a terminal is not one anyone can consult. Recording the distribution is
@@ -398,7 +436,9 @@ def main():
     if args.sweep:
         if args.floors:
             sigmas = result["floors"]["summary"]
-        elif args.output and args.output.exists():
+        elif (
+            args.output and args.output.exists() and "floors" in json.loads(args.output.read_text())
+        ):
             # Carry the floors forward. Without this, a --sweep run that READ its sigmas
             # from this file would then overwrite the file without them, destroying the
             # measurement it depends on and leaving a report whose sigma has no provenance.

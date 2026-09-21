@@ -159,3 +159,11 @@ def test_writeup_source_anchors_still_point_at_what_they_claim():
             f"{path}:{index} no longer contains {token!r} -- it is now "
             f"{lines[index - 1].strip()!r}; fix the anchor or the claim"
         )
+        # The token must identify ONE line, or a drifted anchor can slide onto a
+        # coincidentally matching neighbour and pass while pointing at the wrong code --
+        # which is the failure the table exists to prevent, surviving its own guard.
+        matches = [n for n, line in enumerate(lines, 1) if token in line]
+        assert matches == [index], (
+            f"{token!r} appears at lines {matches} of {path}, so it cannot pin {index}; "
+            "choose a token unique to the line the claim is about"
+        )

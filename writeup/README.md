@@ -49,7 +49,10 @@ the source. Walk these before sending the document anywhere.
 
 `tests/test_repository.py::test_writeup_source_anchors_still_point_at_what_they_claim`
 walks this table and fails if any referenced line stops containing its token, so it
-cannot rot into confidently pointing at the wrong code.
+cannot rot into confidently pointing at the wrong code. Each token must also be
+**unique in its file** — otherwise a drifted anchor could slide onto a coincidentally
+matching neighbour and pass while pointing at the wrong line, which is the failure the
+table exists to prevent, surviving its own guard.
 
 Two tables rather than one because the asymmetry is otherwise invisible: a reader seeing
 only the first reasonably concludes the document has been checked against its sources —

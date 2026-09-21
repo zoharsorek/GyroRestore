@@ -159,8 +159,14 @@ def describe_rule():
         "pose, which also separates nothing, since the re-origined trajectory is itself "
         "antisymmetric and duration-like, axis-mix-like and focal-like disagreements give "
         "an identical share. Both are retained with their nulls and marked "
-        "non-discriminating, because a statistic that looks decisive and is not is worth "
-        "recording as such. "
+        "non-discriminating against each other, though the alignment DOES exclude a "
+        "purely temporal error, which predicts alignment near one in every case rather "
+        "than an arbitrary angle. The test that separates the candidates is instead the "
+        "restriction each places on a single GLOBAL linear map from a case's own motion "
+        "to the disagreement: a wrong exposure duration is a scalar times the identity, a "
+        "per-axis rate gain is diagonal, an axis mix is a fixed off-diagonal map, and the "
+        "unrestricted 2x2 fit bounds all of them, so whatever it leaves unexplained is not "
+        "a global calibration constant of any kind. "
         "No restoration, no checkpoint, no quality metric and no selection: "
         "this is a forward-model audit and can change no setting"
     )
@@ -241,7 +247,13 @@ def summarise(rows):
             # every competing hypothesis predicts. Simulated, 4000 draws of 40 cases.
             "count_null_mean": 11.4,
             "count_null_95": [6, 17],
-            "count_discriminates": False,
+            # Cannot separate the alternatives from each other, since each gives an
+            # arbitrary fixed angle. It DOES exclude a purely temporal error, which
+            # predicts alignment near one in every case: a duration error makes the
+            # differential proportional to (t_k - t_mid).omega, parallel to omega by
+            # construction, so cases far below the threshold are inconsistent with it.
+            "count_separates_alternatives": False,
+            "excludes_purely_temporal": True,
         },
         "antisymmetric_share": {
             "mean": float(np.mean([r["antisymmetric_share"] for r in rows])),
@@ -250,6 +262,7 @@ def summarise(rows):
             # share on the same trajectory, so this separates no hypothesis from another.
             "discriminates": False,
         },
+        "global_linear_map": global_linear_map(rows),
         "mean_per_probe_px": {
             name: float(np.mean([r["per_probe_px"][name] for r in rows]))
             for name in rows[0]["per_probe_px"]
@@ -298,6 +311,50 @@ def summarise(rows):
     return summary
 
 
+def global_linear_map(rows):
+    """Best GLOBAL linear map from own motion to disagreement, and its restrictions.
+
+    Solved from the per-case normal equations, so it needs no stored vectors. Each
+    candidate mechanism is a restriction of the same 2x2 map, so their explained variance
+    is directly comparable, and the unrestricted fit bounds all of them: whatever it
+    leaves unexplained is not a global function of the trajectory and therefore not a
+    calibration constant of any kind.
+    """
+    xtx = sum(np.array(r["motion_map_normal"]["xtx"]) for r in rows)
+    xty = sum(np.array(r["motion_map_normal"]["xty"]) for r in rows)
+    yty = sum(np.array(r["motion_map_normal"]["yty"]) for r in rows)
+    ysum = sum(np.array(r["motion_map_normal"]["ysum"]) for r in rows)
+    count = sum(r["motion_map_normal"]["n"] for r in rows)
+    # Total variance of the disagreement about its own mean, from the accumulators alone.
+    total = float(np.trace(yty) - (ysum @ ysum) / count)
+
+    def explained(candidate):
+        """Residual sum of squares for y = X.M, expanded so no vector is needed."""
+        residual = float(
+            np.trace(yty)
+            - 2 * np.trace(candidate.T @ xty)
+            + np.trace(candidate.T @ xtx @ candidate)
+        )
+        return 1 - residual / total if total > 0 else 0.0
+
+    unrestricted = np.linalg.solve(xtx, xty)
+    diagonal = np.diag([xty[j, j] / xtx[j, j] for j in (0, 1)])
+    scalar = np.eye(2) * (np.trace(xty) / np.trace(xtx))
+    return {
+        # A single scalar: the signature of a wrong exposure DURATION.
+        "duration_scalar_r2": explained(scalar),
+        # Diagonal: the signature of a PER-AXIS GAIN error on the angular rates.
+        "per_axis_gain_r2": explained(diagonal),
+        # Unrestricted: an upper bound on EVERY global linear mechanism, axis mix included.
+        "any_global_linear_r2": explained(unrestricted),
+        "unrestricted_map": unrestricted.tolist(),
+        "implied_per_axis_gains": np.diag(diagonal).tolist(),
+        # Set when even the unrestricted map explains almost nothing, which excludes the
+        # whole family of global calibration constants and leaves a per-case mechanism.
+        "excludes_global_calibration": bool(explained(unrestricted) < 0.10),
+    }
+
+
 def verdict(summary):
     if summary["material"]:
         direction = (
@@ -338,6 +395,13 @@ def selfcheck():
                 "per_probe_px": dict.fromkeys(PROBE_NAMES, d),
                 "per_probe_vector_px": dict.fromkeys(PROBE_NAMES, [d, 0.0]),
                 "common_mode_fraction": 1.0,
+                "motion_map_normal": {
+                    "xtx": [[100.0, 0.0], [0.0, 100.0]],
+                    "xty": [[20.0, 0.0], [0.0, 50.0]],
+                    "yty": [[4.0, 0.0], [0.0, 25.0]],
+                    "ysum": [0.0, 0.0],
+                    "n": 45,
+                },
                 "motion_alignment": 0.95,
                 "antisymmetric_share": 0.95,
                 "intrinsic_variants_px": {"ours": d, "uncropped_principal_point": d + 1},
@@ -390,8 +454,18 @@ def selfcheck():
     assert abs(planted["isotropic_reference_mean"] - 0.4014) < 1e-3, planted
     assert planted["motion_alignment"]["above_0.9"] == 6, planted
     assert abs(planted["motion_alignment"]["chance_baseline"] - 0.6366) < 1e-3, planted
-    assert not planted["motion_alignment"]["count_discriminates"], planted
+    assert not planted["motion_alignment"]["count_separates_alternatives"], planted
+    assert planted["motion_alignment"]["excludes_purely_temporal"], planted
     assert not planted["antisymmetric_share"]["discriminates"], planted
+    # The planted accumulators encode y = diag(0.2, 0.5).x exactly, so the diagonal
+    # restriction must explain all of it while a single scalar must not -- which is the
+    # contrast that separates a per-axis gain from a duration error.
+    fit = planted["global_linear_map"]
+    assert abs(fit["per_axis_gain_r2"] - 1.0) < 1e-9, fit
+    assert abs(fit["any_global_linear_r2"] - 1.0) < 1e-9, fit
+    assert fit["duration_scalar_r2"] < 0.95, fit
+    assert fit["implied_per_axis_gains"] == [0.2, 0.5], fit
+    assert not fit["excludes_global_calibration"], fit
     assert abs(ALIGNMENT_ABOVE_THRESHOLD_UNDER_NULL - 0.2871) < 1e-3
     assert planted["antisymmetric_share"]["above_0.9"] == 6, planted
 
@@ -554,6 +628,25 @@ def main():
         symmetric = ((common_vector[4 + arm] + common_vector[4 - arm]) / 2) ** 2
         total = antisymmetric.sum() + symmetric.sum()
         antisymmetric_share = float(antisymmetric.sum() / total) if total > 0 else 0.0
+        # NORMAL EQUATIONS for a GLOBAL linear map from the case's own motion to the
+        # disagreement, accumulated per case so the fit can be solved once over all cases
+        # without storing every vector. This is the test that actually separates the
+        # candidates, because each predicts a different RESTRICTION on that 2x2 map:
+        # a wrong exposure duration is a single scalar times the identity, since it scales
+        # the whole trajectory; a per-axis gain error on the angular rates is DIAGONAL,
+        # because rotation about x moves the image vertically and about y horizontally, so
+        # independent rate gains scale the two image axes independently; and an axis mix is
+        # a fixed off-diagonal map. Anything not explained by the unrestricted 2x2 is not a
+        # global function of the trajectory at all, and so is not a calibration constant.
+        own_flat = (project(gyro_field.point_homographies) - PROBES[:, :2]).reshape(-1, 2)
+        dis_flat = offsets.reshape(-1, 2)
+        motion_map_normal = {
+            "xtx": (own_flat.T @ own_flat).tolist(),
+            "xty": (own_flat.T @ dis_flat).tolist(),
+            "yty": (dis_flat.T @ dis_flat).tolist(),
+            "ysum": dis_flat.sum(axis=0).tolist(),
+            "n": int(len(dis_flat)),
+        }
         # The single most-displaced pose, whose per-probe vectors are the pattern itself.
         extremal = int(magnitude.mean(axis=1).argmax())
         per_probe_vector = {
@@ -580,6 +673,7 @@ def main():
                 "common_mode_fraction": common_mode,
                 "motion_alignment": alignment,
                 "antisymmetric_share": antisymmetric_share,
+                "motion_map_normal": motion_map_normal,
                 "intrinsic_variants_px": variants,
                 "path_ratio": path_ratio,
                 "common_mask_fraction": float(common.mean()),

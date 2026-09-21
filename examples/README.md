@@ -74,7 +74,7 @@ retains failed IDs. See [the integration guide](../docs/gyrodeblurnet-integratio
 ## 5. Acquisition and diagnostic scripts, outside the coverage gate
 
 `fetch_gyroblur.py`, `visualize_case.py`, `tune_on_train.py`, `pose_density_deficit.py`,
-`derive_sigma.py`, `discrepancy_origin.py` and
+`derive_sigma.py`, `discrepancy_origin.py`, `schedule_headroom.py` and
 `trace_stages.py` carry their own logic rather than only calling the CLI, so they sit outside
 `tests/test_repository.py`'s per-module test and `docs/code-map.md` invariants. That placement
 is a decision, not an oversight, and it is bounded: `fetch_gyroblur.py` is the only one of the
@@ -84,8 +84,8 @@ atomic rename and hashing to `public_asset.fetch`, adding only Drive-specific fo
 and throttle retry; it writes no manifest of its own, because `prepare-gyroblur` already owns
 that shape. The reason not to promote it to `src/` is that its folder listing is a regex over an
 undocumented Google endpoint: testing that means pinning markup we do not control, which yields
-a passing check that proves nothing and breaks on any page reflow. The other five only read,
-score and render. All six import `LUMA` and `K` from `gyrorestore.input_audit` rather than
+a passing check that proves nothing and breaks on any page reflow. The other six only read,
+score and render. All seven import `LUMA` and `K` from `gyrorestore.input_audit` rather than
 restating them: the luminance weights decide every PSNR and SSIM this project reports, and they
 get one home.
 
@@ -122,6 +122,13 @@ uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gra
 # Same sweep at a pose density rather than the nine raw samples.
 uv run --frozen python examples/tune_on_train.py --checkpoint /path/to/ircnn_gray.pth \
   --cases 000001,000002 --spacing 3.0 --output runs/tune-train-spacing3.json
+
+# Pilot for operator-conditioned scheduling: does the best data/prior balance vary
+# across cases, and does it correlate with any operator descriptor? Either answer can
+# close the proposed mechanism before it is built.
+uv run --frozen python examples/schedule_headroom.py --checkpoint /path/to/ircnn_gray.pth \
+  --cases 16 --output runs/schedule-headroom.json
+uv run --frozen python examples/schedule_headroom.py --selfcheck
 
 # Is the forward-model discrepancy geometric or radiometric? Decides whether calibration
 # refinement is aimed at the right error term. No restoration, no checkpoint.

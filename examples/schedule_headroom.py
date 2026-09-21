@@ -71,6 +71,16 @@ STAGES, CG_STEPS, CONFIDENCE = 8, 300, 0.95
 # per-case tuning is an UPPER BOUND on what any predictor of the schedule could deliver,
 # so if the bound falls below the margin the mechanism claim must clear, the mechanism
 # cannot supply that margin. If Protocol 002's 0.20 dB is amended, this follows it.
+#
+# CAVEAT, and it makes the failure branch conditional rather than final: 0.20 dB is the
+# same order as this grid's own resolution error. The multipliers step by 4x, and on the
+# one case with a fine trace the curve moves +0.30 dB from 1 to 4 and -0.52 dB from 4 to
+# 16, so a true peak between grid points can be missed by a comparable amount -- and by a
+# different amount per case, since the peaks are at different places. The upper-bound
+# argument therefore bounds what a predictor can deliver OVER THIS GRID. So a lower bound
+# below the margin at 4x spacing triggers a finer sweep bracketing the observed optima
+# before the question is closed; it does not close it. Otherwise a 0.15 dB reading kills a
+# mechanism a finer grid might show at 0.3, and the grid makes the decision.
 HEADROOM_MARGIN = 0.20
 DRAWS = 4000
 # Power guard on the correlation, against a FALSE NULL rather than a spurious one: with
@@ -98,8 +108,10 @@ def describe_rule():
         f"a magnitude and not zero-exclusion: the one-sided {int(CONFIDENCE * 100)}% lower "
         f"bound on its MEAN, bootstrapped one-sided because the quantity is non-negative "
         f"and zero-inflated, must exceed {HEADROOM_MARGIN} dB. Perfect per-case tuning is an "
-        "upper bound on what any predictor of the schedule could deliver, so a bound below "
-        "that margin means the mechanism cannot supply it. PREDICTABILITY: Spearman "
+        "upper bound on what any predictor of the schedule could deliver -- but only OVER "
+        "THIS GRID, whose 4x spacing has a resolution error of the same order as the "
+        "margin, so a bound below it triggers a finer sweep rather than closing the "
+        "question. PREDICTABILITY: Spearman "
         "correlation of "
         f"log2(per-case optimal multiplier) against each of {list(DESCRIPTORS)}. Cases whose "
         "argmax lands on a grid ENDPOINT are unresolved and are reported separately rather "
@@ -153,9 +165,13 @@ def summarise(rows, multipliers):
         return own - table[(case, global_best)][DECIDING_METRIC]
 
     gaps = np.array([charged(c, e) for c, e in zip(cases, per_case, strict=True)])
-    # Bootstrap the MEDIAN, not a t-interval on the mean: the gap is non-negative and
-    # zero-inflated -- many cases exactly zero, a few positive -- so a symmetric interval
-    # around the mean does not describe it and its lower bound means nothing.
+    # One-sided bootstrap on the MEAN, and the reasoning is not the obvious one. A
+    # t-interval is wrong because the gap is non-negative and zero-inflated, so the median
+    # looks like the right answer -- and it is worse. On a 50/50 split between zero and a
+    # positive value the bootstrap median is BIMODAL and its lower bound collapses to zero
+    # however large that value is; the planted selfcheck case, with a genuine 1.0 dB gap,
+    # returned a lower bound of exactly 0.0 under the median. The mean is also the
+    # decision-relevant quantity, being what per-case tuning buys on average.
     rng = np.random.default_rng(0)
     draws = np.array([gaps[rng.integers(0, len(gaps), len(gaps))].mean() for _ in range(DRAWS)])
     lower = float(np.percentile(draws, 100 * (1 - CONFIDENCE)))
@@ -213,8 +229,9 @@ def report(summary):
         verdict = "EXCEEDS the margin; per-case scheduling could supply it"
     else:
         verdict = (
-            "BELOW the margin; perfect per-case tuning is an upper bound on any predictor, "
-            "so the mechanism cannot supply that margin"
+            "BELOW the margin -- but NOT CLOSED: 0.20 dB is the same order as this grid's "
+            "4x resolution error, so refine the grid around the observed optima before "
+            "concluding the mechanism cannot supply the margin"
         )
     print(
         f"one-sided {int(CONFIDENCE * 100)}% lower bound on the mean: "

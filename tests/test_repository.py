@@ -179,6 +179,12 @@ def test_writeup_artifact_citations_are_tracked():
     failure as citing a gitignored planning document: a pointer that resolves for the
     author and for nobody else, on the row whose measurement is upstream of most of the
     document's numbers.
+
+    EXEMPT BY DESIGN: published denoiser weights. They are deliberately external -- see
+    the skips in test_ircnn.py and test_gyrodeblur.py -- and are fetched rather than
+    committed. If this test ever fails on a `.pth` path, the fix is to name the
+    checkpoint in prose instead of citing it as a path. It is NOT to commit the binary,
+    which would resolve the guard by breaking the convention the guard exists inside.
     """
     root = Path(__file__).resolve().parents[1]
     text = (root / "writeup/README.md").read_text() + (root / "writeup/status.tex").read_text()

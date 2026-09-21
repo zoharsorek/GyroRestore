@@ -50,10 +50,28 @@ released field.
 WHAT REMAINS. The two trajectories describe the same motion at a different magnitude and
 axis mix: on case 000001 the captured path runs 64.0 px against the released field's
 70.3 px, and the vendor generator's OWN encoded field differs from the released one by 5%
-to 25% relative. Same generator, same units, different numbers -- so the difference is in
-the gyro input, not in the code. The live hypothesis is the exposure interval: `generate`
-assumes the exposure spans exactly eleven gyro samples, while the render used the true
-interval. That is a single fixed scalar per case, and this run does not fit it.
+to 25% relative on the same windows. That narrows the origin to "NOT this script on these
+windows" and no further. An earlier version of this paragraph read "so the difference is
+in the gyro input, not in the code", which the measurement does not establish: a script
+that reproduces neither is equally consistent with the authors having run DIFFERENT CODE
+and with them having run the SAME CODE ON DIFFERENT INPUT. Both branches have a candidate
+this repository already discloses -- the interpolation rule on the code side
+(docs/physical-input-audit.md, Interpolation: the released generator interpolates linearly
+while the paper describes cubic splines), and the index mapping or a per-case window on
+the input side (same doc, Index-to-image).
+
+WHAT THIS RUN EXCLUDED. Every global linear mechanism, bounded by the unrestricted 2x2
+fit at R2 0.036 (see `global_linear_map`): a wrong exposure DURATION at 0.027, a per-axis
+rate GAIN at 0.033, and an axis MIX. A wrong exposure CENTRE cancels analytically under
+midpoint re-origining. A purely temporal error is excluded separately by the alignment,
+which such an error requires to be near one in every case. The 4.9% timing discrepancy
+the Timing row discloses -- windows spanning 47.56 ms against a nominal 50 ms, which the
+vendor's 10/8 factor produces as its skip-rule correction -- is a global time scale and so
+is the duration-scalar restriction, hence excluded by the same bound; that exclusion is
+unconditional, where an argument from both operators sharing the convention would not be,
+since they demonstrably do not share it. So no global calibration constant of any kind
+accounts for this, and the mechanism is PER-CASE. An earlier version of this paragraph
+named the exposure interval as the live hypothesis; this run refutes it.
 
     uv run --frozen python examples/operator_provenance.py --cases 40 --output runs/prov.json
     uv run --frozen python examples/operator_provenance.py --selfcheck

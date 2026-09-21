@@ -24,6 +24,33 @@ class PenaltyHQS(nn.Module):
         self.rtol = rtol
 
     def multipliers(self):
+        """Learned per-stage penalty scales, bounded to (1/4, 4) by construction.
+
+        tanh saturates, so no value of theta escapes that box -- measured across theta
+        in [-8, 8] the range is 0.2500 to 4.0000. The bound is deliberate for the
+        fixture-scale work this parameterisation was trained on, and it is a hard
+        structural limit on real GyroBlur data.
+
+        Measured: at the re-derived noise level the achieved residual sits 4x to 9x
+        BELOW sigma across this whole box, and the discrepancy optimum -- where the
+        residual matches the measured noise -- extrapolates to a multiplier near 500.
+        The box is therefore short of it by about 125x, and training cannot close that;
+        no theta reaches it.
+
+        Re-deriving sigma does not rescue it. `pnp.schedule` ends its ladder at
+        0.23 * sigma^2 / sigma^2 = 0.23 for EVERY sigma, so the final-stage rho is
+        unchanged and only the data weight 1/sigma^2 moves -- a 6.3x shift from 0.01 to
+        0.02519, which is already inside the measured ratios above.
+
+        Scope: this is a property of PenaltyHQS and the plug-and-play IRCNN/DPIR line,
+        including the eight-scalar parameterisation Protocol 007 trained. It does NOT
+        affect `model.UnrolledRestorer`, whose beta is a softplus and unbounded above,
+        so the arm carrying Protocol 002's primary hypothesis is unconstrained here.
+        Protocol 007's negative result stands on its own terms -- it ran on fixtures
+        where sigma was approximately right and the optimum near multiplier 1 -- but
+        reusing this parameterisation for GyroBlur work would search a range that
+        cannot contain the answer.
+        """
         return torch.exp(math.log(4) * torch.tanh(self.theta))
 
     def forward(self, observed, operator, *, mask=None, diagnostics=False, multiplier=None):

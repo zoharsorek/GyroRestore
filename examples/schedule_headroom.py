@@ -64,6 +64,19 @@ from gyrorestore.spatial_profile import regions
 MULTIPLIERS = (0.0625, 0.25, 1.0, 4.0, 16.0, 64.0)
 SIGMA_SOURCE = "reports/sigma-floors-even.json"
 STAGES, CG_STEPS, CONFIDENCE = 8, 300, 0.95
+# The gap is NON-NEGATIVE BY CONSTRUCTION: it is the score at each case's own argmax
+# minus the score at a global choice drawn from the same grid. So zero-exclusion cannot
+# fail -- on sixteen flat cases with 1 mdB of jitter it "resolves" at 0.78 mdB. A
+# magnitude is required instead, and 0.20 dB has a real interpretation here: perfect
+# per-case tuning is an UPPER BOUND on what any predictor of the schedule could deliver,
+# so if the bound falls below the margin the mechanism claim must clear, the mechanism
+# cannot supply that margin. If Protocol 002's 0.20 dB is amended, this follows it.
+HEADROOM_MARGIN = 0.20
+DRAWS = 4000
+# Power guard on the correlation, against a FALSE NULL rather than a spurious one: with
+# few retained cases and few distinct interior values, a real relationship can be
+# invisible, and a null would then be ambiguous between absence and lack of resolution.
+MIN_DISTINCT_OPTIMA, MIN_RETAINED = 3, 0.5
 DECIDING_METRIC = "psnr_db"
 DESCRIPTORS = ("path_length_px", "blur_mean_px", "blur_sd_px", "sigma_hat")
 SOURCES = ("motion_field.py", "operator.py", "penalty.py", "pnp.py", "spatial_profile.py")
@@ -81,12 +94,20 @@ def describe_rule():
     return (
         f"HEADROOM: the paired difference per case between {DECIDING_METRIC} at that case's "
         f"own best multiplier and at the multiplier best on average, swept over "
-        f"{list(MULTIPLIERS)}. Reported with a {int(CONFIDENCE * 100)}% interval; an "
-        "interval including zero means a global constant suffices and operator-conditioned "
-        "scheduling has no problem to solve. PREDICTABILITY: Spearman correlation of "
+        f"{list(MULTIPLIERS)}. That gap is NON-NEGATIVE BY CONSTRUCTION, so the criterion is "
+        f"a magnitude and not zero-exclusion: the one-sided {int(CONFIDENCE * 100)}% lower "
+        f"bound on its MEAN, bootstrapped one-sided because the quantity is non-negative "
+        f"and zero-inflated, must exceed {HEADROOM_MARGIN} dB. Perfect per-case tuning is an "
+        "upper bound on what any predictor of the schedule could deliver, so a bound below "
+        "that margin means the mechanism cannot supply it. PREDICTABILITY: Spearman "
+        "correlation of "
         f"log2(per-case optimal multiplier) against each of {list(DESCRIPTORS)}. Cases whose "
         "argmax lands on a grid ENDPOINT are unresolved and are reported separately rather "
-        "than counted, because an endpoint argmax is not a measurement of the optimum. "
+        "than counted, because an endpoint argmax is not a measurement of the optimum. A "
+        f"correlation is declared UNINFORMATIVE rather than null unless at least "
+        f"{MIN_DISTINCT_OPTIMA} distinct interior optima survive and at least "
+        f"{MIN_RETAINED * 100:.0f}% of cases are retained, which guards the false-null "
+        "direction as the endpoint rule guards the spurious one. "
         f"sigma is per-case sigma_hat_i read from {SIGMA_SOURCE}, never a median, and no "
         "selection consults these correlations -- this run decides whether a mechanism is "
         "worth building, not what its parameters are"
@@ -132,27 +153,44 @@ def summarise(rows, multipliers):
         return own - table[(case, global_best)][DECIDING_METRIC]
 
     gaps = np.array([charged(c, e) for c, e in zip(cases, per_case, strict=True)])
-    half = (
-        stats.t.ppf(0.5 + CONFIDENCE / 2, len(gaps) - 1) * gaps.std(ddof=1) / np.sqrt(len(gaps))
-        if len(gaps) > 1
-        else float("nan")
-    )
+    # Bootstrap the MEDIAN, not a t-interval on the mean: the gap is non-negative and
+    # zero-inflated -- many cases exactly zero, a few positive -- so a symmetric interval
+    # around the mean does not describe it and its lower bound means nothing.
+    rng = np.random.default_rng(0)
+    draws = np.array([gaps[rng.integers(0, len(gaps), len(gaps))].mean() for _ in range(DRAWS)])
+    lower = float(np.percentile(draws, 100 * (1 - CONFIDENCE)))
     headroom = {
         "global_best_multiplier": global_best,
+        "median_gap": float(np.median(gaps)),
         "mean_gap": float(gaps.mean()),
-        "ci": [float(gaps.mean() - half), float(gaps.mean() + half)],
-        "resolved": bool(len(gaps) > 1 and gaps.mean() - half > 0),
+        "max_gap": float(gaps.max()),
+        "zero_gap_fraction": float((gaps <= 0).mean()),
+        "one_sided_lower_bound": lower,
+        "margin": HEADROOM_MARGIN,
+        "exceeds_margin": bool(lower > HEADROOM_MARGIN),
     }
 
-    correlations = {}
-    if len(interior) >= 4:
+    distinct_interior = sorted({e["best_multiplier"] for e in interior})
+    retained = len(interior) / len(per_case) if per_case else 0.0
+    informative = len(distinct_interior) >= MIN_DISTINCT_OPTIMA and retained >= MIN_RETAINED
+    correlations = {
+        "informative": informative,
+        "retained_fraction": retained,
+        "distinct_interior_optima": distinct_interior,
+        "by_descriptor": {},
+    }
+    if informative:
         target = np.log2([e["best_multiplier"] for e in interior])
         for name in DESCRIPTORS:
             values = np.array([e[name] for e in interior], float)
-            if values.std() == 0:
+            if values.std() == 0 or target.std() == 0:
                 continue
             rho, p = stats.spearmanr(values, target)
-            correlations[name] = {"spearman": float(rho), "p": float(p), "n": len(interior)}
+            correlations["by_descriptor"][name] = {
+                "spearman": float(rho),
+                "p": float(p),
+                "n": len(interior),
+            }
     return {
         "per_case": per_case,
         "endpoint_cases": sum(1 for e in per_case if e["at_endpoint"]),
@@ -167,20 +205,37 @@ def report(summary):
     h = summary["headroom"]
     print(f"\nbest single global multiplier: {h['global_best_multiplier']:g}")
     print(
-        f"headroom of per-case tuning over it: {h['mean_gap']:+.4f} dB "
-        f"[{h['ci'][0]:+.4f},{h['ci'][1]:+.4f}]  -> "
-        + ("RESOLVED, per-case tuning helps" if h["resolved"] else "NOT RESOLVED")
+        f"headroom of per-case tuning: median {h['median_gap']:.4f} dB, mean "
+        f"{h['mean_gap']:.4f}, max {h['max_gap']:.4f}; {h['zero_gap_fraction'] * 100:.0f}% of "
+        "cases already served by the global choice"
+    )
+    if h["exceeds_margin"]:
+        verdict = "EXCEEDS the margin; per-case scheduling could supply it"
+    else:
+        verdict = (
+            "BELOW the margin; perfect per-case tuning is an upper bound on any predictor, "
+            "so the mechanism cannot supply that margin"
+        )
+    print(
+        f"one-sided {int(CONFIDENCE * 100)}% lower bound on the mean: "
+        f"{h['one_sided_lower_bound']:.4f} dB against a {h['margin']:.2f} dB margin  ->  "
+        f"{verdict}"
     )
     print(f"per-case optima observed: {summary['distinct_optima']}")
     print(
         f"cases with argmax at a grid endpoint: {summary['endpoint_cases']} "
-        f"(unresolved, excluded from correlations); interior: {summary['interior_cases']}"
+        f"(unresolved, excluded); interior: {summary['interior_cases']}"
     )
-    if not summary["correlations"]:
-        print("no correlations computed: fewer than four interior cases")
+    c = summary["correlations"]
+    if not c["informative"]:
+        print(
+            f"\ncorrelations UNINFORMATIVE, not null: {len(c['distinct_interior_optima'])} "
+            f"distinct interior optima (need {MIN_DISTINCT_OPTIMA}) and "
+            f"{c['retained_fraction'] * 100:.0f}% retained (need {MIN_RETAINED * 100:.0f}%)"
+        )
         return
     print("\npredictability of the per-case optimum from operator descriptors:")
-    for name, entry in summary["correlations"].items():
+    for name, entry in c["by_descriptor"].items():
         verdict = "signal" if entry["p"] < 0.05 else "none at this n"
         print(f"  {name:18} spearman {entry['spearman']:+.3f}  p={entry['p']:.3f}  {verdict}")
 
@@ -205,33 +260,70 @@ def selfcheck():
                 )
         return out
 
-    grid = (0.25, 1.0, 4.0, 16.0)
+    # Five points, so three values (1, 4, 16) are INTERIOR and can clear the
+    # distinct-optima floor. On a four-point grid only two values are interior.
+    grid = (0.25, 1.0, 4.0, 16.0, 64.0)
     # No headroom: every case peaks at the same interior multiplier.
-    flat = {f"0000{i:02d}": {0.25: 18.0, 1.0: 20.0, 4.0: 19.0, 16.0: 17.0} for i in range(1, 7)}
+    peaked = {m: 20.0 - abs(np.log2(m) - np.log2(1.0)) for m in grid}
+    flat = {f"0000{i:02d}": dict(peaked) for i in range(1, 7)}
     s = summarise(rows(flat), grid)
-    assert s["headroom"]["mean_gap"] == 0.0 and not s["headroom"]["resolved"], s["headroom"]
+    assert s["headroom"]["median_gap"] == 0.0, s["headroom"]
+    assert not s["headroom"]["exceeds_margin"], s["headroom"]
     assert s["distinct_optima"] == [1.0]
+
+    # THE CASE THE RETIRED CRITERION COULD NOT FAIL. Sixteen essentially flat curves with a
+    # milli-decibel of jitter is the clearest instance of a global constant sufficing, and
+    # zero-exclusion called it resolved at 0.78 mdB because the gap cannot be negative.
+    # A magnitude criterion must reject it.
+    noise = np.random.default_rng(0)
+    jittered = {
+        f"0000{i:02d}": {m: 20.0 + float(noise.normal(0, 0.001)) for m in grid}
+        for i in range(1, 17)
+    }
+    s = summarise(rows(jittered), grid)
+    assert s["headroom"]["median_gap"] < 0.01, s["headroom"]["median_gap"]
+    assert not s["headroom"]["exceeds_margin"], (
+        "a milli-decibel of jitter must not warrant the mechanism; the criterion is "
+        f"unfalsifiable again ({s['headroom']})"
+    )
 
     # Headroom present and perfectly predictable: the optimum tracks path length.
     varying = {}
-    for index in range(1, 9):
-        peak = 1.0 if index <= 4 else 4.0
+    for index in range(1, 13):
+        peak = (1.0, 4.0, 16.0)[(index - 1) // 4]
         varying[f"0000{index:02d}"] = {m: 20.0 - abs(np.log2(m) - np.log2(peak)) for m in grid}
     s = summarise(rows(varying), grid)
-    assert s["headroom"]["mean_gap"] > 0 and s["headroom"]["resolved"], s["headroom"]
-    assert s["interior_cases"] == 8 and s["endpoint_cases"] == 0
-    assert s["correlations"]["path_length_px"]["p"] < 0.05, s["correlations"]
+    assert s["headroom"]["mean_gap"] > HEADROOM_MARGIN, s["headroom"]
+    assert s["headroom"]["exceeds_margin"], s["headroom"]
+    assert s["interior_cases"] == 12 and s["endpoint_cases"] == 0
+    assert s["correlations"]["informative"], s["correlations"]
+    assert s["correlations"]["by_descriptor"]["path_length_px"]["p"] < 0.05, s["correlations"]
 
     # Endpoint argmaxes must be excluded rather than counted as measurements.
-    edged = {f"0000{i:02d}": {0.25: 22.0, 1.0: 20.0, 4.0: 19.0, 16.0: 17.0} for i in range(1, 7)}
+    # Argmax at the grid MINIMUM for every case, so nothing is interior.
+    low = {m: 22.0 - np.log2(m / min(grid)) for m in grid}
+    edged = {f"0000{i:02d}": dict(low) for i in range(1, 7)}
     s = summarise(rows(edged), grid)
     assert s["endpoint_cases"] == 6 and s["interior_cases"] == 0, s
-    assert s["correlations"] == {}, "endpoint-only samples must yield no correlation"
+    assert not s["correlations"]["informative"], s["correlations"]
+    assert s["correlations"]["by_descriptor"] == {}, "endpoint-only samples yield no correlation"
+
+    # And the false-null guard: two distinct interior optima is below the floor, so the
+    # correlation must read UNINFORMATIVE rather than null even when cases are retained.
+    thin = {}
+    for index in range(1, 9):
+        peak = 1.0 if index <= 4 else 4.0
+        thin[f"0000{index:02d}"] = {m: 20.0 - abs(np.log2(m) - np.log2(peak)) for m in grid}
+    s = summarise(rows(thin), grid)
+    assert s["correlations"]["retained_fraction"] == 1.0, s["correlations"]
+    assert len(s["correlations"]["distinct_interior_optima"]) == 2
+    assert not s["correlations"]["informative"], "two distinct optima is below the floor"
 
     print("rule:", describe_rule())
     print(
-        "\nselfcheck OK: no-headroom detected, headroom-with-signal detected, "
-        "endpoint argmaxes excluded rather than counted"
+        "\nselfcheck OK: flat curves rejected (the retired criterion could not), "
+        "headroom-with-signal detected, endpoint argmaxes excluded, thin grids called "
+        "uninformative rather than null"
     )
 
 

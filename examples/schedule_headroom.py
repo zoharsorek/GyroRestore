@@ -105,6 +105,18 @@ DRAWS = 4000
 # few retained cases and few distinct interior values, a real relationship can be
 # invisible, and a null would then be ambiguous between absence and lack of resolution.
 MIN_DISTINCT_OPTIMA, MIN_RETAINED = 3, 0.5
+# Power of the bound against the 0.20 dB margin, as {true mean: (n=16, n=40, n=80)}.
+# PROVISIONAL: shaped on the three observed non-zero gaps and rescaled, at 2000 trials
+# x 1000 draws. Regenerate from the MEASURED gaps once sixteen cases exist. The recipe
+# "take the shape from the observed gaps and rescale the mean" is UNDERDETERMINED --
+# it fixes neither the zero fraction nor how a nominal mean maps onto the positives --
+# and two implementations of that sentence produced 3% against 12% at the same nominal
+# input. That disagreement is itself the argument for the marking.
+POWER_AT_MARGIN = {0.25: (3.0, 11.0, 28.0), 0.35: (27.0, 77.0, 98.0), 0.50: (67.0, 99.0, 100.0)}
+POWER_TRIALS = 2000
+# Monte Carlo standard error is near one point at this trial count, so a strictly
+# increasing assertion would eventually fire on noise rather than non-convergence.
+POWER_MONOTONE_TOLERANCE = 2.0
 DECIDING_METRIC = "psnr_db"
 DESCRIPTORS = ("path_length_px", "blur_mean_px", "blur_sd_px", "sigma_hat")
 SOURCES = ("motion_field.py", "operator.py", "penalty.py", "pnp.py", "spatial_profile.py")
@@ -218,11 +230,10 @@ def summarise(rows, multipliers):
     # 0.2997, 0.5408) and rescale only the mean, so the shape has empirical content even
     # though the magnitude is hypothetical:
     #
-    #   true mean gap   n=16   n=40   n=80     P(bound > 0.20 dB)
-    #           0.15      0%     0%     0%     <- the six observed gaps
-    #           0.25      3%    11%    28%
-    #           0.35     27%    77%    98%
-    #           0.50     67%    99%   100%
+    # The rows live in POWER_AT_MARGIN above rather than here, so the text and the
+    # assertion cannot drift apart -- the same remedy describe_rule() applies to the
+    # decision rule. At a true mean of 0.15, the six observed gaps, power is 0% at
+    # every n, which is arithmetic rather than weakness.
     #
     # NON-CIRCULAR REPLACEMENT, free once sixteen cases exist: regenerate this by
     # resampling the MEASURED gaps rather than any assumed family.
@@ -253,7 +264,8 @@ def summarise(rows, multipliers):
             "ability to pass, but the magnitude depends on the shape of the gap "
             "distribution -- which is what this run measures. Shaped on the three observed "
             "non-zero gaps and rescaled: the bound clears a 0.20 dB margin 3% of the time "
-            "at a true mean of 0.25 and n=16, 27% at 0.35, and 67% at 0.50. Shape alone "
+            f"at a true mean of 0.25 and n=16, {POWER_AT_MARGIN[0.35][0]:.0f}% at 0.35, and "
+            f"{POWER_AT_MARGIN[0.50][0]:.0f}% at 0.50. Shape alone "
             "moves these sixfold. Regenerate by resampling the measured gaps once this "
             "run has sixteen of them. A bound below the margin on a population whose mean "
             "is itself below the margin is the statistic working, not failing."
@@ -436,10 +448,12 @@ def selfcheck():
     # the chance of clearing a fixed margin. So a generated table that is not monotone
     # across n has not converged and must not be quoted. Checked here on the table
     # actually in the source, so it cannot be committed unconverged.
-    for row in ((0.0, 0.0, 74.0), (27.0, 77.0, 98.0), (67.0, 99.0, 100.0), (3.0, 11.0, 28.0)):
-        assert all(b >= a for a, b in zip(row, row[1:])), (
-            f"power row {row} is not monotone in n; the simulation has not converged and "
-            "the table is not ready to quote"
+    for mean, row in POWER_AT_MARGIN.items():
+        steps = zip(row, row[1:], strict=False)  # lengths differ by one by construction
+        assert all(b >= a - POWER_MONOTONE_TOLERANCE for a, b in steps), (
+            f"power row for true mean {mean} is {row}, not monotone in n beyond the "
+            f"{POWER_MONOTONE_TOLERANCE}-point Monte Carlo tolerance at {POWER_TRIALS} "
+            "trials; the simulation has not converged and the table is not ready to quote"
         )
 
     half = 0.5 * GRID_RESOLUTION_ERROR

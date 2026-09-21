@@ -399,7 +399,12 @@ def main():
         if args.floors:
             sigmas = result["floors"]["summary"]
         elif args.output and args.output.exists():
-            sigmas = json.loads(args.output.read_text())["floors"]["summary"]
+            # Carry the floors forward. Without this, a --sweep run that READ its sigmas
+            # from this file would then overwrite the file without them, destroying the
+            # measurement it depends on and leaving a report whose sigma has no provenance.
+            existing = json.loads(args.output.read_text())
+            result["floors"] = existing["floors"]
+            sigmas = existing["floors"]["summary"]
         else:
             parser.error("--sweep needs --floors in the same run, or an --output holding them")
         result["sweep"] = sweep(args, sigmas)

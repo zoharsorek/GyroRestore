@@ -1,0 +1,381 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+
+\definecolor{accent}{HTML}{1F5C8B}
+\definecolor{warn}{HTML}{A33B20}
+
+\tikzset{
+  blk/.style={draw,rounded corners=2pt,align=center,inner sep=5pt,minimum height=9mm,font=\small},
+  dat/.style={draw,align=center,inner sep=5pt,minimum height=9mm,font=\small,fill=black!4},
+  ar/.style={-{Stealth[length=2mm]},thick},
+  lbl/.style={font=\scriptsize,midway,fill=white,inner sep=1pt},
+}
+
+\title{GyroRestore: Gyroscope-Guided Spatially-Varying Deblurring\\[2mm]
+  \large Status report --- completed work, current findings, and what remains}
+\author{Zohar Sorek}
+\date{21 September 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This document records the state of the project. Section~\ref{sec:system} describes the
+system and its two components. Section~\ref{sec:done} lists what is complete and the
+evidence for it. Section~\ref{sec:open} records the current open line --- a
+mis-specified observation model --- with the measurements that establish it.
+Section~\ref{sec:left} states what remains before the thesis hypothesis can be tested.
+
+The distinction maintained throughout is between \emph{established} results, which are
+frozen with preregistered acceptance rules, and \emph{exploratory} findings, which are
+development measurements that select nothing. No near-SOTA claim is made anywhere in
+this document.
+\end{abstract}
+
+\section{The problem and the system}
+\label{sec:system}
+
+A hand-held camera rotates during exposure. The resulting blur is \emph{spatially
+varying}: a single convolution kernel cannot describe it, because different image
+regions are displaced differently by the same camera rotation. A gyroscope samples that
+rotation directly, so the blur operator can in principle be \emph{constructed} from
+measurement rather than estimated from the blurred image.
+
+The system has two components.
+
+\begin{center}
+\begin{tikzpicture}[node distance=7mm]
+  \node[dat] (gyro) {gyroscope\\$\omega(t)$, 11 samples};
+  \node[blk,right=10mm of gyro,fill=accent!8] (cmf) {Camera Motion Field\\$360\times640\times16$};
+  \node[blk,right=10mm of cmf,fill=accent!8] (op) {blur operator\\$H,\;H^{\!\top}$};
+  \node[dat,below=12mm of gyro] (y) {blurred frame\\$y$};
+  \node[blk,right=10mm of y,fill=warn!8,minimum width=34mm] (hqs) {HQS restoration\\(8 stages)};
+  \node[dat,right=10mm of hqs] (x) {restored\\$\hat{x}$};
+  \node[blk,below=9mm of hqs,fill=black!5] (prior) {IRCNN prior\\(frozen, CVPR 2017)};
+
+  \draw[ar] (gyro) -- (cmf);
+  \draw[ar] (cmf) -- (op);
+  \draw[ar] (y) -- (hqs);
+  \draw[ar] (hqs) -- (x);
+  \draw[ar] (op) -- (hqs);
+  \draw[ar] (prior) -- (hqs);
+
+  \begin{scope}[on background layer]
+    \node[draw,dashed,rounded corners,fit=(gyro)(cmf)(op),inner sep=7pt,
+          label={[font=\scriptsize\bfseries]above:Component 1 --- physics, no learning}] {};
+    \node[draw,dashed,rounded corners,fit=(y)(hqs)(x)(prior),inner sep=7pt,
+          label={[font=\scriptsize\bfseries]below:Component 2 --- restoration}] {};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\subsection{Component 1: from gyroscope to blur operator}
+
+The gyroscope window spanning the exposure is integrated into a sequence of camera
+orientations. Each orientation induces a homography on the image plane; sampling the
+exposure path at $P$ points and averaging the warps gives the forward operator
+\begin{equation}
+  (Hx)(u) \;=\; \sum_{p=1}^{P} w_p \, x\!\left(\pi\big(K R_p K^{-1} \tilde{u}\big)\right),
+  \qquad \sum_p w_p = 1,
+\end{equation}
+with trapezoidal exposure weights $w$ (half weight at the endpoints). The adjoint
+$H^{\!\top}$ is implemented exactly and tested against $\langle Hx, y\rangle =
+\langle x, H^{\!\top}y\rangle$.
+
+The \emph{Camera Motion Field} (CMF) is the released intermediate representation: a
+$360\times640\times16$ array holding eight consecutive $(dx,dy)$ increments per pixel.
+A cumulative sum gives nine positions, re-origined so that index~4 --- the exposure
+midpoint --- is zero.
+
+\begin{center}
+\begin{tikzpicture}[node distance=6mm]
+  \node[dat] (w) {$\omega(t)$};
+  \node[blk,right=8mm of w] (R) {integrate\\$\to R_p$};
+  \node[blk,right=8mm of R] (H) {$K R_p K^{-1}$\\homographies};
+  \node[blk,right=8mm of H] (S) {resample to\\$P$ poses (Slerp)};
+  \node[blk,right=8mm of S] (W) {warp \& average\\$\to H$};
+  \draw[ar] (w) -- (R); \draw[ar] (R) -- (H);
+  \draw[ar] (H) -- (S); \draw[ar] (S) -- (W);
+  \node[font=\scriptsize,below=2mm of S,align=center] {\textbf{open:} how many poses?\\Sec.~\ref{sec:density}};
+\end{tikzpicture}
+\end{center}
+
+\subsection{Component 2: restoration}
+
+Restoration is half-quadratic splitting (HQS) with a frozen denoiser as the prior. Each
+of the eight stages alternates a data step and a prior step:
+\begin{align}
+  z^{(k)} &= \arg\min_{z} \; \tfrac{1}{2\sigma^{2}}\,\|Hz - y\|_{M}^{2}
+             + \tfrac{\rho_k}{2}\,\|z - x^{(k-1)}\|^{2}
+             \quad\text{(conjugate gradient)},\\
+  x^{(k)} &= \mathcal{D}_{\lambda_k}\!\left(z^{(k)}\right)
+             \quad\text{(IRCNN, weights frozen)},
+\end{align}
+where $M$ is the validity mask and $\sigma$ the assumed noise level. Note that $\sigma$
+enters twice: it sets the data-term weight, and it sets the denoiser noise ladder
+$\{\lambda_k\}$. \textbf{This parameter is the subject of Section~\ref{sec:sigma}.}
+
+\begin{center}
+\begin{tikzpicture}[node distance=5mm]
+  \node[dat] (x0) {$y$};
+  \foreach \i/\p in {1/x0,2/s1,3/s2} {
+    \node[blk,right=7mm of \p,fill=warn!7,minimum width=17mm] (s\i)
+      {data step\\{\scriptsize CG, $\le 300$}};
+    \node[blk,right=4mm of s\i,fill=black!5,minimum width=16mm] (d\i)
+      {IRCNN\\{\scriptsize $\lambda_\i$}};
+    \draw[ar] (s\i) -- (d\i);
+  }
+  \draw[ar] (x0) -- (s1); \draw[ar] (d1) -- (s2); \draw[ar] (d2) -- (s3);
+  \node[right=5mm of d3,font=\small] (dots) {$\cdots$};
+  \node[dat,right=5mm of dots] (out) {$\hat{x}$};
+  \draw[ar] (d3) -- (dots); \draw[ar] (dots) -- (out);
+  \node[font=\scriptsize,below=3mm of d2,align=center]
+    {eight stages; the prior is frozen throughout};
+\end{tikzpicture}
+\end{center}
+
+\section{Completed work}
+\label{sec:done}
+
+Fourteen protocols are frozen in \texttt{protocols/}. Each was recorded \emph{before}
+the work it governs, and none may be revised using final-test outcomes.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llp{78mm}@{}}
+\toprule
+\textbf{\#} & \textbf{Subject} & \textbf{Outcome} \\
+\midrule
+001 & Foundation & Complete. Exact adjoint, masking and radiometry conventions fixed. \\
+002 & Data \& benchmarks & The governing specification: arms \texttt{M0--M5}, baselines \texttt{B1--B4}, acceptance margins, statistics. \\
+003 & Published prior & IRCNN integrated with numerical parity to the authors' release. \\
+004 & Published baselines & DeepGyro suitability assessed; comparator set fixed. \\
+005 & GyroDeblurNet integration & Parity against the official CVPR 2025 release. \\
+006 & Real-capture smoke & Provisional pass on a real capture. \\
+007 & Parameter learning & \emph{Negative result, retained}: learned stage penalties lose to shared tuning and to DPIR. \\
+008 & Full benchmark & \textbf{Complete}: all 640 test images reproduced at 27.2759\,dB / 0.780203 SSIM, gate passed. \\
+009 & Solver diagnosis & Convergence separated from image quality; budget is not the limiting factor. \\
+010 & Physical input controls & Forward-model discrepancy separated from restoration quality. \\
+011 & Training intake & 64-case pilot; complete inventory retained. \\
+012 & Natural-image feasibility & Matched gate passed. \\
+013 & Degradation feasibility & Temporal, noise, clipping and overlay arms; recorded a pose-count anomaly (Sec.~\ref{sec:density}). \\
+014 & Uncertainty respecification & \textbf{\texttt{M3} closed}: structured covariance loses by 2.234\,dB. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{The benchmark reproduction}
+
+The full GyroDeblurNet test split --- 640 images with gyroscope data and released motion
+fields --- reproduces at \textbf{27.2759\,dB / 0.780203 SSIM}, with all 640 blur fields
+passing an independent geometry audit. This establishes that the pipeline is faithful to
+the published system. It is a reproduction, not a contribution.
+
+\subsection{Protocol 014: structured covariance is rejected}
+
+Protocol 002 named an \emph{optional} hypothesis: that modelling calibration uncertainty
+with a structured (non-diagonal) covariance beats a matched diagonal control by
+$\ge 0.30$\,dB. Protocol 014 tested it in the regime most favourable to it.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Mean paired difference (\texttt{M3} $-$ \texttt{M2}) & $-2.234$\,dB \\
+95\,\% confidence interval & $[-2.850,\; -1.618]$ \\
+Wilcoxon signed-rank & $p = 3.7\times10^{-11}$ \\
+Paired samples & 400 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Both frozen margins failed. The verdict survives its own variance: trimming moves the
+mean by 0.08\,dB, and no case falls below $-20$\,dB. \texttt{M3} is therefore
+\textbf{closed, not pending}. What is closed is \texttt{M3} specifically --- \texttt{M4}
+(learned pixelwise confidence) and \texttt{M5} (bounded nuisance fitting) remain
+\emph{untested, not rejected}.
+
+Protocol 014 also produced a methodological finding worth carrying forward: its power
+analysis failed because a variance estimate was transferred across the very
+configuration change the protocol existed to make. The measured paired standard
+deviation was 6.267\,dB against a frozen assumption of 1.010\,dB. The lesson is
+\emph{estimate the variance under the configuration you will run}, not \emph{estimate it
+on more samples}.
+
+\section{The current open line: the observation model}
+\label{sec:open}
+
+Protocol 014 closed a covariance \emph{form}. The open question is the observation model
+itself.
+
+\subsection{The assumed noise level is wrong, and wrong in a specific direction}
+\label{sec:sigma}
+
+HQS is told $\sigma = 0.01$. The residual that the \emph{true sharp image} leaves under
+our own operator --- $\mathrm{rms}(Hx_{\text{true}} - y)$ on the valid support, which is
+a lower bound on what any restoration can achieve --- was measured on 40 training pairs
+at every candidate pose density:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Density & Poses & Measured $\sigma$ & Min & Max & vs.\ assumed \\
+\midrule
+nine (raw gyro) & 9.0 & 0.02519 & 0.01381 & 0.05952 & $2.52\times$ \\
+4.0\,px/sample & 16.9 & 0.01892 & 0.00905 & 0.05714 & $1.89\times$ \\
+3.0\,px/sample & 21.8 & 0.01781 & 0.00754 & 0.05676 & $1.78\times$ \\
+2.0\,px/sample & 32.1 & 0.01751 & 0.00692 & 0.05667 & $1.75\times$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Three readings, in order of importance.
+
+\textbf{The assumption is wrong at every density.} There is no pose count at which
+$\sigma = 0.01$ is correct. Even at the finest sampling the truth is $1.75\times$ larger.
+
+\textbf{The excess is not sensor noise.} It is discretisation, interpolation, boundary
+handling and calibration error in the motion --- model error, which the Gaussian
+likelihood treats as independent noise. This is exactly the situation Kaipio and
+Somersalo's \emph{approximation error} framework addresses: fold model error into the
+noise statistics rather than assume the model is exact.
+
+\textbf{The consequence is measurable, and it is over-fitting.} Under-stating $\sigma$
+tells the solver the observation is more trustworthy than it is. Measured directly, the
+solver drives its residual \emph{below} the injected noise level --- 9.5\,\% below at 33
+poses and 12.4\,\% below at 129 poses --- which is only possible if the noise realisation
+itself is being fitted.
+
+\begin{center}
+\begin{tikzpicture}[xscale=11]
+  \draw[->,thick] (0.85,0) -- (1.35,0) node[right,font=\small] {residual\,/\,$\sigma$};
+  \foreach \x in {0.9,1.0,1.1,1.2,1.3}
+    \draw (\x,0.06) -- (\x,-0.06) node[below,font=\scriptsize] {\x};
+  \draw[very thick,accent] (1.0,0.13) -- (1.0,-0.02);
+  \node[above,font=\scriptsize\bfseries,accent] at (1.0,0.13) {target};
+  \draw[very thick,warn] (0.905,0.10) -- (0.905,-0.02);
+  \draw[very thick,warn] (0.876,0.10) -- (0.876,-0.02);
+  \node[above,font=\scriptsize,warn,align=center] at (0.888,0.10) {measured\\{\scriptsize 33 / 129 poses}};
+  \node[font=\scriptsize,align=center] at (1.19,0.11) {fitting noise $\leftarrow$ \;$\mid$\; $\rightarrow$ under-fitting signal};
+\end{tikzpicture}
+\end{center}
+
+\subsection{Pose density interacts with the error, and saturates}
+\label{sec:density}
+
+Protocol 013 recorded an anomaly: inference at 33 poses beat 129 poses, even though 129
+matched the observation renderer exactly. The mechanism now appears to be the $\sigma$
+mis-specification. A \emph{more accurate} operator removes the model error that was
+inadvertently preventing over-fitting, so at a fixed, too-small $\sigma$ the more
+accurate model over-fits harder and scores worse.
+
+The table above independently confirms the saturation knee: moving from nine poses to
+4.0\,px/sample buys $0.0063$ of the reduction; nearly doubling the pose count again, to
+2.0\,px/sample, buys only $0.0014$. About 82\,\% of the available reduction is captured
+by the coarsest candidate, and an irreducible $\approx 0.0175$ remains that no density
+touches.
+
+A spacing selection over 30 training cases found every candidate beating the nine-pose
+incumbent decisively ($+0.052$ to $+0.057$ SSIM). \emph{Its selected arm has been
+superseded}: the tie-break compared each candidate against the common incumbent, and
+those intervals are wide and correlated at $r = 0.985$, so their overlap says nothing
+about whether the arms differ. Compared pairwise, every pair separates
+($p \approx 3\times10^{-6}$). The rule is corrected and the selection will be re-run.
+
+\section{What remains}
+\label{sec:left}
+
+\subsection{Immediate --- unblocking the hypothesis test}
+
+\begin{enumerate}\itemsep2pt
+  \item \textbf{Re-derive $\sigma$} (in progress). Stage one is complete --- the table in
+    Sec.~\ref{sec:sigma}. Stage two selects the data/prior balance by the
+    \emph{discrepancy principle}: the setting whose achieved residual matches the
+    measured $\sigma$. Neither stage consults PSNR or SSIM, so neither can be fitted to
+    the metric it will later be judged by.
+  \item \textbf{Re-select pose density} at the corrected $\sigma$, using the corrected
+    pairwise rule. The expected outcomes and what each would mean are recorded in advance.
+    A live possibility is that correcting $\sigma$ \emph{compresses} the differences
+    between candidates --- which would mean marginal density stops mattering and the
+    choice becomes a cost decision.
+  \item \textbf{Complete the twelve-case pose-density diagnostic.} Seven of twelve cases
+    are done; SSIM favours the coarser arm 7/7, but PSNR is split 4/3, so the PSNR half
+    of Protocol 013's result may not replicate.
+\end{enumerate}
+
+\subsection{The thesis hypothesis}
+
+Protocol 002's \textbf{primary hypothesis} is untested:
+
+\begin{quote}
+\small
+On the controlled calibrated suite, the selected physical unfolding improves over
+\emph{both} the spatial deterministic baseline (\texttt{B2}) \emph{and} the matched
+learned no-solve control (\texttt{B4}) by at least \textbf{0.20\,dB} mean paired PSNR,
+with multiplicity-adjusted lower confidence bounds above zero.
+\end{quote}
+
+\texttt{B4} --- a gyro-conditioned prior with \emph{no} iterative physical solves --- is
+the load-bearing comparison. It receives the same motion information and a matched
+optimisation budget, so it isolates whether \emph{doing the physics} helps, as opposed to
+merely \emph{having the motion data}.
+
+\begin{center}
+\begin{tikzpicture}[node distance=6mm]
+  \node[dat] (in) {$y$, gyro};
+  \node[blk,above right=4mm and 14mm of in,fill=black!4,minimum width=42mm] (b2)
+    {\texttt{B2}: spatial $H$, deterministic\\{\scriptsize no gyro prior, no learning}};
+  \node[blk,right=14mm of in,fill=warn!8,minimum width=42mm] (b4)
+    {\texttt{B4}: gyro-conditioned prior\\{\scriptsize same gyro data, \emph{no} $H/H^{\!\top}$ solves}};
+  \node[blk,below right=4mm and 14mm of in,fill=accent!10,minimum width=42mm] (m1)
+    {\textbf{ours}: physical unfolding\\{\scriptsize explicit $H/H^{\!\top}$, learned schedule}};
+  \draw[ar] (in) -- (b2); \draw[ar] (in) -- (b4); \draw[ar] (in) -- (m1);
+  \node[right=8mm of m1,font=\small,align=left] (m)
+    {$\ge 0.20$\,dB over \emph{both}\\{\scriptsize lower CI bound $> 0$}};
+  \draw[ar,dashed] (m1) -- (m);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Longer-horizon, per the roadmap}
+
+\begin{itemize}\itemsep2pt
+  \item \textbf{Public paired-data training.} 5{,}500 complete training pairs are on
+    disk. Scene/motion groups must be audited and manifests, objective, tuning budget and
+    evaluation rules frozen under Protocol 002 before training.
+  \item \textbf{Real-camera physical validation.} Currently a provisional smoke pass.
+    Requires independent clock, axis, intrinsics and radiometry evidence.
+  \item \textbf{\texttt{M4} / \texttt{M5}.} Untested siblings of the closed \texttt{M3}.
+  \item \textbf{Near-SOTA evaluation.} Not established and not claimed. Requires methods
+    frozen before final evaluation, eligible benchmarks and independent groups.
+\end{itemize}
+
+\section{Methodological practice}
+
+Three rules have been enforced throughout and are worth stating, because they constrain
+what the results above can be read as claiming.
+
+\begin{enumerate}\itemsep2pt
+  \item \textbf{Rules are committed before the runs they govern.} Selection rules live in
+    code, render their own description from the constants that implement them, and are
+    committed to version control before the data exists. Reports carry the source hashes
+    and the commit state of the script that produced them.
+  \item \textbf{Selection never consults the judging metric.} $\sigma$ is measured;
+    the data/prior balance is chosen by discrepancy; PSNR and SSIM are reported as
+    outcomes and select nothing.
+  \item \textbf{Negative results are retained, not buried.} Protocol 007's learned
+    penalties lost. Protocol 014's mechanism lost. Both are recorded with their
+    preregistered margins intact.
+\end{enumerate}
+
+\end{document}

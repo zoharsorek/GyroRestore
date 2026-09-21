@@ -1,16 +1,16 @@
 {
   "scope": "forward-model audit on the test split; no restoration, no checkpoint, no quality metric, nothing selected",
-  "rule": "Paired per case on the test split: rms(H_cmf x_true - y) against rms(H_gyro x_true - y), both on the mask common to the two operators. The reading is the relative reduction (gyro - cmf) / gyro, two-sided. MATERIAL, in whichever direction, when the 95% interval lies entirely beyond 10%: positive means the released field describes the blur better than the captured homographies, negative means the round trip through the field costs us. AGREEMENT is claimed only when that interval lies entirely INSIDE the band of plus or minus 10%, so a wide interval straddling zero reads as UNRESOLVED rather than as a null -- the same guard against a false null as against a spurious effect. Alongside it, the geometric disagreement between the two pose sets -- the largest displacement over the five probe points and the nine poses, in full-resolution pixels -- with its Spearman correlation against the reduction, and the ratio of the two path lengths. decode's own reprojection error is recorded as the evidence that the released representation is projectively exact, not as a candidate mechanism. No restoration, no checkpoint, no quality metric and no selection: this is a forward-model audit and can change no setting",
+  "rule": "Paired per case on the test split: rms(H_cmf x_true - y) against rms(H_gyro x_true - y), both on the mask common to the two operators. The reading is the MEAN OF THE PER-CASE RATIOS (gyro - cmf) / gyro, two-sided, and the interval is on that mean. The ratio of the mean rms values is a different number and is reported separately as pooled_relative_reduction; it is not the reading. MATERIAL, in whichever direction, when the 95% interval lies entirely beyond 10%: positive means the released field describes the blur better than the captured homographies, negative means the round trip through the field costs us. AGREEMENT is claimed only when that interval lies entirely INSIDE the band of plus or minus 10%, so a wide interval straddling zero reads as UNRESOLVED rather than as a null -- the same guard against a false null as against a spurious effect. Alongside it, the geometric disagreement between the two pose sets -- the largest displacement over the five probe points and the nine poses, in full-resolution pixels -- with its Spearman correlation against the reduction, and the ratio of the two path lengths. decode's own reprojection error is recorded as the evidence that the released representation is projectively exact, not as a candidate mechanism. No restoration, no checkpoint, no quality metric and no selection: this is a forward-model audit and can change no setting",
   "source_hashes": {
     "motion_field.py": "e924504c3d876db58e22e11923f53345c5f98627e344a8f8f57cd071dcd38b9e",
     "cmf_operator.py": "477e12b227985d6c23d920638654e8b7f062edfa2aff6f133becb66b7af62009",
     "operator.py": "ff70c1997f27082a6d43f457e7e17bd1387494127a88636a2bdac168f1148b13",
     "input_audit.py": "547c85710e872142f25a053a935ede1c2d8e8c91283166fb204395d45ef2723a",
-    "operator_provenance.py": "ff8588917e7b8d75d0949d46807a2a2ab9a0ec006048027d10ebf59cf580ab3b"
+    "operator_provenance.py": "27155717db9edc230b7de970c7534c3f585886f302b4ce92650ff7369e07fca1"
   },
   "provenance": {
-    "revision": "ead0549bd821eb7188e7657de0f7c1940e4bbae7",
-    "committed": false
+    "revision": "d82ac4f36e23fa8c763d94da5a48aab79bb58807",
+    "committed": true
   },
   "complete": true,
   "summary": {
@@ -18,6 +18,7 @@
     "mean_gyro_rms": 0.026540174055844544,
     "mean_cmf_rms": 0.02916830708272755,
     "mean_relative_reduction": -0.12197268450122525,
+    "pooled_relative_reduction": -0.09902470953479875,
     "ci": [
       -0.1750934371385475,
       -0.06885193186390301

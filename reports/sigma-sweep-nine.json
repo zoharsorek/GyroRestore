@@ -995,5 +995,8 @@
         ]
       }
     ]
+  },
+  "recorded_after_the_run": {
+    "sweep_cases_are_head_sampled": "The six sweep cases here are the FIRST six training ids, not evenly spaced. derive_sigma.py's cases() was later fixed to sample evenly and its sweep path uses that function, so later runs are unaffected -- but these six are a contiguous scene block, and contiguous blocks have within-block luma sd of 0.013 to 0.072 against an across-split sd of 0.103. A narrower spread of scenes plausibly means a narrower spread of per-case optimal multipliers, which would UNDERSTATE the scheduling headroom computed from these rows. The 0.15 dB preview should therefore be read as a provisional lower estimate, and examples/schedule_headroom.py samples evenly."
   }
 }

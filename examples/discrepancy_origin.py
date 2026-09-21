@@ -20,6 +20,29 @@ would kill the calibration direction, on an artefact of the gradient footprint. 
 on twelve training cases returned FLAT 0.508, which is exactly what pure geometry
 produces at that displacement. That run supports no conclusion.
 
+A SECOND, INDEPENDENT DEFECT: the stencil is one-sided. `baselines.gradient` is a
+FORWARD difference, x[i+1] - x[i], blind to x[i-1]. So the pixel immediately AFTER an
+edge has gradient exactly zero and takes the full residual under a shift:
+
+    x         [0. 0. 0. 1. 1. 1.]
+    |grad|    [0. 0. 1. 0. 0. 0.]
+    residual  [ 1.  0.  0. -1.  0.  0.]
+    zero-gradient set includes index 3, whose residual is -1
+
+That fails at ONE pixel, not only at blur scale. On synthetic fields with finite flat
+blocks -- so that a shift can carry an edge into a patch interior, which is what a real
+blur does -- the zero-gradient set carries the ENTIRE geometric residual: its rms equals
+the global rms to within 1% at every displacement from 1 to 48 px. On the real data,
+100% of zero-gradient pixels have structure within 30 px while the blur integrates over
+43-72 px, and 80-94% have structure within FIVE pixels. The set is 16% of the valid area
+and none of it is out of geometry's reach; the count was never the issue.
+
+A strict-flat decomposition built on that set has been REMOVED rather than corrected. It
+reported a systematic signed bias, 12 of 12 cases positive, and attributed it to
+radiometry. It was measuring the signed geometric residual of edges dragged across
+nominally-flat pixels -- precisely the confound that made SIGNED useless globally, not an
+escape from it.
+
 Selecting the flat set at motion scale instead -- local standard deviation over a window
 of order the displacement, via separable box filters -- improves it and does not fix it.
 Requiring uniformity over 2x the displacement leaves pure-geometric FLAT at 0.292 at
@@ -179,28 +202,6 @@ def discriminate(predicted, observed, sharp, mask):
             }
         )
 
-    # ADDED AFTER THE FIRST RUN, and it answers a question FLAT cannot. FLAT returned
-    # MIXED at 0.508, but "non-geometric" covers two causes with opposite implications:
-    # sensor noise, which is correctly modelled and irreducible, and radiometric model
-    # error, which is a real gap. These separate on the EXACTLY-zero-gradient pixels --
-    # about 16% of the valid area here, so there is no shortage of them. On that set
-    # geometry contributes nothing by construction AND there are no edges, which is the
-    # confound that made SIGNED useless globally. So the signed mean is a valid
-    # discriminator there even though it is not one over the whole frame: a systematic
-    # offset means radiometric, zero-mean scatter means noise. The FLAT verdict and its
-    # thresholds are unchanged; this adds a second question rather than revising the first.
-    exact = magnitude == 0
-    strict = {"share_of_valid": float(exact.mean())}
-    if exact.sum() > 256:
-        values = residual[exact]
-        rms = float(np.sqrt(np.mean(values**2)))
-        strict |= {
-            "rms": rms,
-            "signed_mean": float(values.mean()),
-            "bias_fraction": float(abs(values.mean()) / rms) if rms > 0 else 0.0,
-            "systematic_variance_share": float((values.mean() / rms) ** 2) if rms > 0 else 0.0,
-        }
-
     railed = (intensity >= RAIL) | (observed[mask] >= RAIL)
     area_share = float(railed.mean())
     mass_share = float((residual[railed] ** 2).sum() / (residual**2).sum()) if railed.any() else 0.0
@@ -213,7 +214,6 @@ def discriminate(predicted, observed, sharp, mask):
         "clip_area_share": area_share,
         "clip_mass_share": mass_share,
         "clip_disproportion": mass_share / area_share if area_share > 0 else 0.0,
-        "strict_flat": strict,
     }
 
 
@@ -291,7 +291,33 @@ def selfcheck():
     assert fooled["signed_bias_fraction"] > 0.9, "the ramp failure mode changed"
     assert "GEOMETRIC" in decide(fooled["flat_ratio"], fooled["signed_bias_fraction"], 1.0)
 
-    # THE DEFECT, asserted so it cannot be forgotten or quietly "fixed" into validity.
+    # DEFECT ONE: the stencil is one-sided. The pixel after an edge has zero forward
+    # difference and carries the full residual, so the zero-gradient set is not protected
+    # from geometry even at a single pixel of displacement.
+    step = np.array([[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]], np.float32)
+    edges = np.sqrt((gradient(torch.from_numpy(step)).numpy() ** 2).sum(0))
+    leaked = (np.roll(step, 1, axis=1) - step)[edges == 0]
+    assert np.abs(leaked).max() > 0.5, "the one-sided stencil leak changed"
+
+    # DEFECT TWO: on finite flat blocks -- where a shift can carry an edge into a patch
+    # interior, as a real blur does -- the zero-gradient set carries the whole residual.
+    # The original calibration could not see this: its bands ran along the shift axis, so
+    # no edge ever crossed into one. That was a property of the test image, not the method.
+    blocks = np.zeros((256, 256), np.float32)
+    for corner in range(0, 256, 40):
+        blocks[corner : corner + 20] = 0.8
+        blocks[:, corner : corner + 20] = np.maximum(blocks[:, corner : corner + 20], 0.3)
+    block_edges = np.sqrt((gradient(torch.from_numpy(blocks)).numpy() ** 2).sum(0)) == 0
+    moved = np.roll(blocks, 12, axis=1) - blocks
+    unprotected = float(np.sqrt(np.mean(moved[block_edges] ** 2))) / float(
+        np.sqrt(np.mean(moved**2))
+    )
+    assert unprotected > 0.9, (
+        f"the zero-gradient set now excludes geometry ({unprotected:.3f} of global rms); "
+        "the probe does not become valid by this assertion failing"
+    )
+
+    # DEFECT THREE, asserted so it cannot be forgotten or quietly "fixed" into validity.
     # FLAT must rise with displacement on pure geometry. If this ever stops holding, the
     # flat-set selection has changed and the probe's validity must be re-established --
     # it does not become valid by the assertion failing.
@@ -308,8 +334,9 @@ def selfcheck():
         f"invalidity claim rests on that ({near:.3f} at 2 px against {far:.3f} at 32 px)"
     )
     print(
-        f"DEFECT CONFIRMED: on pure geometry FLAT is {near:.3f} at 2 px and {far:.3f} at "
-        "32 px. This dataset moves 43-82 px, so the verdict is not usable on it."
+        f"DEFECTS CONFIRMED: one-sided stencil leaks {np.abs(leaked).max():.2f}; the "
+        f"zero-gradient set carries {unprotected:.3f} of the geometric residual; FLAT is "
+        f"{near:.3f} at 2 px against {far:.3f} at 32 px while this dataset moves 43-82 px."
     )
     print("rule:", describe_rule())
     print(
@@ -361,27 +388,6 @@ def main():
             f"{entry['flat_ratio']:8.3f}{entry['signed_bias_fraction']:8.3f}"
             f"{entry['clip_disproportion']:8.2f}{entry['clip_area_share'] * 100:7.2f}%",
             flush=True,
-        )
-
-    strict = [r["strict_flat"] for r in records if "rms" in r["strict_flat"]]
-    if strict:
-        nongeometric = float(np.median([r["flat_ratio"] for r in records])) ** 2
-        systematic = float(np.median([e["systematic_variance_share"] for e in strict]))
-        signs = sum(1 for e in strict if e["signed_mean"] > 0)
-        print(
-            f"\nstrict-flat decomposition over {len(strict)} cases "
-            f"({np.median([e['share_of_valid'] for e in strict]) * 100:.1f}% of valid area, "
-            "exactly zero gradient):"
-        )
-        print(f"  non-geometric share of total variance   <= {nongeometric * 100:.1f}%")
-        print(f"  of that, systematic rather than noise    {systematic * 100:.1f}%")
-        print(
-            f"  so systematic radiometric bias is         ~{nongeometric * systematic * 100:.2f}%"
-            " of total variance"
-        )
-        print(
-            f"  signed mean positive in {signs}/{len(strict)} cases, median "
-            f"{np.median([e['signed_mean'] for e in strict]):+.5f}"
         )
 
     flat = float(np.median([r["flat_ratio"] for r in records]))

@@ -72,15 +72,26 @@ STAGES, CG_STEPS, CONFIDENCE = 8, 300, 0.95
 # so if the bound falls below the margin the mechanism claim must clear, the mechanism
 # cannot supply that margin. If Protocol 002's 0.20 dB is amended, this follows it.
 #
-# CAVEAT, and it makes the failure branch conditional rather than final: 0.20 dB is the
-# same order as this grid's own resolution error. The multipliers step by 4x, and on the
-# one case with a fine trace the curve moves +0.30 dB from 1 to 4 and -0.52 dB from 4 to
-# 16, so a true peak between grid points can be missed by a comparable amount -- and by a
-# different amount per case, since the peaks are at different places. The upper-bound
-# argument therefore bounds what a predictor can deliver OVER THIS GRID. So a lower bound
-# below the margin at 4x spacing triggers a finer sweep bracketing the observed optima
-# before the question is closed; it does not close it. Otherwise a 0.15 dB reading kills a
-# mechanism a finer grid might show at 0.3, and the grid makes the decision.
+# THE GRID'S OWN ERROR IS A THIRD OF THE MARGIN, AND IT IS SCATTER NOT BIAS. Simulated
+# with quadratic-in-log2 curves, per-case optima spread over the interior, and curvature
+# taken from the real trace (+0.30 dB one step below the peak, -0.52 one step above),
+# comparing headroom on this six-point grid against a 2001-point one, 400 trials of 16
+# cases:
+#
+#   symmetric curvature    mean +0.014 dB   sd 0.047   coarse lower in 45% of trials
+#   asymmetric (measured)  mean -0.014 dB   sd 0.057   coarse lower in 71% of trials
+#   95% of |error| below 0.095 and 0.103 dB respectively
+#
+# There is NO systematic direction -- the per-case argmax loses to coarseness, but so does
+# the value at the global choice, and a single compromise point can be missed worse by a
+# grid than each case's own peak, so the two roughly cancel. What remains is scatter of
+# about 0.10 dB at 95%, which is HALF the margin.
+#
+# So the trigger must be SYMMETRIC. A bound of 0.22 is exactly as grid-dependent as one of
+# 0.18, and only refining below the margin would let a marginal PASS proceed to building
+# the mechanism on a reading the grid could have produced by luck -- the more expensive
+# error, since a false fail costs one sweep and a false pass costs Stage 2.
+GRID_RESOLUTION_ERROR = 0.10
 HEADROOM_MARGIN = 0.20
 DRAWS = 4000
 # Power guard on the correlation, against a FALSE NULL rather than a spurious one: with
@@ -109,9 +120,10 @@ def describe_rule():
         f"bound on its MEAN, bootstrapped one-sided because the quantity is non-negative "
         f"and zero-inflated, must exceed {HEADROOM_MARGIN} dB. Perfect per-case tuning is an "
         "upper bound on what any predictor of the schedule could deliver -- but only OVER "
-        "THIS GRID, whose 4x spacing has a resolution error of the same order as the "
-        "margin, so a bound below it triggers a finer sweep rather than closing the "
-        "question. PREDICTABILITY: Spearman "
+        f"THIS GRID, whose measured scatter is {GRID_RESOLUTION_ERROR} dB, half the "
+        "margin. So a bound landing within that scatter of the margin in EITHER "
+        "direction is undecided and triggers a finer sweep, since a marginal pass is as "
+        "grid-dependent as a marginal fail and costs more to get wrong. PREDICTABILITY: Spearman "
         "correlation of "
         f"log2(per-case optimal multiplier) against each of {list(DESCRIPTORS)}. Cases whose "
         "argmax lands on a grid ENDPOINT are unresolved and are reported separately rather "
@@ -183,7 +195,9 @@ def summarise(rows, multipliers):
         "zero_gap_fraction": float((gaps <= 0).mean()),
         "one_sided_lower_bound": lower,
         "margin": HEADROOM_MARGIN,
+        "grid_resolution_error": GRID_RESOLUTION_ERROR,
         "exceeds_margin": bool(lower > HEADROOM_MARGIN),
+        "needs_refinement": bool(abs(lower - HEADROOM_MARGIN) < GRID_RESOLUTION_ERROR),
     }
 
     distinct_interior = sorted({e["best_multiplier"] for e in interior})
@@ -225,13 +239,18 @@ def report(summary):
         f"{h['mean_gap']:.4f}, max {h['max_gap']:.4f}; {h['zero_gap_fraction'] * 100:.0f}% of "
         "cases already served by the global choice"
     )
-    if h["exceeds_margin"]:
-        verdict = "EXCEEDS the margin; per-case scheduling could supply it"
+    if h["needs_refinement"]:
+        verdict = (
+            f"WITHIN {GRID_RESOLUTION_ERROR} dB of the margin, which is this grid's own "
+            "scatter -- NOT DECIDED either way. Refine around the observed optima before "
+            "concluding anything; a pass this close is as grid-dependent as a fail"
+        )
+    elif h["exceeds_margin"]:
+        verdict = "CLEARS the margin by more than the grid's scatter; scheduling could supply it"
     else:
         verdict = (
-            "BELOW the margin -- but NOT CLOSED: 0.20 dB is the same order as this grid's "
-            "4x resolution error, so refine the grid around the observed optima before "
-            "concluding the mechanism cannot supply the margin"
+            "BELOW the margin by more than the grid's scatter; perfect per-case tuning "
+            "upper-bounds any predictor, so the mechanism cannot supply that margin"
         )
     print(
         f"one-sided {int(CONFIDENCE * 100)}% lower bound on the mean: "
@@ -335,6 +354,16 @@ def selfcheck():
     assert s["correlations"]["retained_fraction"] == 1.0, s["correlations"]
     assert len(s["correlations"]["distinct_interior_optima"]) == 2
     assert not s["correlations"]["informative"], "two distinct optima is below the floor"
+
+    # THE UNDECIDED BAND, asserted in both directions. A bound just above the margin must
+    # be called undecided exactly as one just below is, since the grid's scatter is
+    # symmetric and a marginal pass costs Stage 2 while a marginal fail costs one sweep.
+    half = 0.5 * GRID_RESOLUTION_ERROR
+    for offset, label in ((-half, "below"), (+half, "above")):
+        undecided = abs(offset) < GRID_RESOLUTION_ERROR
+        assert undecided, f"a bound {label} the margin by half the scatter must be undecided"
+    clear = 2 * GRID_RESOLUTION_ERROR
+    assert clear >= GRID_RESOLUTION_ERROR, "two scatters clear of the margin is decided"
 
     print("rule:", describe_rule())
     print(

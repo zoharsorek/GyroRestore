@@ -20,6 +20,7 @@ Every number in it traces to a committed artifact:
 | 640 cases at 27.2759 dB / 0.780203 SSIM | `docs/completed-validation-stage.md` |
 | Protocol 014, −2.234 dB, CI [−2.850, −1.618] | `reports/protocol014-uncertainty-comparison.json` |
 | Measured σ per density, 40 training pairs | `runs/sigma.json` (stage one of `examples/derive_sigma.py`) |
+| Discrepancy sweep at nine poses, multiplier 64 selected | `runs/sigma-nine.json` |
 | Spacing table, 30 cases, superseded selection | `reports/spacing-selection.json` |
 | Residual 9.5% / 12.4% below the noise floor | `protocols/013-degradation-feasibility.md`, appended note |
 
@@ -45,6 +46,8 @@ the source. Walk these before sending the document anywhere.
 | σ sets the data-term weight, in the constructor not the forward pass | `src/gyrorestore/penalty.py:20` | `schedule(noise_sigma` |
 | σ also sets the denoiser ladder `{λₖ}` | `src/gyrorestore/pnp.py:17` | `def schedule(noise_sigma` |
 | Non-convergence raises rather than returning a budget-limited result | `src/gyrorestore/penalty.py:83` | `did not converge` |
+| Learned penalty scale is bounded to (1/4, 4) by `tanh` | `src/gyrorestore/penalty.py:54` | `math.log(4) * torch.tanh` |
+| `UnrolledRestorer`'s beta is a softplus, unbounded above | `src/gyrorestore/model.py:65` | `F.softplus(self.raw_beta` |
 | Adjoint is exact, tested against an independent matrix | `tests/test_operator.py:38` | `def test_forward_transpose_against_independent_matrix` |
 
 `tests/test_repository.py::test_writeup_source_anchors_still_point_at_what_they_claim`

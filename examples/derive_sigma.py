@@ -257,7 +257,7 @@ def sweep(args, sigmas):
     print(f"\ndensity {label}   measured sigma {sigma:.5f}   device {device}   {len(ids)} cases")
     print(f"{'case':8}{'mult':>7}{'residual':>11}{'res/sigma':>11}{'psnr':>9}{'ssim':>9}")
 
-    rows = []
+    rows, timings = [], []
     for case in ids:
         sharp = luminance(sharp_dir / f"{case}.png")
         blur = luminance(blur_dir / f"{case}.png")
@@ -311,10 +311,11 @@ def sweep(args, sigmas):
         # log instead of requiring someone to think to look. No threshold is asserted --
         # the healthy value for MPS work here has never been measured, and inventing a
         # cutoff would be a number nobody calibrated.
-        wall = time.monotonic() - started
+        wall, used = time.monotonic() - started, cpu_seconds() - started_cpu
+        timings.append({"case": case, "wall_s": wall, "cpu_s": used, "utilisation": used / wall})
         print(
-            f"         wall {wall:6.1f}s   cpu {cpu_seconds() - started_cpu:6.1f}s   "
-            f"utilisation {(cpu_seconds() - started_cpu) / wall * 100:5.1f}%",
+            f"         wall {wall:6.1f}s   cpu {used:6.1f}s   "
+            f"utilisation {used / wall * 100:5.1f}%",
             flush=True,
         )
 
@@ -327,11 +328,28 @@ def sweep(args, sigmas):
             f"    mult {multiplier:<5} psnr {aggregate([r['psnr_db'] for r in subset]):7.3f}"
             f"   ssim {aggregate([r['ssim'] for r in subset]):.4f}"
         )
+    wall = np.array([t["wall_s"] for t in timings])
+    used = np.array([t["utilisation"] for t in timings])
     return {
         "sigma": sigma,
         "density": label,
         "selected_multiplier": chosen,
         "selection_reason": reason,
+        # Kept in the report, not only printed. This is the first sweep to complete on this
+        # machine, so it is the baseline a later run compares against, and a baseline that
+        # lives in a terminal is not one anyone can consult. Recording the distribution is
+        # also what makes deriving a threshold possible later from measurement rather than
+        # from whatever someone happened to notice scrolling past.
+        "timing": {
+            "per_case": timings,
+            "wall_s_median": float(np.median(wall)),
+            "wall_s_min": float(wall.min()),
+            "wall_s_max": float(wall.max()),
+            "utilisation_median": float(np.median(used)),
+            "utilisation_min": float(used.min()),
+            "note": "wall time per case is device-independent, so a stall shows as a case "
+            "taking many times its predecessor whatever utilisation does on this hardware",
+        },
         "rows": rows,
     }
 

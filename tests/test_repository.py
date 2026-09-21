@@ -169,3 +169,29 @@ def test_writeup_source_anchors_still_point_at_what_they_claim():
             f"{token!r} appears at lines {matches} of {path}, so it cannot pin {index}; "
             "choose a token unique to the line the claim is about"
         )
+
+
+def test_writeup_artifact_citations_are_tracked():
+    """Every artifact the writeup cites must exist in a clone, not just on one machine.
+
+    The source-anchor table has a test; the numbers-to-artifacts table did not, and a row
+    citing `runs/sigma.json` survived there because `runs/` is gitignored. That is the same
+    failure as citing a gitignored planning document: a pointer that resolves for the
+    author and for nobody else, on the row whose measurement is upstream of most of the
+    document's numbers.
+    """
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "writeup/README.md").read_text() + (root / "writeup/status.tex").read_text()
+    cited = {
+        match.replace("\\_", "_")
+        for match in re.findall(r"(?:`|texttt\{)([a-z][\w/.\\-]+\.(?:json|jsonl|md))(?:`|\})", text)
+    }
+    assert len(cited) >= 6, f"expected the citation tables to parse; got {sorted(cited)}"
+    for path in sorted(cited):
+        listed = subprocess.run(
+            ("git", "ls-files", "--error-unmatch", path), cwd=root, capture_output=True
+        )
+        assert listed.returncode == 0, (
+            f"{path} is cited by the writeup but is not tracked in git, so it does not "
+            "exist in a clone; cite a committed artifact instead"
+        )

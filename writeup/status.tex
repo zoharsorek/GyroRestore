@@ -37,6 +37,9 @@ This is the working base document for the thesis. It states the problem, derives
 system step by step, records every completed stage with the evidence for it, reports the
 current findings including the ones that went against expectation, and lists what remains.
 
+Section~\ref{sec:glossary} defines every technical term used here, in plain language and
+with no assumed background; a reader new to the field should start there.
+
 Two labels are used throughout and they are not decorative. \estab{} marks a result
 obtained under a rule that was frozen in version control \emph{before} the data existed,
 with a preregistered acceptance criterion. \explo{} marks a development measurement that
@@ -49,6 +52,302 @@ is made anywhere in this document.}
 \newpage
 
 %==============================================================================
+\section{Reading this document}
+\label{sec:glossary}
+
+Every technical term used anywhere below is defined here, in plain language, with no
+assumed background. Terms are grouped by the part of the problem they belong to. A reader
+new to the field should be able to read this section once and then follow the rest.
+
+\subsection{Images, blur and how quality is measured}
+
+\begin{description}\itemsep2pt
+\item[Exposure] The window of time during which the camera's sensor is collecting light
+  for one photograph --- typically a few thousandths of a second. Everything that moves
+  during that window contributes to blur.
+\item[Sharp image] The photograph that \emph{would} have been recorded if nothing moved.
+  In a synthetic dataset we possess it, which is what makes measurement possible. Written
+  $x$. Also called the \emph{ground truth}.
+\item[Blurred frame] The photograph actually recorded. Written $y$. Also called the
+  \emph{observation}.
+\item[Restored image] Our estimate of the sharp image, computed from the blurred one.
+  Written $\hat{x}$ --- the ``hat'' means \emph{estimated} rather than known.
+\item[Blur kernel] A small grid of weights describing how one point of light gets smeared.
+  Applying the same kernel everywhere is a \emph{convolution}.
+\item[Convolution] Sliding one fixed pattern across an entire image and averaging. Fast to
+  compute and fast to undo, which is why it is the assumption most deblurring methods make.
+\item[Deconvolution] Undoing a convolution: recovering the sharp image given the blurred
+  one and the kernel.
+\item[Spatially varying blur] Blur that differs from place to place in the image, so no
+  single kernel describes it. This is what camera rotation produces, and it is the reason
+  standard deconvolution does not apply here.
+\item[Pixel] One picture element --- a single measured brightness value. A
+  $720\times1280$ frame has about 920{,}000 of them.
+\item[Interpolation] Estimating a value between known samples. \emph{Bilinear}
+  interpolation estimates a brightness at a non-integer pixel location by blending the
+  four surrounding pixels. It is approximate, and that approximation is one source of the
+  model error discussed in \S\ref{sec:findings}.
+\item[Discretisation] Error introduced by representing something continuous (a smooth
+  camera path, a smooth image) with a finite number of samples or pixels.
+\item[Clipping / saturation] What happens when a scene is brighter than the sensor can
+  record: values are cut off at the maximum. Information is destroyed, and a blur model
+  that assumes simple averaging is wrong wherever it happens.
+\item[Mask / support] The set of pixels a measurement is allowed to use. Pixels near the
+  frame edge may have been pushed outside the sensor during the exposure and have no
+  defined value, so they are excluded. Written $M$.
+\item[PSNR] \emph{Peak signal-to-noise ratio.} The standard number for ``how close is this
+  image to the truth,'' reported in decibels (dB). \textbf{Higher is better}, and the scale
+  is logarithmic: $+3$\,dB means the squared error halved. In this field a $0.2$\,dB
+  difference is a modest but real improvement; $2$\,dB is large.
+\item[SSIM] \emph{Structural similarity index.} A second quality measure, between 0 and 1,
+  designed to track human perception better than PSNR by comparing local structure rather
+  than pixel-by-pixel error. \textbf{Higher is better.} It is reported alongside PSNR
+  because the two can disagree, and where they do that is worth knowing.
+\item[dB (decibel)] A logarithmic unit. Differences in dB are what matter, not absolute
+  values, and the same dB gain means the same proportional improvement anywhere on the
+  scale.
+\end{description}
+
+\subsection{Camera motion and geometry}
+
+\begin{description}\itemsep2pt
+\item[Gyroscope] A sensor measuring how fast the device is rotating, on three axes. Present
+  in essentially every phone. It measures rotation \emph{rate}, not position.
+\item[Angular velocity] Rotation rate --- how many radians per second about each axis.
+  Written $\omega(t)$. Integrating it over time gives orientation.
+\item[Orientation / rotation matrix] A $3\times3$ matrix $R$ describing which way the
+  camera is pointing. Multiplying a direction by $R$ rotates it.
+\item[Integration] Accumulating rate over time to get position. A gyroscope gives rotation
+  rate; summing it across the exposure gives the camera's orientation at each instant.
+\item[Rodrigues' formula] The standard closed-form expression turning a rotation axis and
+  angle into a rotation matrix. It is how we convert a measured angular velocity into an
+  orientation.
+\item[Skew-symmetric matrix] Written $[\omega]_\times$. A $3\times3$ matrix built from a
+  3-vector that implements the cross product as a matrix multiply. A technical device
+  inside Rodrigues' formula.
+\item[Camera intrinsics] The matrix $K$ encoding the camera's focal length and the
+  position of the optical centre on the sensor. It converts between directions in the
+  world and locations on the image. Obtained by calibration.
+\item[Homography] A $3\times3$ matrix describing how an entire image transforms when the
+  camera rotates: every pixel moves, but in a coordinated way governed by eight numbers
+  rather than by an independent displacement per pixel.
+\item[Homogeneous coordinates] A bookkeeping trick: write a 2D point $(a,b)$ as the
+  3-vector $(a,b,1)$ so that rotations and projections become single matrix multiplies.
+  Written $\tilde{u}$.
+\item[Perspective division] The step converting back from homogeneous coordinates to a
+  real pixel location: divide the first two entries by the third. Written $\pi(\cdot)$.
+\item[Parallax] The apparent shift of nearby objects relative to distant ones when the
+  camera \emph{moves sideways}. It depends on depth, which is why translation is hard.
+  Pure rotation produces no parallax --- that is the key fact this project relies on.
+\item[Pose] One camera orientation at one instant during the exposure. The blur is an
+  average over many poses.
+\item[Warp] Moving an image according to a geometric transformation --- here, according to
+  one camera pose.
+\item[Slerp] \emph{Spherical linear interpolation.} A way of smoothly interpolating between
+  two rotations that stays on the set of valid rotations the whole way. Naively averaging
+  two rotation matrices produces something that is not a rotation.
+\item[Manifold / geodesic] The set of all rotations is a curved space (a \emph{manifold}),
+  not a flat one. The shortest path between two rotations within that space is a
+  \emph{geodesic}, which is what Slerp follows.
+\item[Path length] How far one pixel travels across the sensor during the exposure,
+  measured in pixels. Written $L$. A longer path means more blur.
+\item[Spacing] How far apart, in pixels, consecutive sampled poses are. Small spacing means
+  many poses. Used instead of a fixed pose count so that the sampling adapts to how much
+  the camera actually moved.
+\end{description}
+
+\subsection{Operators and solving}
+
+\begin{description}\itemsep2pt
+\item[Operator] A rule turning one image into another. Here $H$ turns a sharp image into
+  a blurred one: $Hx \approx y$. It is \emph{linear}, meaning $H(a+b) = Ha + Hb$.
+\item[Forward operator] $H$ --- the direction we can compute exactly: sharp to blurred.
+  The problem is the reverse direction.
+\item[Adjoint / transpose] Written $H^{\!\top}$. The mathematical mirror of $H$, defined by
+  the identity $\langle Hx, y\rangle = \langle x, H^{\!\top}y\rangle$. Iterative solvers
+  need it. If it is even slightly wrong the solver quietly optimises the wrong thing, so it
+  is tested rather than assumed.
+\item[Inner product] Written $\langle a, b\rangle$. The sum of $a$ and $b$ multiplied
+  element by element --- a measure of how much two images agree.
+\item[Ill-posed / under-determined] A problem with more unknowns than the data can pin
+  down, so many different answers fit equally well. Deblurring is ill-posed, which is why a
+  \emph{prior} is needed.
+\item[Residual] The gap between what a model predicts and what was actually observed. Here
+  $H\hat{x} - y$: reblur the restored image and see how far it is from the real blurred
+  frame. Central to \S\ref{sec:findings}.
+\item[RMS] \emph{Root mean square.} A way of summarising the size of a set of numbers:
+  square them, average, take the square root. Used to turn a residual image into one
+  number.
+\item[Conjugate gradient (CG)] An iterative method for solving large linear systems that
+  never needs the matrix written out --- it only needs the ability to apply $H$ and
+  $H^{\!\top}$. Essential here, because writing $H$ as a matrix would need roughly
+  $10^{12}$ entries.
+\item[Normal equations] The linear system whose solution minimises a least-squares
+  objective. What CG actually solves at each stage.
+\item[Convergence] Whether an iterative method has run long enough to reach its answer. A
+  solver stopped early returns something that looks like an answer and is not one, which is
+  why non-convergence here raises an error instead of returning a result.
+\item[Tolerance] How close is close enough before an iterative solver stops. Here
+  $10^{-5}$ relative.
+\end{description}
+
+\subsection{Probability and statistics}
+
+\begin{description}\itemsep2pt
+\item[Noise] Random error in a measurement. In a camera, mostly from the random arrival of
+  photons and from sensor electronics.
+\item[Gaussian / normal] The standard bell-curve distribution. Written
+  $\mathcal{N}(0,\sigma^2)$: centred at zero with spread $\sigma$.
+\item[Standard deviation $\sigma$] How big the noise typically is. \textbf{This single
+  number is the subject of \S\ref{sec:sigma}}, where it turns out the value the system
+  assumes is wrong by a factor of two or more.
+\item[Variance] The square of the standard deviation, $\sigma^2$.
+\item[White noise] Noise that is independent from pixel to pixel --- knowing the error at
+  one pixel tells you nothing about its neighbour. Mathematically convenient and, for our
+  error, \textbf{false}.
+\item[Correlated noise] Error that is \emph{not} independent: neighbouring pixels err in
+  similar ways. A slightly wrong camera rotation shifts a whole region coherently. This
+  distinction drives the main open finding in \S\ref{sub:discrepancy}.
+\item[Covariance] The full description of how errors at different pixels relate.
+  \emph{Diagonal} covariance assumes independence; \emph{structured} covariance models the
+  relationships. Protocol 014 tested whether structured helps; it did not.
+\item[Likelihood] How probable the observed data is under a given model. Maximising it
+  means finding the image that best explains the observation.
+\item[Prior] What we believe about images before seeing any data --- for instance that real
+  photographs have edges and smooth regions rather than random static. Written
+  $\mathcal{R}$. Needed because the data alone does not determine the answer.
+\item[MAP estimate] \emph{Maximum a posteriori.} The image that best balances fitting the
+  data against being plausible under the prior. The quantity Equation~\eqref{eq:map}
+  defines.
+\item[Over-fitting] Fitting the data \emph{too} well --- reproducing the random noise as
+  though it were signal. Detectable here because it drives the residual below the known
+  noise level, which nothing legitimate can do.
+\item[Degrees of freedom] Roughly, how many genuinely independent pieces of information a
+  measurement contains. With correlated errors this is far fewer than the pixel count, and
+  that discrepancy is the leading explanation in \S\ref{sub:discrepancy}.
+\item[Autocorrelation] How strongly a signal resembles a shifted copy of itself. Used to
+  measure how far correlation extends across pixels.
+\item[Paired comparison] Comparing two methods on \emph{the same} cases and looking at the
+  per-case difference, rather than comparing two separate averages. Far more sensitive,
+  because case-to-case variation cancels.
+\item[Confidence interval] A range that would contain the true value most of the time under
+  repeated experiments. A 95\,\% interval excluding zero is the usual standard for ``this
+  effect is real.''
+\item[$p$-value] The probability of seeing a result at least this extreme if there were
+  really no effect. Small means unlikely to be chance. $p = 3\times10^{-6}$ means about
+  three in a million.
+\item[Sign test] A minimal statistical test: ignore magnitudes, just count how many cases
+  went each way. Robust because it assumes almost nothing.
+\item[Wilcoxon signed-rank] A test like the sign test but using the ranked sizes of the
+  differences. Used when the data may not be bell-curved.
+\item[Median vs mean] The \emph{median} is the middle value, the \emph{mean} the average.
+  The median ignores outliers. Where they disagree, that disagreement is itself information.
+\item[argmax] ``The input at which the maximum occurs.'' Saying quality is maximised at
+  multiplier 4 is an argmax claim --- and \S\ref{sub:discrepancy} is a case where such a
+  claim was made and turned out not to be supported.
+\item[Power analysis] Working out in advance how many samples are needed to detect an
+  effect of a given size. Protocol 014's failed because it reused a spread estimate from a
+  different configuration.
+\item[Preregistration] Writing down what will be measured and what counts as success
+  \emph{before} looking at the data, so the rules cannot be bent afterwards. Enforced here
+  by committing rules to version control before each run.
+\end{description}
+
+\subsection{Optimisation and learning}
+
+\begin{description}\itemsep2pt
+\item[Objective function] The quantity being minimised --- here, data misfit plus prior
+  cost.
+\item[Regulariser] Another word for the prior term: what stops the solution from chasing
+  noise.
+\item[Half-quadratic splitting (HQS)] A technique for optimising a hard objective by
+  introducing a copy of the variable and alternating between two easier problems. The
+  scheme used here.
+\item[Proximal operator] The solution to ``stay close to this point while also being
+  plausible.'' The key observation making plug-and-play work is that for an image prior,
+  this is exactly \emph{denoising}.
+\item[Denoiser] A function that removes noise from an image. Modern ones are neural
+  networks trained on many examples.
+\item[Plug-and-play] Substituting a pretrained denoiser in place of a hand-written prior.
+  It gives access to a strong learned prior without ever writing down what the prior is.
+\item[Unrolling / unfolding] Taking a fixed number of iterations of an iterative algorithm
+  and treating them as the layers of a network, so its parameters can be trained end to
+  end. The thesis arm is an unrolled solver.
+\item[Frozen weights] A network whose parameters are held fixed, not trained. Our denoiser
+  is frozen, so any result is attributable to the physics and schedule rather than to
+  retraining the prior.
+\item[Stage] One iteration of the alternating scheme --- a data step followed by a prior
+  step. Eight are used.
+\item[Multiplier] A single number scaling all the stage penalties at once, and so setting
+  how strongly the solver trusts the data relative to the prior. \textbf{The quantity swept
+  in \S\ref{sub:discrepancy}.}
+\item[Penalty $\rho$] How hard each stage insists the two split copies of the image agree.
+  Larger means more weight on the prior side.
+\item[softplus / tanh] Two standard functions for constraining a learned parameter.
+  \emph{softplus} keeps a value positive with no upper limit; \emph{tanh} squashes into a
+  fixed range, which imposes a hard ceiling. \S\ref{sub:bound} is about a ceiling that
+  turns out to be too low.
+\item[Inductive bias] Structure built into a method that biases it toward certain answers.
+  The thesis question is whether the physics must be \emph{executed} or can merely be
+  \emph{suggested} to a network as inductive bias.
+\item[Baseline / arm] A method included in a comparison. \texttt{B}-labelled arms are
+  baselines to beat; \texttt{M}-labelled arms are variants of our own method.
+\end{description}
+
+\subsection{Project-specific terms}
+
+\begin{description}\itemsep2pt
+\item[GyroBlur-Synth] The public dataset used here: synthetically blurred frames paired
+  with the gyroscope traces that generated them, and with the sharp originals.
+\item[Camera Motion Field (CMF)] A precomputed summary shipped with the dataset, storing
+  each grid point's displacement at eight instants during the exposure. An alternative
+  input to integrating raw gyroscope data.
+\item[IRCNN] A 2017 denoising network, used frozen as our prior.
+\item[DPIR / DRUNet] A stronger, later denoiser, used as a comparison.
+\item[GyroDeblurNet] The published CVPR 2025 system whose dataset and results we reproduce
+  as a correctness check.
+\item[Protocol] A numbered specification in \texttt{protocols/}, written and committed
+  \emph{before} the work it governs, stating what will be measured and what counts as
+  success.
+\item[Forward-residual floor] The best any restoration could do: reblur the \emph{true}
+  sharp image and measure how far it lands from the real blurred frame. If the ground
+  truth cannot reproduce the observation, nothing can. Written $\hat\sigma$.
+\item[Discrepancy principle] A classical rule for choosing regularisation strength: stop
+  when the residual matches the known noise level. Fitting further means fitting noise.
+  \textbf{\S\ref{sub:discrepancy} finds that this rule selects a worse setting here, and
+  explains why.}
+\item[Pose-count knee] The point beyond which adding more poses stops reducing model error
+  appreciably.
+\item[SOTA] \emph{State of the art} --- the best published performance on a benchmark. No
+  claim of reaching it is made in this document.
+\end{description}
+
+\subsection{Symbols at a glance}
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$x$, $\hat{x}$ & the sharp image; our estimate of it \\
+$y$ & the blurred frame actually recorded \\
+$H$, $H^{\!\top}$ & blur operator and its adjoint \\
+$M$ & validity mask: which pixels count \\
+$\sigma$ & assumed noise level \\
+$\hat\sigma$ & \emph{measured} forward-residual floor \\
+$\omega(t)$ & angular velocity from the gyroscope \\
+$R_p$ & camera orientation at pose $p$ \\
+$K$ & camera intrinsics \\
+$P$, $L$ & number of poses; path length in pixels \\
+$w_p$ & exposure weight of pose $p$ \\
+$\rho_k$, $\lambda_k$ & stage penalty; stage denoiser level \\
+$\mathcal{R}$ & the image prior \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%==============================================================================
 \section{Introduction}
 
 \subsection{The problem}
@@ -56,25 +355,27 @@ is made anywhere in this document.}
 When a hand-held camera rotates during an exposure of duration $T$, every scene point
 traces a path across the sensor, and the recorded frame is the integral of the sharp
 scene over that path. If the camera only translated a constant amount, the result would
-be a convolution --- a single blur kernel applied everywhere --- and a century of
+be a \emph{convolution} --- one fixed blur pattern applied identically everywhere --- and a century of
 deconvolution theory would apply directly.
 
 Rotation does not behave that way. A rotation about the optical axis displaces a pixel
 near the image corner much further than one near the centre; a rotation about the
 horizontal axis displaces the top of the frame differently from the bottom. The blur is
-therefore \emph{spatially varying}: it is a different linear operator at every pixel, and
-no single kernel describes it.
+therefore \emph{spatially varying}: a different smearing at every pixel, so no single
+blur pattern describes it. Every term in this paragraph is defined in
+\S\ref{sec:glossary}.
 
 Two consequences follow. First, the blur operator cannot be represented as a convolution,
 so FFT-based deconvolution does not apply and the operator must be applied by explicit
 warping. Second, and more importantly for this project, \emph{estimating} that operator
-from the blurred image alone is badly under-determined --- there are as many unknowns as
-there are pixels.
+from the blurred image alone is badly \emph{under-determined} --- there are as many
+unknowns as there are pixels, so enormously many different sharp images explain the same
+blurred one equally well.
 
 \subsection{Why a gyroscope changes the problem}
 
-Essentially every modern camera phone contains a gyroscope sampling angular velocity at
-rates well above the frame rate. Integrating that signal over the exposure window yields
+Essentially every modern camera phone contains a gyroscope --- a sensor reporting how fast the device is rotating --- sampling that
+rotation rate far more often than frames are captured. Integrating that signal over the exposure window yields
 the camera's orientation as a function of time, and orientation is exactly what
 determines the spatially-varying blur for a rotating camera.
 
@@ -90,7 +391,8 @@ The blur operator is \emph{constructed from measurement}, not estimated from the
 
 Constructing the operator from gyroscope data is prior art. What is not established, and
 what the thesis hypothesis addresses, is whether \emph{explicitly solving with that
-operator} --- repeatedly applying $H$ and $H^{\!\top}$ inside an iterative scheme ---
+operator} --- repeatedly applying the blur operator $H$ and its mathematical mirror $H^{\!\top}$ inside
+an iterative loop ---
 beats simply \emph{conditioning a learned network} on the same motion information.
 
 That distinction is the whole contribution and it is worth stating precisely, because it
@@ -143,8 +445,9 @@ $[t_{i}, t_{i+1}]$ is
   \qquad
   \bar{\omega}_i = \tfrac{1}{2}\big(\omega(t_i) + \omega(t_{i+1})\big),
 \end{equation}
-where $[\cdot]_\times$ is the skew-symmetric matrix of a vector and $\exp$ is the matrix
-exponential (Rodrigues' formula). Composing these gives the orientation $R_p$ at each
+where $[\cdot]_\times$ turns a 3-vector into the matrix that implements a cross product,
+and $\exp$ is the matrix exponential --- together, Rodrigues' formula, the standard way of
+converting ``rotating at this rate about this axis, for this long'' into a rotation. Composing these gives the orientation $R_p$ at each
 sample point relative to a chosen reference.
 
 \paragraph{Choice of reference: the exposure midpoint.} The reference orientation is
@@ -157,7 +460,8 @@ valid image shifted by half the motion, and would disagree with the released gro
 \label{sub:homography}
 
 For a camera undergoing pure rotation viewing a static scene, the mapping between two
-views is a homography independent of scene depth --- this is the standard result that
+views is a \emph{homography} --- a single $3\times3$ matrix that relocates every pixel in a
+coordinated way --- and crucially it does not depend on how far away anything is --- this is the standard result that
 makes rotational motion tractable where translation is not. With camera intrinsics $K$,
 the point at pixel $u$ in the reference view appears at
 \begin{equation}
@@ -308,7 +612,8 @@ with the normal equations
   \Big(H^{\!\top} M H + \sigma^{2}\rho_k I\Big)\, z \;=\; H^{\!\top} M y + \sigma^{2}\rho_k\, x^{(k-1)}.
 \end{equation}
 $H$ is never formed as a matrix --- it is millions of rows --- so this is solved by
-conjugate gradient, which needs only the ability to apply $H$ and $H^{\!\top}$. The budget
+conjugate gradient, which needs only the ability to apply $H$ and $H^{\!\top}$ rather than the matrix itself.
+(Written out, $H$ would have roughly $10^{12}$ entries.) The budget
 is capped at 300 iterations with relative tolerance $10^{-5}$. \textbf{Non-convergence
 raises an error rather than returning a budget-limited result}, so no reported number can
 silently be a truncated solve.
@@ -442,7 +747,8 @@ revising acceptance rules using final-test outcomes.
 \subsection{Protocol 008: the benchmark reproduction} \estab
 \label{sec:benchmark}
 
-All 640 test images reproduce at \textbf{27.2759\,dB / 0.780203 SSIM}, and all 640
+All 640 test images reproduce at \textbf{27.2759\,dB PSNR / 0.780203 SSIM} --- higher is better on both
+(\S\ref{sec:glossary}) --- and all 640
 released blur fields pass an independent geometry audit.
 
 This is a correctness check, not a contribution. Its value is that every subsequent
@@ -465,13 +771,14 @@ Protocol 014 tested it in the regime most favourable to it.
 \toprule
 Mean paired difference (\texttt{M3} structured $-$ \texttt{M2} diagonal) & $-2.234$\,dB \\
 95\,\% confidence interval & $[-2.850,\; -1.618]$ \\
-Wilcoxon signed-rank & $p = 3.7\times10^{-11}$ \\
+Wilcoxon signed-rank test & $p = 3.7\times10^{-11}$ \\
 Paired samples & 400 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Both frozen margins failed, decisively and in the wrong direction. The verdict survives
+Both frozen margins failed, decisively and in the wrong direction: the mechanism did not
+merely fail to help by the required $0.30$\,dB, it actively hurt by $2.2$\,dB. The verdict survives
 its own variance: trimming moves the mean by 0.08\,dB and no case falls below $-20$\,dB,
 so it is a consistent shift rather than outliers. \texttt{M3} is \textbf{closed, not
 pending}.
@@ -540,8 +847,8 @@ Section~\ref{sub:discrepancy} shows is not a technicality.
 solver the observation is more trustworthy than it is, so it matches the observation too
 closely --- including the noise realisation. Measured on the pose-density diagnostic, the
 solver drove its residual \emph{below} the injected noise floor: 9.5\,\% below at 33
-poses, 12.4\,\% below at 129 poses. A residual below the noise level is, by definition,
-noise being fitted.
+poses, 12.4\,\% below at 129 poses. A residual below the noise level is, by definition, noise being fitted: no legitimate
+solution can explain the observation better than the observation's own randomness allows.
 
 \subsection{The pose-count knee} \estab
 \label{sub:knee}
@@ -919,7 +1226,8 @@ Claim & Artifact \\
 \midrule
 640 cases at 27.2759\,dB / 0.780203 SSIM & \texttt{docs/completed-validation-stage.md} \\
 Protocol 014, $-2.234$\,dB & \texttt{reports/protocol014-uncertainty-comparison.json} \\
-Measured $\hat\sigma$ per density, 40 pairs & \texttt{runs/sigma.json} \\
+Measured $\hat\sigma$ per density, 40 pairs & \texttt{reports/sigma-sweep-nine.json},
+  key \texttt{floors} \\
 Discrepancy sweeps, both densities & \texttt{reports/sigma-sweep-nine.json},
   \texttt{reports/sigma-sweep-dense.json} \\
 Spacing table, 30 cases (superseded) & \texttt{reports/spacing-selection.json} \\

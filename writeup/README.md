@@ -19,13 +19,17 @@ Every number in it traces to a committed artifact:
 |---|---|
 | 640 cases at 27.2759 dB / 0.780203 SSIM | `docs/completed-validation-stage.md` |
 | Protocol 014, −2.234 dB, CI [−2.850, −1.618] | `reports/protocol014-uncertainty-comparison.json` |
-| Measured σ per density, 40 training pairs | `runs/sigma.json` (stage one of `examples/derive_sigma.py`) |
+| Measured σ per density, 40 training pairs | `reports/sigma-sweep-nine.json` → `floors` (carried forward from stage one of `examples/derive_sigma.py`) |
 | Discrepancy sweeps, both densities, multiplier 64 at each | `reports/sigma-sweep-nine.json`, `reports/sigma-sweep-dense.json` |
 | Spacing table, 30 cases, superseded selection | `reports/spacing-selection.json` |
 | Residual 9.5% / 12.4% below the noise floor | `protocols/013-degradation-feasibility.md`, appended note |
 
 When a number changes, change it here too — or the document becomes the thing that
 disagrees with the artifacts.
+
+Every path in this table must be **tracked in git**. `runs/` is gitignored, so a row
+pointing there resolves on one machine and nowhere else — which is the same failure as
+citing a gitignored planning document. `tests/test_repository.py::test_writeup_artifact_citations_are_tracked` enforces it.
 
 ## The other half: claims that describe code
 

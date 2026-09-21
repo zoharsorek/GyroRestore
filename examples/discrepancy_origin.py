@@ -1,6 +1,48 @@
 #!/usr/bin/env python3
 """Is the forward-model discrepancy geometric or radiometric?
 
+*** THIS PROBE IS NOT VALID ON THIS DATASET. DO NOT READ ITS VERDICT. ***
+
+FLAT rests on "geometric error is zero on a uniform patch", which requires the patch to
+be uniform over the distance the warp MOVES it. The flat set is selected from
+`baselines.gradient`, a one-pixel forward difference, so it means "no adjacent-pixel
+variation" -- a different and much weaker condition. Measured on pure geometry with no
+radiometric content at all, FLAT rises monotonically with displacement:
+
+    shift px      1      2      4      8     16     24     64
+    FLAT      0.114  0.167  0.231  0.332  0.471  0.584  0.530*
+    (*on a larger test image; the smaller one saturates)
+
+This dataset's motion is 43 to 82 px (MotionField.path_length on the first six training
+cases). So the probe is calibrated at one pixel and used at fifty to eighty, and the
+leakage inflates flat_rms, pushing the verdict toward RADIOMETRIC -- the reading that
+would kill the calibration direction, on an artefact of the gradient footprint. Its run
+on twelve training cases returned FLAT 0.508, which is exactly what pure geometry
+produces at that displacement. That run supports no conclusion.
+
+Selecting the flat set at motion scale instead -- local standard deviation over a window
+of order the displacement, via separable box filters -- improves it and does not fix it.
+Requiring uniformity over 2x the displacement leaves pure-geometric FLAT at 0.292 at
+64 px; requiring 4x drives it to zero but leaves NO surviving pixels at that scale on
+real scenes. There is no window that is both large enough to exclude leakage and small
+enough to retain a sample.
+
+WHAT SURVIVES, independent of the gradient footprint: CLIP measured 0.00 with 0.00% of
+pixels at the rail across all twelve cases, so clipping contributes nothing to the
+discrepancy. That result stands.
+
+WHAT THE RIGHT INSTRUMENT LOOKS LIKE: an empirical null rather than a threshold. Render
+the sharp image through the operator at two slightly different pose sets and measure
+FLAT of the difference -- that is a purely geometric residual at this dataset's real
+displacement and real image statistics, so it calibrates the leakage out instead of
+assuming it away. Comparing the measured FLAT against that null is a valid test where
+comparing it against a fixed number is not. That is the same machinery as the
+operator-headroom study, which is an argument for building that first.
+
+The rest of this docstring describes the original design and is retained because the
+reasoning is what led to the defect being findable.
+
+
 Our operator is exactly linear in intensity -- `operator.py` contains no CRF, no gamma,
 no saturation handling; every clamp in it is on coordinates or indices. So if the
 dataset's synthesis applied any camera pipeline, that error has nowhere to go but into
@@ -72,10 +114,6 @@ RAIL = 0.99
 # Decision thresholds, fixed here so the reading cannot be chosen after seeing the numbers.
 FLAT_GEOMETRIC = 0.30
 FLAT_RADIOMETRIC = 0.70
-# Retained only to describe SIGNED in the report. It gates nothing: SIGNED failed its
-# synthetic calibration, so no threshold on it would mean anything.
-SIGNED_BIAS = 0.35
-CLIP_DISPROPORTION = 2.0
 SOURCES = ("operator.py", "motion_field.py", "baselines.py", "input_audit.py")
 
 
@@ -253,6 +291,26 @@ def selfcheck():
     assert fooled["signed_bias_fraction"] > 0.9, "the ramp failure mode changed"
     assert "GEOMETRIC" in decide(fooled["flat_ratio"], fooled["signed_bias_fraction"], 1.0)
 
+    # THE DEFECT, asserted so it cannot be forgotten or quietly "fixed" into validity.
+    # FLAT must rise with displacement on pure geometry. If this ever stops holding, the
+    # flat-set selection has changed and the probe's validity must be re-established --
+    # it does not become valid by the assertion failing.
+    wide = np.zeros((512, 512), np.float32)
+    for index, level in enumerate((0.15, 0.40, 0.65, 0.90)):
+        wide[index * 128 : (index + 1) * 128] = level
+    band = slice(170, 341)
+    wide[:, band] += rng.normal(0, 0.04, (512, 171)).astype(np.float32)
+    broad = np.ones((512, 512), bool)
+    near = discriminate(np.roll(wide, 2, axis=1), wide, wide, broad)["flat_ratio"]
+    far = discriminate(np.roll(wide, 32, axis=1), wide, wide, broad)["flat_ratio"]
+    assert far > 2 * near, (
+        "FLAT no longer inflates with displacement on pure geometry; the probe's "
+        f"invalidity claim rests on that ({near:.3f} at 2 px against {far:.3f} at 32 px)"
+    )
+    print(
+        f"DEFECT CONFIRMED: on pure geometry FLAT is {near:.3f} at 2 px and {far:.3f} at "
+        "32 px. This dataset moves 43-82 px, so the verdict is not usable on it."
+    )
     print("rule:", describe_rule())
     print(
         "\nselfcheck OK: geometric read as geometric, radiometric as radiometric, "

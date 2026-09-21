@@ -23,7 +23,7 @@ Every number in it traces to a committed artifact:
 | Discrepancy sweeps, both densities, multiplier 64 at each | `reports/sigma-sweep-nine.json`, `reports/sigma-sweep-dense.json` |
 | Spacing table, 30 cases, superseded selection | `reports/spacing-selection.json` |
 | H_cmf vs H_gyro on test, −12.20% (mean of per-case ratios), CI [−17.51%, −6.89%], reversed in 7 of 40 cases | `reports/operator-provenance.json` |
-| Intrinsic variants, ours best on 24 of 40; path deviation predicts disagreement at ρ 0.639 | `reports/operator-provenance.json` → `summary` |
+| Intrinsic variants, ours best on 24 of 40; path deviation predicts disagreement at ρ 0.639; residual common-mode fraction 0.815 against a 0.447 isotropic reference | `reports/operator-provenance.json` → `summary` |
 | Residual 9.5% / 12.4% below the noise floor | `protocols/013-degradation-feasibility.md`, appended note |
 
 When a number changes, change it here too — or the document becomes the thing that

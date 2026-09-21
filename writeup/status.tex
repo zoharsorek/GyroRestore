@@ -300,8 +300,10 @@ new to the field should be able to read this section once and then follow the re
 \item[GyroBlur-Synth] The public dataset used here: synthetically blurred frames paired
   with the gyroscope traces that generated them, and with the sharp originals.
 \item[Camera Motion Field (CMF)] A precomputed summary shipped with the dataset, storing
-  each grid point's displacement at eight instants during the exposure. An alternative
-  input to integrating raw gyroscope data.
+  \emph{eight displacement increments} per grid point --- the step between one instant and
+  the next. Cumulative-summing them gives \emph{nine positions}, which is where the
+  ``nine poses'' figure used throughout this document comes from: eight gaps, nine
+  instants. An alternative input to integrating raw gyroscope data.
 \item[IRCNN] A 2017 denoising network, used frozen as our prior.
 \item[DPIR / DRUNet] A stronger, later denoiser, used as a comparison.
 \item[GyroDeblurNet] The published CVPR 2025 system whose dataset and results we reproduce

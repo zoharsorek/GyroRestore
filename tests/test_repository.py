@@ -182,11 +182,13 @@ def test_writeup_artifact_citations_are_tracked():
     """
     root = Path(__file__).resolve().parents[1]
     text = (root / "writeup/README.md").read_text() + (root / "writeup/status.tex").read_text()
-    cited = {
-        match.replace("\\_", "_")
-        for match in re.findall(r"(?:`|texttt\{)([a-z][\w/.\\-]+\.(?:json|jsonl|md))(?:`|\})", text)
-    }
-    assert len(cited) >= 6, f"expected the citation tables to parse; got {sorted(cited)}"
+    suffixes = "json|jsonl|md|csv|npz|npy|pth|txt|yml|yaml|toml"
+    pattern = rf"(?:`|texttt\{{)([a-z][\w/.\\-]+\.(?:{suffixes}))(?:`|\}})"
+    cited = {match.replace("\\_", "_") for match in re.findall(pattern, text)}
+    # Four rather than six: the guard exists to catch a regex break, which gives zero.
+    # A threshold one row below the current count would trip on legitimately dropping
+    # two citations, which is a false alarm the guard was never meant to raise.
+    assert len(cited) >= 4, f"expected the citation tables to parse; got {sorted(cited)}"
     for path in sorted(cited):
         listed = subprocess.run(
             ("git", "ls-files", "--error-unmatch", path), cwd=root, capture_output=True

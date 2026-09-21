@@ -75,8 +75,24 @@ from gyrorestore.input_audit import LUMA, K
 from gyrorestore.intake import provenance, sha256
 from gyrorestore.motion_field import generate
 
-# Image centre and the four corners: where a rotation's disagreement is largest.
+# Image centre and the four corners: where a rotation's disagreement is largest. The four
+# corners sit at equal radius from the principal point, so an offset principal point shows
+# up as a left/right or top/bottom imbalance among them and a scale error does not.
 PROBES = np.array([[640, 360, 1], [0, 0, 1], [1279, 0, 1], [1279, 719, 1], [0, 719, 1]], float)
+PROBE_NAMES = ("centre", "top_left", "top_right", "bottom_right", "bottom_left")
+# Our intrinsic against the two ways it could be wrong. The vendor script hardcodes the
+# principal point of the UNCROPPED 1920x1080 frame; docs/physical-input-audit.md derives
+# ours by subtracting the centre-crop origin (320, 180), and tests/test_motion_field.py:110
+# tests that derivation. If the released field had instead been generated on the cropped
+# grid with the uncropped principal point, VENDOR would fit it better on every case. If the
+# frames were a 1.5x downscale rather than a crop, the focal lengths would divide too.
+INTRINSICS = {
+    "ours": np.array([[2139.03493, 0, 640], [0, 2133.82853, 360], [0, 0, 1]]),
+    "uncropped_principal_point": np.array([[2139.03493, 0, 960], [0, 2133.82853, 540], [0, 0, 1]]),
+    "downscaled_focal": np.array(
+        [[2139.03493 / 1.5, 0, 640], [0, 2133.82853 / 1.5, 360], [0, 0, 1]]
+    ),
+}
 CONFIDENCE = 0.95
 # Fixed before the run: what counts as the two operators differing materially. A share of
 # the exact path's own discrepancy, so it does not depend on the absolute level. The test
@@ -114,7 +130,12 @@ def describe_rule():
         "the nine poses, in full-resolution pixels -- with its Spearman correlation "
         "against the reduction, and the ratio of the two path lengths. decode's own "
         "reprojection error is recorded as the evidence that the released "
-        "representation is projectively exact, not as a candidate mechanism. "
+        "representation is projectively exact, not as a candidate mechanism. Two further "
+        "diagnostics discriminate the mechanism behind the gap without entering the "
+        "reading: the per-probe displacements, kept rather than collapsed to their "
+        "maximum, since the four corners sit at equal radius and so separate an offset "
+        "principal point from a scale error; and the disagreement under two wrong "
+        "intrinsics, which a genuinely mistaken intrinsic would win on nearly every case. "
         "No restoration, no checkpoint, no quality metric and no selection: "
         "this is a forward-model audit and can change no setting"
     )
@@ -167,14 +188,52 @@ def summarise(rows):
         "max_decode_error_px": float(max(r["decode_error_px"] for r in rows)),
         "mean_pose_disagreement_px": float(np.mean([r["pose_disagreement_px"] for r in rows])),
         "mean_path_ratio": float(np.mean([r["path_ratio"] for r in rows])),
+        # Which intrinsic fits the released field best, counted over cases. A genuinely
+        # wrong intrinsic wins nearly every case; a scatter means none of them is the error.
+        "intrinsic_best_counts": {
+            name: sum(
+                min(r["intrinsic_variants_px"], key=r["intrinsic_variants_px"].get) == name
+                for r in rows
+            )
+            for name in rows[0]["intrinsic_variants_px"]
+        },
+        "mean_per_probe_px": {
+            name: float(np.mean([r["per_probe_px"][name] for r in rows]))
+            for name in rows[0]["per_probe_px"]
+        },
     }
     disagreement = np.array([r["pose_disagreement_px"] for r in rows])
+    ratio = np.array([r["path_ratio"] for r in rows])
     if count > 2 and disagreement.std() > 0:
         correlation = stats.spearmanr(disagreement, relative)
         summary["disagreement_vs_reduction"] = {
             "rho": float(correlation.statistic),
             "p": float(correlation.pvalue),
         }
+        # A magnitude error is symmetric: the DEVIATION of the path ratio from one should
+        # predict the gap while the signed ratio should not. Both are reported, because it
+        # is the contrast between them that identifies the mechanism as a scale.
+        for name, predictor in (
+            ("abs_path_deviation", np.abs(ratio - 1.0)),
+            ("signed_path_ratio", ratio),
+        ):
+            if predictor.std() > 0:
+                link = stats.spearmanr(predictor, disagreement)
+                summary[f"{name}_vs_disagreement"] = {
+                    "rho": float(link.statistic),
+                    "p": float(link.pvalue),
+                }
+        # How much disagreement survives where the magnitudes already agree: the part of
+        # the gap that a scale correction could not remove.
+        settled = np.abs(ratio - 1.0) < 0.03
+        if settled.any():
+            summary["disagreement_at_unit_ratio"] = {
+                "cases": int(settled.sum()),
+                "median_px": float(np.median(disagreement[settled])),
+                "median_px_elsewhere": float(np.median(disagreement[~settled]))
+                if (~settled).any()
+                else None,
+            }
     return summary
 
 
@@ -215,6 +274,8 @@ def selfcheck():
                 "relative_reduction": v,
                 "decode_error_px": 0.001,
                 "pose_disagreement_px": d,
+                "per_probe_px": dict.fromkeys(PROBE_NAMES, d),
+                "intrinsic_variants_px": {"ours": d, "uncropped_principal_point": d + 1},
                 "path_ratio": 1.0 + v,
             }
             for v, d in zip(values, disagreement, strict=True)
@@ -254,6 +315,11 @@ def selfcheck():
         rows([-0.05, -0.12, -0.20, -0.31, -0.44, -0.60], [0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
     )
     assert planted["disagreement_vs_reduction"]["rho"] == -1.0, planted
+    # The constructed rows put path_ratio at 1 + v, so a signed-ratio predictor tracks the
+    # reduction perfectly while the absolute deviation does not: the reverse of a scale
+    # mechanism, which is what makes the contrast between the two a real discriminator.
+    assert planted["signed_path_ratio_vs_disagreement"]["rho"] == -1.0, planted
+    assert planted["intrinsic_best_counts"]["ours"] == 6, planted
 
     # A single case cannot produce an interval, and must not emit infinity into the JSON.
     lone = summarise(rows([-0.30]))
@@ -328,9 +394,20 @@ def main():
         # decode fits in normalised coordinates where one unit spans the field width, and
         # the field is half resolution, so a normalised error is (W/2) full-res pixels.
         fit_px = max(fit_errors) * vectors.shape[1]
-        tracks = project(gyro_field.point_homographies), project(cmf_field.point_homographies)
-        disagreement = float(np.abs(tracks[0] - tracks[1]).max())
+        target = project(cmf_field.point_homographies)
+        offsets = np.abs(project(gyro_field.point_homographies) - target)
+        disagreement = float(offsets.max())
+        # Keep the per-probe displacements rather than only their maximum: collapsing them
+        # discards the spatial structure that separates a geometric offset from a scale.
+        per_probe = dict(zip(PROBE_NAMES, offsets.max(axis=(0, 2)).tolist(), strict=True))
         path_ratio = cmf_field.path_length() / gyro_field.path_length()
+        # Does a different intrinsic fit the released field better than ours?
+        variants = {}
+        for name, candidate in INTRINSICS.items():
+            variant = generate(
+                times[index : index + 11], rates[index : index + 11], candidate, sharp.shape
+            )
+            variants[name] = float(np.abs(project(variant.point_homographies) - target).max())
         rows.append(
             {
                 "case": case,
@@ -339,6 +416,8 @@ def main():
                 "relative_reduction": (gyro_rms - cmf_rms) / gyro_rms,
                 "decode_error_px": fit_px,
                 "pose_disagreement_px": disagreement,
+                "per_probe_px": per_probe,
+                "intrinsic_variants_px": variants,
                 "path_ratio": path_ratio,
                 "common_mask_fraction": float(common.mean()),
             }

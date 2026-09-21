@@ -66,18 +66,40 @@ record of clipping that occurred: the vendor's training pipeline ADDS it,
 Its values top out at 38-83 of 255, so nothing in it is near a rail either.
 
 And the vendor README states the asymmetry plainly: for the TEST split "saturations have
-already been added to the blurred images", for train they have not. Measured: train
-avg_blur peaks at luma 0.74-0.85 with ZERO pixels above 0.90 in six cases, while test
-avg_blur case 000005 reaches 0.9997 with 0.084% at or above 0.99. So the training blurs
-this probe measured genuinely contain no saturation, and the finding is sound for them.
+already been added to the blurred images", for train they have not. Measured over forty
+cases evenly spaced across each split -- not the first forty:
+
+    train   mean luma 0.266 [0.091, 0.535]   cases with any pixel >= 0.99:  1/40
+    test    mean luma 0.228 [0.070, 0.578]   cases with any pixel >= 0.99: 11/40
+
+One in forty against eleven in forty. The asymmetry is real. The training blurs this probe
+measured contain essentially no saturation, so the finding is sound for them.
 
 THE REAL CONSEQUENCE IS A TRAIN/TEST FORWARD-MODEL MISMATCH, not a defect in CLIP. Test
 blurs contain synthesised saturation that a purely linear operator cannot represent;
 training blurs do not. Every measurement in this project is on train. The benchmark is on
 test. Protocol 002 requires a "geometric/saturation/reference mask" common to every
 method, and the mask in use is the geometric one only -- harmless on train where nothing
-is saturated, not harmless on test. The two splits also differ in mean luma, about 0.33
-against 0.08, which is a large radiometric difference in its own right.
+is saturated, not harmless on test.
+
+RETRACTED, and it was mine: an earlier version of this note claimed the splits differ
+four-fold in mean luma, 0.33 against 0.08. That was the first six IDs of each split, and
+the test split's first six happen to be dark. Across forty evenly spaced cases the means
+are 0.266 and 0.228 -- 14% apart with almost entirely overlapping ranges. There is no
+exposure shift between the splits. Anyone planning around a 4x domain gap would have been
+planning around nothing.
+
+ALSO RETRACTED: a claim that sat_mask values top out at 38-83 on train and run higher on
+test. Both halves were first-six artifacts. Across forty the peak value ranges 0-254 on
+BOTH splits, median 132 on train against 114 on test -- so if anything the additive source
+is slightly larger on the split that did not have it applied, and the value range
+corroborates nothing.
+
+DESIGN NOTE for the differential test, which must run on test: saturation there is sparse
+in two dimensions. Eleven of forty cases carry any, and the median saturated share is
+0.0000% even on test, with a maximum of 2.426%. So the test must POOL pixels across cases;
+a per-case statistic medianed over cases would return "no saturation effect" on a split
+that has one, because most cases contribute an empty set.
 
 WHAT THE RIGHT INSTRUMENT LOOKS LIKE: an empirical null rather than a threshold. Render
 the sharp image through the operator at two slightly different pose sets and measure
@@ -394,7 +416,16 @@ def main():
 
     sharp_dir, blur_dir = args.root / "train/sharp", args.root / "train/avg_blur"
     ids = sorted(p.stem for p in sharp_dir.glob("*.png") if (blur_dir / p.name).exists())
-    ids = ids[: args.limit]
+    # Evenly spaced across the split, NOT the first N. Taking the head is what produced
+    # four of five over-claims in this line of work: the first six cases of the test split
+    # happen to be dark, which manufactured a "four-fold exposure difference" between the
+    # splits that does not exist across forty. select_spacing.py and
+    # pose_density_deficit.py keep their first-N rule because it is preregistered and
+    # verifiable; the cost is that the head of a split can be unrepresentative, so those
+    # runs must report spread. Here there is no frozen rule to preserve.
+    ids = [
+        ids[index] for index in np.linspace(0, len(ids) - 1, min(args.limit, len(ids))).astype(int)
+    ]
     start_file = args.root / "train/GyroBlur-Synth_train_starting_point.txt"
     starts = [int(x) for x in start_file.read_text().split()]
     rows = [line.split() for line in (args.root / "gyro_train.txt").read_text().splitlines()]

@@ -88,6 +88,10 @@ ISOTROPIC_MEAN = 0.4014
 # Without it a measured 0.67 reads as "mostly aligned" when it is in fact indistinguishable
 # from no relationship at all.
 RANDOM_ALIGNMENT = 2 / np.pi
+# Share of cases a fixed but arbitrary per-case relative orientation puts above 0.9:
+# 2.arccos(0.9)/pi. This, not an independent-direction-per-pose null, is what the competing
+# hypotheses predict, and it is why a count of 9 in 40 is unremarkable.
+ALIGNMENT_ABOVE_THRESHOLD_UNDER_NULL = 2 * np.arccos(0.9) / np.pi
 # Our intrinsic against the two ways it could be wrong. The vendor script hardcodes the
 # principal point of the UNCROPPED 1920x1080 frame; docs/physical-input-audit.md derives
 # ours by subtracting the centre-crop origin (320, 180), and tests/test_motion_field.py:110
@@ -148,14 +152,15 @@ def describe_rule():
         "read against the MEAN isotropic reference of 0.401 rather than the 0.447 RMS, "
         "which distinguishes a pan/tilt differential from a roll-type one and nothing "
         "else; the alignment of the disagreement with the case's own motion, which "
-        "separates a temporal error from an axis mix because only the former is parallel "
-        "to the angular velocity, read against a chance baseline of 2/pi = 0.637 since "
-        "that is what unrelated directions give; and the antisymmetry of the "
-        "disagreement about the "
-        "midpoint pose, which separates a wrong exposure duration from the rest, since "
-        "both pose sets are re-origined at the midpoint and a duration error is the part "
-        "that survives that. Counts above 0.9 are pre-registered so these read as sign "
-        "tests. "
+        "was intended to separate a temporal error from an axis mix and does NOT, "
+        "because every competing hypothesis makes the disagreement a fixed linear "
+        "transform of the trajectory, under which an arbitrary per-case orientation "
+        "already puts 28.7% of cases above 0.9; and the antisymmetry about the midpoint "
+        "pose, which also separates nothing, since the re-origined trajectory is itself "
+        "antisymmetric and duration-like, axis-mix-like and focal-like disagreements give "
+        "an identical share. Both are retained with their nulls and marked "
+        "non-discriminating, because a statistic that looks decisive and is not is worth "
+        "recording as such. "
         "No restoration, no checkpoint, no quality metric and no selection: "
         "this is a forward-model audit and can change no setting"
     )
@@ -232,10 +237,18 @@ def summarise(rows):
             "mean": float(np.mean([r["motion_alignment"] for r in rows])),
             "above_0.9": sum(r["motion_alignment"] > 0.9 for r in rows),
             "chance_baseline": float(RANDOM_ALIGNMENT),
+            # Null for the COUNT under a fixed per-case relative orientation, which is what
+            # every competing hypothesis predicts. Simulated, 4000 draws of 40 cases.
+            "count_null_mean": 11.4,
+            "count_null_95": [6, 17],
+            "count_discriminates": False,
         },
         "antisymmetric_share": {
             "mean": float(np.mean([r["antisymmetric_share"] for r in rows])),
             "above_0.9": sum(r["antisymmetric_share"] > 0.9 for r in rows),
+            # Duration-like, axis-mix-like and focal-like disagreements give an identical
+            # share on the same trajectory, so this separates no hypothesis from another.
+            "discriminates": False,
         },
         "mean_per_probe_px": {
             name: float(np.mean([r["per_probe_px"][name] for r in rows]))
@@ -377,6 +390,9 @@ def selfcheck():
     assert abs(planted["isotropic_reference_mean"] - 0.4014) < 1e-3, planted
     assert planted["motion_alignment"]["above_0.9"] == 6, planted
     assert abs(planted["motion_alignment"]["chance_baseline"] - 0.6366) < 1e-3, planted
+    assert not planted["motion_alignment"]["count_discriminates"], planted
+    assert not planted["antisymmetric_share"]["discriminates"], planted
+    assert abs(ALIGNMENT_ABOVE_THRESHOLD_UNDER_NULL - 0.2871) < 1e-3
     assert planted["antisymmetric_share"]["above_0.9"] == 6, planted
 
     # A single case cannot produce an interval, and must not emit infinity into the JSON.
@@ -488,12 +504,21 @@ def main():
         # parallel or antiparallel to the case's own displacement; an axis mix reconstructs
         # P.omega, so its differential (P - I).omega is not parallel to omega. Weighted
         # mean of |cos theta| between the common-mode disagreement and the case's own
-        # motion, per pose. Near one is temporal; near the 2/pi chance baseline is no
-        # relationship at all. The prediction holds for omega roughly constant across the
-        # exposure, and on this data it is: chord-to-arc ratios run 0.915 to 0.999 and the
-        # angle between the mean angular velocity and the window-edge sample is 9 to 26
-        # degrees, which caps the curvature-induced loss at |cos| of about 0.90. So a value
-        # at chance cannot be explained away as path curvature.
+        # motion, per pose.
+        #
+        # MEASURED, THIS DISCRIMINATES NOTHING, and the reason is worth keeping because it
+        # is not the naive baseline. Under the competing hypotheses the disagreement is a
+        # FIXED linear transform of the trajectory -- an axis mix is (P - I).omega, a focal
+        # error is a scale -- so the relative orientation is constant across the poses of a
+        # case and the weighted mean collapses to |cos| of one arbitrary angle. With that
+        # angle uniform, the mean is 2/pi and the share above 0.9 is 2.arccos(0.9)/pi =
+        # 0.287, so 40 cases give an expected 11.4 above threshold with a 95% interval of
+        # [6, 17]. The measured 9 sits INSIDE that interval. The naive null -- an
+        # independent direction per pose -- would put the expected count near 1 and make 9
+        # look like a strong minority signal, but it does not describe any hypothesis on the
+        # table. Path curvature is not the excuse either: chord-to-arc runs 0.915 to 0.999
+        # and the mean-to-edge angular velocity angle 9 to 26 degrees, capping curvature
+        # loss at |cos| of about 0.90.
         own_motion = (project(gyro_field.point_homographies) - PROBES[:, :2]).mean(axis=1)
         common_vector = offsets.mean(axis=1)
         scale = np.linalg.norm(common_vector, axis=1) * np.linalg.norm(own_motion, axis=1)
@@ -505,14 +530,25 @@ def main():
             if usable.any()
             else 0.0
         )
-        # ANTISYMMETRY separates the two temporal parameters from each other. Both pose
-        # sets are re-origined at the midpoint, so a pure exposure-CENTRE shift cancels to
-        # first order -- their pose and ours are both the rotation from the midpoint, and a
-        # constant offset drops out. A wrong exposure DURATION does not cancel: its
-        # differential is proportional to (t_k - t_midpoint), so it is ANTISYMMETRIC about
-        # the midpoint pose. A share near one is a duration error; a large symmetric part
-        # is something else, angular velocity varying within the window being the
-        # candidate, since that is what makes a centre shift survive re-origining at all.
+        # ANTISYMMETRY IS NOT SPECIFIC TO ANY MECHANISM, and an earlier comment here said
+        # a share near one was a duration error. It is not. The re-origined trajectory is
+        # itself antisymmetric about the midpoint, so any disagreement proportional to the
+        # trajectory inherits that: simulated on this exact statistic, a duration-like, an
+        # axis-mix-like and a focal-like disagreement give an IDENTICAL share on the same
+        # trajectory. So a measured 0.908 says the disagreement scales with the trajectory,
+        # which was never in doubt, and it is kept only as a check that no large constant
+        # component is present.
+        #
+        # THE ANALYTIC POINT SURVIVES AND IS WHAT MATTERS. Both pose sets are re-origined at
+        # the midpoint -- motion_field.py:19 gives nine midpoint-to-time homographies and
+        # cmf_operator.py:29 subtracts offsets[:, 4:5] -- so a pure exposure-CENTRE shift
+        # cancels to first order: both are the rotation from the midpoint and a constant
+        # offset drops out. The forward residual is built from these same poses, so the
+        # centre is UNIDENTIFIABLE THERE TOO, not merely in this audit. A per-case
+        # two-parameter exposure fit would therefore fit better than one parameter while
+        # the centre estimate was noise. Duration is the identifiable parameter; a centre
+        # offset, if fitted at all, belongs as a single global scalar with a pre-registered
+        # check that it is distinguishable from zero.
         arm = np.arange(1, 5)
         antisymmetric = ((common_vector[4 + arm] - common_vector[4 - arm]) / 2) ** 2
         symmetric = ((common_vector[4 + arm] + common_vector[4 - arm]) / 2) ** 2

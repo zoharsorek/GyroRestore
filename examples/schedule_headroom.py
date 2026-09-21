@@ -199,15 +199,28 @@ def summarise(rows, multipliers):
     # from 6 to 80. That was arithmetic misread as a defect: the population I tested was
     # the six observed gaps, whose mean is 0.1496, and no sample size can make a lower
     # bound on 0.1496 exceed a 0.20 margin. It should not. On populations whose headroom
-    # actually reaches the margin the bound clears it readily -- measured on zero-inflated
-    # populations with half exact zeros:
+    # actually reaches the margin the bound clears it readily.
+    #
+    # POWER TABLE, PROVISIONAL for the same reason GRID_RESOLUTION_ERROR is: its key input
+    # is the distribution of per-case gaps, which is what this run exists to determine. The
+    # shape matters enormously -- at a true mean of 0.35 and n=16, power is 89% if the
+    # positives are a single value, 27% if they follow the spread of the three real non-zero
+    # gaps, and 18% if exponential. Five-fold, from shape alone, and the single-value
+    # version is not merely optimistic but pathological: its bootstrap is discrete, giving
+    # non-monotonic power (0%, 0%, 68% across n at a true mean of 0.25).
+    #
+    # The rows below take their SHAPE from the three observed non-zero gaps (0.0573,
+    # 0.2997, 0.5408) and rescale only the mean, so the shape has empirical content even
+    # though the magnitude is hypothetical:
     #
     #   true mean gap   n=16   n=40   n=80     P(bound > 0.20 dB)
     #           0.15      0%     0%     0%     <- the six observed gaps
-    #           0.25      3%     8%    21%
-    #           0.35     14%    56%    88%
-    #           0.50     45%    94%   100%
-    #           0.80     84%   100%   100%
+    #           0.25      3%    13%    34%
+    #           0.35     27%    77%    97%
+    #           0.50     66%    99%   100%
+    #
+    # NON-CIRCULAR REPLACEMENT, free once sixteen cases exist: regenerate this by
+    # resampling the MEASURED gaps rather than any assumed family.
     #
     # What zero-inflation costs is POWER AT MODERATE EFFECTS, not the ability to pass, and
     # that is the argument for more cases rather than a different statistic.
@@ -231,11 +244,14 @@ def summarise(rows, multipliers):
         "grid_resolution_error": GRID_RESOLUTION_ERROR,
         "one_sided_lower_bound": lower,
         "power_note": (
-            "Zero inflation costs power at moderate effects rather than the ability to "
-            "pass: on zero-inflated populations with half exact zeros the bound clears a "
-            "0.20 dB margin 3% of the time at a true mean of 0.25 and n=16, rising to 45% "
-            "at a true mean of 0.50 and 94% at n=40. A bound below the margin on a "
-            "population whose mean is itself below the margin is the statistic working."
+            "PROVISIONAL. Zero inflation costs power at moderate effects rather than the "
+            "ability to pass, but the magnitude depends on the shape of the gap "
+            "distribution -- which is what this run measures. Shaped on the three observed "
+            "non-zero gaps and rescaled: the bound clears a 0.20 dB margin 3% of the time "
+            "at a true mean of 0.25 and n=16, 27% at 0.35, and 66% at 0.50. Shape alone "
+            "moves these fivefold. Regenerate by resampling the measured gaps once this "
+            "run has sixteen of them. A bound below the margin on a population whose mean "
+            "is itself below the margin is the statistic working, not failing."
         ),
         "clears_margin": bool(lower > HEADROOM_MARGIN),
         "needs_refinement": bool(abs(lower - HEADROOM_MARGIN) < GRID_RESOLUTION_ERROR),

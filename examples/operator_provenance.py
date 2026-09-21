@@ -37,6 +37,16 @@ including sigma-hat; sweeping the starting index over -3..+3 on seven cases puts
 minimum at offset 0 in the plurality of cases with a shallow, smooth basin, and 1.5 px to
 6.2 px of pose disagreement SURVIVES the best offset. So the window convention is right.
 
+WHAT THE GAP IS NOT. It is tempting to read the released field as a LOSSY re-encoding of
+the homographies that rendered the blur -- half resolution, eight quantised increments --
+and so to read this gap as the cost of a round trip. The measurement refuses that. `decode`
+fits nine global homographies to every point of the field and the worst reprojection error
+over forty fields is 9.9e-07 normalised, about 0.0013 px, against a tolerance a thousand
+times looser. A quantised or resolution-limited field could not be globally projective to
+that precision. The encoding is EXACT; what it encodes is a different motion, not a
+degraded one. Nothing here supports a fidelity claim against any method that consumes the
+released field.
+
 WHAT REMAINS. The two trajectories describe the same motion at a different magnitude and
 axis mix: on case 000001 the captured path runs 64.0 px against the released field's
 70.3 px, and the vendor generator's OWN encoded field differs from the released one by 5%
@@ -89,7 +99,10 @@ def describe_rule():
     return (
         "Paired per case on the test split: rms(H_cmf x_true - y) against "
         "rms(H_gyro x_true - y), both on the mask common to the two operators. The "
-        "reading is the relative reduction (gyro - cmf) / gyro, two-sided. MATERIAL, in "
+        "reading is the MEAN OF THE PER-CASE RATIOS (gyro - cmf) / gyro, two-sided, and "
+        "the interval is on that mean. The ratio of the mean rms values is a different "
+        "number and is reported separately as pooled_relative_reduction; it is not the "
+        "reading. MATERIAL, in "
         f"whichever direction, when the {int(CONFIDENCE * 100)}% interval lies entirely "
         f"beyond {share}%: positive means the released field describes the blur better "
         "than the captured homographies, negative means the round trip through the field "
@@ -137,7 +150,15 @@ def summarise(rows):
         "cases": count,
         "mean_gyro_rms": float(np.mean([r["gyro_rms"] for r in rows])),
         "mean_cmf_rms": float(np.mean([r["cmf_rms"] for r in rows])),
+        # THE READING is the mean of per-case ratios, and the interval is on it. The
+        # ratio of the mean rms values is also computable from the two fields below and
+        # comes out different -- a mean of ratios is not a ratio of means -- so it is
+        # carried here labelled rather than left for a reader to derive and mistrust.
         "mean_relative_reduction": float(relative.mean()),
+        "pooled_relative_reduction": float(
+            (np.mean([r["gyro_rms"] for r in rows]) - np.mean([r["cmf_rms"] for r in rows]))
+            / np.mean([r["gyro_rms"] for r in rows])
+        ),
         "ci": [low, high],
         "cmf_better_in": int((relative > 0).sum()),
         "material": low is not None and (low > MATERIAL_SHARE or high < -MATERIAL_SHARE),
@@ -373,6 +394,15 @@ def main():
     if "disagreement_vs_reduction" in summary:
         link = summary["disagreement_vs_reduction"]
         print(f"disagreement vs reduction: rho {link['rho']:+.3f}, p {link['p']:.4f}")
+    reversal = summary["cmf_better_in"] / summary["cases"]
+    print(
+        f"  the aggregate is not uniform: the released field wins in "
+        f"{summary['cmf_better_in']}/{summary['cases']} cases, {reversal * 100:.1f}%"
+    )
+    print(
+        f"  pooled (ratio of mean rms) {summary['pooled_relative_reduction'] * 100:+.2f}%, "
+        "reported for comparison and not the reading"
+    )
     print("  ->", verdict(summary))
     if failures:
         print(f"  {len(failures)} cases skipped")

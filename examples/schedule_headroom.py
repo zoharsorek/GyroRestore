@@ -91,6 +91,13 @@ STAGES, CG_STEPS, CONFIDENCE = 8, 300, 0.95
 # 0.18, and only refining below the margin would let a marginal PASS proceed to building
 # the mechanism on a reading the grid could have produced by luck -- the more expensive
 # error, since a false fail costs one sweep and a false pass costs Stage 2.
+# PROVISIONAL. This is derived from a simulation whose key input is the distribution of
+# per-case optima -- which is exactly what this run exists to measure, so the constant
+# is currently an assumption dressed as a derivation. Two independent simulations of
+# the same nominal setup disagreed by 1.8x (sd 0.028-0.031 against 0.047-0.057),
+# because neither fixed that distribution. The non-circular measurement is free once
+# the sweep runs: recompute headroom on DECIMATED versions of the measured grid -- drop
+# alternate points for 16x spacing -- and read the resolution error off real curves.
 GRID_RESOLUTION_ERROR = 0.10
 HEADROOM_MARGIN = 0.20
 DRAWS = 4000
@@ -187,17 +194,43 @@ def summarise(rows, multipliers):
     rng = np.random.default_rng(0)
     draws = np.array([gaps[rng.integers(0, len(gaps), len(gaps))].mean() for _ in range(DRAWS)])
     lower = float(np.percentile(draws, 100 * (1 - CONFIDENCE)))
+    # PRIMARY STATISTIC IS THE DECOMPOSITION, NOT THE BOUND. Half these gaps are exactly
+    # zero -- the global constant is already optimal for those cases -- and any statistic
+    # that must clear a margin FROM BELOW is dragged down by that mass. Measured on the
+    # six observed gaps as a population, varying only n: the one-sided lower bound has a
+    # median of 0.068 at n=16 and clears 0.20 dB in 0% of draws at EVERY feasible n, on a
+    # population whose mean gap is 0.15. So the bound could never pass, which is the mirror
+    # of the defect this gate started with -- it could never fail.
+    #
+    # The decomposition says the same thing without an estimator that cannot answer: what
+    # SHARE of cases the global constant already serves, and what it costs on the rest. A
+    # predictor can only help on the non-zero share, so share x conditional mean is the
+    # ceiling on any predictor, and it is a product of two directly interpretable numbers
+    # rather than a bootstrap of a zero-inflated one.
+    positive = gaps[gaps > 0]
+    conditional = float(positive.mean()) if positive.size else 0.0
+    share = float((gaps > 0).mean())
     headroom = {
         "global_best_multiplier": global_best,
-        "median_gap": float(np.median(gaps)),
+        "already_optimal_fraction": float((gaps <= 0).mean()),
+        "improvable_fraction": share,
+        "conditional_mean_gap": conditional,
+        "ceiling_on_any_predictor": share * conditional,
         "mean_gap": float(gaps.mean()),
         "max_gap": float(gaps.max()),
-        "zero_gap_fraction": float((gaps <= 0).mean()),
-        "one_sided_lower_bound": lower,
         "margin": HEADROOM_MARGIN,
         "grid_resolution_error": GRID_RESOLUTION_ERROR,
-        "exceeds_margin": bool(lower > HEADROOM_MARGIN),
-        "needs_refinement": bool(abs(lower - HEADROOM_MARGIN) < GRID_RESOLUTION_ERROR),
+        "one_sided_lower_bound": lower,
+        "bound_is_underpowered": True,
+        "bound_note": (
+            "Reported for completeness and NOT used to decide. On a population matching "
+            "these gaps it clears the 0.20 dB margin in 0% of draws at every n up to 80, "
+            "so a bound below the margin is uninformative about the headroom."
+        ),
+        "ceiling_clears_margin": bool(share * conditional > HEADROOM_MARGIN),
+        "needs_refinement": bool(
+            abs(share * conditional - HEADROOM_MARGIN) < GRID_RESOLUTION_ERROR
+        ),
     }
 
     distinct_interior = sorted({e["best_multiplier"] for e in interior})
@@ -235,27 +268,32 @@ def report(summary):
     h = summary["headroom"]
     print(f"\nbest single global multiplier: {h['global_best_multiplier']:g}")
     print(
-        f"headroom of per-case tuning: median {h['median_gap']:.4f} dB, mean "
-        f"{h['mean_gap']:.4f}, max {h['max_gap']:.4f}; {h['zero_gap_fraction'] * 100:.0f}% of "
-        "cases already served by the global choice"
+        f"the global constant is ALREADY OPTIMAL for "
+        f"{h['already_optimal_fraction'] * 100:.0f}% of cases; on the remaining "
+        f"{h['improvable_fraction'] * 100:.0f}% it costs {h['conditional_mean_gap']:.3f} dB"
+    )
+    print(
+        f"ceiling on any predictor = {h['improvable_fraction']:.2f} x "
+        f"{h['conditional_mean_gap']:.3f} = {h['ceiling_on_any_predictor']:.3f} dB "
+        f"against a {h['margin']:.2f} dB margin"
     )
     if h["needs_refinement"]:
         verdict = (
-            f"WITHIN {GRID_RESOLUTION_ERROR} dB of the margin, which is this grid's own "
-            "scatter -- NOT DECIDED either way. Refine around the observed optima before "
-            "concluding anything; a pass this close is as grid-dependent as a fail"
+            f"UNDECIDED: within {GRID_RESOLUTION_ERROR} dB of the margin, which is this "
+            "grid's own scatter. Refine around the observed optima; a pass this close is "
+            "as grid-dependent as a fail"
         )
-    elif h["exceeds_margin"]:
-        verdict = "CLEARS the margin by more than the grid's scatter; scheduling could supply it"
+    elif h["ceiling_clears_margin"]:
+        verdict = "CLEARS the margin by more than the grid's scatter; a predictor could supply it"
     else:
         verdict = (
-            "BELOW the margin by more than the grid's scatter; perfect per-case tuning "
-            "upper-bounds any predictor, so the mechanism cannot supply that margin"
+            "BELOW the margin by more than the grid's scatter; no predictor of the schedule "
+            "can supply it, because perfect per-case tuning already cannot"
         )
+    print(f"  -> {verdict}")
     print(
-        f"one-sided {int(CONFIDENCE * 100)}% lower bound on the mean: "
-        f"{h['one_sided_lower_bound']:.4f} dB against a {h['margin']:.2f} dB margin  ->  "
-        f"{verdict}"
+        f"  (one-sided lower bound {h['one_sided_lower_bound']:.4f} dB, NOT used to decide: "
+        "it clears 0.20 dB in 0% of draws at every feasible n on a population like this)"
     )
     print(f"per-case optima observed: {summary['distinct_optima']}")
     print(
@@ -303,8 +341,9 @@ def selfcheck():
     peaked = {m: 20.0 - abs(np.log2(m) - np.log2(1.0)) for m in grid}
     flat = {f"0000{i:02d}": dict(peaked) for i in range(1, 7)}
     s = summarise(rows(flat), grid)
-    assert s["headroom"]["median_gap"] == 0.0, s["headroom"]
-    assert not s["headroom"]["exceeds_margin"], s["headroom"]
+    assert s["headroom"]["already_optimal_fraction"] == 1.0, s["headroom"]
+    assert s["headroom"]["ceiling_on_any_predictor"] == 0.0, s["headroom"]
+    assert not s["headroom"]["ceiling_clears_margin"], s["headroom"]
     assert s["distinct_optima"] == [1.0]
 
     # THE CASE THE RETIRED CRITERION COULD NOT FAIL. Sixteen essentially flat curves with a
@@ -317,8 +356,8 @@ def selfcheck():
         for i in range(1, 17)
     }
     s = summarise(rows(jittered), grid)
-    assert s["headroom"]["median_gap"] < 0.01, s["headroom"]["median_gap"]
-    assert not s["headroom"]["exceeds_margin"], (
+    assert s["headroom"]["ceiling_on_any_predictor"] < 0.01, s["headroom"]
+    assert not s["headroom"]["ceiling_clears_margin"], (
         "a milli-decibel of jitter must not warrant the mechanism; the criterion is "
         f"unfalsifiable again ({s['headroom']})"
     )
@@ -329,8 +368,11 @@ def selfcheck():
         peak = (1.0, 4.0, 16.0)[(index - 1) // 4]
         varying[f"0000{index:02d}"] = {m: 20.0 - abs(np.log2(m) - np.log2(peak)) for m in grid}
     s = summarise(rows(varying), grid)
-    assert s["headroom"]["mean_gap"] > HEADROOM_MARGIN, s["headroom"]
-    assert s["headroom"]["exceeds_margin"], s["headroom"]
+    assert s["headroom"]["ceiling_on_any_predictor"] > HEADROOM_MARGIN, s["headroom"]
+    assert s["headroom"]["ceiling_clears_margin"], s["headroom"]
+    # The decomposition must expose WHERE the headroom lives, not just its size.
+    assert s["headroom"]["already_optimal_fraction"] < 1.0, s["headroom"]
+    assert s["headroom"]["conditional_mean_gap"] > 0, s["headroom"]
     assert s["interior_cases"] == 12 and s["endpoint_cases"] == 0
     assert s["correlations"]["informative"], s["correlations"]
     assert s["correlations"]["by_descriptor"]["path_length_px"]["p"] < 0.05, s["correlations"]

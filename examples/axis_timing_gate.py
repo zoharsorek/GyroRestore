@@ -20,6 +20,13 @@ INSTRUMENT CORRECTION, 25 September 2026, before the second run: the first run o
 120113 (all frames, no median subtraction) returned INCONCLUSIVE with a measured shift
 median of 0.5 px against ~5 px predicted, consistent with fixed sensor dust/hot pixels
 pinning phase correlation at zero. The decision rule above is unchanged.
+
+SECOND CORRECTION, same day, before the third run: the median-subtracted runs were
+still INCONCLUSIVE with a ~5 px floor. The gyro carries a constant bias of about
+(0.0065, -0.0075, 0.0088) rad/s, identical in the static stretches at both ends of
+120113, i.e. ~6 px of false motion per 200 ms. Bias is now the mean gyro over the
+leading static stretch (first STATIC_S seconds; its per-axis std is reported), subtracted
+before integration. Rule unchanged.
   Score        median over pairs and tiles of |measured - predicted| shift, full-res px.
   ACCEPT       all three hold, else INCONCLUSIVE:
                (1) best score <= 10 px;
@@ -54,6 +61,7 @@ FOCAL, SHAPE = 8000 / 3.45, (1200, 1920)
 K = np.array([[FOCAL, 0, SHAPE[1] / 2], [0, FOCAL, SHAPE[0] / 2], [0, 0, 1.0]])
 TILES = [(680, 480), (680, 960), (680, 1440)]  # (row, col) centres on distant content
 HALF, SAT_LIMIT, SAMPLES = 256, 0.30, 15
+STATIC_S = 10.0
 OFFSETS = np.arange(-0.150, 0.1501, 0.005)
 
 
@@ -160,11 +168,14 @@ def measure(root, frames=None):
         ]
     )  # content displacement i -> j as (dx, dy)
     windows = np.array([[spans[i], spans[j]] for i, j in pairs])
-    return times, imu.gyro, windows, measured, pairs
+    static = times < times[0] + STATIC_S
+    bias = imu.gyro[static].mean(axis=0)
+    spread = imu.gyro[static].std(axis=0)
+    return times, imu.gyro - bias, windows, measured, pairs, (bias, spread)
 
 
 def run(root, output, *, frames=None, seed=120113):
-    times, gyro, windows, measured, pairs = measure(Path(root), frames)
+    times, gyro, windows, measured, pairs, (bias, spread) = measure(Path(root), frames)
     tracks = {s: orientation_track(times, gyro, s) for s in (1, -1)}
     predicted = search(tracks, windows)
     grid = scores(measured, predicted)
@@ -187,6 +198,8 @@ def run(root, output, *, frames=None, seed=120113):
         "capture": Path(root).name,
         "pairs": len(pairs),
         "frame_filter": None if frames is None else sorted(frames),
+        "gyro_bias_rad_s": bias.tolist(),
+        "static_std_rad_s": spread.tolist(),
         "verdict": "ACCEPT" if all(checks.values()) else "INCONCLUSIVE",
         "checks": checks,
         "best": {

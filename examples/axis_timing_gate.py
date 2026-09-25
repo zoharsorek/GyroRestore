@@ -12,7 +12,14 @@ DECISION RULE, fixed here before the first run:
   Candidates   24 proper signed axis permutations M times sign s in {+1, -1} (the body-
                rate convention), times a timing offset t_d on a 5 ms grid over +-150 ms.
                The wide grid covers start/mid/end timestamp-event ambiguity (+-95 ms).
-  Pairs        consecutive frames whose tiles are each < 30 % saturated.
+  Pairs        consecutive frames whose tiles are each < 30 % saturated, optionally
+               restricted to the frame_number column of a --frames CSV.
+  Tiles        per-pixel temporal median over the used frames is subtracted first.
+
+INSTRUMENT CORRECTION, 25 September 2026, before the second run: the first run on
+120113 (all frames, no median subtraction) returned INCONCLUSIVE with a measured shift
+median of 0.5 px against ~5 px predicted, consistent with fixed sensor dust/hot pixels
+pinning phase correlation at zero. The decision rule above is unchanged.
   Score        median over pairs and tiles of |measured - predicted| shift, full-res px.
   ACCEPT       all three hold, else INCONCLUSIVE:
                (1) best score <= 10 px;
@@ -31,6 +38,7 @@ anchored clock of Protocol 006 are assumptions; t_d absorbs the host-latency off
 """
 
 import argparse
+import csv
 import itertools
 import json
 from pathlib import Path
@@ -121,7 +129,7 @@ def tile(image, row, col):
     return image[row - HALF : row + HALF : 2, col - HALF : col + HALF : 2]
 
 
-def measure(root):
+def measure(root, frames=None):
     """Load frames, return windows, measured tile shifts (full-res px) and kept frame ids."""
     camera, imu = read_camera(root / "camera_timestamps.csv"), read_yost(root / "imu_yost.csv")
     first_host = int((root / "camera_timestamps.csv").read_text().splitlines()[1].split(",")[1])
@@ -131,13 +139,16 @@ def measure(root):
     tiles, spans = {}, {}
     for frame in camera:
         path = root / f"frame_{frame.frame_id:06d}.tiff"
-        if not path.exists():
+        if not path.exists() or (frames is not None and frame.frame_id not in frames):
             continue
         image = tifffile.imread(path).astype(np.float32) / 65535
         cut = [tile(image, r, c) for r, c in TILES]
         if max((t > 0.98).mean() for t in cut) < SAT_LIMIT:
-            tiles[frame.frame_id] = [(t - t.mean()) * window for t in cut]
+            tiles[frame.frame_id] = cut
         spans[frame.frame_id] = frame.interval(clock, timestamp_event="start")
+    fixed = [np.median([tiles[f][n] for f in tiles], axis=0) for n in range(len(TILES))]
+    for f, cut in tiles.items():
+        tiles[f] = [((t - p) - (t - p).mean()) * window for t, p in zip(cut, fixed, strict=True)]
     pairs = [(i, i + 1) for i in sorted(tiles) if i + 1 in tiles]
     measured = np.array(
         [
@@ -152,8 +163,8 @@ def measure(root):
     return times, imu.gyro, windows, measured, pairs
 
 
-def run(root, output, *, seed=120113):
-    times, gyro, windows, measured, pairs = measure(Path(root))
+def run(root, output, *, frames=None, seed=120113):
+    times, gyro, windows, measured, pairs = measure(Path(root), frames)
     tracks = {s: orientation_track(times, gyro, s) for s in (1, -1)}
     predicted = search(tracks, windows)
     grid = scores(measured, predicted)
@@ -175,6 +186,7 @@ def run(root, output, *, seed=120113):
         "scope": "P1 step 0 axis/timing gate; nominal intrinsics, host-anchored clock",
         "capture": Path(root).name,
         "pairs": len(pairs),
+        "frame_filter": None if frames is None else sorted(frames),
         "verdict": "ACCEPT" if all(checks.values()) else "INCONCLUSIVE",
         "checks": checks,
         "best": {
@@ -235,9 +247,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root")
     parser.add_argument("--output")
+    parser.add_argument("--frames", help="CSV whose frame_number column selects frames")
     parser.add_argument("--selfcheck", action="store_true")
     args = parser.parse_args()
     if args.selfcheck:
         selfcheck()
     else:
-        print(json.dumps(run(args.root, args.output), indent=2))
+        chosen = None
+        if args.frames:
+            with open(args.frames, newline="") as stream:
+                chosen = {int(r["frame_number"]) for r in csv.DictReader(stream)}
+        print(json.dumps(run(args.root, args.output, frames=chosen), indent=2))

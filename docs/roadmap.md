@@ -161,6 +161,9 @@ cycle/reblur loss by time-domain IMU uncertainty. The closest prior art is
 - Caveats: on RealBlur_J, vision-only beats the IMU model (24.51 vs 23.53 dB), and
   RealBlur_J ships no IMU data, so the provenance of their IMU input there is unclear. The
   self-collected results are no-reference only.
+- Two further inconsistencies: 23.53 dB is reported both as the λ ablation on Real-Vehicle-Blur
+  and as the full model on RealBlur_J, and RealBlur_J PSNR is 27.17 dB in one section but
+  23.53/24.51 dB in the zero-shot table. Cite Ma for the concepts only, not its numbers.
 
 The concept, time-domain IMU reliability in self-supervised IMU reblur, is therefore taken.
 What remains is one cheap arm, "M2-gyro": propagate the systematic terms (timing offset,

@@ -85,3 +85,40 @@ expensive, low-dimensional (≲20 parameters), noisy, and gradient-free or multi
   calibration is the `M3`–`M5` uncertainty line, and `M3` already lost.
 - No BO library is installed. When needed, add Optuna or BoTorch (which is PyTorch-based).
   Defer until the DMBSR-style restorer exists.
+
+## State of the art for both components — 25 September 2026
+
+This is from a quick literature pass, not a systematic review. Neither component has a single leaderboard.
+
+**Component 1 — IMU to spatially varying H**
+
+| Family | Leading work | Limits |
+|---|---|---|
+| Rotation-only projective model: `K R(t) K⁻¹` averaged over the exposure | [GyroDeblurNet motion field, CVPR 2025](https://openaccess.thecvf.com/content/CVPR2025/papers/Yang_Gyro-based_Neural_Single_Image_Deblurring_CVPR_2025_paper.pdf); earlier Joshi 2010, Park & Levoy 2014, Hu 2016, Tai et al. TPAMI 2011 | Rotation and static scene only; needs calibrated K, timing offset, bias and camera–IMU rotation |
+| Rolling-shutter row timing | Karpenko 2011 / Gyroflow; DeepGyro 2019 | Relevant only if the Blackfly is rolling-shutter (unverified) |
+| Online timing/bias/extrinsic calibration | Hu 2016, Karpenko 2011, OpenVINS | Classical or feature-based; breaks under heavy blur |
+| Rotation plus translation | [GyroDVD, CVPR 2026](https://openaccess.thecvf.com/content/CVPR2026/html/Rim_Gyro-based_Deep_Video_Deblurring_CVPR_2026_paper.html): gyro plus optical flow | Video only |
+| Learned gyro correction | GyroDeblurNet refinement block | Implicit; no explicit H |
+
+Operator forms: an exact warp average (our `MotionBlur`), O'Leary product convolution
+(DMBSR, deepinv `SpaceVaryingBlur`), or dense per-pixel kernels (J-MKPD). The
+single-image state of the art is the GyroDeblurNet motion field; the repository reproduces
+it (all 640 fields pass the geometry gate). Translation is solved only for video.
+
+**Component 2 — H plus blurry image to restoration**
+
+| Family | Leading work | Explicit H | Trainable |
+|---|---|---|---|
+| Unrolled, spatially varying | [DMBSR, WACV 2023](https://arxiv.org/abs/2204.10109); [J-MKPD restorer, TCI 2023](https://arxiv.org/abs/2308.02947) | Yes, every iteration | Yes (no license) |
+| Unrolled, uniform blur | USRNet, CVPR 2020 (MIT) | Via FFT | Yes |
+| Plug-and-play with denoiser | DPIR, TPAMI 2022 (MIT) | Yes | No |
+| Diffusion posterior, any linear H | DPS (ICLR 2023), DiffPIR (CVPRW 2023), DAPS (CVPR 2025) | As guidance | No; slow, may hallucinate, lower PSNR |
+| Kernel-field-conditioned generative | [PG-ControlNet, arXiv 2511.21043](https://arxiv.org/abs/2511.21043) | Conditioning only | Yes; not peer-reviewed |
+| Gyro-conditioned network, no H | GyroDeblurNet | No | Yes; 27.28 dB on GyroBlur-Synth, reproduced |
+
+No benchmark compares explicit-H restorers. DMBSR is the state of the art in our design
+class. DPIR and DiffPIR/DAPS are the standard training-free comparators, and
+[deepinv](https://github.com/deepinv/deepinv) (BSD-3) provides PnP, unrolled builders,
+DiffPIR and DPS with a custom H. On the gyro benchmark the bar is GyroDeblurNet. An
+explicit-H restorer may not beat it there; the thesis case rests on robustness, tolerance
+curves and real drone data.

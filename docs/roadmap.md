@@ -173,3 +173,46 @@ weight in DMBSR's elementwise linearized-ADMM step. Compare it against none, M4 
 Ma-style) and the P014 diagonal arm. White gyro noise is negligible here: it gives
 0.2–0.34 px per 190 ms exposure on 120113, against ≈2.3 px per ms of timing offset.
 M3 stays closed; its low-rank form would also break the closed-form data step.
+
+## P1 step 0 outcome, gyro bias, and the version_0 filter — 25 September 2026
+
+- **Axis/timing gate on 120113: INCONCLUSIVE, instrument frozen by the stop rule.** Runs 1–4
+  and their pre-committed corrections are in `reports/axis-timing-gate/` and
+  `examples/axis_timing_gate.py`. On the 86 informative pairs (gyro motion ≥ 10 px), every
+  mapping and the shuffled control scored 33–36 px. The zero-motion null is only 1.6 px,
+  against a median 86–133 px of predicted motion. So phase correlation is blind under
+  75–500 px blur. This is the P1(b) result: feature/registration methods fail under
+  heavy blur, now measured.
+- **Gyro bias, established:** (0.0065, −0.0075, 0.0088) rad/s, identical in the static
+  stretches at both ends of 120113. That is ≈6 px of false motion per 200 ms. Subtract it
+  before building any operator; version_0 kernels did not.
+- **The version_0 manual filter** (`imu_yost_aligned_filtered.csv`, 91 of 159 frames) keeps
+  low angular-acceleration frames: rms dω/dt median 1.8 vs 45.8 rad/s². A 7.7 rad/s²
+  threshold reproduces 145/159. That number is *descriptive*, fitted to the manual choice,
+  not a selection rule. The subset is the worst place to test timing identifiability,
+  which enters through dω/dt, and must never be an evaluation subset.
+- **Next: a calibration capture**, to settle axes, signs and timing independently.
+  - Distant textured scene, 10 s static at each end (for bias).
+  - Per-axis rotations of a few seconds each, at short exposure (2–8 ms), then repeated at 190 ms.
+  - An LED flash visible in frame at start and end.
+  - Score it with the zero-motion null alongside.
+
+## Gyro regime classification (Component 1 infrastructure)
+
+A rule-based, IMU-only class per exposure: static, near-constant rate, high angular
+acceleration, vibration (spectral, on the 2 kHz stream; vibration faster than about
+1/T averages within the exposure), and saturation/gap (from the Yost range and timestamp
+gaps). This is established practice, not a contribution: airborne IMU blur detection,
+PROBE (arXiv 1708.00174), gyro key-frame selection patents, Mustaniemi ICPR 2018.
+
+- **Use 1:** choose informative frames (high dω/dt) for timing/bias fitting. This is
+  legitimate experimental design; validity comes from the independent reference. Report
+  the fitting set's dω/dt distribution.
+- **Use 2:** flag frames where rotation-only H is unreliable. The flag is fixed before any
+  restoration outcome and used for stratification or reported abstention, never silent dropping.
+- **Evaluation** always reports all frames plus a per-class breakdown. Abstention coverage
+  goes next to quality in the headline.
+- Class thresholds come from physical criteria (e.g. the dω/dt at which the blur path
+  departs from linear by > 1 px over the exposure) and are frozen before scoring.
+- A learned restorability predictor (IMU features → ΔPSNR) looks open but narrow, with
+  synthetic-only labels. Skipped for now.

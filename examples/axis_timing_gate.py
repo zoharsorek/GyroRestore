@@ -7,26 +7,13 @@ with the shift the gyro predicts between the two exposures' time-averaged poses.
 mapping must be settled before any timing work, because a wrong axis or sign looks like
 a timing offset.
 
-DECISION RULE, fixed here before the first run:
+DECISION RULE, fixed before the first run (f38efca):
 
   Candidates   24 proper signed axis permutations M times sign s in {+1, -1} (the body-
                rate convention), times a timing offset t_d on a 5 ms grid over +-150 ms.
                The wide grid covers start/mid/end timestamp-event ambiguity (+-95 ms).
   Pairs        consecutive frames whose tiles are each < 30 % saturated, optionally
                restricted to the frame_number column of a --frames CSV.
-  Tiles        per-pixel temporal median over the used frames is subtracted first.
-
-INSTRUMENT CORRECTION, 25 September 2026, before the second run: the first run on
-120113 (all frames, no median subtraction) returned INCONCLUSIVE with a measured shift
-median of 0.5 px against ~5 px predicted, consistent with fixed sensor dust/hot pixels
-pinning phase correlation at zero. The decision rule above is unchanged.
-
-SECOND CORRECTION, same day, before the third run: the median-subtracted runs were
-still INCONCLUSIVE with a ~5 px floor. The gyro carries a constant bias of about
-(0.0065, -0.0075, 0.0088) rad/s, identical in the static stretches at both ends of
-120113, i.e. ~6 px of false motion per 200 ms. Bias is now the mean gyro over the
-leading static stretch (first STATIC_S seconds; its per-axis std is reported), subtracted
-before integration. Rule unchanged.
   Score        median over pairs and tiles of |measured - predicted| shift, full-res px.
   ACCEPT       all three hold, else INCONCLUSIVE:
                (1) best score <= 10 px;
@@ -35,6 +22,41 @@ before integration. Rule unchanged.
                    gets which gyro window) >= 2x the best, in every permutation.
   Timing       reported as the score curve over t_d at the accepted (M, s). It is not
                accepted here; P1(c) decides identifiability from blur.
+
+CORRECTION 1, before run 2: run 1 on 120113 was INCONCLUSIVE, with measured shifts at a
+0.5 px median against ~5 px predicted, consistent with fixed dust/hot pixels pinning
+phase correlation at zero. Tiles now subtract the per-pixel temporal median over the
+used frames. Rule unchanged.
+
+CORRECTION 2, before run 3: run 2 kept a ~5 px floor. The gyro carries a constant bias
+of about (0.0065, -0.0075, 0.0088) rad/s, identical in the static stretches at both ends
+of 120113, i.e. ~6 px of false motion per 200 ms. Bias is now the mean gyro over the
+first STATIC_S seconds (per-axis std reported), subtracted before integration. Rule unchanged.
+
+CORRECTION 3, before run 4, and a RULE CHANGE (auditor ruling of 25 September 2026). Run 3
+failed only check (2): near-static pairs, where every candidate predicts ~0, dominated
+the median, and the runner-up was the roll-sign twin of the best. This is the LAST
+instrument change. If run 4 is INCONCLUSIVE on (A), record that and stop tuning; get
+independent evidence from a deliberate per-axis rotation capture.
+
+  Informative  a pair is informative if f * angle(R(start_i)^T R(end_j)) >= THRESHOLD_PX,
+               computed once at t_d = 0 from the bias-corrected gyro. The angle is
+               invariant to every candidate mapping and rate sign.
+               Ruled on 10 px; also reported at 5 and 20 px.
+  (A) pan/tilt the effective mapping s*M restricted to its camera x and y rows. The
+               informative-pair score of a group is its best member at its best t_d.
+               ACCEPT iff: (1) best <= 10 px; (2) best of any group differing in camera x
+               or y >= 2x the best; (3) every shuffled control >= 2x the best;
+               (4) replication: the informative pairs, split into two time-ordered halves,
+               give the same (A) winner in each half.
+  (B) roll     between the two members of the winning group (they differ only in the
+               camera z sign), compare median |measured - predicted| of the right-minus-
+               left tile vertical shift. DETERMINED iff the worse twin is >= 2x the better,
+               else UNDETERMINED.
+  Reported     all-pairs median next to the informative-pairs median, per threshold.
+  Frame        the image is used as stored, i.e. upside-down; the 180-degree flip is
+               candidate diag(-1,-1,1) and is absorbed. The accepted mapping is in the
+               STORED image frame. Anything downstream must use it in that frame.
 
 Nominal intrinsics (f = 8 mm / 3.45 um, principal point at sensor centre) and the host-
 anchored clock of Protocol 006 are assumptions; t_d absorbs the host-latency offset.
@@ -62,6 +84,7 @@ K = np.array([[FOCAL, 0, SHAPE[1] / 2], [0, FOCAL, SHAPE[0] / 2], [0, 0, 1.0]])
 TILES = [(680, 480), (680, 960), (680, 1440)]  # (row, col) centres on distant content
 HALF, SAT_LIMIT, SAMPLES = 256, 0.30, 15
 STATIC_S = 10.0
+THRESHOLDS, RULED_PX = (5, 10, 20), 10
 OFFSETS = np.arange(-0.150, 0.1501, 0.005)
 
 
@@ -174,55 +197,99 @@ def measure(root, frames=None):
     return times, imu.gyro - bias, windows, measured, pairs, (bias, spread)
 
 
+def effective(si, mi):
+    return (1, -1)[si] * axis_candidates()[mi]
+
+
+def pan_tilt_key(si, mi):
+    return tuple(effective(si, mi)[:2].ravel().astype(int))
+
+
+def pan_tilt(grid):
+    """Best score per pan/tilt group. grid: 2 x 24 x offsets."""
+    groups = {}
+    for si in range(2):
+        for mi in range(24):
+            key = pan_tilt_key(si, mi)
+            groups[key] = min(groups.get(key, np.inf), float(grid[si, mi].min()))
+    ranked = sorted(groups, key=groups.get)
+    return ranked[0], groups[ranked[0]], groups[ranked[1]]
+
+
 def run(root, output, *, frames=None, seed=120113):
     times, gyro, windows, measured, pairs, (bias, spread) = measure(Path(root), frames)
     tracks = {s: orientation_track(times, gyro, s) for s in (1, -1)}
     predicted = search(tracks, windows)
-    grid = scores(measured, predicted)
-    best_idx, best, runner = decide(grid)
+    span = tracks[1](windows[:, 0, 0]).inv() * tracks[1](windows[:, 1, 1])
+    motion_px = FOCAL * span.magnitude()
+    all_grid = scores(measured, predicted)
     rng = np.random.default_rng(seed)
-    control = [
-        float(scores(measured, predicted[:, :, :, rng.permutation(len(pairs))]).min())
-        for _ in range(20)
-    ]
-    checks = {
-        "best_le_10px": best <= 10,
-        "runner_up_ge_2x": runner >= 2 * best,
-        "shuffled_ge_2x": all(c >= 2 * best for c in control),
-    }
-    candidates, signs = axis_candidates(), (1, -1)
-    per_candidate = grid.min(axis=2)
-    order = np.argsort(per_candidate, axis=None)[:5]
+    by_threshold = {}
+    for threshold in THRESHOLDS:
+        idx = np.flatnonzero(motion_px >= threshold)
+        entry = {"informative_pairs": int(idx.size)}
+        if idx.size >= 4:
+            grid = scores(measured[idx], predicted[:, :, :, idx])
+            key, best, runner = pan_tilt(grid)
+            control = [
+                float(
+                    scores(measured[idx], predicted[:, :, :, idx[rng.permutation(idx.size)]]).min()
+                )
+                for _ in range(20)
+            ]
+            halves = [
+                pan_tilt(scores(measured[h], predicted[:, :, :, h]))[0]
+                for h in np.array_split(idx, 2)
+            ]
+            checks = {
+                "best_le_10px": best <= 10,
+                "other_pan_tilt_ge_2x": runner >= 2 * best,
+                "shuffled_ge_2x": all(c >= 2 * best for c in control),
+                "halves_agree": halves[0] == halves[1] == key,
+            }
+            twins = [(si, mi) for si in range(2) for mi in range(24) if pan_tilt_key(si, mi) == key]
+            dv_meas = measured[idx, 2, 1] - measured[idx, 0, 1]
+            roll = []
+            for si, mi in twins:
+                oi = int(np.argmin(grid[si, mi]))
+                p = predicted[si, mi, oi][idx]
+                roll.append(float(np.median(np.abs(dv_meas - (p[:, 2, 1] - p[:, 0, 1])))))
+            order = np.argsort(roll)
+            winner = twins[int(order[0])]
+            entry.update(
+                {
+                    "verdict_A": "ACCEPT" if all(checks.values()) else "INCONCLUSIVE",
+                    "checks_A": checks,
+                    "camera_xy_rows_from_imu": np.array(key).reshape(2, 3).tolist(),
+                    "best_px": best,
+                    "other_pan_tilt_px": runner,
+                    "shuffled_best_px": control,
+                    "half_winners": [np.array(h).reshape(2, 3).tolist() for h in halves],
+                    "roll_errors_px": roll,
+                    "verdict_B": "DETERMINED"
+                    if roll[order[1]] >= 2 * roll[order[0]]
+                    else "UNDETERMINED",
+                    "camera_from_imu_effective": effective(*winner).tolist(),
+                    "informative_median_px": best,
+                    "all_pairs_median_px": float(all_grid.min()),
+                }
+            )
+        by_threshold[str(threshold)] = entry
+    ruled = by_threshold[str(RULED_PX)]
     report = {
-        "scope": "P1 step 0 axis/timing gate; nominal intrinsics, host-anchored clock",
+        "scope": "P1 step 0 axis/timing gate, run 4 rule; nominal intrinsics, host clock",
         "capture": Path(root).name,
         "pairs": len(pairs),
         "frame_filter": None if frames is None else sorted(frames),
         "gyro_bias_rad_s": bias.tolist(),
         "static_std_rad_s": spread.tolist(),
-        "verdict": "ACCEPT" if all(checks.values()) else "INCONCLUSIVE",
-        "checks": checks,
-        "best": {
-            "camera_from_imu": candidates[best_idx[1]].tolist(),
-            "rate_sign": signs[best_idx[0]],
-            "score_px": best,
-            "offset_ms": float(OFFSETS[best_idx[2]] * 1000),
-        },
-        "runner_up_score_px": runner,
-        "shuffled_best_scores_px": control,
-        "top5": [
-            {
-                "camera_from_imu": candidates[j].tolist(),
-                "rate_sign": signs[i],
-                "score_px": float(per_candidate[i, j]),
-            }
-            for i, j in (np.unravel_index(k, per_candidate.shape) for k in order)
-        ],
-        "offset_curve_ms_px": [
-            [float(o * 1000), float(v)]
-            for o, v in zip(OFFSETS, grid[best_idx[0], best_idx[1]], strict=True)
-        ],
-        "measured_shift_median_px": float(np.median(np.linalg.norm(measured, axis=-1))),
+        "image_frame": "stored (upside-down)",
+        "ruled_threshold_px": RULED_PX,
+        "verdict_A": ruled.get("verdict_A", "INCONCLUSIVE"),
+        "verdict_B": ruled.get("verdict_B", "UNDETERMINED"),
+        "by_threshold": by_threshold,
+        "timing_note": "not read here; t_d enters inter-frame shifts only via angular "
+        "acceleration, so the curve is nearly flat. Deferred to P1(c).",
     }
     Path(output).parent.mkdir(parents=True, exist_ok=True)
     Path(output).write_text(json.dumps(report, indent=2) + "\n")
@@ -253,6 +320,7 @@ def selfcheck():
         best,
         runner,
     )
+    assert pan_tilt(scores(measured, search(tracks, windows)))[0] == pan_tilt_key(1, 7)
     print("selfcheck passed: sign convention and planted mapping/offset recovered")
 
 

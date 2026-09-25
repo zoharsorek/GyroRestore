@@ -144,3 +144,29 @@ unrolled builders, holding the prior, H, training data, iteration count and comp
 Report PSNR/SSIM, runtime, operator calls and robustness under injected timing/bias
 error. This answers the proposal's question of how different algorithmic structures handle
 the same spatially varying operator. Freeze the arms and budget before running.
+
+## Email_2 idea: IMU-uncertainty weighting — partially taken
+
+Added 25 September 2026. Email_2 (15 Dec 2025, unpublished) proposed weighting the
+cycle/reblur loss by time-domain IMU uncertainty. The closest prior art is
+[Ma, Luo, Li, JVCIR 2026, 104812](https://doi.org/10.1016/j.jvcir.2026.104812), read in full:
+
+- Reblur is 6-DoF: IMU pose plus MiDaS depth, with depth scale set heuristically by
+  min-max normalization to 1–100 m. No method for the initial velocity `v₀` is stated.
+- Uncertainty is learned per pixel in the image domain; a Laplace NLL weights the reblur loss.
+- Time-domain IMU reliability also appears: `w_t = exp(−λΔθ_t)`, from Kalibr drift with
+  λ = 0.05, but it gates cross-modal attention, not the loss.
+- The restorer is feed-forward; there is no explicit H and no unrolling. Code is not released,
+  so Ma is a citation, not a runnable baseline.
+- Caveats: on RealBlur_J, vision-only beats the IMU model (24.51 vs 23.53 dB), and
+  RealBlur_J ships no IMU data, so the provenance of their IMU input there is unclear. The
+  self-collected results are no-reference only.
+
+The concept, time-domain IMU reliability in self-supervised IMU reblur, is therefore taken.
+What remains is one cheap arm, "M2-gyro": propagate the systematic terms (timing offset,
+bias, extrinsic) through `uncertainty.parameter_modes`, collapse with
+`LowRankNoise.diagonal()` into a gradient-aware per-pixel variance, and use it as the data
+weight in DMBSR's elementwise linearized-ADMM step. Compare it against none, M4 (learned,
+Ma-style) and the P014 diagonal arm. White gyro noise is negligible here: it gives
+0.2–0.34 px per 190 ms exposure on 120113, against ≈2.3 px per ms of timing offset.
+M3 stays closed; its low-rank form would also break the closed-form data step.

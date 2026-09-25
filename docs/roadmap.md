@@ -122,3 +122,25 @@ class. DPIR and DiffPIR/DAPS are the standard training-free comparators, and
 DiffPIR and DPS with a custom H. On the gyro benchmark the bar is GyroDeblurNet. An
 explicit-H restorer may not beat it there; the thesis case rests on robustness, tolerance
 curves and real drone data.
+
+## Planned comparison: which algorithm to unfold
+
+Added 25 September 2026. With few unfolded iterations and end-to-end training, the
+splitting scheme usually matters less than the prior and the data, so a different scheme
+is not a novelty. The choice matters here because H is spatially varying: there is no FFT
+diagonalization, blur is heavy, and nuisances are fitted through the network.
+
+| Scheme (example) | Per-iteration need | For this project |
+|---|---|---|
+| Linearized ADMM (DMBSR) | H, Hᵀ only | **Primary.** Cheap, exact nuisance gradients; weaker under heavy blur |
+| HQS/ADMM with exact data solve (USRNet, DPIR; current code) | CG solve of `(HᵀH+ρI)x=b` | Best under ill-conditioning; expensive and awkward to differentiate |
+| Proximal gradient / FISTA (DGUNet, CVPR 2022) | H, Hᵀ only | Simplest; needs the most iterations under heavy blur |
+| Learned primal-dual (Adler & Öktem 2018) | H, Hᵀ only | Can learn the data-fidelity term; the one arm aimed at the measured correlated model error |
+| Unrolled Richardson–Lucy | H, Hᵀ only | Only if the 2 ms low-light noise proves Poisson-dominated |
+| Deep equilibrium (DECUN) | as HQS | Convergence guarantees; still needs the inner solve |
+
+Plan: keep linearized ADMM as the main method. Build the comparison with deepinv (BSD-3)
+unrolled builders, holding the prior, H, training data, iteration count and compute fixed.
+Report PSNR/SSIM, runtime, operator calls and robustness under injected timing/bias
+error. This answers the proposal's question of how different algorithmic structures handle
+the same spatially varying operator. Freeze the arms and budget before running.

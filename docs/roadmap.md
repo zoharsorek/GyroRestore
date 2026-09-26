@@ -216,3 +216,53 @@ PROBE (arXiv 1708.00174), gyro key-frame selection patents, Mustaniemi ICPR 2018
   departs from linear by > 1 px over the exposure) and are frozen before scoring.
 - A learned restorability predictor (IMU features → ΔPSNR) looks open but narrow, with
   synthetic-only labels. Skipped for now.
+
+## H error budget and what it implies — 25 September 2026
+
+`examples/error_budget.py` (rule `fdbaf43`, result `13f6437`, `reports/error-budget.json`).
+Forty training pairs, V1 operator, each error injected at rig magnitude. The table gives the
+mean relative forward-floor increase, with the median in brackets:
+
+| Source | Increase | Source | Increase |
+|---|---|---|---|
+| translation smear 15 px | +184 % (120 %) | timing 2 ms | +26 % (6 %) |
+| timing 5 ms | +76 % (24 %) | extrinsic 1° | +25 % (6 %) |
+| translation smear 5 px | +73 % (39 %) | timing 1 ms | +15 % (2 %) |
+| raw bias 0.013 rad/s | +32 % (10 %) | principal point 10 px | +9 % (3 %) |
+| focal +1 % | +30 % (10 %) | gyro white noise | +5 % (1.7 %) |
+
+The ranking reflects the chosen magnitudes. Synthetic exposures are ~48 ms against the
+rig's 190 ms, so rotation-driven costs on the rig are larger. The 1 % margin did not discriminate.
+
+- **Gyro** denoising is negligible. Image denoising was not tested here.
+- **Offline calibration, not a learning task:** intrinsics K (checkerboard), the camera–IMU
+  rotation (per-axis capture), and bias (static stretch; already subtracted, so the raw-
+  bias row overstates it).
+- **Worth an estimator inside the method:** the timing offset if it varies per session or
+  jitters, residual bias drift, and translation (`v₀`, Z per frame).
+- The translation rows are a uniform x-smear, a magnitude bound only. Real translation
+  blur on the oblique multi-depth scene is depth-dependent, and large only at 90/190 ms.
+
+## Gyro-vs-image kernel disagreement as a reliability map
+
+No exact prior art (about 3 searches). Neighbours: GyroFlow (ICCV 2021), Image as an IMU
+(arXiv 2503.17358), Fang et al. CVPR 2023, and SelfVIO for cross-modal self-supervision.
+Do not train the image estimator on gyro-H pseudo-labels: it would inherit the gyro's
+errors and ignore translation, which gyro-H misses by construction. Instead:
+
+1. Train the image→kernel estimator on synthetic ground truth, independent of the rig gyro.
+   J-MKPD is unlicensed, so use a licensed estimator or train one with deepinv on GyroBlur-Synth.
+2. On real frames, arbitrate gyro-H against image-H by reblur residual. Where image-H wins,
+   the gyro is wrong (translation, moving objects, timing).
+3. A disagreement concentrated at the near ground (the frame bottom, stored upside-down)
+   is the translation detector. This is closer to Hu 2016's kernel refinement; cite it.
+
+## Requested rig captures
+
+One session with the capture settings used in flight:
+
+1. 10 s static at each end (bias).
+2. An LED flash visible in frame at the start and end (independent timing).
+3. Slow rotations about each axis in turn, a few seconds each, in front of a distant
+   textured scene, at 2–8 ms exposure and then at 190 ms. Score with the zero-motion null.
+4. A checkerboard at several angles and distances, about 20 frames (intrinsics and distortion).

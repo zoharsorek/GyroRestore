@@ -78,6 +78,7 @@ def run(root, checkpoint, limit, device, output):
     mats, dev = rsblur.matrices(), torch.device(device)
     model = load_drunet(checkpoint, expected_sha256=GRAY_CHECKPOINT_SHA256, device=device)
     results = []
+    Path(output).parent.mkdir(parents=True, exist_ok=True)
     for case in ids:
         sharp, clean, sat = (read(d / f"{case}.png") for d in (sharp_dir, blur_dir, sat_dir))
         shape, s = clean.shape[:2], starts[int(case) - 1]
@@ -121,6 +122,8 @@ def run(root, checkpoint, limit, device, output):
             )
             row[f"{name}_nonconverged"] = sum(not r.converged for r in out.solves)
         results.append(row)
+        with Path(output).with_suffix(".partial.jsonl").open("a") as stream:
+            stream.write(json.dumps(row) + "\n")  # survives an interrupted run
         print(case, f"old {row['old_psnr']:.3f} new {row['new_psnr']:.3f}", flush=True)
     psnr_gain = [r["new_psnr"] - r["old_psnr"] for r in results]
     full_gain = [r["new_psnr_full"] - r["old_psnr_full"] for r in results]

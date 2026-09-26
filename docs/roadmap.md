@@ -266,3 +266,27 @@ One session with the capture settings used in flight:
 3. Slow rotations about each axis in turn, a few seconds each, in front of a distant
    textured scene, at 2–8 ms exposure and then at 190 ms. Score with the zero-motion null.
 4. A checkerboard at several angles and distances, about 20 frames (intrinsics and distortion).
+
+## Rebuilding H on GyroBlur-Synth — 26 September 2026 (train split only)
+
+- **Path alignment** (`examples/path_alignment.py`; rule `15877cc`, result `11c16db`):
+  `geometry.exposure_homographies` over samples `s…s+10` (rate sign +1, t_d = 0) has a
+  forward floor 0.743× (CI 0.666–0.819) of the upstream generator's, winning 93 % of 40
+  cases. The minimum is sharp at 0 ms. **The released generator is not the dataset's
+  generator**; add this to the operator-provenance record next to H_cmf vs H_gyro.
+- **Forward ablation** (`examples/forward_ablation.py`; rule `4cec96b`, result `f4e7790`):
+  the gain is the SO(3) trapezoid integration (0.723, CI 0.643–0.797). Stream context is
+  exactly neutral by construction. Excluding `sat_mask` regions lowers the floor to 0.01306.
+- **Correction to that commit's reading.** The vendored `train.py` treats the stored PNGs as
+  LINEAR RGB (RSBlur convention: Lin2XYZ directly, no gamma). So applying H to stored values
+  *is* linear-light averaging, and the "LIN" row double-linearised, hence 5.8× worse. The
+  operational rule is unchanged: apply H to stored values for GyroBlur-Synth. For
+  CRF-encoded real frames (GyroVD-Real, GyroBlur-Real, drone), linearise first.
+- **Train vs test blur differ** (vendored README and `train.py`). Train `avg_blur` is clean:
+  saturation (`blur += α·sat_mask`, α ~ U(3,5), clipped) and Poisson–Gaussian noise in
+  camera-RAW space are added on the fly in training. Test `avg_blur` already contains the
+  saturation; the README does not say whether noise is included. Consequences:
+  `sat_mask` marks light-source regions, not clipped pixels. A σ̂ from train `avg_blur` is
+  model error only. Component 2's training loader must reproduce the `train.py` synthesis
+  (steps 1–8, seeded), and the data term must model signal-dependent noise.
+- **GyroBlur-Real exists:** a Google Drive link is in the vendored README. It has no ground truth.

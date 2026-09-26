@@ -1,0 +1,249 @@
+{
+  "cases": 16,
+  "noise_sigma": "per-case oracle (noise-only rms)",
+  "psnr_gain": {
+    "mean": 0.9119985315300961,
+    "ci95": [
+      0.5085438932740359,
+      1.3491352155303145
+    ],
+    "positive_share": 0.9375,
+    "verdict": "UNDERPOWERED"
+  },
+  "psnr_gain_full_frame": {
+    "mean": 0.8270541721064415,
+    "ci95": [
+      0.4810489307234207,
+      1.194736925654646
+    ],
+    "positive_share": 0.9375,
+    "verdict": "HELPS"
+  },
+  "ssim_gain": {
+    "mean": 0.058111816814172185,
+    "ci95": [
+      0.03499436695610134,
+      0.08628289524456809
+    ],
+    "positive_share": 1.0,
+    "verdict": "HELPS"
+  },
+  "mean_psnr": {
+    "old": 21.520707650175797,
+    "new": 22.43270618170589
+  },
+  "nonconverged_total": {
+    "old": 5,
+    "new": 5
+  },
+  "per_case": [
+    {
+      "case": "000001",
+      "iso_shot": 0.0015135172955646388,
+      "oracle_sigma": 0.02095266431570053,
+      "old_psnr": 19.796616974169446,
+      "old_psnr_full": 19.723865759284926,
+      "old_ssim": 0.5204778333192674,
+      "old_nonconverged": 0,
+      "new_psnr": 21.17905105994561,
+      "new_psnr_full": 21.014266908937845,
+      "new_ssim": 0.6262190047344723,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "000367",
+      "iso_shot": 0.0014971688808783927,
+      "oracle_sigma": 0.017532991245388985,
+      "old_psnr": 17.116042481069545,
+      "old_psnr_full": 17.351532073267034,
+      "old_ssim": 0.5283323728076986,
+      "old_nonconverged": 0,
+      "new_psnr": 18.846641157328065,
+      "new_psnr_full": 19.021621096915162,
+      "new_ssim": 0.6907717758909171,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "000734",
+      "iso_shot": 0.0015016669364115926,
+      "oracle_sigma": 0.017916588112711906,
+      "old_psnr": 20.523794231495735,
+      "old_psnr_full": 20.418752329550614,
+      "old_ssim": 0.4566544023011305,
+      "old_nonconverged": 0,
+      "new_psnr": 21.176044715323474,
+      "new_psnr_full": 20.986779105825484,
+      "new_ssim": 0.4822627425569289,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "001100",
+      "iso_shot": 0.001081799331632753,
+      "oracle_sigma": 0.015810515731573105,
+      "old_psnr": 18.50489641537941,
+      "old_psnr_full": 18.607997343630636,
+      "old_ssim": 0.5172676051521116,
+      "old_nonconverged": 0,
+      "new_psnr": 19.38436124635431,
+      "new_psnr_full": 19.46305503342677,
+      "new_ssim": 0.5861005391949092,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "001467",
+      "iso_shot": 0.0014878942779511936,
+      "oracle_sigma": 0.017490612342953682,
+      "old_psnr": 25.176491289364705,
+      "old_psnr_full": 25.275979019038587,
+      "old_ssim": 0.709652744119534,
+      "old_nonconverged": 0,
+      "new_psnr": 25.855664885543924,
+      "new_psnr_full": 25.92880632470628,
+      "new_ssim": 0.7505654552860502,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "001834",
+      "iso_shot": 0.00147057848498864,
+      "oracle_sigma": 0.024888616055250168,
+      "old_psnr": 18.518066148036993,
+      "old_psnr_full": 18.483430841586625,
+      "old_ssim": 0.37609094125884107,
+      "old_nonconverged": 0,
+      "new_psnr": 20.64781909792774,
+      "new_psnr_full": 20.452941552069746,
+      "new_ssim": 0.5746578700204247,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "002200",
+      "iso_shot": 0.0010754289103082175,
+      "oracle_sigma": 0.012454912066459656,
+      "old_psnr": 16.169738939264654,
+      "old_psnr_full": 16.231822678291362,
+      "old_ssim": 0.4815164980213743,
+      "old_nonconverged": 1,
+      "new_psnr": 16.673134460896975,
+      "new_psnr_full": 16.73599063935409,
+      "new_ssim": 0.5476494955327393,
+      "new_nonconverged": 1
+    },
+    {
+      "case": "002567",
+      "iso_shot": 0.0011573662423438602,
+      "oracle_sigma": 0.013080870732665062,
+      "old_psnr": 19.411415362447926,
+      "old_psnr_full": 19.380373914059234,
+      "old_ssim": 0.6102259458232455,
+      "old_nonconverged": 1,
+      "new_psnr": 20.052090334497464,
+      "new_psnr_full": 19.953169255481875,
+      "new_ssim": 0.6505203271875727,
+      "new_nonconverged": 1
+    },
+    {
+      "case": "002933",
+      "iso_shot": 0.0014015464475912358,
+      "oracle_sigma": 0.014021232724189758,
+      "old_psnr": 19.98794095828837,
+      "old_psnr_full": 20.09997995374041,
+      "old_ssim": 0.5222534413063367,
+      "old_nonconverged": 1,
+      "new_psnr": 20.215026365896435,
+      "new_psnr_full": 20.32990709168883,
+      "new_ssim": 0.5437139481151161,
+      "new_nonconverged": 1
+    },
+    {
+      "case": "003300",
+      "iso_shot": 0.001383753456493557,
+      "oracle_sigma": 0.019654804840683937,
+      "old_psnr": 23.031684954366636,
+      "old_psnr_full": 23.320585554098763,
+      "old_ssim": 0.6018382468060124,
+      "old_nonconverged": 0,
+      "new_psnr": 22.66493185655075,
+      "new_psnr_full": 22.99304038220995,
+      "new_ssim": 0.6168132935092051,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "003667",
+      "iso_shot": 0.0014639497216409195,
+      "oracle_sigma": 0.011838280595839024,
+      "old_psnr": 26.627887338372695,
+      "old_psnr_full": 26.878356904791016,
+      "old_ssim": 0.7981712726906895,
+      "old_nonconverged": 1,
+      "new_psnr": 26.782513289917468,
+      "new_psnr_full": 27.089635698381798,
+      "new_ssim": 0.8189535349986651,
+      "new_nonconverged": 1
+    },
+    {
+      "case": "004033",
+      "iso_shot": 0.001152477731256145,
+      "oracle_sigma": 0.018497422337532043,
+      "old_psnr": 30.697267907426692,
+      "old_psnr_full": 29.662200426765608,
+      "old_ssim": 0.8342418447553552,
+      "old_nonconverged": 0,
+      "new_psnr": 33.46732704071516,
+      "new_psnr_full": 31.721387197290603,
+      "new_ssim": 0.8767503921866285,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "004400",
+      "iso_shot": 0.0010306059769417373,
+      "oracle_sigma": 0.012860243208706379,
+      "old_psnr": 15.514746537444971,
+      "old_psnr_full": 15.972712375904589,
+      "old_ssim": 0.6116194734613015,
+      "old_nonconverged": 1,
+      "new_psnr": 15.65760068719655,
+      "new_psnr_full": 16.103919960709238,
+      "new_ssim": 0.6146079071296883,
+      "new_nonconverged": 1
+    },
+    {
+      "case": "004766",
+      "iso_shot": 0.0014773829381156426,
+      "oracle_sigma": 0.014757947996258736,
+      "old_psnr": 26.14873168133679,
+      "old_psnr_full": 25.978117564348395,
+      "old_ssim": 0.7941426595755866,
+      "old_nonconverged": 0,
+      "new_psnr": 28.24622634731449,
+      "new_psnr_full": 27.885045288558526,
+      "new_ssim": 0.842100912529093,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "005133",
+      "iso_shot": 0.001543621364397668,
+      "oracle_sigma": 0.015346041880548,
+      "old_psnr": 21.466528848932455,
+      "old_psnr_full": 21.4420161056525,
+      "old_ssim": 0.6147795875788804,
+      "old_nonconverged": 0,
+      "new_psnr": 22.267655503254,
+      "new_psnr_full": 22.210191763889572,
+      "new_ssim": 0.6776823281746044,
+      "new_nonconverged": 0
+    },
+    {
+      "case": "005500",
+      "iso_shot": 0.0012657876666245264,
+      "oracle_sigma": 0.01955217868089676,
+      "old_psnr": 25.63947233541572,
+      "old_psnr_full": 26.014202315306147,
+      "old_ssim": 0.8932943923262309,
+      "old_nonconverged": 0,
+      "new_psnr": 25.807210858631862,
+      "new_psnr_full": 26.185034613573738,
+      "new_ssim": 0.9009788032833363,
+      "new_nonconverged": 0
+    }
+  ]
+}

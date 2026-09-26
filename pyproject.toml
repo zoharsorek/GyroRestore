@@ -50,7 +50,7 @@ select = ["E", "F", "I", "B", "UP"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-gyrorestore = ["protocol.md", "protocol002.md", "_vendor/ircnn/*", "_vendor/gyrodeblurnet/*", "_vendor/gyrodeblurnet/real_data/*"]
+gyrorestore = ["protocol.md", "protocol002.md", "_vendor/ircnn/*", "_vendor/gyrodeblurnet/*", "_vendor/gyrodeblurnet/real_data/*", "_vendor/gyrodeblurnet/RSBlur/*"]
 
 # Keep the validated Linux/Windows environment CPU-only; accelerator profiling is separate.
 [tool.uv.sources]

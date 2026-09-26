@@ -12,5 +12,10 @@
     "README.md": "c82f63b89dc40374df4e9fe2abe61d7b6d4e285b73716f67163ae02e2263407e",
     "real_data/test.py": "d69dfeeae01c6c7a7caba17eb1d330d884fb6379020f402f5a8b5fad6ef765f3",
     "real_data/utils.py": "9fa3e1d2158fabcb4d0586d8f1e92d91b25d2d5509cd46850a3e5bf096efdeb5"
+  },
+  "binary_files": {
+    "RSBlur/CCM_matrix.mat": "362e2eaa4f0223e8aa005078e9863bb99dc85ba1a1d3a3537c78fcafd439897c",
+    "RSBlur/M_lin2xyz.mat": "d274a2c529f762500ed524e4d7b9faf05509f7c250c292d530b0ca9bf8d95677",
+    "RSBlur/M_xyz2lin.mat": "24292a000b4503a2c4ecad209f6b6982cf634c72a2ea90523ab31642a874740b"
   }
 }

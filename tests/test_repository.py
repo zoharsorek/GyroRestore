@@ -31,7 +31,7 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
         assert "gyrorestore/_vendor/gyrodeblurnet/model.py" in names
         vendor = "gyrorestore/_vendor/gyrodeblurnet/"
         origin = json.loads(archive.read(vendor + "ORIGIN.json"))
-        for name, digest in origin["files"].items():
+        for name, digest in {**origin["files"], **origin["binary_files"]}.items():
             assert hashlib.sha256(archive.read(vendor + name)).hexdigest() == digest
         assert any(name.endswith("/THIRD_PARTY_NOTICES/GyroDeblurNet.txt") for name in names)
         assert any(name.endswith("/licenses/LICENSE") for name in names)

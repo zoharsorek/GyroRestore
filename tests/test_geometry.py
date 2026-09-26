@@ -3,7 +3,7 @@ import math
 import pytest
 import torch
 
-from gyrorestore.geometry import exposure_homographies, rotation_vector
+from gyrorestore.geometry import exposure_homographies, pose_count, rotation_vector
 
 
 def inputs():
@@ -154,3 +154,31 @@ def test_constant_rate_timing_offset_is_unobservable():
     phi[0] = 0.004
     shifted = exposure_homographies(t, gyro, k, 0.02, 0.07, samples=4, nuisance=phi)[0]
     torch.testing.assert_close(base, shifted, atol=1e-12, rtol=0)
+
+
+def test_pose_count_from_gyro_matches_analytic_roll_arc():
+    # Pure roll about the optical axis: a point at radius r sweeps the arc r * omega * T.
+    times = torch.linspace(0, 0.1, 21, dtype=torch.float64)
+    gyro = torch.tensor([0, 0, 2.0], dtype=torch.float64).repeat(len(times), 1)
+    k = torch.tensor([[50.0, 0, 31.5], [0, 50.0, 23.5], [0, 0, 1]], dtype=torch.float64)
+    corner = math.hypot(31.5, 23.5) * 2.0 * 0.07  # radius x angle over [0.015, 0.085]
+    n = pose_count(times, gyro, k, 0.015, 0.085, (48, 64), spacing=1.0, quantile=1.0, minimum=1)
+    expected = round(corner) + 1
+    assert n == (expected if expected % 2 else expected + 1)
+    assert n % 2 == 1
+    mean_n = pose_count(
+        times, gyro, k, 0.015, 0.085, (48, 64), spacing=1.0, quantile=0.5, minimum=1
+    )
+    assert mean_n < n  # edge pixels travel further than the median pixel under roll
+    still = torch.zeros_like(gyro)
+    assert pose_count(times, still, k, 0.015, 0.085, (48, 64)) == 9  # floor, odd
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"spacing": 0}, {"spacing": float("nan")}, {"quantile": 0}, {"quantile": 1.5},
+               {"minimum": 0}, {"probe": 1}, {"grid": 1}]
+)  # fmt: skip
+def test_pose_count_rejects_invalid_settings(kwargs):
+    times, gyro, k = inputs()
+    with pytest.raises(ValueError):
+        pose_count(times, gyro, k, 0.015, 0.085, (8, 8), **kwargs)

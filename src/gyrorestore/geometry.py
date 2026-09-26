@@ -1,5 +1,7 @@
 """Differentiable rotational geometry with explicit body-rate conventions."""
 
+import math
+
 import torch
 from torch import Tensor
 
@@ -102,3 +104,47 @@ def exposure_homographies(
     weights = times.new_ones(samples)
     weights[0] = weights[-1] = 0.5
     return homographies, weights / weights.sum()
+
+
+def pose_count(
+    times: Tensor,
+    gyro: Tensor,
+    intrinsics: Tensor,
+    start: float,
+    end: float,
+    shape: tuple[int, int],
+    *,
+    spacing: float = 2.0,
+    quantile: float = 0.95,
+    minimum: int = 9,
+    probe: int = 65,
+    grid: int = 9,
+    **calibration,
+) -> int:
+    """Odd pose count placing samples `spacing` px apart along the `quantile` pixel path.
+
+    Zero-shot: uses only the gyro, intrinsics and exposure (plus any calibration keywords
+    of exposure_homographies), never a released motion field or dataset convention. A
+    probe path is projected at a grid x grid lattice spanning the image; the quantile over
+    lattice points of the distance swept sizes the count, so edge pixels, which travel
+    furthest under rotation, are sampled at the requested spacing rather than the mean.
+    """
+    if not math.isfinite(spacing) or spacing <= 0 or not 0 < quantile <= 1:
+        raise ValueError("spacing must be positive and quantile in (0, 1]")
+    if minimum < 1 or probe < 2 or grid < 2:
+        raise ValueError("minimum, probe and grid must be positive (probe, grid >= 2)")
+    homographies, _ = exposure_homographies(
+        times, gyro, intrinsics, start, end, samples=probe, **calibration
+    )
+    h, w = shape
+    y, x = torch.meshgrid(
+        torch.linspace(0, h - 1, grid, dtype=times.dtype),
+        torch.linspace(0, w - 1, grid, dtype=times.dtype),
+        indexing="ij",
+    )
+    points = torch.stack((x.ravel(), y.ravel(), torch.ones_like(x.ravel())))
+    projected = homographies @ points
+    path = projected[:, :2] / projected[:, 2:]
+    swept = (path[1:] - path[:-1]).norm(dim=1).sum(dim=0)
+    count = max(int(round(float(torch.quantile(swept, quantile)) / spacing)) + 1, minimum)
+    return count if count % 2 else count + 1

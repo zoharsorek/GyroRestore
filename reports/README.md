@@ -15,6 +15,6 @@ and its limits, is stated in the [progress record](../docs/PROGRESS.md).
 | Structured uncertainty M3 (negative) | `protocol014-uncertainty-comparison.json`, `protocol014-scores.jsonl` |
 | Released field vs gyro H (test split, forward only) | `operator-provenance.json` |
 | H error budget and regime headroom | `error-budget.json`, `regime-headroom.json` |
-| Rebuilt H | `path-alignment.json`, `forward-ablation.json`, `zero-shot-count.json`, `sigma-noisy.json`, `h-restoration-check.json`, `blind-axes.json` |
+| Rebuilt H | `path-alignment.json`, `forward-ablation.json`, `zero-shot-count.json`, `sigma-noisy.json`, `h-restoration-check.json`, `blind-axes.json`, `cg-cap-check.json` |
 | Drone bonus | `axis-timing-gate/run4-{all,filtered}.json`, `capture120113-smoke.json`, `capture123513-intake-snapshot.json` |
 | Licensing and reuse evidence | `gyrodeblurnet-official-smoke.json`, `gyrodeblurnet-integration.json`, `protocol007-ircnn-parity.json` |

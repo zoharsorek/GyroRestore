@@ -123,6 +123,7 @@ Each row gives the rule commit (committed before the run) → the result commit,
 | Zero-shot pose count | p95 rule 0.9971× [0.9955, 0.9983] of the borrowed count; mean N 36.8 vs 32.2 | `dee756f` → `78bbc46`, `reports/zero-shot-count.json` |
 | Data-term σ with realistic noise (train, light sources excluded, medians) | model floor 0.0086, noise alone 0.0155, total **0.0198** (≈5/255); noise is 71 % of the variance. With light sources included: 0.035 (p90 0.107) | `63c391e` → `118cde6`, `reports/sigma-noisy.json` |
 | **The better H carries into restoration** (DPIR, 16 train cases, per-case oracle noise σ, same in both arms) | **+0.91 dB** [0.51, 1.35], 15/16 positive; SSIM +0.058 [0.035, 0.086], 16/16. The verdict is UNDERPOWERED by the committed 0.1 dB half-width rule. The ruled supplementary reading is "direction established, magnitude imprecise". On the 11 cases where both arms converged: +1.18 dB [0.65, 1.71] | `10e8fad` → `9995c7a`, `476d17d`; `reports/h-restoration-check.json` |
+| **CG non-convergence fixed by a 300-step cap** (5 lowest-σ train cases, new H, DPIR) | at cap 100 all 5 failures sit in stage 1 (ρ ≈ 9.7e-4). At cap 300 all 40 solves converge: stage 1 needs 102–121 iterations, and total cost rises 1–6 %. PSNR is identical to 3 decimals, so the earlier cap-100 results are unaffected. Jacobi and a ρ floor are not needed. `pnp.restore_pnp` now defaults to 300 | `ad9c788` → this commit, `reports/cg-cap-check.json` |
 | Zero-shot camera–IMU axes (blind, 20 train frames) | CONFUSED by rule. Identified only when POOLED over frames: per-frame accuracy is 0.30 (J) / 0.50 (S) over 20 frames. The axis permutation wins the pooled score (margin 7.2 in log J); the rate sign ties (0.015), because a sign flip is a time reversal, a point-reflected kernel. So axes are recoverable blind up to the global rate sign | `ae66ce4` → `069398e`, `reports/blind-axes.json` |
 
 ### 4.4 Drone data (bonus)
@@ -165,12 +166,9 @@ These are the verdicts from the checks run in this project; none is an exhaustiv
 
 ## 7. Open blockers and next steps
 
-1. **CG non-convergence.** 5/128 solves per arm, all in stage 1 of the five lowest-σ cases.
-   The mechanism: the stage-1 penalty ∝ σ², and masked pixels give κ ≈ 1/α ≈ 1,150, needing
-   ~200 iterations against a cap of 100. Fix, in order: cap 300 (0 failures in the Protocol 009
-   evidence); a Jacobi preconditioner ONLY if a masked-case test shows fewer iterations (it
-   raised iterations on unmasked fixtures); a ρ floor last, as a declared deviation.
-   Protocol 002 requires converged solves.
+1. ~~**CG non-convergence.**~~ **Resolved** (§4.3). All failures were stage 1 of the lowest-σ
+   cases, as predicted. A 300-step cap converges every solve, with unchanged PSNR, at 1–6 % extra
+   cost; that is now the `restore_pnp` default. Protocol 002's converged-solve requirement is met.
 2. **Protocol 002 amendment (Freeze A).** It must fix:
    - M0 = deepinv linearized ADMM with our H;
    - B4 = the same network with the data steps removed and the motion field as input;

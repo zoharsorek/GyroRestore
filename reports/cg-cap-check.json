@@ -1,0 +1,673 @@
+{
+  "verdict": "CAP300_FIXES",
+  "cap100_failed_stages": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "cap300_all_converged": true,
+  "runs": [
+    {
+      "case": "002200",
+      "cap": 100,
+      "oracle_sigma": 0.01245689857751131,
+      "poses": 41,
+      "psnr": 16.709780618106457,
+      "seconds": 129.9064094159985,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.0009665756952017546,
+          "iterations": 100,
+          "residual": 0.003491077572107315,
+          "converged": false
+        },
+        {
+          "stage": 2,
+          "rho": 0.002112198155373335,
+          "iterations": 75,
+          "residual": 0.0016953229205682874,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.00461565749719739,
+          "iterations": 52,
+          "residual": 0.0016309840139001608,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.01008631195873022,
+          "iterations": 36,
+          "residual": 0.0014650042867287993,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.022040996700525284,
+          "iterations": 24,
+          "residual": 0.0017197768902406096,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.04816484451293945,
+          "iterations": 17,
+          "residual": 0.0012245469260960817,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10525166988372803,
+          "iterations": 11,
+          "residual": 0.0017138528637588024,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.22999998927116394,
+          "iterations": 8,
+          "residual": 0.0010084299137815833,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "002200",
+      "cap": 300,
+      "oracle_sigma": 0.01245689857751131,
+      "poses": 41,
+      "psnr": 16.709745159543758,
+      "seconds": 133.95566308300477,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.0009665756952017546,
+          "iterations": 111,
+          "residual": 0.0017373728333041072,
+          "converged": true
+        },
+        {
+          "stage": 2,
+          "rho": 0.002112198155373335,
+          "iterations": 75,
+          "residual": 0.0016951970756053925,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.00461565749719739,
+          "iterations": 52,
+          "residual": 0.00163093616720289,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.01008631195873022,
+          "iterations": 36,
+          "residual": 0.001465047593228519,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.022040996700525284,
+          "iterations": 24,
+          "residual": 0.001719922642223537,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.04816484451293945,
+          "iterations": 17,
+          "residual": 0.00122448627371341,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10525166988372803,
+          "iterations": 11,
+          "residual": 0.0017138122348114848,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.22999998927116394,
+          "iterations": 8,
+          "residual": 0.0010083942906931043,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "002567",
+      "cap": 100,
+      "oracle_sigma": 0.01308154035359621,
+      "poses": 43,
+      "psnr": 20.407466833655082,
+      "seconds": 132.3585834999103,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.001065942458808422,
+          "iterations": 100,
+          "residual": 0.0028735792730003595,
+          "converged": false
+        },
+        {
+          "stage": 2,
+          "rho": 0.002297002589330077,
+          "iterations": 71,
+          "residual": 0.0019888184033334255,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.00494981836527586,
+          "iterations": 49,
+          "residual": 0.001977938460186124,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.010666376911103725,
+          "iterations": 34,
+          "residual": 0.0018696909537538886,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.022985009476542473,
+          "iterations": 23,
+          "residual": 0.002051702467724681,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.04953046143054962,
+          "iterations": 16,
+          "residual": 0.0018126332433894277,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10673334449529648,
+          "iterations": 11,
+          "residual": 0.0017032569739967585,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.23000000417232513,
+          "iterations": 8,
+          "residual": 0.0010917814215645194,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "002567",
+      "cap": 300,
+      "oracle_sigma": 0.01308154035359621,
+      "poses": 43,
+      "psnr": 20.407376691890228,
+      "seconds": 134.6306702910224,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.001065942458808422,
+          "iterations": 106,
+          "residual": 0.0019374288385733962,
+          "converged": true
+        },
+        {
+          "stage": 2,
+          "rho": 0.002297002589330077,
+          "iterations": 71,
+          "residual": 0.0019889348186552525,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.00494981836527586,
+          "iterations": 49,
+          "residual": 0.0019779291469603777,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.010666376911103725,
+          "iterations": 34,
+          "residual": 0.0018697157502174377,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.022985009476542473,
+          "iterations": 23,
+          "residual": 0.002051702933385968,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.04953046143054962,
+          "iterations": 16,
+          "residual": 0.0018127296352759004,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10673334449529648,
+          "iterations": 11,
+          "residual": 0.0017032769974321127,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.23000000417232513,
+          "iterations": 8,
+          "residual": 0.001091774902306497,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "002933",
+      "cap": 100,
+      "oracle_sigma": 0.014024944044649601,
+      "poses": 33,
+      "psnr": 20.163375628851146,
+      "seconds": 102.27702383405995,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.0012252319138497114,
+          "iterations": 100,
+          "residual": 0.002011312637478113,
+          "converged": false
+        },
+        {
+          "stage": 2,
+          "rho": 0.0025882453192025423,
+          "iterations": 70,
+          "residual": 0.0018498764839023352,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.005467546172440052,
+          "iterations": 50,
+          "residual": 0.0016074200393632054,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.0115499347448349,
+          "iterations": 35,
+          "residual": 0.0015444091986864805,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.024398697540163994,
+          "iterations": 24,
+          "residual": 0.0016067856922745705,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.051541101187467575,
+          "iterations": 17,
+          "residual": 0.0012345234863460064,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10887816548347473,
+          "iterations": 11,
+          "residual": 0.0019171525491401553,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.23000000417232513,
+          "iterations": 8,
+          "residual": 0.0012146222870796919,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "002933",
+      "cap": 300,
+      "oracle_sigma": 0.014024944044649601,
+      "poses": 33,
+      "psnr": 20.163391489195035,
+      "seconds": 103.53915333398618,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.0012252319138497114,
+          "iterations": 102,
+          "residual": 0.0017797349719330668,
+          "converged": true
+        },
+        {
+          "stage": 2,
+          "rho": 0.0025882453192025423,
+          "iterations": 70,
+          "residual": 0.0018498193239793181,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.005467546172440052,
+          "iterations": 50,
+          "residual": 0.0016073560109362006,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.0115499347448349,
+          "iterations": 35,
+          "residual": 0.0015443717129528522,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.024398697540163994,
+          "iterations": 24,
+          "residual": 0.0016068181721493602,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.051541101187467575,
+          "iterations": 17,
+          "residual": 0.0012345047434791923,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10887816548347473,
+          "iterations": 11,
+          "residual": 0.0019171603489667177,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.23000000417232513,
+          "iterations": 8,
+          "residual": 0.0012146211229264736,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "003667",
+      "cap": 100,
+      "oracle_sigma": 0.011838030070066452,
+      "poses": 43,
+      "psnr": 27.763501351652103,
+      "seconds": 141.61741199996322,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.0008729209657758474,
+          "iterations": 100,
+          "residual": 0.004088230896741152,
+          "converged": false
+        },
+        {
+          "stage": 2,
+          "rho": 0.0019355161348357797,
+          "iterations": 83,
+          "residual": 0.001093049068003893,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.004291593562811613,
+          "iterations": 56,
+          "residual": 0.0011813720921054482,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.009515694342553616,
+          "iterations": 38,
+          "residual": 0.0011890000896528363,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.021099017933011055,
+          "iterations": 26,
+          "residual": 0.0010810806415975094,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.04678257927298546,
+          "iterations": 18,
+          "residual": 0.0009056191775016487,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10373037308454514,
+          "iterations": 12,
+          "residual": 0.0010416286531835794,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.23000000417232513,
+          "iterations": 8,
+          "residual": 0.001209030975587666,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "003667",
+      "cap": 300,
+      "oracle_sigma": 0.011838030070066452,
+      "poses": 43,
+      "psnr": 27.76370737528632,
+      "seconds": 149.70524487504736,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.0008729209657758474,
+          "iterations": 121,
+          "residual": 0.0011672787368297577,
+          "converged": true
+        },
+        {
+          "stage": 2,
+          "rho": 0.0019355161348357797,
+          "iterations": 83,
+          "residual": 0.0010931177530437708,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.004291593562811613,
+          "iterations": 56,
+          "residual": 0.001181320520117879,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.009515694342553616,
+          "iterations": 38,
+          "residual": 0.0011890273308381438,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.021099017933011055,
+          "iterations": 26,
+          "residual": 0.0010811492102220654,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.04678257927298546,
+          "iterations": 18,
+          "residual": 0.0009055385016836226,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10373037308454514,
+          "iterations": 12,
+          "residual": 0.0010416124714538455,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.23000000417232513,
+          "iterations": 8,
+          "residual": 0.0012090129312127829,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "004400",
+      "cap": 100,
+      "oracle_sigma": 0.012873549945652485,
+      "poses": 41,
+      "psnr": 15.680923321957891,
+      "seconds": 123.49390783300623,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.0010323160095140338,
+          "iterations": 100,
+          "residual": 0.0034243199042975903,
+          "converged": false
+        },
+        {
+          "stage": 2,
+          "rho": 0.0022347511257976294,
+          "iterations": 70,
+          "residual": 0.002581588691100478,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.004837774205952883,
+          "iterations": 48,
+          "residual": 0.0026889408472925425,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.010472781956195831,
+          "iterations": 34,
+          "residual": 0.0022584288381040096,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.02267141081392765,
+          "iterations": 23,
+          "residual": 0.002713311929255724,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.04907890781760216,
+          "iterations": 16,
+          "residual": 0.0025389930233359337,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10624570399522781,
+          "iterations": 11,
+          "residual": 0.0027387961745262146,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.23000000417232513,
+          "iterations": 8,
+          "residual": 0.001961278263479471,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case": "004400",
+      "cap": 300,
+      "oracle_sigma": 0.012873549945652485,
+      "poses": 41,
+      "psnr": 15.680931370234042,
+      "seconds": 124.74797858297825,
+      "stages": [
+        {
+          "stage": 1,
+          "rho": 0.0010323160095140338,
+          "iterations": 104,
+          "residual": 0.002624185523018241,
+          "converged": true
+        },
+        {
+          "stage": 2,
+          "rho": 0.0022347511257976294,
+          "iterations": 70,
+          "residual": 0.002581553300842643,
+          "converged": true
+        },
+        {
+          "stage": 3,
+          "rho": 0.004837774205952883,
+          "iterations": 48,
+          "residual": 0.00268858065828681,
+          "converged": true
+        },
+        {
+          "stage": 4,
+          "rho": 0.010472781956195831,
+          "iterations": 34,
+          "residual": 0.0022584591060876846,
+          "converged": true
+        },
+        {
+          "stage": 5,
+          "rho": 0.02267141081392765,
+          "iterations": 23,
+          "residual": 0.002713359659537673,
+          "converged": true
+        },
+        {
+          "stage": 6,
+          "rho": 0.04907890781760216,
+          "iterations": 16,
+          "residual": 0.0025390763767063618,
+          "converged": true
+        },
+        {
+          "stage": 7,
+          "rho": 0.10624570399522781,
+          "iterations": 11,
+          "residual": 0.0027386690489947796,
+          "converged": true
+        },
+        {
+          "stage": 8,
+          "rho": 0.23000000417232513,
+          "iterations": 8,
+          "residual": 0.0019610668532550335,
+          "converged": true
+        }
+      ]
+    }
+  ]
+}

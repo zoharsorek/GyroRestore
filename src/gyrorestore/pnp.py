@@ -45,7 +45,7 @@ def restore_pnp(
     *,
     noise_sigma,
     stages=8,
-    cg_steps=100,
+    cg_steps=300,
     rtol=1e-5,
     mask=None,
 ):

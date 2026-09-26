@@ -13,6 +13,7 @@ after [setup](../docs/getting-started.md).
 | `zero_shot_count.py` | Pose count from our own H vs the borrowed count | `reports/zero-shot-count.json` |
 | `sigma_noisy.py` | Data-term σ with RSBlur noise | `reports/sigma-noisy.json` |
 | `h_restoration_check.py` | Old H vs new H under a fixed DPIR restorer | `reports/h-restoration-check.json` |
+| `cg_cap_check.py` | Does a 300-step CG cap fix stage-1 non-convergence? | `reports/cg-cap-check.json` |
 | `blind_axes.py` | Zero-shot camera–IMU axis mapping from blurred images | `reports/blind-axes.json` |
 | `error_budget.py` | Forward-floor cost of each physical error source | `reports/error-budget.json` |
 | `regime_headroom.py` | Could a gyro-regime classifier choose a better H? | `reports/regime-headroom.json` |

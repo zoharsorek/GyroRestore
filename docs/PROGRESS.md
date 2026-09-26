@@ -103,35 +103,35 @@ Each row gives the rule commit (committed before the run) → the result commit,
 | Learned 8-stage penalties (IRCNN) | 40.79 dB vs shared scalar 41.19 and DPIR 43.92 (procedural) | `reports/protocol007-{learning,controls}.json` |
 | Timing tolerance, 4 natural images | +1 ms costs 1.5–2.2 dB; +5 ms costs 10–11 dB | `reports/protocol012-{natural-feasibility,matched-gate}.json` |
 | Structured calibration covariance (M3) | −2.234 dB [−2.850, −1.618] vs the diagonal arm; diagonal 46.93 vs none 46.55 | `reports/protocol014-{uncertainty-comparison.json,scores.jsonl}` |
-| CG budget evidence | 100 steps fail 9/81, 300 fail 0/81 (development solves) | `reports/protocol009-full-image-cap300.json` |
+| CG budget evidence (procedural, no zero-weight mask) | 243 solves, 81 per budget: cap 100 fails 9, caps 300 and 1000 fail 0; full-image cap 300 converges 72/72. On 9 small dense reference problems at cap 300, Jacobi preconditioning *raised* mean iterations (30.56 → 45.78) | `reports/protocol009-first-stage.json`, `reports/protocol009-full-image-cap300.json` |
 
 ### 4.2 Error sources in H
 
 | Claim | Number | Evidence |
 |---|---|---|
 | H error budget (injected at rig magnitude, forward-floor increase, mean) | translation 15 px +184 %, timing 5 ms +76 %, translation 5 px +73 %, bias +32 %, focal +1 % +30 %, timing 2 ms +26 %, extrinsic 1° +25 %, timing 1 ms +15 %, principal point +9 %, gyro white noise +5 % | `fdbaf43` → `13f6437`, `reports/error-budget.json` |
-| A regime classifier cannot choose a better H | oracle headroom 0.52 % [0.29, 0.77]; spline vs slerp split 52/48; top-decile acceleration: slerp wins | `e4fc7ae` → `b1f7713`, `reports/regime-headroom.json` |
+| A regime classifier cannot choose a better H | oracle headroom 0.52 % [0.29, 0.77]; spline vs slerp split 52/48; top acceleration decile split 3/3, no consistent winner | `e4fc7ae` → `b1f7713`, `reports/regime-headroom.json` |
 | Released motion field vs gyro-generated H (test split, forward only) | H_cmf worse by 12.2 % [6.9, 17.5]; non-material by rule | `reports/operator-provenance.json` |
 
 ### 4.3 Rebuilding H (Component 1)
 
 | Claim | Number | Evidence |
 |---|---|---|
-| Our SO(3) path vs the released generator, same pose count | forward floor ratio **0.743** [0.666, 0.819]; wins 93 % of 40 cases; sharp optimum at t_d = 0; wrong rate sign doubles the floor | `15877cc` → `11c16db`, `reports/path-alignment.json` |
+| Our SO(3) path vs the released generator, same pose count | forward floor ratio **0.743** [0.666, 0.819]; wins 92.5 % of 40 cases; optimum by mean ratio at t_d = 0 ms (win share 97.5 % at −2.4 ms); wrong rate sign doubles the floor | `15877cc` → `11c16db`, `reports/path-alignment.json` |
 | The gain is the integration rule | ratio 0.723 [0.643, 0.797]; stream context exactly neutral. The released generator's left-point rule samples ≈3 ms early, and our path shifted by ≈−3 ms matches it | `4cec96b` → `f4e7790`, `reports/forward-ablation.json`; reading corrected in `df7cac4` |
 | **The released code is not the dataset's generator** | follows from the two rows above | — |
 | Zero-shot pose count | p95 rule 0.9971× [0.9955, 0.9983] of the borrowed count; mean N 36.8 vs 32.2 | `dee756f` → `78bbc46`, `reports/zero-shot-count.json` |
 | Data-term σ with realistic noise (train, light sources excluded, medians) | model floor 0.0086, noise alone 0.0155, total **0.0198** (≈5/255); noise is 71 % of the variance. With light sources included: 0.035 (p90 0.107) | `63c391e` → `118cde6`, `reports/sigma-noisy.json` |
 | **The better H carries into restoration** (DPIR, 16 train cases, per-case oracle noise σ, same in both arms) | **+0.91 dB** [0.51, 1.35], 15/16 positive; SSIM +0.058 [0.035, 0.086], 16/16. The verdict is UNDERPOWERED by the committed 0.1 dB half-width rule. The ruled supplementary reading is "direction established, magnitude imprecise". On the 11 cases where both arms converged: +1.18 dB [0.65, 1.71] | `10e8fad` → `9995c7a`, `476d17d`; `reports/h-restoration-check.json` |
-| Zero-shot camera–IMU axes (blind, 20 train frames) | CONFUSED by rule. The axis permutation is identified (pooled margin 7.2 in log J); the rate sign ties (0.015), because a sign flip is a time reversal, a point-reflected kernel. So axes are recoverable blind up to the global rate sign | `ae66ce4` → `069398e`, `reports/blind-axes.json` |
+| Zero-shot camera–IMU axes (blind, 20 train frames) | CONFUSED by rule. Identified only when POOLED over frames: per-frame accuracy is 0.30 (J) / 0.50 (S) over 20 frames. The axis permutation wins the pooled score (margin 7.2 in log J); the rate sign ties (0.015), because a sign flip is a time reversal, a point-reflected kernel. So axes are recoverable blind up to the global rate sign | `ae66ce4` → `069398e`, `reports/blind-axes.json` |
 
 ### 4.4 Drone data (bonus)
 
 | Claim | Number | Evidence |
 |---|---|---|
-| Constant gyro bias | (0.0065, −0.0075, 0.0088) rad/s, identical at both static ends; ≈6 px of false motion per 200 ms | `examples/axis_timing_gate.py`, correction 2 |
+| Constant gyro bias | (0.0065, −0.0075, 0.0088) rad/s, identical at both static ends; ≈6 px of false motion per 200 ms | `reports/axis-timing-gate/run4-all.json` (`gyro_bias_rad_s`, `static_std_rad_s`) |
 | Axis/timing registration gate | INCONCLUSIVE; the stop rule was applied. The zero-motion null is 1.6 px against 86–133 px predicted: phase correlation is blind under 75–500 px blur. This is the measured "features fail under heavy blur" motivation | `reports/axis-timing-gate/run4-{all,filtered}.json` |
-| Partial axis mapping | camera x = −IMU x, camera y = +IMU y (stored-image frame); roll sign undetermined | run 3 (history) and run 4 |
+| Drone axis mapping | NOT established. The run-3 candidate (camera x = −IMU x, y = +IMU y) was an artefact of the static-pair-dominated median; run 4 is inconclusive and its time halves disagree | `reports/axis-timing-gate/run4-all.json` |
 | The version_0 manual frame filter | keeps low angular acceleration (rms dω/dt median 1.8 vs 45.8 rad/s²; 7.7 rad/s² reproduces 145/159). Descriptive only; never an evaluation subset | computed in session; not a committed report |
 | Earlier smoke runs | capture 120113 DPIR smoke passed; capture 123513 intake snapshot | `reports/capture120113-smoke.json`, `reports/capture123513-intake-snapshot.json` |
 
@@ -167,8 +167,10 @@ These are the verdicts from the checks run in this project; none is an exhaustiv
 
 1. **CG non-convergence.** 5/128 solves per arm, all in stage 1 of the five lowest-σ cases.
    The mechanism: the stage-1 penalty ∝ σ², and masked pixels give κ ≈ 1/α ≈ 1,150, needing
-   ~200 iterations against a cap of 100. Fix, in order: cap 300 → Jacobi preconditioner →
-   (a declared deviation) a ρ floor. Protocol 002 requires converged solves.
+   ~200 iterations against a cap of 100. Fix, in order: cap 300 (0 failures in the Protocol 009
+   evidence); a Jacobi preconditioner ONLY if a masked-case test shows fewer iterations (it
+   raised iterations on unmasked fixtures); a ρ floor last, as a declared deviation.
+   Protocol 002 requires converged solves.
 2. **Protocol 002 amendment (Freeze A).** It must fix:
    - M0 = deepinv linearized ADMM with our H;
    - B4 = the same network with the data steps removed and the motion field as input;
@@ -217,3 +219,6 @@ See [licensing.md](licensing.md) for the full record.
   `pre-cleanup-2026-09-26`. Their conclusions that still matter are restated above. One
   still-useful number from them is the pose-density knee on the old H: 4 px spacing gave
   82 % and 3 px gave 96 % of the total reduction.
+- Source paths and hashes recorded inside kept reports, and references in the immutable
+  protocols (e.g. `docs/audit-2026-09-13.md` in Protocol 002), resolve at tag
+  `pre-cleanup-2026-09-26`.

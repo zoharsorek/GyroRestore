@@ -245,5 +245,21 @@
       "new_ssim": 0.9009788032833363,
       "new_nonconverged": 0
     }
-  ]
+  ],
+  "supplementary_reading": {
+    "added": "2026-09-26, after the run; the committed verdict is kept, not overruled",
+    "reading": "direction established (paired CI [0.51, 1.35] dB, 15/16 positive); magnitude imprecise",
+    "why": "the 0.1 dB half-width condition was over-strict for its stated purpose (preventing a flat result from being read as 'H does not matter'); this result is not flat. Magnitude is left to the powered P002 comparison.",
+    "nonconvergence": "5 of 128 solves per arm (3.9%), one solve in each of the same 5 cases in both arms (002200, 002567, 002933, 003667, 004400). These are exactly the 5 lowest oracle-sigma cases (0.0118-0.0140). Per-stage identity was not recorded.",
+    "both_arms_converged": {
+      "cases": 11,
+      "psnr_gain_mean": 1.175,
+      "ci95": [
+        0.653,
+        1.714
+      ],
+      "positive": "10/11"
+    },
+    "decision": "adopt the new H (auditor ruling (a))"
+  }
 }

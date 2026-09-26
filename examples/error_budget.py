@@ -43,7 +43,7 @@ import torch
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
-from gyrorestore.input_audit import LUMA, K
+from gyrorestore.benchmark import LUMA, K
 from gyrorestore.motion_field import generate, resample
 from gyrorestore.operator import MotionBlur
 

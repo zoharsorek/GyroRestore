@@ -1,92 +1,62 @@
 # GyroRestore
 
-**Gyro-guided, spatially varying image deblurring with published priors.**
+**Gyro-derived spatially varying blur operators for model-based single-image deblurring.**
 
-[Get started](docs/getting-started.md) · [Examples](examples/README.md) ·
-[Results](docs/results.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
+[Progress record](docs/PROGRESS.md) · [Get started](docs/getting-started.md) ·
+[Examples](examples/README.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
-GyroRestore connects the original **GyroDeblurNet (CVPR 2025)** motion generator to
-model-based non-blind restoration with **IRCNN (CVPR 2017)**. The gyro-derived blur
-operator supplies the physical data model; frozen denoisers supply the image prior.
-**DPIR/DRUNet** is a separate published comparison. CPU and Apple MPS are supported.
+Component 1 turns gyro rates, exposure timing and intrinsics into an explicit blur operator
+H and its exact adjoint, zero-shot. Component 2 restores the image with an established
+unrolled algorithm and a published prior: DPIR/DRUNet now, deepinv linearized ADMM planned.
+The evaluation targets public paired gyro datasets (GyroBlur-Synth, GyroVD). The lab's
+drone captures are a bonus track.
 
 ```mermaid
 flowchart LR
-    G[Gyro + camera geometry + exposure] --> C[GyroDeblurNet motion generator]
-    C --> A[Spatial blur operator and adjoint]
-    A --> H[HQS data solve + frozen IRCNN]
-    B[Blurred grayscale image] --> H
-    P[Fixed or learned stage penalties] --> H
-    H --> R[Restored image + mask + diagnostics]
+    G[Gyro + exposure + K] --> C[SO3 integration, zero-shot pose count]
+    C --> A[Blur operator H and exact adjoint]
+    B[Blurred linear image] --> R[Unrolled restorer + frozen prior]
+    A --> R
+    R --> X[Restored image + convergence diagnostics]
 ```
 
 ## Status
 
-The two components are integrated, with native Apple MPS support. The **full 640-image
-original GyroDeblurNet benchmark is reproduced**: 27.2759 dB PSNR / 0.780203 SSIM, within
-the frozen paper tolerances. All 640 released blur fields pass the geometry-interface gate.
+- The published GyroDeblurNet benchmark is reproduced: 27.2759 dB / 0.780203 SSIM on all 640
+  test images.
+- The rebuilt H reproduces the dataset's blur 26 % more accurately than the released
+  generator, and improves DPIR restoration by +0.91 dB [0.51, 1.35] on training cases.
+- The primary hypothesis (Protocol 002) is not yet tested.
 
-The 64-case training intake pilot is complete. Controlled full-image diagnostics test
-matched motion, gyro/timing error, temporal sampling, noise, saturation and moving overlays.
-These are small exploratory experiments; independent validation grouping, public-data
-parameter training, real-camera calibration and near-SOTA results for our model-based
-pipeline remain unestablished. The earlier learned procedural schedule lost to shared
-scalar tuning and DPIR. See the [completed validation stage](docs/completed-validation-stage.md)
-for evidence, protocols and remaining gates, and [historical results](docs/results.md).
+The [progress record](docs/PROGRESS.md) is the single source for results, decisions, open
+blockers and references.
 
-## Install
+## Install and test
 
-Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) are required. From the repository root:
+Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/). From the repository root:
 
 ```bash
 uv sync --frozen --extra dev
-uv run --frozen gyrorestore --help
+uv run --frozen pytest
 ```
 
-The default environment is `.venv`. If using another environment directory, set
-`UV_PROJECT_ENVIRONMENT` consistently. Apple Silicon uses native PyTorch MPS when
-`--device mps` is selected; unavailable MPS or global CPU fallback is rejected.
-See [setup and external weights](docs/getting-started.md).
-
-## Run
-
-The first parameter-learning experiment uses controlled procedural pairs. Obtain the
-hash-pinned IRCNN bank described in the setup guide, then run:
-
-```bash
-uv run --frozen gyrorestore learn-penalties \
-  --checkpoint /path/to/ircnn_gray.pth --device mps --output runs/ircnn-pilot
-```
-
-Only eight HQS penalties are trained; pretrained denoiser weights remain frozen.
-[Examples](examples/README.md) cover CPU use, resume, real-capture inference and the
-published RGB evaluator. Outputs must use a new directory. Data and weights stay outside Git.
+Published weights and datasets stay outside Git; see [setup](docs/getting-started.md).
 
 ## Repository map
 
 | Directory | Purpose |
 |---|---|
-| `src/gyrorestore/` | Physics, published-method adapters, restoration and experiment runners |
-| `src/gyrorestore/_vendor/` | Verbatim upstream code, licenses and checksum manifests |
+| `src/gyrorestore/` | Physics, published-method adapters, restoration |
+| `src/gyrorestore/_vendor/` | Verbatim upstream code, matrices, licenses and checksum manifests |
 | `tests/` | Dedicated tests and independent numerical references |
-| `examples/` | Commands for supported workflows |
-| `docs/` | Setup, architecture, results, research plans and historical records |
-| `protocols/` | Acceptance criteria specified before experiments |
-| `configs/`, `manifests/` | Dataset properties, asset provenance and eligibility |
-| `reports/` | Machine-readable measured evidence |
-
-Run development checks with the commands in [CONTRIBUTING.md](CONTRIBUTING.md).
-Every production module has a [written justification](docs/code-map.md) and a dedicated test.
+| `examples/` | Current experiment scripts, each with its rule committed before its run |
+| `docs/` | Progress record, setup, design, code map, licensing |
+| `protocols/` | Pre-registered acceptance criteria |
+| `reports/` | Machine-readable evidence cited by the progress record |
 
 ## Citation and reuse
 
-Please cite the upstream methods relevant to your experiment:
-
-- Yang et al., [Gyro-based Neural Single Image Deblurring](https://hmyang0727.github.io/GyroDeblurNet/), CVPR 2025.
-- Zhang et al., [Learning Deep CNN Denoiser Prior for Image Restoration](https://openaccess.thecvf.com/content_cvpr_2017/html/Zhang_Learning_Deep_CNN_CVPR_2017_paper.html), CVPR 2017.
-- Zhang et al., [Plug-and-Play Image Restoration with Deep Denoiser Prior](https://github.com/cszn/DPIR), TPAMI.
-
-[CITATION.cff](CITATION.cff) identifies this software; no thesis publication is claimed.
-Original code remains rights-reserved under [LICENSE](LICENSE). Third-party notices are
-preserved; code, checkpoint and dataset terms are recorded separately in
-[reuse documentation](docs/licensing.md). Public availability is not a blanket license grant.
+Please cite the upstream methods relevant to your experiment: GyroDeblurNet (Yang et al.,
+CVPR 2025), DPIR (Zhang et al., TPAMI), IRCNN (Zhang et al., CVPR 2017). Original code
+remains rights-reserved under [LICENSE](LICENSE); third-party terms are recorded in
+[licensing](docs/licensing.md).

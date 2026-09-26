@@ -6,7 +6,13 @@ import numpy as np
 import pytest
 import torch
 
-from gyrorestore.benchmark import gyroblur_metrics, gyrodvd_ids, gyrodvd_metrics, score_predictions
+from gyrorestore.benchmark import (
+    gyroblur_metrics,
+    gyrodvd_ids,
+    gyrodvd_metrics,
+    read_gyro,
+    score_predictions,
+)
 
 
 def test_byte_truncation_and_hand_calculated_metrics():
@@ -73,3 +79,19 @@ def test_bad_prediction_and_dvd_dtype():
         gyroblur_metrics(torch.ones(3, 9, 9) * float("nan"), ref)
     with pytest.raises(ValueError):
         gyrodvd_metrics(ref.astype(float), ref)
+
+
+def test_read_gyro_preserves_nanoseconds(tmp_path):
+    p = tmp_path / "gyro.txt"
+    p.write_text("1309154983495295 0.1 -0.2 0.3\n1309154988251337 0 0 0\n")
+    times, rates = read_gyro(p)
+    assert times.dtype == np.int64 and times[1] - times[0] == 4756042
+    assert rates.shape == (2, 3)
+
+
+@pytest.mark.parametrize("content", ["", "1 2 3", "2 0 0 0\n1 0 0 0", "1 nan 0 0"])
+def test_read_gyro_rejects_malformed(tmp_path, content):
+    p = tmp_path / "gyro.txt"
+    p.write_text(content)
+    with pytest.raises(ValueError, match="require"):
+        read_gyro(p)

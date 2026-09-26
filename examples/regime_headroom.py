@@ -37,7 +37,7 @@ from PIL import Image
 from scipy.spatial.transform import Rotation, RotationSpline
 from scipy.stats import spearmanr
 
-from gyrorestore.input_audit import LUMA, K
+from gyrorestore.benchmark import LUMA, K
 from gyrorestore.motion_field import generate
 from gyrorestore.operator import MotionBlur
 

@@ -1,10 +1,27 @@
 """Named evaluator conventions; external-checkpoint reproduction remains a separate gate."""
 
 import re
+from pathlib import Path
 
 import numpy as np
 import torch
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
+
+# GyroBlur-Synth geometry and luma: the dataset generator's intrinsics for the 1280x720 crop.
+K = np.array([[2139.03493, 0, 640], [0, 2133.82853, 360], [0, 0, 1]])
+LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+
+def read_gyro(path):
+    """Preserve integer nanoseconds; reject nonfinite rates and nonincreasing time."""
+    rows = [line.split() for line in Path(path).read_text().splitlines()]
+    if not rows or any(len(row) != 4 for row in rows):
+        raise ValueError("require timestamp and three angular velocities")
+    times = np.array([int(row[0]) for row in rows], dtype=np.int64)
+    rates = np.array([[float(v) for v in row[1:]] for row in rows])
+    if not np.isfinite(rates).all() or not (np.diff(times) > 0).all():
+        raise ValueError("require finite rates and increasing timestamps")
+    return times, rates
 
 
 def _scores(prediction, reference, *, data_range):

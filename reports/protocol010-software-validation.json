@@ -1,9 +1,0 @@
-{
-  "tests_passed": 376,
-  "skipped": 0,
-  "first_party_statement_branch_coverage_percent": 100,
-  "external_published_weight_tests": true,
-  "lint": "pass",
-  "format": "pass",
-  "diff_check": "pass"
-}

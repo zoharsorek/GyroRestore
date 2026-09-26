@@ -12,4 +12,4 @@ does not relicense these files. Weights and datasets are not redistributed here.
 
 Runtime adaptations (outside these files): starting index, intrinsics/grid,
 calibrated exposure resampling, local module imports, CPU/MPS placement and
-fixed-ID evaluation. See docs/gyrodeblurnet-integration.md.
+fixed-ID evaluation. See docs/licensing.md and docs/PROGRESS.md.

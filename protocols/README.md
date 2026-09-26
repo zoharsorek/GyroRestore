@@ -20,4 +20,4 @@ stable. Amend a frozen rule with a dated explanation; preserve the original outc
 | [013](013-degradation-feasibility.md) | Two-image temporal, noise, saturation and moving-overlay feasibility |
 | [014](014-uncertainty-comparison-respecification.md) | Re-specified fixture configuration and sample sizes for the uncertainty comparison |
 
-See [results](../docs/results.md) for outcomes and [reports](../reports/README.md) for raw evidence.
+See the [progress record](../docs/PROGRESS.md) for outcomes and [reports](../reports/README.md) for raw evidence.

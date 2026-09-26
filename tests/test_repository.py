@@ -43,12 +43,11 @@ def test_built_distributions_include_protocol_and_complete_tests(tmp_path):
             "tests/conftest.py",
             "protocols/001-foundation.md",
             "docs/design.md",
-            "MIDWAY_SUMMARY.md",
+            "docs/PROGRESS.md",
             "CITATION.cff",
             "examples/README.md",
             "docs/README.md",
             "docs/getting-started.md",
-            "docs/results.md",
             "reports/README.md",
             "protocols/005-gyrodeblurnet-integration.md",
         } <= names
@@ -78,8 +77,7 @@ def test_navigation_links_resolve_in_source_distribution():
         "CONTRIBUTING.md",
         "docs/README.md",
         "docs/getting-started.md",
-        "docs/results.md",
-        "docs/roadmap.md",
+        "docs/PROGRESS.md",
         "examples/README.md",
         "protocols/README.md",
         "reports/README.md",
@@ -131,75 +129,3 @@ def test_data_registry_and_external_asset_claims():
     for asset in assets:
         assert len(asset["source_revision"]) == 40
         assert not asset["eligible_for_claim"] and asset["reproduction_status"] == "not_run"
-
-
-def test_writeup_source_anchors_still_point_at_what_they_claim():
-    """The writeup's structural claims cite file and line; line numbers drift.
-
-    The numbers-to-artifacts table in that README needs no test: a figure copied from a
-    report matches the report by provenance. This table is the other half -- prose and
-    equations describing code -- which is where every error in the first review pass was,
-    and which matches only if someone opens the source. Unenforced it degrades into the
-    worst state, pointing confidently at the wrong line, so following it is worse than
-    having no table.
-    """
-    root = Path(__file__).resolve().parents[1]
-    readme = (root / "writeup/README.md").read_text()
-    rows = re.findall(
-        r"^\|[^|]+\|\s*`([^`]+\.py):(\d+)`\s*\|\s*`([^`]+)`\s*\|$", readme, re.MULTILINE
-    )
-    # A malformed pattern matches nothing and an empty loop passes, which is the silent
-    # clean-negative this project has already been bitten by twice.
-    assert len(rows) >= 10, f"expected the anchor table to parse; got {len(rows)} rows"
-    for path, number, token in rows:
-        lines = (root / path).read_text().splitlines()
-        index = int(number)
-        assert 1 <= index <= len(lines), f"{path}:{index} is past end of file"
-        # Subsumed by the uniqueness assertion below -- kept because its message names
-        # what the line says now, which is the more useful error for a plain drift.
-        assert token in lines[index - 1], (
-            f"{path}:{index} no longer contains {token!r} -- it is now "
-            f"{lines[index - 1].strip()!r}; fix the anchor or the claim"
-        )
-        # The token must identify ONE line, or a drifted anchor can slide onto a
-        # coincidentally matching neighbour and pass while pointing at the wrong code --
-        # which is the failure the table exists to prevent, surviving its own guard.
-        matches = [n for n, line in enumerate(lines, 1) if token in line]
-        assert matches == [index], (
-            f"{token!r} appears at lines {matches} of {path}, so it cannot pin {index}; "
-            "choose a token unique to the line the claim is about"
-        )
-
-
-def test_writeup_artifact_citations_are_tracked():
-    """Every artifact the writeup cites must exist in a clone, not just on one machine.
-
-    The source-anchor table has a test; the numbers-to-artifacts table did not, and a row
-    citing `runs/sigma.json` survived there because `runs/` is gitignored. That is the same
-    failure as citing a gitignored planning document: a pointer that resolves for the
-    author and for nobody else, on the row whose measurement is upstream of most of the
-    document's numbers.
-
-    EXEMPT BY DESIGN: published denoiser weights. They are deliberately external -- see
-    the skips in test_ircnn.py and test_gyrodeblur.py -- and are fetched rather than
-    committed. If this test ever fails on a `.pth` path, the fix is to name the
-    checkpoint in prose instead of citing it as a path. It is NOT to commit the binary,
-    which would resolve the guard by breaking the convention the guard exists inside.
-    """
-    root = Path(__file__).resolve().parents[1]
-    text = (root / "writeup/README.md").read_text() + (root / "writeup/status.tex").read_text()
-    suffixes = "json|jsonl|md|csv|npz|npy|pth|txt|yml|yaml|toml"
-    pattern = rf"(?:`|texttt\{{)([a-z][\w/.\\-]+\.(?:{suffixes}))(?:`|\}})"
-    cited = {match.replace("\\_", "_") for match in re.findall(pattern, text)}
-    # Four rather than six: the guard exists to catch a regex break, which gives zero.
-    # A threshold one row below the current count would trip on legitimately dropping
-    # two citations, which is a false alarm the guard was never meant to raise.
-    assert len(cited) >= 4, f"expected the citation tables to parse; got {sorted(cited)}"
-    for path in sorted(cited):
-        listed = subprocess.run(
-            ("git", "ls-files", "--error-unmatch", path), cwd=root, capture_output=True
-        )
-        assert listed.returncode == 0, (
-            f"{path} is cited by the writeup but is not tracked in git, so it does not "
-            "exist in a clone; cite a committed artifact instead"
-        )

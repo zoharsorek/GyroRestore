@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from gyrorestore.input_audit import read_gyro
+from gyrorestore.benchmark import read_gyro
 from gyrorestore.intake import sha256
 
 

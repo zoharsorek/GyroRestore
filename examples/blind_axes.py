@@ -35,8 +35,8 @@ import torch.nn.functional as F
 from PIL import Image
 
 from gyrorestore.baselines import gradient, gradient_adjoint
+from gyrorestore.benchmark import LUMA, K
 from gyrorestore.geometry import exposure_homographies, pose_count
-from gyrorestore.input_audit import LUMA, K
 from gyrorestore.operator import MotionBlur
 from gyrorestore.solver import conjugate_gradient
 

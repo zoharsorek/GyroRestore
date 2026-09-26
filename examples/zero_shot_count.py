@@ -25,8 +25,8 @@ import numpy as np
 import torch
 from PIL import Image
 
+from gyrorestore.benchmark import LUMA, K
 from gyrorestore.geometry import exposure_homographies, pose_count
-from gyrorestore.input_audit import LUMA, K
 from gyrorestore.motion_field import generate
 from gyrorestore.operator import MotionBlur
 

@@ -1,0 +1,219 @@
+# Research progress record
+
+The single, current record of what this thesis is doing, what has been measured, what was
+decided and why, and what remains. It is written for later paper writing: every number
+cites the committed report that produced it and the commit that fixed its rule before the
+run. Superseded material is not kept in the working tree. The state before the
+26 September 2026 cleanup is the git tag `pre-cleanup-2026-09-26`.
+
+## 1. Problem and scope
+
+**Question** (proposal of 22 July 2026): does an IMU-derived, spatially varying blur operator
+inside an established deep-unfolded restoration algorithm improve single-image motion
+deblurring, and its robustness to calibration and synchronization error, over
+deterministic deconvolution and gyro-conditioned networks without an explicit operator?
+
+**Two components.**
+
+1. *Component 1, gyro to H.* Turn gyro rates, exposure timing and camera geometry into an
+   explicit blur operator H and its exact adjoint Hᵀ.
+2. *Component 2, H + blurry image to restoration.* Use an established unrolled
+   algorithm, linearized ADMM as in DMBSR, with a learned/pretrained prior.
+
+**Scope decisions, dated:**
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-09-25 | Component 2 is an *established* unrolled algorithm (DMBSR-style linearized ADMM), built from open-source code only via deepinv (BSD-3), with DMBSR as the reference design | DMBSR matches the intended design exactly, but has no license |
+| 2026-09-25 | Novelty is sought in *which parameters are fitted against which objective* | The plain connection of the two components is a sensor swap (see §6) |
+| 2026-09-26 | Architecture, experiments and definition of done are measured on the **public paired gyro datasets**: GyroBlur-Synth and GyroVD-Syn, plus GyroBlur-Real and GyroVD-Real (no reference) | The drone captures have no ground truth and unverified calibration, so they are a bonus |
+| 2026-09-26 | **Single image, rotation only**; no translation modelling. Compare only with single-image gyro methods; on GyroVD, translation is a documented limitation, stratified | Keeps the comparison fair |
+| 2026-09-26 | Frequency-domain (FFT) loss is a declared training ablation; PSD matching is only a diagnostic on no-reference sets; no residual-whiteness penalty | Measured model error is correlated (lag-1 acf ≈ 0.8) |
+| 2026-09-26 | H must be derived **zero-shot**, from gyro, exposure and intrinsics alone, not from released fields or per-dataset analysis | Transfer to new rigs |
+
+## 2. Current pipeline
+
+**Component 1 — `geometry.exposure_homographies` plus `operator.MotionBlur`.**
+
+Inputs:
+- gyro rates and timestamps;
+- exposure start and end, on the same clock;
+- intrinsics K and image size;
+- calibration, which defaults to ideal: `camera_from_imu`, and the 7-vector
+  `[t_d, b_x, b_y, b_z, δr_x, δr_y, δr_z]`, all differentiable.
+
+Processing:
+- rates are piecewise linear between all samples;
+- each real sample interval is integrated with an SO(3) trapezoid exp map (Rodrigues);
+- the rotation is evaluated directly at N uniform exposure times, referenced to the midpoint;
+- H_j = K·R_refᵀ·R(t_j)·K⁻¹ with trapezoid weights;
+- `MotionBlur` averages the bilinear warps, with an exact scatter adjoint and a full-exposure
+  valid mask.
+
+N comes from `geometry.pose_count`: the 95th-percentile pixel path at 2 px spacing, odd,
+with at least 9 poses.
+
+Built-in assumptions:
+- global shutter;
+- box exposure profile;
+- rotation only, static scene;
+- pinhole camera, no distortion or optics PSF;
+- linear radiometry.
+
+**Data term, on GyroBlur-Synth.**
+- The stored PNGs are *linear* RGB (the RSBlur convention in the vendored `train.py`), so H
+  is applied to the stored values.
+- Light-source regions (`sat_mask` > 0) are excluded from the data term.
+- Training inputs get GyroDeblurNet's saturation and camera-RAW Poisson–Gaussian noise
+  synthesis (`rsblur.py`, steps 1–8 of `train.py`). Test `avg_blur` already contains the
+  saturation.
+- The data-term noise σ ≈ 0.0198 (§4.3).
+- Real CRF-encoded frames (GyroVD-Real, GyroBlur-Real, drone) must be linearised first.
+
+**Component 2 (planned).** deepinv unrolled linearized ADMM with a DRUNet-initialised prior,
+with our H as a custom linear physics. The current fixed comparators are DPIR (`pnp.py` +
+`drunet.py`, frozen DRUNet) and deterministic Tikhonov/TV (`baselines.py`, B2).
+
+**Reference networks.** GyroDeblurNet is reproduced (`gyrodeblur.py`, `published_run.py`) and
+its generator is vendored (`motion_field.py`), used only as the "old H" comparison.
+
+## 3. Datasets
+
+| Set | On disk | Notes |
+|---|---|---|
+| GyroBlur-Synth test | 640/640 triples, plus the released motion fields | Blur has saturation (and per the paper noise) baked in. Touched once for the D1 reproduction and once by the operator-provenance forward audit (logged; no selection). |
+| GyroBlur-Synth train | 5,500 of 14,600 image triples; gyro for all 14,600 | Only **1,519 distinct gyro starting positions**, so motion is reused and splits must be grouped. The 64-case pilot is intake-verified (`reports/protocol011-training-intake-complete.json`); the other 5,436 are not yet hashed. |
+| GyroBlur-Synth gyro | `gyro_{train,test}.txt`, 210 Hz; 11 samples (~48 ms) per image | Exact by construction: the blur was generated from this gyro |
+| GyroVD-Syn / Real | not downloaded | CC BY 4.0. Blur averages real 240 fps frames and the gyro is recorded separately, so it has real gyro/blur mismatch. |
+| GyroBlur-Real | not downloaded | Link in the vendored README; no ground truth |
+| Drone (bonus) | 120113: 681 frames, 190 ms, IMU; 123513: 58/3,448 frames, 2 ms, no IMU file | Frames stored upside-down; circular lens vignette; saturated sky |
+
+## 4. Results
+
+Each row gives the rule commit (committed before the run) → the result commit, and the report.
+"Train" means the GyroBlur-Synth training split unless stated.
+
+### 4.1 Baselines and earlier stages
+
+| Claim | Number | Evidence |
+|---|---|---|
+| GyroDeblurNet reproduced on all 640 test images | 27.2759 dB / 0.780203 SSIM, gate PASS | `reports/protocol008-full640-{reproduction-gate,original,scores.jsonl,manifest,source-ids,binding}.json` |
+| All released motion fields decode to projective poses | max residual 2.127e-6 px | `reports/protocol008-full640-cmf-audit.json` |
+| DPIR integration equals the upstream FFT loop on compatible fixtures | exact on the 8-stage fixture | `reports/protocol003-dpir.json` |
+| Learned 8-stage penalties (IRCNN) | 40.79 dB vs shared scalar 41.19 and DPIR 43.92 (procedural) | `reports/protocol007-{learning,controls}.json` |
+| Timing tolerance, 4 natural images | +1 ms costs 1.5–2.2 dB; +5 ms costs 10–11 dB | `reports/protocol012-{natural-feasibility,matched-gate}.json` |
+| Structured calibration covariance (M3) | −2.234 dB [−2.850, −1.618] vs the diagonal arm; diagonal 46.93 vs none 46.55 | `reports/protocol014-{uncertainty-comparison.json,scores.jsonl}` |
+| CG budget evidence | 100 steps fail 9/81, 300 fail 0/81 (development solves) | `reports/protocol009-full-image-cap300.json` |
+
+### 4.2 Error sources in H
+
+| Claim | Number | Evidence |
+|---|---|---|
+| H error budget (injected at rig magnitude, forward-floor increase, mean) | translation 15 px +184 %, timing 5 ms +76 %, translation 5 px +73 %, bias +32 %, focal +1 % +30 %, timing 2 ms +26 %, extrinsic 1° +25 %, timing 1 ms +15 %, principal point +9 %, gyro white noise +5 % | `fdbaf43` → `13f6437`, `reports/error-budget.json` |
+| A regime classifier cannot choose a better H | oracle headroom 0.52 % [0.29, 0.77]; spline vs slerp split 52/48; top-decile acceleration: slerp wins | `e4fc7ae` → `b1f7713`, `reports/regime-headroom.json` |
+| Released motion field vs gyro-generated H (test split, forward only) | H_cmf worse by 12.2 % [6.9, 17.5]; non-material by rule | `reports/operator-provenance.json` |
+
+### 4.3 Rebuilding H (Component 1)
+
+| Claim | Number | Evidence |
+|---|---|---|
+| Our SO(3) path vs the released generator, same pose count | forward floor ratio **0.743** [0.666, 0.819]; wins 93 % of 40 cases; sharp optimum at t_d = 0; wrong rate sign doubles the floor | `15877cc` → `11c16db`, `reports/path-alignment.json` |
+| The gain is the integration rule | ratio 0.723 [0.643, 0.797]; stream context exactly neutral. The released generator's left-point rule samples ≈3 ms early, and our path shifted by ≈−3 ms matches it | `4cec96b` → `f4e7790`, `reports/forward-ablation.json`; reading corrected in `df7cac4` |
+| **The released code is not the dataset's generator** | follows from the two rows above | — |
+| Zero-shot pose count | p95 rule 0.9971× [0.9955, 0.9983] of the borrowed count; mean N 36.8 vs 32.2 | `dee756f` → `78bbc46`, `reports/zero-shot-count.json` |
+| Data-term σ with realistic noise (train, light sources excluded, medians) | model floor 0.0086, noise alone 0.0155, total **0.0198** (≈5/255); noise is 71 % of the variance. With light sources included: 0.035 (p90 0.107) | `63c391e` → `118cde6`, `reports/sigma-noisy.json` |
+| **The better H carries into restoration** (DPIR, 16 train cases, per-case oracle noise σ, same in both arms) | **+0.91 dB** [0.51, 1.35], 15/16 positive; SSIM +0.058 [0.035, 0.086], 16/16. The verdict is UNDERPOWERED by the committed 0.1 dB half-width rule. The ruled supplementary reading is "direction established, magnitude imprecise". On the 11 cases where both arms converged: +1.18 dB [0.65, 1.71] | `10e8fad` → `9995c7a`, `476d17d`; `reports/h-restoration-check.json` |
+| Zero-shot camera–IMU axes (blind, 20 train frames) | CONFUSED by rule. The axis permutation is identified (pooled margin 7.2 in log J); the rate sign ties (0.015), because a sign flip is a time reversal, a point-reflected kernel. So axes are recoverable blind up to the global rate sign | `ae66ce4` → `069398e`, `reports/blind-axes.json` |
+
+### 4.4 Drone data (bonus)
+
+| Claim | Number | Evidence |
+|---|---|---|
+| Constant gyro bias | (0.0065, −0.0075, 0.0088) rad/s, identical at both static ends; ≈6 px of false motion per 200 ms | `examples/axis_timing_gate.py`, correction 2 |
+| Axis/timing registration gate | INCONCLUSIVE; the stop rule was applied. The zero-motion null is 1.6 px against 86–133 px predicted: phase correlation is blind under 75–500 px blur. This is the measured "features fail under heavy blur" motivation | `reports/axis-timing-gate/run4-{all,filtered}.json` |
+| Partial axis mapping | camera x = −IMU x, camera y = +IMU y (stored-image frame); roll sign undetermined | run 3 (history) and run 4 |
+| The version_0 manual frame filter | keeps low angular acceleration (rms dω/dt median 1.8 vs 45.8 rad/s²; 7.7 rad/s² reproduces 145/159). Descriptive only; never an evaluation subset | computed in session; not a committed report |
+| Earlier smoke runs | capture 120113 DPIR smoke passed; capture 123513 intake snapshot | `reports/capture120113-smoke.json`, `reports/capture123513-intake-snapshot.json` |
+
+## 5. Negative results worth reporting
+
+- Learned per-stage penalties do not beat one shared scalar or DPIR (§4.1).
+- Structured calibration covariance (M3) is closed, at −2.234 dB (§4.1).
+- Gyro-regime classification cannot choose a better H: 0.5 % headroom (§4.2).
+- White gyro noise is negligible (+5 %), so *gyro* denoising is the weakest auxiliary task.
+  Image denoising was not tested.
+- Feature/registration-based calibration fails under heavy blur (drone zero-motion null).
+- A blind axis criterion cannot recover the global rate sign from a single image.
+
+## 6. Prior-art positioning
+
+These are the verdicts from the checks run in this project; none is an exhaustive review.
+
+| Idea | Closest prior work | Status |
+|---|---|---|
+| Established unfolding + H estimated from the image | Carbajal et al. (J-MKPD), TCI 2023; DMBSR (Laroche et al., WACV 2023); Blur2seq (Carbajal et al., 2025) | Taken; we swap in a measured H |
+| Unrolled restorer with a gyro-derived operator | none found | Open, but thin (a sensor swap) |
+| Gyro-initialised calibration (t_d, bias, rotation centre) from the blurry image | Hu et al. CVPR 2016; Park & Levoy CVPR 2014 | Taken (classical) |
+| Fitting low-dimensional operator parameters through a trained unrolled network | Gossard & Weiss, arXiv 2202.11342 | Taken (general mechanism) |
+| Session-level IMU calibration from cross-frame consistency | Karpenko et al. 2011 / Gyroflow; OpenVINS and VINS self-calibration | Taken; open only via a restorer under heavy blur |
+| Uncertainty-weighted reblur loss, IMU self-supervision | Ma, Luo, Li, JVCIR 2026 (104812) | Concept taken. Cite its concepts, not its numbers: they are internally inconsistent. |
+| IMU blur-regime classification | airborne IMU blur detection; PROBE (arXiv 1708.00174); gyro key-frame patents | Established |
+| Iterative flow on restored frames | Kim & Lee CVPR 2015; Pan et al. CVPR 2020 | Taken; out of scope (translation) |
+| Plane + parallax translation blur | Joshi 2010; Hu et al. CVPR 2014; Xu & Jia 2012 | Classical; out of scope |
+| Universal inverse filter over a kernel gallery (D³) | ensemble Wiener filter; NSSR-DIL BMVC 2024; Polyblur | Re-derivation; not usable for motion blur |
+| Optics × motion transfer-function cascade | Hadar, Dror, Kopeika (SPIE 1991; Opt. Eng. 1992, 1994) | Textbook; cite it as a fidelity step |
+
+## 7. Open blockers and next steps
+
+1. **CG non-convergence.** 5/128 solves per arm, all in stage 1 of the five lowest-σ cases.
+   The mechanism: the stage-1 penalty ∝ σ², and masked pixels give κ ≈ 1/α ≈ 1,150, needing
+   ~200 iterations against a cap of 100. Fix, in order: cap 300 → Jacobi preconditioner →
+   (a declared deviation) a ρ floor. Protocol 002 requires converged solves.
+2. **Protocol 002 amendment (Freeze A).** It must fix:
+   - M0 = deepinv linearized ADMM with our H;
+   - B4 = the same network with the data steps removed and the motion field as input;
+   - the σ policy (a blind noise estimate at test time);
+   - masks, splits and grouping;
+   - multiplicity across 2 datasets × {B2, B4} × subsets;
+   - video-level inference for GyroVD;
+   - log the test-split accesses.
+3. **Data.** Hash-verify the 5,500 GyroBlur-Synth train triples and group them by motion
+   (1,519 starting positions). Download GyroVD-Syn/Real and GyroBlur-Real (approval pending).
+4. **H extensions**, judged on GyroVD, where the blur is independent of the gyro:
+   - timing from recorded exposure timestamps plus a fitted t_d;
+   - bias;
+   - calibrated K with lens distortion;
+   - rolling-shutter row timing;
+   - a denser pose count (the upstream synthesis used ~80 poses).
+5. **Novelty line** (§6): calibration fitted *through* the restorer (t_d, bias, δr) under
+   heavy blur, where feature methods fail. It needs identifiability analysis, Hu 2016 and
+   Gossard–Weiss baselines, and GyroVD's real mismatch.
+6. **Robustness rows.**
+   - repeat the old-vs-new H check with IRCNN;
+   - add the M2-gyro diagonal weighting arm (propagated calibration variance) inside the
+     elementwise data step.
+7. Compute for retraining GyroDeblurNet on GyroVD-Syn (the B6 reproduction there) is unresolved.
+
+## 8. Licensing summary
+
+See [licensing.md](licensing.md) for the full record.
+- GyroDeblurNet code, weights and RSBlur matrices have no license; they're used verbatim
+  under the user's academic-use decision.
+- DPIR/KAIR (DRUNet, IRCNN weights) is MIT.
+- deepinv is BSD-3.
+- DMBSR, J-MKPD, Blur2seq and GyroDVD code have no license: cite, don't copy.
+- GyroVD, RealBlur and RSBlur datasets are CC BY 4.0.
+
+## 9. History
+
+- The pre-registered protocols are all kept in [protocols/](../protocols/README.md). The
+  live ones are 002 (primary hypothesis; amendment pending), 008 (reproduction) and 014
+  (closed M3).
+- The original plan (`THESIS_PROJECT_PLAN.md`, outside the repository, 13 September) is
+  historical and superseded twice. `version_0/` is historical, has unresolved provenance,
+  and is outside version control.
+- Superseded analyses (pose-density sweeps, the discrepancy-principle σ sweep, the spacing
+  selection, the status write-up, the midway summary) are in git at
+  `pre-cleanup-2026-09-26`. Their conclusions that still matter are restated above. One
+  still-useful number from them is the pose-density knee on the old H: 4 px spacing gave
+  82 % and 3 px gave 96 % of the total reduction.

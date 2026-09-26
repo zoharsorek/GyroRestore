@@ -34,8 +34,7 @@ external pinned files before running pytest. These checks include MPS when avail
 Do not commit weight banks, capture data, virtual environments or generated distributions.
 
 Keep the root README short. Put runnable workflow commands in `examples/README.md`,
-current evidence in `docs/results.md`, and dated experiment narratives in their existing
-documentation pages. Index new protocols and reports; preserve old paths and measured
+current evidence and decisions in `docs/PROGRESS.md`. Index new protocols and reports; preserve old paths and measured
 JSON records. Avoid moving numerical modules during documentation-only maintenance.
 
 All vendored files, including IRCNN, retain their original bytes and notices. Git's vendor

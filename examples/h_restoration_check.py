@@ -40,9 +40,9 @@ from PIL import Image
 from skimage.metrics import structural_similarity
 
 from gyrorestore import rsblur
+from gyrorestore.benchmark import LUMA, K
 from gyrorestore.drunet import GRAY_CHECKPOINT_SHA256, denoise, load_drunet
 from gyrorestore.geometry import exposure_homographies
-from gyrorestore.input_audit import LUMA, K
 from gyrorestore.metrics import image_metrics
 from gyrorestore.motion_field import generate
 from gyrorestore.operator import MotionBlur

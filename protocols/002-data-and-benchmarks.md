@@ -211,3 +211,154 @@ Before full training, profile a representative epoch and set a numeric compute b
 The next reviewable deliverables are: a six-regime inventory with calibration eligibility; a physical validation report; deterministic and released-checkpoint baseline reports; a device/memory report; a bounded architecture study; an uncertainty diagnosis; and finally a frozen comparative benchmark with grouped intervals and a claim-by-claim verdict.
 
 Open decisions are the other five capture locations, exact camera/shutter and time semantics, independent calibration/reference availability, scene/session independence, eligible external asset terms, and profiled compute budget. Their absence does not block writing adapters and numerical fixtures; it does block the scientific claims that depend on them.
+
+## Amendment 1 — 26 September 2026 (Freeze A, part 1)
+
+**Reason.** User scope decisions of 25–26 September, and development evidence obtained on
+the GyroBlur-Synth training split only. The text above is unchanged and remains the record
+of 13 September. Where this amendment conflicts with it, this amendment governs. No M0, B2
+or B4 output exists on any test split. Evidence is cited from `docs/PROGRESS.md` and
+`reports/`. This commit is tagged `freeze-A1-002`. The items in A9 are frozen by Amendment 2
+before benchmark training.
+
+### A1. Scope
+
+- **Single-image, rotation-only.** Translation is not modelled. It is a documented
+  limitation on GyroVD, reported by stratum.
+- **Tracks retained:**
+  - **S** (GyroBlur-Synth, primary);
+  - **V1** (GyroVD-Syn centre frame, single-image; see A6);
+  - **R** (GyroBlur-Real, GyroVD-Real; diagnostics only).
+- **Tracks dropped:** V5 (video) and I (image-only pretraining track).
+- **Track C** is replaced by the injected-error tolerance curves of A7.
+- **Drone captures** are a bonus under R; no claims rest on them.
+- Comparisons are with **single-image** gyro methods only.
+
+### A2. Forward model (Component 1), fixed
+
+- **H.** H = `geometry.exposure_homographies`. The pose count comes from `geometry.pose_count`
+  (95th-percentile pixel path, 2 px spacing, odd, at least 9).
+- **Data-term support.** The full-exposure valid mask minus light-source regions
+  (`sat_mask` > 0). GyroVD releases no such mask, so V1 has no light-source exclusion. This is
+  a known asymmetry, not corrected.
+- **Exposure window.**
+  - S: samples s…s+10, midpoint s+5 (verified: `reports/path-alignment.json`).
+  - V1: the recorded exposure start and end from GyroVD metadata; the convention is
+    verified on V1 training data before any V1 training.
+- **Calibration.**
+  - S: ideal by construction (identity `camera_from_imu`, zero bias and offset).
+  - V1: the axis mapping and any fixed offset are fitted once on the V1 *training* split by
+    the forward floor, then frozen. The rate-sign convention comes from the documented sensor
+    convention, because it is not blind-identifiable (`reports/blind-axes.json`).
+- **Test-time gyro source.** M0, B2, B4 and DPIR build H from the raw gyro
+  (`gyro_test.txt` plus the starting points). B6 uses the released motion fields. Both are
+  deployment-available inputs; the difference is stated in every table.
+- **Radiometry.** S PNGs are linear RGB (the RSBlur convention); H applies to the stored
+  values. V1 follows its release's stored colour space, verified before training.
+  CRF-encoded real frames are linearised before H.
+- **Explicitly not modelled:** rolling shutter, lens distortion, optics PSF. Extensions need a
+  further amendment.
+
+### A3. Methods
+
+| ID | Definition |
+|---|---|
+| **M0** (primary) | deepinv unrolled linearized ADMM with our H: 8 iterations. Prior: DRUNet-architecture denoiser initialised from the published colour DRUNet, fine-tuned end to end. Per-iteration step/penalty parameters come from a small MLP of the noise level. RGB. The network outputs every pixel; the data term acts only on the support (A2), so pixels outside it are prior-driven. |
+| **M0-F** (declared ablation) | M0 plus an FFT-magnitude L1 loss, at a weight fixed in Amendment 2 |
+| **B2** (sanity arm) | Spatial H with Tikhonov and TV (`baselines.py`). The regularisation is tuned on the S dev split over the grid fixed in Amendment 2. A 0.20 dB margin over B2 is expected to pass. **B4 is the informative contrast.** |
+| **B4** (matched no-solve) | The same deepinv network with the data steps removed. Inputs, each as extra channels: our H's per-pixel displacement field resampled to a fixed **9 poses** (18 channels); the data-term mask; the same noise-level map. Initialised from the same colour DRUNet, with the **new input channels zero-initialised**, so it starts exactly as M0's prior. Parameters within 5 % of M0; equal optimizer steps and training pixels. Wall-clock and FLOPs are reported for M0 and B4. |
+| **DPIR** (fixed reference) | Frozen DRUNet with our H, 8 stages, CG cap 300 |
+| **B0** | The observed image |
+| **B6** | Official GyroDeblurNet checkpoint on S (reproduced at 27.2759 dB). On V1: depends on compute (A8); GyroDVD's code and weights are unlicensed. |
+
+- **Deferred to their own protocols:**
+  - M1 (proximal gradient) and the other algorithm comparisons;
+  - M2-gyro, M4, and a per-pixel Poisson–Gaussian noise map;
+  - M5, which is the calibration-through-restorer novelty line.
+- **Closed:** M3 (Protocol 014).
+
+### A4. Noise, solver, training and model selection
+
+- **Training inputs** get the `train.py` saturation and noise synthesis (`rsblur.py`), one
+  seeded draw per sample per epoch.
+- **σ is the blind estimate everywhere, in training and at inference, for every method:**
+  `skimage.restoration.estimate_sigma` on the blurred input, averaged over channels,
+  computed inside the data-term support. The network therefore learns the estimator's bias.
+  The oracle σ is for development diagnostics only.
+- **CG:** cap 300, rtol 1e-5. Non-convergence is reported, never silently accepted
+  (`reports/cg-cap-check.json`: 0/40 failures at cap 300).
+- **Model selection:** the final checkpoint for M0, M0-F and B4. No dev-based checkpoint
+  selection.
+- **Seeds:** three training seeds for M0 and B4.
+  - The primary analysis averages seeds per image, then bootstraps groups.
+  - Seed variance is reported separately (`analysis.py`).
+  - A diverged seed (non-finite loss) is rerun with the next seed number; both are reported.
+
+### A5. Splits and grouping
+
+- **S test (640).** Untouched until Freeze B. Accesses so far, logged:
+  - (1) the released-checkpoint reproduction (Protocol 008, verification only);
+  - (2) the forward-only operator-provenance audit (no selection).
+
+  B6's per-case scores (`reports/protocol008-full640-scores.jsonl`) exist, and may not be
+  used to select, weight or exclude anything.
+- **S train/dev.** The 5,500 on-disk training triples, after hash verification (G0).
+  - **Groups are the connected components** of the graph in which two images are linked if
+    they share a gyro starting position OR a scene block.
+  - A scene block is the release's scene metadata if it exists, otherwise a run of 12
+    consecutive IDs.
+  - Dev = a seeded 10 % of groups.
+  - The component-size distribution is computed and reported in Amendment 2. If the largest
+    component exceeds 20 % of images, **fallback**: group by scene block only, and drop from
+    dev every image whose gyro position also appears in train (losses counted).
+  - The remaining ~9,100 images are used only if acquired before training starts.
+- **S test bootstrap groups** use the same union rule on the test split's own starting
+  points and IDs.
+- **V1.** Official train/val/test; test untouched until Freeze B. Grouping and inference at
+  the **video** level (77 test videos). Scored IDs follow the official evaluator (7,392).
+
+### A6. Primary hypothesis (replaces the controlled-suite wording of §5)
+
+On the S official test, and on the V1 official test if V1 is co-primary (A9), M0 improves
+over **both** B2 and B4 by at least 0.20 dB mean paired PSNR.
+- **Headline metric:** the official full-frame evaluator, `benchmark.gyroblur_metrics` at
+  this commit (clamp to [0, 1], ×255, uint8 truncation, RGB PSNR/SSIM per its fixed settings).
+  A support-only row is secondary.
+- One-sided lower confidence bounds must be above zero after Holm adjustment over
+  {B2, B4} × {primary datasets}.
+- Confidence intervals: group-level paired bootstrap, 10,000 draws, fixed seed.
+- Blur-size and translation strata are secondary and descriptive.
+- The near-SOTA criterion of §5 applies against B6 separately. It is declared alongside the
+  training-data disparity: B6 was trained on all 14,600 images, M0 on at most the acquired set.
+
+### A7. Secondary analyses (descriptive)
+
+Tolerance curves for M0, B4, B2 and DPIR:
+- **Injected errors:** timing offset (±0.5, 1, 2, 5 ms), gyro bias (±0.005, 0.013,
+  0.05 rad/s), extrinsic (±0.1, 0.5, 1°) and focal (±0.5, 1 %).
+- **Design:** both signs are run, one factor at a time, with identical seeded draws across
+  methods, using seed-0 checkpoints.
+- **Data:** the S dev and V1 val splits. The V1 curves start from its real mismatch, and the
+  zero-injection floor is reported.
+
+Also reported: M0-F vs M0, and per-stratum results.
+
+### A8. Budgets and compute
+
+- **Compute: to be decided by the user** (Apple MPS vs a CUDA GPU).
+- **Budget rule:** the M0 and B4 training budgets are equal in optimizer steps and training
+  pixels. They are set numerically from a profiled epoch and recorded in Amendment 2. The
+  same budget rule applies to B2's tuning grid.
+
+### A9. Frozen by Amendment 2, before benchmark training
+
+- **Whether V1 is co-primary.** This must be decided **before any V1 restoration output,
+  including validation**. Otherwise the primary family would be chosen after seeing data.
+- the V1 data conventions (A2);
+- the compute and numeric budget (A8);
+- the hashed S train/dev manifest, the component-size distribution and the groups (A5);
+- the M0 and B4 hyperparameters;
+- the FFT-loss weight;
+- the B2 grid;
+- a dev check of the blind σ estimator against the oracle σ (bias and spread), reported
+  before training.

@@ -169,14 +169,16 @@ These are the verdicts from the checks run in this project; none is an exhaustiv
 1. ~~**CG non-convergence.**~~ **Resolved** (§4.3). All failures were stage 1 of the lowest-σ
    cases, as predicted. A 300-step cap converges every solve, with unchanged PSNR, at 1–6 % extra
    cost; that is now the `restore_pnp` default. Protocol 002's converged-solve requirement is met.
-2. **Protocol 002 amendment (Freeze A).** It must fix:
-   - M0 = deepinv linearized ADMM with our H;
-   - B4 = the same network with the data steps removed and the motion field as input;
-   - the σ policy (a blind noise estimate at test time);
-   - masks, splits and grouping;
-   - multiplicity across 2 datasets × {B2, B4} × subsets;
-   - video-level inference for GyroVD;
-   - log the test-split accesses.
+2. **Protocol 002 amendment.** *Amendment 1 committed* (Freeze A part 1, tag `freeze-A1-002`).
+   It fixes scope, the forward model, the methods (M0, M0-F, B2, B4, DPIR, B0, B6), the blind-σ
+   policy, CG cap 300, model selection, seeds, grouping (union of gyro position and scene
+   block), the primary hypothesis on the official test sets, and the tolerance curves.
+   Amendment 2, before training, must fix:
+   - whether V1 is co-primary (before any V1 output);
+   - compute and budget;
+   - the hashed manifest and groups;
+   - hyperparameters, the FFT weight and the B2 grid;
+   - the blind-σ dev check.
 3. **Data.** Hash-verify the 5,500 GyroBlur-Synth train triples and group them by motion
    (1,519 starting positions). Download GyroVD-Syn/Real and GyroBlur-Real (approval pending).
 4. **H extensions**, judged on GyroVD, where the blur is independent of the gyro:

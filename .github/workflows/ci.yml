@@ -31,8 +31,8 @@ jobs:
           uv run --frozen ruff format --check .
       - name: Dedicated tests and coverage
         run: uv run --frozen python -m pytest --cov=gyrorestore --cov-report=term-missing
-      - name: Build and exercise installed entry point
+      - name: Build and exercise the installed wheel
         run: |
           uv run --frozen python -m build
           uv pip install --python .venv/bin/python --reinstall --no-deps dist/*.whl
-          .venv/bin/gyrorestore --help
+          cd /tmp && "$GITHUB_WORKSPACE/.venv/bin/python" -c "import gyrorestore.geometry, gyrorestore.operator, gyrorestore.pnp; from gyrorestore.rsblur import matrices; matrices(); print('installed wheel OK')"

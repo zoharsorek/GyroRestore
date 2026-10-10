@@ -50,8 +50,11 @@ as complete while they were still running:
   `874aec86a97efea6bfc4346af80ff799b1f23dbf`, CC BY 4.0. Complete at 10:33; SHA-256
   `f9c60b4f2d535ad068bbec2bb416f6f0eb72d98b2a3e828dd489491cb5280dee`, equal to the
   published LFS hash.
-- `GyroVD_Syn_val.tar.gz`, same revision. In progress; the published LFS hash is
-  `1dc73ec677047646de5bb6bf9bdde386b33b6e0139cd3bcd2ba0316b99ab0465`.
+- `GyroVD_Syn_val.tar.gz`, same revision. Download complete at 11:33, size 32,997,262,446
+  bytes (equal to the published size). **SHA-256 not yet verified** (the hash job was
+  stopped); the published LFS hash is
+  `1dc73ec677047646de5bb6bf9bdde386b33b6e0139cd3bcd2ba0316b99ab0465`. Not extracted or used
+  until the hash matches.
 - GyroBlur-Real, from the authors' public Google Drive folder. **Incomplete:** files for 11
   of 99 scene folders (42 files), after which Google Drive refused further automated access.
   Its terms remain unverified, as for GyroBlur-Synth.

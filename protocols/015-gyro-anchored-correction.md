@@ -174,6 +174,9 @@ reads any of these videos:
 - The identifiability analysis is labelled **weak (single capture day)**. Its hold rule
   still applies as written.
 - The 43 video IDs are excluded from any future training set (002 Amendment 2 part 6b).
+- **Correction to a progress message, not to the rule:** while the stream was running, a
+  message to the auditor said the archive "is not day-sorted", having seen it start at
+  day 0427. All 43 videos are from 0427, so the archive is most likely grouped by day.
 
 ## Amendment 2 — 10 October 2026 (implementation, before any G output)
 

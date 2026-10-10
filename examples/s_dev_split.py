@@ -73,7 +73,7 @@ def thumbnail(path):
 
 def demo():
     label, count = segments([0, 5, 30, 40, 52, 100])
-    assert count == 4 and label[0] == label[5] and label[30] != label[40] != label[52]
+    assert count == 4 and label[0] == label[5] and label[30] == label[40] != label[52]
     ids = list(range(1, 7))
     starts = dict(zip(ids, [0, 5, 30, 40, 52, 100]))
     dev, _ = choose_dev(ids, starts, label, count)

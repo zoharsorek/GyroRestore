@@ -5,11 +5,20 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from PIL import Image
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 
 # GyroBlur-Synth geometry and luma: the dataset generator's intrinsics for the 1280x720 crop.
 K = np.array([[2139.03493, 0, 640], [0, 2133.82853, 360], [0, 0, 1]])
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+# GyroVD-Syn conventions, read from the GyroDVD release code (rimchang/GyroDVD@bdf3da5,
+# inference_GyroVDSyn.py; facts, not copied code): portrait images (frames rotated 90°
+# clockwise), Android LENS_INTRINSIC_CALIBRATION intrinsics, camera_from_imu
+# diag(1, -1, -1), and stored PNGs = linear ** (1 / 2.2) (RSBlur_util lin2rgb_pt).
+V1_K = np.array([[1356.7, 0, 541.6], [0, 1356.7, 965.49], [0, 0, 1]])
+V1_CAMERA_FROM_IMU = np.diag([1.0, -1.0, -1.0])
+V1_GAMMA = 2.2
 
 
 def read_gyro(path):
@@ -133,3 +142,45 @@ def score_predictions(inputs: dict, references: dict, predictions: dict) -> list
             }
         )
     return rows
+
+
+def read_gyrodvd_frame(video, index):
+    """One GyroVD-Syn blurry/sharp pair (1-based index) in V1's camera conventions.
+
+    Returns linear portrait RGB float32 images, gyro rates (IMU frame, rad/s) with
+    times in seconds, and the exposure window [first start, last end] on the same clock.
+    Integer nanoseconds are reduced by the first gyro timestamp before conversion.
+    """
+    video = Path(video)
+
+    def frame(folder, suffix):
+        paths = sorted(p for p in (video / folder).glob(f"{index:06d}_*_{suffix}.png"))
+        if len(paths) != 1:
+            raise ValueError(f"expected one {folder} frame {index:06d}")
+        return paths[0]
+
+    blur_path, sharp_path = frame("blur", "blur"), frame("gt", "gt")
+    fields = blur_path.name.split("_")
+    start_ns, end_ns = int(fields[1]), int(fields[3])
+    rows = [line.split(",") for line in (video / "meta_info/gyro.csv").read_text().split()]
+    if not rows or any(len(row) != 4 for row in rows):
+        raise ValueError("gyro.csv rows must be wx, wy, wz, timestamp_ns")
+    stamps = np.array([int(float(row[3])) for row in rows], dtype=np.int64)
+    rates = np.array([[float(v) for v in row[:3]] for row in rows])
+    if not np.isfinite(rates).all() or not (np.diff(stamps) > 0).all():
+        raise ValueError("require finite rates and increasing timestamps")
+    origin = int(stamps[0])
+
+    def linear(path):
+        image = np.asarray(Image.open(path).convert("RGB"), np.float32) / 255
+        return np.ascontiguousarray(np.rot90(image, k=-1)) ** V1_GAMMA
+
+    return {
+        "blur": linear(blur_path),
+        "sharp": linear(sharp_path),
+        "times": (stamps - origin) * 1e-9,
+        "rates": rates,
+        "start": (start_ns - origin) * 1e-9,
+        "end": (end_ns - origin) * 1e-9,
+        "name": blur_path.name,
+    }

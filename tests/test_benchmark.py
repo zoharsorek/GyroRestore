@@ -7,10 +7,12 @@ import pytest
 import torch
 
 from gyrorestore.benchmark import (
+    V1_GAMMA,
     gyroblur_metrics,
     gyrodvd_ids,
     gyrodvd_metrics,
     read_gyro,
+    read_gyrodvd_frame,
     score_predictions,
 )
 
@@ -95,3 +97,31 @@ def test_read_gyro_rejects_malformed(tmp_path, content):
     p.write_text(content)
     with pytest.raises(ValueError, match="require"):
         read_gyro(p)
+
+
+def test_read_gyrodvd_frame_conventions(tmp_path):
+    from PIL import Image
+
+    video = tmp_path / "0420/VID_x"
+    for folder in ("blur", "gt", "meta_info"):
+        (video / folder).mkdir(parents=True)
+    landscape = np.zeros((2, 3, 3), np.uint8)
+    landscape[0, 2] = 255  # top-right pixel
+    name = "000003_1000000500_1000040500_1000060500_avg15"
+    Image.fromarray(landscape).save(video / f"blur/{name}_blur.png")
+    Image.fromarray(landscape // 2).save(video / f"gt/{name}_gt.png")
+    (video / "meta_info/gyro.csv").write_text("0.1,0.2,0.3,1000000000\n0.1,0.2,0.3,1000002500\n")
+    frame = read_gyrodvd_frame(video, 3)
+    assert frame["blur"].shape == (3, 2, 3)  # rotated to portrait
+    assert frame["blur"][2, 1].max() == 1.0  # top-right -> bottom-right after clockwise turn
+    np.testing.assert_allclose(frame["sharp"][2, 1, 0], (127 / 255) ** V1_GAMMA, rtol=1e-6)
+    np.testing.assert_allclose(frame["times"], [0.0, 2.5e-6])
+    assert frame["start"] == pytest.approx(5e-7) and frame["end"] == pytest.approx(6.05e-5)
+    with pytest.raises(ValueError):
+        read_gyrodvd_frame(video, 4)
+    (video / "meta_info/gyro.csv").write_text("0.1,0.2,1000000000\n")
+    with pytest.raises(ValueError):
+        read_gyrodvd_frame(video, 3)
+    (video / "meta_info/gyro.csv").write_text("0.1,0.2,0.3,2\n0.1,0.2,0.3,1\n")
+    with pytest.raises(ValueError):
+        read_gyrodvd_frame(video, 3)

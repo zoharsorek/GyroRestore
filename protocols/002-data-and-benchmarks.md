@@ -789,3 +789,34 @@ the same way, next to 27.28 / 0.7803 !"
     needs its own parity check.
 - **Cost:** measured on the L4 parity run as about 50 s per image for one DPIR, so about
   9 L4-hours in total. The run waits for the user's go and their choice of GPU.
+
+## Amendment 4 — 10 October 2026 (V1 like-for-like baseline; before any frame of its set is read)
+
+**Why:** the user's priority, verbatim: "if we want to beat SOTA we have to measure ourselfs
+against the baseline". The auditor recommended the set.
+- V1 val is fully allocated: G has 20 videos, 016 test has 29, and 1 is the smoke video.
+- The 43 streamed train videos are reserved for the A2 calibration and for 015.
+- V1 test waits for Freeze B.
+
+**Rule:** `examples/v1_like_for_like.py`; its docstring is the frozen specification.
+- **Videos:** the first 20 complete V1 *train* videos in archive order that are not among the
+  43. Neither arm trained on GyroVD.
+  - Their IDs join the permanent training exclusions.
+  - Every file is SHA-256'd.
+  - The ID report is committed before scoring is read.
+- **Frames:** 5 per video from the official scored frames, by a fixed string seed. 100 frames.
+- **Arms:** B0, B6 zero-shot and ours, all on the same frames, gyro, placeholder calibration
+  and linearisation.
+  - B6 uses its released generator, fed 11 linearly interpolated exposure samples (the
+    generator's fixed input).
+  - Ours is the A2 analytic H with colour DPIR.
+- **Metrics:** official PSNR/SSIM (`gyrodvd_metrics`) and LPIPS (pyiqa 0.1.16).
+- **Statistics:** video-level paired bootstrap. Descriptive only, labelled "train-split videos,
+  same capture days as V1 test"; not the F2 co-primary test.
+- **Device:** one A100. This is V1's reference device, and every later V1 comparison (016) runs
+  on it.
+  - First stage: a B6 G6 check against the committed MPS outputs (|ΔPSNR| ≤ 0.01 dB), or abort.
+  - B6 portrait smoke (MPS, the declared V1 smoke video, no metric): 1920 × 1080 input and a
+    16 × 960 × 540 field; finite output in 1.6 s.
+- **Expected days:** probably all 0427, because the 43 already stopped inside that day.
+  "≥ 2 days" is not achievable without reading far more of the archive. Stated, not fixed.

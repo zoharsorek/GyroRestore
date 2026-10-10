@@ -83,6 +83,21 @@ class MotionBlur:
     def forward(self, image: Tensor) -> Tensor:
         self._check_image(image)
         self.calls["forward"] += 1
+        if not self._differentiable_poses():
+            return _Linear.apply(image, self, False)
+        return self._forward(image)
+
+    def adjoint(self, residual: Tensor) -> Tensor:
+        self._check_image(residual)
+        self.calls["adjoint"] += 1
+        if not self._differentiable_poses():
+            return _Linear.apply(residual, self, True)
+        return self._adjoint(residual)
+
+    def _differentiable_poses(self) -> bool:
+        return self.homographies.requires_grad or self.weights.requires_grad
+
+    def _forward(self, image: Tensor) -> Tensor:
         flat = image.flatten(1)
         result = torch.zeros_like(flat)
         for pose, weight in zip(self.homographies, self.weights, strict=True):
@@ -90,9 +105,7 @@ class MotionBlur:
             result = result + weight * (flat[:, indices] * coefficients).sum(1)
         return result.reshape_as(image) * self.mask
 
-    def adjoint(self, residual: Tensor) -> Tensor:
-        self._check_image(residual)
-        self.calls["adjoint"] += 1
+    def _adjoint(self, residual: Tensor) -> Tensor:
         flat = (residual * self.mask).flatten(1)
         result = torch.zeros_like(flat)
         for pose, weight in zip(self.homographies, self.weights, strict=True):
@@ -115,3 +128,23 @@ class MotionBlur:
             second = second + weight * coords.square()
         variance = (second - mean.square()).clamp_min(0).sum(0)
         return variance.sqrt().reshape(self.shape) * self.mask
+
+
+class _Linear(torch.autograd.Function):
+    """H or H^T with fixed poses: the backward of a linear map is its transpose.
+
+    Nothing is saved for backward, so unrolled solvers that call H hundreds of times do not
+    store per-pose stencils. Used only when the poses themselves need no gradient.
+    """
+
+    @staticmethod
+    def forward(ctx, image, operator, transpose):
+        ctx.operator, ctx.transpose = operator, transpose
+        with torch.no_grad():
+            return operator._adjoint(image) if transpose else operator._forward(image)
+
+    @staticmethod
+    def backward(ctx, grad):
+        operator = ctx.operator
+        result = operator._forward(grad) if ctx.transpose else operator._adjoint(grad)
+        return result, None, None

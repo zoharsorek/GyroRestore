@@ -122,3 +122,19 @@ def test_small_blur_magnitude_at_large_pixel_coordinates():
     torch.testing.assert_close(
         op.blur_magnitude()[op.mask], torch.full((int(op.mask.sum()),), 0.125), atol=1e-6, rtol=0
     )
+
+
+def test_fixed_pose_gradients_use_the_transpose_and_match_plain_autograd():
+    poses = torch.eye(3, dtype=torch.float64).repeat(3, 1, 1)
+    poses[:, 0, 2] = torch.tensor([-0.4, 0.0, 0.7])
+    poses[:, 1, 2] = torch.tensor([0.3, 0.0, -0.2])
+    weights = torch.full((3,), 1 / 3, dtype=torch.float64)
+    fixed = MotionBlur(poses, weights, (6, 7))
+    plain = MotionBlur(poses.clone().requires_grad_(), weights, (6, 7), mask=fixed.mask)
+    for method in ("forward", "adjoint"):
+        image = torch.rand(2, 6, 7, dtype=torch.float64, requires_grad=True)
+        probe = torch.rand(2, 6, 7, dtype=torch.float64)
+        (getattr(fixed, method)(image) * probe).sum().backward()
+        ours, image.grad = image.grad.clone(), None
+        (getattr(plain, method)(image) * probe).sum().backward()
+        torch.testing.assert_close(ours, image.grad)

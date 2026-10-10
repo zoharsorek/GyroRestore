@@ -55,3 +55,10 @@ as complete while they were still running:
 - GyroBlur-Real, from the authors' public Google Drive folder. **Incomplete:** files for 11
   of 99 scene folders (42 files), after which Google Drive refused further automated access.
   Its terms remain unverified, as for GyroBlur-Synth.
+
+On 10 October 2026 the colour DRUNet checkpoint was obtained from the same
+[KAIR v1.0 release](https://github.com/cszn/KAIR/releases/download/v1.0/drunet_color.pth),
+asset `drunet_color.pth`, SHA-256
+`479abe3c5327dfd10ff54a80ec7d4098ca80752a5c9492cdff31cee430bec4b4`. Its reuse basis is the
+release-context interpretation recorded above for `drunet_gray.pth`. It stays external and is
+loaded weights-only through the hash-checked `load_drunet` (`COLOR_CHECKPOINT_SHA256`).

@@ -15,6 +15,7 @@ from torch import nn
 from gyrorestore.intake import sha256
 
 GRAY_CHECKPOINT_SHA256 = "e27fb29456732c604c8ee3ac3e92ecadd2a7a4e36a8be675e92ebbf93a240de4"
+COLOR_CHECKPOINT_SHA256 = "479abe3c5327dfd10ff54a80ec7d4098ca80752a5c9492cdff31cee430bec4b4"
 
 
 class _Residual(nn.Module):

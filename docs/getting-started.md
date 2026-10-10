@@ -21,6 +21,7 @@ the [asset registry](../configs/external-assets.json) and [licensing](licensing.
 | Use | Asset |
 |---|---|
 | DPIR restorer | [drunet_gray.pth](https://github.com/cszn/KAIR/releases/download/v1.0/drunet_gray.pth) |
+| DPIR reference and M0 initialisation (colour) | [drunet_color.pth](https://github.com/cszn/KAIR/releases/download/v1.0/drunet_color.pth) |
 | IRCNN restorer (optional) | [ircnn_gray.pth](https://github.com/cszn/KAIR/releases/download/v1.0/ircnn_gray.pth) |
 | GyroDeblurNet reproduction | the authors' checkpoint at revision `ff8beec5d0af6e8e132bbff1db19ce46247ce869` |
 | GyroBlur-Synth / GyroBlur-Real | links in `src/gyrorestore/_vendor/gyrodeblurnet/README.md`; place under `data/GyroBlur-Synth` |

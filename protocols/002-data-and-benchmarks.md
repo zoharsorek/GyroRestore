@@ -457,3 +457,32 @@ for a later part.
 - B2's regularisation (A3) is tuned on the **full** dev split. The ≤ 0.9 row only reports
   the tuned result.
 - The row is never used for model selection (A4: final checkpoint, no dev selection).
+
+## Amendment 2, part 3 — 10 October 2026 (clarifications before any dev output)
+
+**Reason.** Implementation details found by the S0(a) engineering smoke test (2 dev images,
+no metric recorded). No dev σ value and no dev output of any method exists at this commit.
+
+### D1. Blind σ (implements A4's wording)
+
+- A4's blind σ is `gyrorestore.pnp.blind_sigma` (commit `4b20747`): skimage's
+  `estimate_sigma` (db2 HH median / Φ⁻¹(0.75), channel mean), restricted to coefficients
+  whose filter footprint lies inside the data-term support.
+- With a full support it equals `skimage.restoration.estimate_sigma(..., channel_axis=-1,
+  average_sigmas=True)` to 1e-12 (`tests/test_pnp.py`).
+- A9's dev check of blind σ against oracle σ uses this function, on the full dev split.
+
+### D2. The DPIR reference uses colour DRUNet
+
+- A3's "DPIR (fixed reference) | Frozen DRUNet" is the published **colour** DRUNet
+  (`drunet_color.pth`, KAIR v1.0, SHA-256 `479abe3c…bec4b4`): M0's initialisation, so DPIR is
+  M0 before training.
+- Earlier DPIR numbers (`reports/h-restoration-check.json`, PROGRESS §4.3) used the grayscale
+  DRUNet on luma with oracle σ. They are not comparable with any result under this part.
+
+### D3. Devices
+
+- B6 (GyroDeblurNet) runs on MPS, the device of its reproduction (`reports/protocol008-*`;
+  the available-54 run's binding records `mps`).
+- The device of every arm is recorded with each result. CPU/MPS parity for GyroDeblurNet
+  (G6) has not been shown, so arms are never mixed across devices within one comparison.

@@ -38,14 +38,17 @@ PROTOCOL, fixed before the first run:
   Device    runs alone on MPS; the report records that nothing else used MPS.
   Never     reads the S test split; no tuning or selection on these numbers.
   Device amendment (10 October 2026, before any case completed; no case output exists):
-            the run moves from MPS to CUDA on one Colab A100, both arms on the same device,
-            nothing else on that GPU (the user: "we must then first have the like-for-like
-            comparison against GyroDeblurNet"). MotionBlur's stencil cache limit is raised
-            to --cache-entries (commit 666a360; exact, a speed setting only). Before any
-            case: examples/s0a_device_parity.py runs both arms on 3 non-dev TRAIN images on
-            MPS and on the A100; G6 tolerance |dPSNR| <= 0.01 dB paired for every output,
-            else stop and report. One case is timed there for the cost estimate, and the
-            run waits for the user's go. Everything else above is unchanged.
+            the run moves from MPS to CUDA on Colab L4 GPUs (the user: "we must then first
+            have the like-for-like comparison against GyroDeblurNet"; A100s are reserved
+            for long runs the user prices). One GPU type for every case; the cases MAY be
+            sharded across several L4s by a fixed rule, shard = position in the sorted ID
+            list mod shard count, with the replay IDs unchanged (drawn over all 60).
+            MotionBlur's stencil cache limit is raised to --cache-entries (commit 666a360;
+            exact, a speed setting only). Before any case: examples/s0a_device_parity.py
+            runs both arms on 3 non-dev TRAIN images on MPS and on an L4; G6 tolerance
+            |dPSNR| <= 0.01 dB paired for every output, else stop and report. One case is
+            timed there for the cost estimate, and the run waits for the user's go.
+            Everything else above is unchanged.
 
     uv run --frozen python examples/s0a_matched_gap.py --gdn CKPT --drunet CKPT
 """

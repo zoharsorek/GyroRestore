@@ -776,5 +776,11 @@ the same way, next to 27.28 / 0.7803 !"
   - The B6 device check passed on an L4: G6 max |ΔPSNR| 0.0046 dB against the MPS
     reproduction run, on 3 non-dev train images (`reports/s0a-device-parity.json`).
   - B6's test scores themselves are reused from 008. B6 is not rerun.
+- **Test gyro indexing** (s = the starting-point line, samples s..s+10) was verified by
+  access 2. That audit is `f6c7553:examples/operator_provenance.py`, with its report
+  `reports/operator-provenance.json`:
+  - a −3..+3 start-index sweep on 7 test cases has its minimum at offset 0;
+  - on 40 test cases the gyro H beats the released field on the forward floor.
+- **Run (user, 10 October 2026):** "go with 4 × L4".
 - **Cost:** measured on the L4 parity run as about 50 s per image for one DPIR, so about
   9 L4-hours in total. The run waits for the user's go and their choice of GPU.

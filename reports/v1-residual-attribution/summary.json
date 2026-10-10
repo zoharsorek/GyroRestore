@@ -1,0 +1,59 @@
+{
+ "w": {
+  "disappear": {
+   "moving": 0.39651517856004487,
+   "foliage": 0.5666037561535721,
+   "static": 0.5438334062302571
+  },
+  "hot_energy_removed": {
+   "moving": 0.3877428293983184,
+   "foliage": 0.6623180572760552,
+   "static": 0.41544618237275255
+  },
+  "hot_pixels": {
+   "moving": 627464,
+   "foliage": 378845,
+   "static": 1028850
+  },
+  "median_full_floor_ratio": 0.7258195877075195,
+  "reading": "MIXED"
+ },
+ "theta": {
+  "disappear": {
+   "moving": 0.2911306465390843,
+   "foliage": 0.45471366917868783,
+   "static": 0.44794284881178015
+  },
+  "hot_energy_removed": {
+   "moving": 0.22858082812956493,
+   "foliage": 0.5813309962941214,
+   "static": 0.323620182866152
+  },
+  "hot_pixels": {
+   "moving": 627464,
+   "foliage": 378845,
+   "static": 1028850
+  },
+  "median_full_floor_ratio": 0.7800258994102478,
+  "reading": "MIXED"
+ },
+ "both": {
+  "disappear": {
+   "moving": 0.4207683628064718,
+   "foliage": 0.6113740447940451,
+   "static": 0.6207260533605482
+  },
+  "hot_energy_removed": {
+   "moving": 0.4181892906300637,
+   "foliage": 0.6904170134005323,
+   "static": 0.4707794349116047
+  },
+  "hot_pixels": {
+   "moving": 627464,
+   "foliage": 378845,
+   "static": 1028850
+  },
+  "median_full_floor_ratio": 0.6652812957763672,
+  "reading": "MIXED"
+ }
+}

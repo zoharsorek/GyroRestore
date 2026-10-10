@@ -87,6 +87,6 @@ def test_m0_with_exact_solves_equals_pnp_at_init():
             return model.prior(torch.cat([x, torch.full_like(x[:1], sigma)])[None])[0]
 
         reference = restore_pnp(y, op.forward, op.adjoint, prior, noise_sigma=0.02, mask=mask,
-                                initial=y)  # fmt: skip
+                                initial=y, rtol=1e-12)  # fmt: skip
     assert all(converged)
     torch.testing.assert_close(out, reference.image, rtol=1e-6, atol=1e-6)

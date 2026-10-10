@@ -138,3 +138,22 @@ def test_fixed_pose_gradients_use_the_transpose_and_match_plain_autograd():
         ours, image.grad = image.grad.clone(), None
         (getattr(plain, method)(image) * probe).sum().backward()
         torch.testing.assert_close(ours, image.grad)
+
+
+def test_cached_stencils_equal_streaming_and_stay_adjoint(monkeypatch):
+    import gyrorestore.operator as module
+
+    poses = torch.eye(3, dtype=torch.float64).repeat(4, 1, 1)
+    poses[:, 0, 2] = torch.tensor([-1.3, -0.2, 0.4, 1.1])
+    poses[:, 1, 2] = torch.tensor([0.5, 0.1, -0.3, -0.7])
+    weights = torch.tensor([0.1, 0.4, 0.3, 0.2], dtype=torch.float64)
+    cached = MotionBlur(poses, weights, (7, 9))
+    image, probe = (torch.rand(2, 7, 9, dtype=torch.float64) for _ in range(2))
+    forward, adjoint = cached.forward(image), cached.adjoint(probe)
+    assert cached._cache is not None
+    monkeypatch.setattr(module, "CACHE_ENTRIES", 0)
+    streamed = MotionBlur(poses, weights, (7, 9))
+    torch.testing.assert_close(forward, streamed.forward(image), rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(adjoint, streamed.adjoint(probe), rtol=1e-12, atol=1e-12)
+    assert streamed._cache is None
+    torch.testing.assert_close((forward * probe).sum(), (image * adjoint).sum())

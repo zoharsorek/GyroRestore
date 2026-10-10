@@ -81,3 +81,19 @@ def test_true_residual_restart_prevents_premature_float32_convergence():
     assert float((rhs - matrix @ result.image).norm()) <= 1e-5 * float(rhs.norm())
     reference = torch.linalg.solve(matrix.double(), rhs.double())
     torch.testing.assert_close(result.image.double(), reference, atol=2e-5, rtol=1e-4)
+
+
+def test_unchecked_cg_matches_checked_and_survives_zero_rhs():
+    torch.manual_seed(0)
+    a = torch.rand(6, 6, dtype=torch.float64)
+    a = a @ a.T + 6 * torch.eye(6, dtype=torch.float64)
+    b = torch.rand(6, dtype=torch.float64)
+    checked = conjugate_gradient(lambda v: a @ v, b, steps=50, rtol=1e-12)
+    unchecked = conjugate_gradient(lambda v: a @ v, b, steps=12, rtol=1e-12, check=False)
+    torch.testing.assert_close(unchecked.image, checked.image)
+    assert unchecked.converged and unchecked.iterations == 12
+    zero = conjugate_gradient(lambda v: a @ v, torch.zeros(6, dtype=torch.float64), steps=3,
+                              check=False)  # fmt: skip
+    assert zero.image.isfinite().all() and zero.converged
+    with pytest.raises(ValueError):
+        conjugate_gradient(lambda v: v * float("nan"), b, steps=2, check=False)

@@ -26,8 +26,14 @@ def conjugate_gradient(
     steps: int = 20,
     rtol: float = 1e-6,
     atol: float = 1e-10,
+    check: bool = True,
 ) -> CGResult:
-    """Solve a symmetric positive-definite system; differentiate through executed steps."""
+    """Solve a symmetric positive-definite system; differentiate through executed steps.
+
+    check=False runs exactly `steps` iterations with no per-step host synchronisation
+    (for training on accelerators): no early stop, zero-guarded step sizes, and one
+    finiteness check at the end.
+    """
     if steps < 1 or rtol < 0 or atol < 0:
         raise ValueError("steps must be positive and tolerances nonnegative")
     if not rhs.is_floating_point() or not rhs.isfinite().all():
@@ -38,6 +44,20 @@ def conjugate_gradient(
     residual = rhs - apply(x)
     direction = residual
     squared = residual.square().sum()
+    if not check:
+        for _ in range(steps):
+            product = apply(direction)
+            denominator = (direction * product).sum()
+            alpha = torch.where(denominator > 0, squared / denominator, 0)
+            x = x + alpha * direction
+            residual = residual - alpha * product
+            next_squared = residual.square().sum()
+            direction = residual + torch.where(squared > 0, next_squared / squared, 0) * direction
+            squared = next_squared
+        norm = float((rhs - apply(x)).detach().norm())
+        if not torch.isfinite(torch.tensor(norm)):
+            raise ValueError("nonfinite solve result")
+        return CGResult(x, steps, norm, norm <= max(atol, rtol * float(rhs.detach().norm())))
     threshold = max(atol, rtol * float(rhs.detach().norm()))
     count = 0
     while float(squared.detach().sqrt()) > threshold and count < steps:

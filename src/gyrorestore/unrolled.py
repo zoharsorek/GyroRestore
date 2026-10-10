@@ -56,7 +56,7 @@ class Unrolled(nn.Module):
         for k in range(self.iterations):
             solve = conjugate_gradient(
                 lambda v, r=rho[k]: op.adjoint(op.forward(v) * mask) + r * v,
-                rhs_data + rho[k] * z, initial=z, steps=self.cg_steps, rtol=1e-5,
+                rhs_data + rho[k] * z, initial=z, steps=self.cg_steps, rtol=1e-5, check=False,
             )  # fmt: skip
             converged.append(solve.converged)
             z = self.denoise(solve.image, sigma[k])

@@ -30,7 +30,6 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-
 REPO, REVISION = "rimchang/GyroDVD", "874aec86a97efea6bfc4346af80ff799b1f23dbf"
 PART = "GyroVD_Syn_train.tar.gz.part-000"
 VIDEOS, DAYS, CAP = 20, 3, 20e9

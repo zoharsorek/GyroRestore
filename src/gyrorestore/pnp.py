@@ -52,6 +52,7 @@ def restore_pnp(
     mask=None,
     initial=None,
     start_sigma=49 / 255,
+    robust_scale=None,
 ):
     """Alternate (HᵀMH+rho I) solves and a frozen denoiser; return final denoising.
 
@@ -60,6 +61,8 @@ def restore_pnp(
     Nonconverged solves remain visible in the result and do not establish acceptance.
     `initial` replaces the observation as the first iterate (e.g. another restorer's output);
     `start_sigma` is the schedule's first denoising level.
+    `robust_scale` c enables IRLS: from the second stage on, each pixel's data weight is
+    1 / (1 + r^2 / c^2), r^2 the channel-mean squared residual of the current iterate.
     """
     if observed.ndim != 3 or not observed.is_floating_point() or not observed.isfinite().all():
         raise ValueError("observed must be finite floating C×H×W")
@@ -78,10 +81,15 @@ def restore_pnp(
     if image.shape != observed.shape or image.dtype != observed.dtype:
         raise ValueError("initial must match the observation's shape and dtype")
     solves = []
-    for rho, sigma in zip(rhos, levels, strict=True):
+    weight = valid.to(observed.dtype)
+    for stage, (rho, sigma) in enumerate(zip(rhos, levels, strict=True)):
+        if robust_scale is not None and stage > 0:
+            squared = (forward(image) - observed).square().mean(0, keepdim=True)
+            weight = valid * (1 / (1 + squared / robust_scale**2))
+            rhs_data = adjoint(observed * weight)
         penalty = float(rho)
         solve = conjugate_gradient(
-            lambda x, penalty=penalty: adjoint(forward(x) * valid) + penalty * x,
+            lambda x, penalty=penalty, weight=weight: adjoint(forward(x) * weight) + penalty * x,
             rhs_data + penalty * image,
             initial=image,
             steps=cg_steps,

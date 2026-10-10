@@ -28,6 +28,15 @@ Amendment (10 October 2026, before any restoration; user: "2 x L4 in parallel"):
 a subset of the arms so two same-type L4s split the work (blind + floor3 | oracle + floor1).
 Every arm's sigma, frames and code are unchanged; rows of the two halves are merged by
 (video, index) for the summary.
+
+Amendment 2 (10 October 2026, before any IRLS restoration; user: "go with C then A"; the
+residual map a9f64f9 found the residual LOCALISED on edges): arm irls3 = floor3's sigma
+plus pnp.restore_pnp's IRLS data weights, robust_scale c = 3 x the floor3 sigma (fixed a
+priori, auditor's value), weights from the second stage on. Run alone (--arms irls3) on
+one L4; contrasted per frame against the committed floor3 rows (9f81b6d, L4).
+  Reading   IRLS HELPS iff mean PSNR(irls3 - floor3) >= +0.30 dB and irls3 is better on
+            >= 14 of 20 frames; NO GAIN iff the mean is within +-0.10 dB; HURTS iff
+            <= -0.30 dB; otherwise INCONCLUSIVE. Also reported vs B0, SSIM, panels.
 """
 
 import argparse
@@ -87,6 +96,7 @@ def main():
         blind = blind_sigma(frame.y_np, support)
         sigmas = {"blind": blind, "oracle": float(residual.square().mean().sqrt())}
         sigmas |= {k: max(blind, v) for k, v in FLOORS.items()}
+        sigmas["irls3"] = sigmas["floor3"]
         row = {
             "video": pick["video"],
             "index": pick["index"],
@@ -97,7 +107,8 @@ def main():
         for arm in args.arms:
             sigma = sigmas[arm]
             result = restore_pnp(frame.y, op.forward, op.adjoint, lambda x, s: denoise(dru, x, s),
-                                 noise_sigma=sigma, mask=mask3)  # fmt: skip
+                                 noise_sigma=sigma, mask=mask3,
+                                 robust_scale=3 * sigma if arm == "irls3" else None)  # fmt: skip
             encoded = gate_g.srgb_bytes(result.image)
             row[arm] = gyrodvd_metrics(encoded, reference)
             row[arm]["nonconverged"] = sum(not r.converged for r in result.solves)

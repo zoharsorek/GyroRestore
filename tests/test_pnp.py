@@ -184,3 +184,24 @@ def test_initial_iterate_and_start_sigma_reach_the_solver():
     assert not torch.allclose(out.image, y)
     with pytest.raises(ValueError):
         restore_pnp(y, identity, identity, denoiser, noise_sigma=0.01, initial=start[:, :3])
+
+
+def test_robust_scale_reweights_from_second_stage_against_dense_reference(motion_case):
+    op = motion_case
+    y = torch.rand(2, *op.shape, dtype=torch.float64)
+    mask = op.mask[None].expand(2, -1, -1)
+    h = dense_blur(op.homographies, op.weights, op.shape, op.mask)
+    c, rhos = 0.1, schedule(0.03, 2)[0]
+    expected = y.clone()
+    for stage, rho in enumerate(rhos):
+        squared = (op.forward(expected) - y).square().mean(0)
+        weight = op.mask / (1 + squared / c**2) if stage else op.mask.to(y.dtype)
+        hw = h * weight.flatten()[:, None]
+        expected = torch.stack([
+            torch.linalg.solve(h.T @ hw + float(rho) * torch.eye(h.shape[1], dtype=y.dtype),
+                               hw.T @ y[k].flatten() + float(rho) * expected[k].flatten())
+            for k in range(2)
+        ]).reshape_as(y) - 0.1  # fmt: skip
+    result = restore_pnp(y, op.forward, op.adjoint, lambda x, s: x - 0.1, noise_sigma=0.03,
+                         stages=2, mask=mask, rtol=1e-12, cg_steps=200, robust_scale=c)  # fmt: skip
+    torch.testing.assert_close(result.image, expected, atol=1e-8, rtol=1e-8)

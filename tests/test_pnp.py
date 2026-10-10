@@ -165,3 +165,22 @@ def test_blind_sigma_matches_skimage_and_ignores_outside_support():
         blind_sigma(image, np.zeros_like(full))
     with pytest.raises(ValueError):
         blind_sigma(image[..., 0], full)
+
+
+def test_initial_iterate_and_start_sigma_reach_the_solver():
+    y = torch.rand(1, 6, 7, dtype=torch.float64)
+    identity = lambda x: x  # noqa: E731
+    seen = []
+
+    def denoiser(x, sigma):
+        seen.append(sigma)
+        return x
+
+    start = torch.full_like(y, 0.25)
+    out = restore_pnp(y, identity, identity, denoiser, noise_sigma=0.01, stages=2,
+                      initial=start, start_sigma=0.05)  # fmt: skip
+    assert seen[0] == pytest.approx(0.05, rel=1e-6) and seen[-1] == pytest.approx(0.01, rel=1e-6)
+    # identity H: each solve is (y + rho x) / (1 + rho), so the start must pull below y
+    assert not torch.allclose(out.image, y)
+    with pytest.raises(ValueError):
+        restore_pnp(y, identity, identity, denoiser, noise_sigma=0.01, initial=start[:, :3])

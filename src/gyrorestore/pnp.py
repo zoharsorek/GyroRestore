@@ -50,12 +50,16 @@ def restore_pnp(
     cg_steps=300,
     rtol=1e-5,
     mask=None,
+    initial=None,
+    start_sigma=49 / 255,
 ):
     """Alternate (HᵀMH+rho I) solves and a frozen denoiser; return final denoising.
 
     Homoscedastic likelihood only. M is a fixed observation mask. Rho follows DPIR's
     *unweighted* normal equations; do not pass a noise-whitened forward operator.
     Nonconverged solves remain visible in the result and do not establish acceptance.
+    `initial` replaces the observation as the first iterate (e.g. another restorer's output);
+    `start_sigma` is the schedule's first denoising level.
     """
     if observed.ndim != 3 or not observed.is_floating_point() or not observed.isfinite().all():
         raise ValueError("observed must be finite floating C×H×W")
@@ -68,9 +72,11 @@ def restore_pnp(
         raise ValueError("mask must be boolean with the observation shape and device")
     if not valid.any():
         raise ValueError("at least one observation is required")
-    rhos, levels = schedule(noise_sigma, stages)
+    rhos, levels = schedule(noise_sigma, stages, start_sigma)
     rhs_data = adjoint(observed * valid)
-    image = observed.clone()
+    image = observed.clone() if initial is None else initial.clone()
+    if image.shape != observed.shape or image.dtype != observed.dtype:
+        raise ValueError("initial must match the observation's shape and dtype")
     solves = []
     for rho, sigma in zip(rhos, levels, strict=True):
         penalty = float(rho)

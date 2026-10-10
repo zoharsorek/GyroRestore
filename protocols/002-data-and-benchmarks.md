@@ -406,3 +406,48 @@ The remaining A9 items stay open for part 2.
   [Protocol 015](015-gyro-anchored-correction.md).
 - Protocol 015 must be frozen before any fit. Until then A1 (rotation-only) and A2 (frozen
   calibration) govern every 002 method.
+
+## Amendment 2, part 2 — 10 October 2026 (S dev split)
+
+**Reason.** A5's grouping cannot be applied as written (`reports/s-groups.json`):
+- The union graph (shared gyro start OR 12-ID scene block) is a single component of all 5,500
+  images.
+- The fallback leaves 20 dev images.
+- The auditor's thumbnail check found no 12-ID block structure; scenes repeat at irregular ID
+  gaps.
+
+No dev output of M0, B2, B4, DPIR or B6 exists at this commit. The other A9 items remain open
+for a later part.
+
+### C1. The S dev split (replaces A5's S train/dev grouping)
+
+- **Rule:** `examples/s_dev_split.py` (rule commit `80d39a1`, fixture fix `85d682e`, result
+  `5fe2632`, `reports/s-dev-split.json`).
+  - Motion units are gyro-timeline segments: starts over all 14,600 train entries, linked
+    when their 11-sample windows overlap.
+  - Dev = a seed-0 draw of segments: 30 of 295 on disk, giving 583 dev and 4,917 train
+    images, none discarded.
+- **Images acquired later** map deterministically to the same segments. Images whose segment
+  is in dev join dev; all others join train.
+- **Label:** "motion-disjoint, scene-overlapping".
+
+### C2. Known limits of the split
+
+- **Scene overlap.** 60.0 % of dev images have a train image with thumbnail similarity > 0.9
+  (76.5 % at 0.8, 45.5 % at 0.95). The release has no scene metadata, and a split disjoint in
+  both scene and motion would discard about 42 % of images.
+- **Motion-near.** The minimum dev–train start gap is 15 samples, so no window overlaps.
+  However, 13.1 % of the 160 distinct dev starts have a train start within 22 samples
+  (adjacent windows). Hand motion is smooth, so these are motion-near, not motion-identical.
+- **GyroDeblurNet trained on all 14,600 training images,** so every dev image is in its
+  training set (B3 of part 1).
+
+### C3. Secondary reporting row
+
+- Every dev result is also reported on the subset whose best train similarity is ≤ 0.9
+  (about 233 images). The IDs are computed by `s_dev_split.py`'s thumbnail rule and
+  committed as a report before any dev output exists.
+- It is descriptive. The subset is selected by scene content, so its difficulty mix differs
+  from full dev: compare methods within the row, never across rows.
+- The same row is reported for the B2 grid and the blind-σ check.
+- It is never used for model selection (A4: final checkpoint, no dev selection).

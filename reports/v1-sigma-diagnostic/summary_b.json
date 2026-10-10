@@ -1,0 +1,17 @@
+{
+ "oracle": {
+  "psnr_minus_b0": -2.3128080256195975,
+  "ssim_minus_b0": -0.048474961519241334,
+  "frames_better_than_b0": 4,
+  "nonconverged": 0,
+  "median_sigma": 0.007617415627464652
+ },
+ "floor1": {
+  "psnr_minus_b0": -1.9740670365999478,
+  "ssim_minus_b0": -0.04307473450899124,
+  "frames_better_than_b0": 5,
+  "nonconverged": 0,
+  "median_sigma": 0.009999999999999998
+ },
+ "frames": 20
+}

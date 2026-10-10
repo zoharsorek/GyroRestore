@@ -1,0 +1,17 @@
+{
+ "blind": {
+  "psnr_minus_b0": -5.103659005405342,
+  "ssim_minus_b0": -0.17764637172222136,
+  "frames_better_than_b0": 2,
+  "nonconverged": 15,
+  "median_sigma": 0.0006333994889074272
+ },
+ "floor3": {
+  "psnr_minus_b0": -0.6224873286194861,
+  "ssim_minus_b0": -0.02555837035179138,
+  "frames_better_than_b0": 8,
+  "nonconverged": 0,
+  "median_sigma": 0.030000000000000002
+ },
+ "frames": 20
+}

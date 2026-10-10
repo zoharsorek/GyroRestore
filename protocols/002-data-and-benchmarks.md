@@ -725,3 +725,23 @@ Calibration videos are **excluded** from R1 evaluation.
   decision not to depend on new rig captures.
 - The 2026-09-26 decision "H derived zero-shot". A learned M7 would revoke it; a per-image
   fit (015 F) would not.
+
+## Amendment 2, part 6b — 10 October 2026 (user decisions on part 6's open list)
+
+**Reason.** The user's answers of 10 October to G6. No V1 or R output exists.
+
+- **H correction:** a per-image fit (Protocol 015 F) using no training data. The
+  2026-09-26 rule "H is derived zero-shot from gyro, exposure and intrinsics" stands. M7 /
+  Protocol 016 (a learned residual operator) is not authorized.
+- **V1 train:** only the 015 §4a streamed subset is fetched now. Its video IDs are
+  recorded and excluded from any future training set. The full download is decided after
+  015's gate G. Until then M0 trains on S only, so F2's zero-shot V1 parity holds.
+- **Real capture with ground truth: yes.** This reverses the 2026-09-26 decision not to
+  depend on rig captures. It needs its own capture protocol, frozen before any capture is
+  evaluated, using §1.3's reference rules: registration ≤ 0.25 px median and ≤ 0.5 px p95,
+  a residual-blur check, and a reference built without any evaluated method.
+- **Rolling shutter** enters H only if an oracle per-row-timing forward-floor test on the
+  V1 train subset shows a material gain. That test needs its own pre-registered rule.
+- **The confidence map W** is deferred until after gate G.
+- **No gyro-off image-only arm.**
+- **Still open:** compute for M0 training (A8).

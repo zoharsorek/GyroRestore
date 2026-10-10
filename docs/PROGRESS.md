@@ -32,6 +32,12 @@ deterministic deconvolution and gyro-conditioned networks without an explicit op
 | 2026-09-26 | H must be derived **zero-shot**, from gyro, exposure and intrinsics alone, not from released fields or per-dataset analysis | Transfer to new rigs |
 | 2026-10-10 | M0 is first-party unrolled HQS with 20 truncated-CG steps per iteration (supersedes the 2026-09-25 "DMBSR-style linearized ADMM via deepinv" choice); 002 Amendment 2 part 4 | A single linearized step risked a data step too weak to beat B4; deepinv cannot express σ-dependent per-iteration parameters |
 | 2026-10-10 | No non-physical control: B4 dropped; the primary comparison is M0 vs B6 (GyroDeblurNet) on S and V1; 002 Amendment 2 part 5a | The thesis asks for a competitive physical model, not whether physics beats a matched non-physical network |
+| 2026-10-10 | Real-world images are the target; synthetic sets are the baseline (002 Amendment 2 part 6) | User: "the interesting cases of course are the real data" |
+| 2026-10-10 | H correction is a per-image fit (015 F) with no training data; the learned residual operator (016) is not authorized. The 2026-09-26 zero-shot-H rule stands | User decision |
+| 2026-10-10 | GyroVD-Syn train: only the 015 §4a streamed subset now (video IDs recorded and excluded from any future training set); full download decided after gate G | User decision |
+| 2026-10-10 | A real capture with a sharp reference and gyro will be made (RealBlur-style), reversing the 2026-09-26 "no rig captures" decision; needs its own capture protocol | User decision |
+| 2026-10-10 | No gyro-off image-only arm | User decision |
+| 2026-10-10 | Long runs (gate G, S0) wait for the user's go-ahead; rapid smoke tests only until then | User decision |
 
 ## 2. Current pipeline
 

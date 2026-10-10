@@ -174,3 +174,29 @@ reads any of these videos:
 - The identifiability analysis is labelled **weak (single capture day)**. Its hold rule
   still applies as written.
 - The 43 video IDs are excluded from any future training set (002 Amendment 2 part 6b).
+
+## Amendment 2 — 10 October 2026 (implementation, before any G output)
+
+- **Translation sign and form.** The §2 self-check (`tests/test_geometry.py`, commit
+  `a7cee37`) fixes the sign: with w = camera velocity / depth in the reference frame, the
+  map is H_j = K (I + τ w nᵀ / (1 − τ w_z)) R_rel K⁻¹, τ = t_j − t_mid.
+  - This is a **plus** sign. §2's prose wrote a minus, and §2 said the test decides.
+  - The implementation uses the exact constant-velocity plane homography, which contains
+    §2's first-order form. Check (a) and check (b) both pass at 1e-6 px; (b)'s first-order
+    deviation is therefore moot.
+- **V1 conventions** (`benchmark.read_gyrodvd_frame`, commit `a1db7bc`), read from the
+  GyroDVD release code: portrait frames, intrinsics, camera_from_imu diag(1, −1, −1), and
+  linearisation x^2.2. The exposure window is first start to last end, the release's
+  centre convention.
+- **Oracle fit settings** (`examples/gate_g.py`):
+  - the t_d grid at ±20 ms, 1 ms;
+  - then Adam for 60 steps, learning rate 0.05, in scaled units, with t_d kept within
+    ±1 ms of the grid optimum;
+  - the floor is checkpointed per pose so that memory stays flat.
+- **Scoring:** outputs are encoded as round(255 · x^(1/2.2)) and scored with
+  `benchmark.gyrodvd_metrics`.
+- **Smoke mode** (user authorization of 10 October): it uses the frames given, labels its
+  placeholders (axis convention from the release, no hold rule yet), and records no PSNR or
+  floor value.
+- The full mode refuses to run until the A2 V1 calibration and the identifiability outputs
+  exist and the user gives the go-ahead.

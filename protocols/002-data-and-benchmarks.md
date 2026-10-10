@@ -407,7 +407,7 @@ The remaining A9 items stay open for part 2.
 - Protocol 015 must be frozen before any fit. Until then A1 (rotation-only) and A2 (frozen
   calibration) govern every 002 method.
 
-## Amendment 2, part 2 — 10 October 2026 (S dev split)
+## Amendment 2, part 2 — 10 October 2026 (S dev split; tag `freeze-A2b-002`)
 
 **Reason.** A5's grouping cannot be applied as written (`reports/s-groups.json`):
 - The union graph (shared gyro start OR 12-ID scene block) is a single component of all 5,500
@@ -425,10 +425,14 @@ for a later part.
   `5fe2632`, `reports/s-dev-split.json`).
   - Motion units are gyro-timeline segments: starts over all 14,600 train entries, linked
     when their 11-sample windows overlap.
-  - Dev = a seed-0 draw of segments: 30 of 295 on disk, giving 583 dev and 4,917 train
-    images, none discarded.
+  - Dev = a seed-0 draw of 30 of the 296 segments (all 30 have on-disk images), giving 583
+    dev and 4,917 train images, none discarded.
 - **Images acquired later** map deterministically to the same segments. Images whose segment
   is in dev join dev; all others join train.
+  - If all ~9,100 remaining images arrive, the same 30 segments give 1,537 dev images
+    (10.5 % of 14,600).
+  - If images are acquired later, every dev result is recomputed on the enlarged dev before
+    Freeze B. Results from the 583-image dev are never mixed with the enlarged dev.
 - **Label:** "motion-disjoint, scene-overlapping".
 
 ### C2. Known limits of the split
@@ -450,4 +454,6 @@ for a later part.
 - It is descriptive. The subset is selected by scene content, so its difficulty mix differs
   from full dev: compare methods within the row, never across rows.
 - The same row is reported for the B2 grid and the blind-σ check.
-- It is never used for model selection (A4: final checkpoint, no dev selection).
+- B2's regularisation (A3) is tuned on the **full** dev split. The ≤ 0.9 row only reports
+  the tuned result.
+- The row is never used for model selection (A4: final checkpoint, no dev selection).

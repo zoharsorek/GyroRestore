@@ -30,7 +30,6 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-from huggingface_hub import hf_hub_url
 
 REPO, REVISION = "rimchang/GyroDVD", "874aec86a97efea6bfc4346af80ff799b1f23dbf"
 PART = "GyroVD_Syn_train.tar.gz.part-000"
@@ -75,7 +74,7 @@ def main():
     args = parser.parse_args()
     demo()
     args.dest.mkdir(parents=True, exist_ok=False)
-    url = hf_hub_url(REPO, PART, repo_type="dataset", revision=REVISION)
+    url = f"https://huggingface.co/datasets/{REPO}/resolve/{REVISION}/{PART}"
     stream = Counting(urllib.request.urlopen(url))
     kept, hashes, current, stop = [], {}, None, None
     with tarfile.open(fileobj=stream, mode="r|gz") as archive:

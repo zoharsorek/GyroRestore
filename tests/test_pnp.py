@@ -6,7 +6,7 @@ import pytest
 import torch
 from conftest import dense_blur
 
-from gyrorestore.pnp import restore_pnp, schedule
+from gyrorestore.pnp import blind_sigma, restore_pnp, schedule
 
 
 def test_original_schedule_reference():
@@ -145,3 +145,23 @@ def test_invalid_denoiser_output(output):
         restore_pnp(
             torch.ones(1, 4, 4), lambda x: x, lambda x: x, lambda x, s: output, noise_sigma=0.03
         )
+
+
+def test_blind_sigma_matches_skimage_and_ignores_outside_support():
+    from skimage.restoration import estimate_sigma
+
+    rng = np.random.default_rng(0)
+    image = rng.normal(0.5, 0.02, (37, 52, 3))
+    full = np.ones(image.shape[:2], bool)
+    reference = estimate_sigma(image, channel_axis=-1, average_sigmas=True)
+    assert blind_sigma(image, full) == pytest.approx(reference, abs=1e-12)
+    corrupted, support = image.copy(), full.copy()
+    corrupted[:, 30:] += rng.normal(0, 1, corrupted[:, 30:].shape)
+    support[:, 30:] = False
+    left = blind_sigma(image[:, :30], np.ones((37, 30), bool))
+    assert blind_sigma(corrupted, support) == pytest.approx(left, rel=0.2)
+    assert blind_sigma(corrupted, full) > 2 * left  # median is robust, but not to 42 %
+    with pytest.raises(ValueError):
+        blind_sigma(image, np.zeros_like(full))
+    with pytest.raises(ValueError):
+        blind_sigma(image[..., 0], full)

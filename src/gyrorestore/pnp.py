@@ -8,7 +8,9 @@ MIT; see THIRD_PARTY_NOTICES/DPIR.txt. Spatial solves are our adaptation.
 from dataclasses import dataclass
 
 import numpy as np
+import pywt
 import torch
+from scipy.stats import norm
 from torch import Tensor
 
 from gyrorestore.solver import CGResult, conjugate_gradient
@@ -89,3 +91,31 @@ def restore_pnp(
             raise ValueError("denoiser must return a finite image matching the observation")
         solves.append(solve)
     return PnpResult(image, tuple(solves), tuple(float(s) for s in levels))
+
+
+def _detail_footprint(n):
+    """Boolean (coefficients x samples): which inputs reach each 1-D db2 detail coefficient."""
+    return pywt.dwt(np.eye(n), "db2", axis=1)[1].T != 0
+
+
+def blind_sigma(image, support):
+    """skimage.estimate_sigma (db2 'dd' median / 0.6745, channel mean), inside a support.
+
+    Only HH coefficients whose whole filter footprint lies in `support` are used, so pixels
+    outside it cannot contribute (002 A4). Exact-zero coefficients are dropped, as skimage
+    does. With an all-true support this equals skimage's channel-averaged estimate.
+    """
+    image, support = np.asarray(image, np.float64), np.asarray(support, bool)
+    if image.ndim != 3 or support.shape != image.shape[:2]:
+        raise ValueError("expected H x W x C image and H x W support")
+    rows, cols = _detail_footprint(image.shape[0]), _detail_footprint(image.shape[1])
+    outside = (~support).astype(np.float64)
+    usable = rows.astype(np.float64) @ outside @ cols.T.astype(np.float64) == 0
+    sigmas = []
+    for c in range(image.shape[2]):
+        detail = pywt.dwtn(image[..., c], "db2")["dd"][usable]
+        detail = detail[detail != 0]
+        if not detail.size:
+            raise ValueError("support leaves no usable wavelet coefficients")
+        sigmas.append(np.median(np.abs(detail)) / norm.ppf(0.75))
+    return float(np.mean(sigmas))

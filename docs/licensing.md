@@ -64,3 +64,7 @@ asset `drunet_color.pth`, SHA-256
 `479abe3c5327dfd10ff54a80ec7d4098ca80752a5c9492cdff31cee430bec4b4`. Its reuse basis is the
 release-context interpretation recorded above for `drunet_gray.pth`. It stays external and is
 loaded weights-only through the hash-checked `load_drunet` (`COLOR_CHECKPOINT_SHA256`).
+
+M0 (`unrolled.py`, 002 Amendment 2 part 4) is a first-party implementation of DPIR's
+half-quadratic splitting made trainable. No DMBSR or deepinv code is used; DMBSR's code has
+no license and is cited, not copied.

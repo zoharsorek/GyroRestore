@@ -30,6 +30,7 @@ deterministic deconvolution and gyro-conditioned networks without an explicit op
 | 2026-09-26 | **Single image, rotation only**; no translation modelling. Compare only with single-image gyro methods; on GyroVD, translation is a documented limitation, stratified | Keeps the comparison fair |
 | 2026-09-26 | Frequency-domain (FFT) loss is a declared training ablation; PSD matching is only a diagnostic on no-reference sets; no residual-whiteness penalty | Measured model error is correlated (lag-1 acf ≈ 0.8) |
 | 2026-09-26 | H must be derived **zero-shot**, from gyro, exposure and intrinsics alone, not from released fields or per-dataset analysis | Transfer to new rigs |
+| 2026-10-10 | M0 is first-party unrolled HQS with 20 truncated-CG steps per iteration (supersedes the 2026-09-25 "DMBSR-style linearized ADMM via deepinv" choice); 002 Amendment 2 part 4 | A single linearized step risked a data step too weak to beat B4; deepinv cannot express σ-dependent per-iteration parameters |
 
 ## 2. Current pipeline
 

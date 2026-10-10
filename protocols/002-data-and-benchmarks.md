@@ -624,7 +624,7 @@ and no dev or test output of M0 or of method B4 exists.
   - M0-F (A3's declared FFT-loss ablation) is retained.
 - A4's seeds and final-checkpoint rule, and A8's budget, apply to M0 (and M0-F).
 
-## Amendment 2, part 6 — 10 October 2026 (DRAFT, user scope: real-world images are the target)
+## Amendment 2, part 6 — 10 October 2026 (user scope: real-world images are the target; tag `freeze-A2f-002`)
 
 **Reason.** The user, 10 October 2026: "the work should address real world blurry images.
 the synthetic datasets are only the very baseline, but the interesting cases of course are
@@ -636,33 +636,73 @@ inspected under this protocol. This part is frozen before any R or V1 output.
 - **S (GyroBlur-Synth):** the baseline track. It is kept as frozen (parts 1–5a).
 - **V1 (GyroVD-Syn):** the quantitative proxy for real mismatch (real gyro, real camera
   motion, ground truth). It is co-primary as in F2.
-- **R (GyroVD-Real, GyroBlur-Real):** a **primary target** track with its own claim rules
-  (G2). Claims there are about the measures in G2, never about PSNR to ground truth.
+- **R (GyroVD-Real, GyroBlur-Real):** a **primary target** track with its own measures
+  (G2). Claims there are never about PSNR to ground truth.
 - **Drone captures:** qualitative only (unchanged).
 
 ### G2. Real-data evaluation, frozen before any R output
 
-- **Comparison:** M0 against B6, both trained on S, applied zero-shot (same parity rule as
-  F2), on identical inputs. Real frames are linearised per A2 before H. The linearisation
-  rule is fixed in part 7 before any R output.
-- **R-primary measure 1, downstream feature matching (GyroVD-Real):**
-  - Consecutive restored frames of each video are matched with a fixed detector and matcher
-    and a fixed RANSAC model. The outcome is the RANSAC inlier count per frame pair.
-  - Grouping is by video, using the group bootstrap of A6.
-  - Superiority: M0 − B6 lower bound > 0.
-  - Detector, matcher, thresholds and frame-pair rule are fixed in part 7, before any R
-    output. Precedent: Mustaniemi et al., ICPR 2018.
-- **R-primary measure 2, preference study** (part 1 §B4): pre-registered, blind, and gated
-  on an ethics determination.
-- **Descriptive only:**
-  - no-reference quality metrics, pinned to GyroDVD's published real-data protocol after
-    reading it, and stated to be weak and gameable;
-  - reblur residual under the fitted calibration (Levin bias noted);
-  - fixed-rule visual panels including worst cases.
-- **GyroBlur-Real** is labelled with its scene count until the download is complete
-  (currently 11 of 99 scenes).
+**Comparison.** M0 against B6, both trained on S and applied zero-shot (F2 parity), on
+identical inputs. B0 (the blurry input) is a reference row. Real frames are linearised per
+A2 before H; the linearisation rule is fixed in part 7, before any R output.
 
-### G3. Methods that become relevant (each needs its own protocol before any output)
+**R1, the primary real-data measure (GyroVD-Real only; it needs video).**
+- For each pre-registered frame pair (i, i + k) of a video, estimate the relative rotation
+  from feature matches on the **restored** frames: an essential matrix with K, then pose
+  recovery (robust to parallax).
+- **Reference:** R_gyro, the gyro rotation integrated between the two exposure midpoints
+  under the frozen R calibration (G3).
+- **Outcome:** the geodesic angle ‖log(R_estᵀ R_gyro)‖ in degrees.
+- **Analysis:** M0 − B6 paired per pair. The per-video mean is the bootstrap unit (A6's group
+  bootstrap). Superiority means the lower bound of B6's error minus M0's error is > 0.
+- **Failures:** a pair fails for a method if it has fewer than N_min inliers or a degenerate
+  RANSAC fit.
+  - A failed pair is scored with a fixed penalty: the identity estimate's error,
+    ‖log R_gyro‖.
+  - Each method's failure rate is reported as a co-measure.
+  - Analysing only the pairs where both methods succeed is not allowed.
+- **Circularity, stated:** H uses the gyro within each exposure, the reference uses the
+  gyro between frames, and both share the calibration. A wrong calibration biases both
+  the same way.
+- **Fixed in part 7, before any R output:** the detector and matcher (with licences),
+  RANSAC thresholds, N_min, the stride k and the pair-sampling rule.
+
+**R2, preference study** (part 1 §B4): pre-registered, blind and gated on an ethics
+determination. It is analysed separately at α = 0.05 and is **not** in the Holm family.
+
+**Descriptive only:**
+- the inlier count;
+- no-reference quality metrics, chosen **only** from GyroDVD's published real-data protocol
+  (after reading it), with no additions after seeing outputs, and stated to be weak;
+- the reblur residual (Levin bias noted);
+- fixed-rule visual panels including worst cases.
+
+**Scope.**
+- R1 applies to GyroVD-Real only.
+- GyroBlur-Real (single images) gets R2 and the descriptive measures only. It is labelled
+  with its scene count until the download is complete (currently 11 of 99).
+
+### G3. Calibration for R
+
+GyroVD-Real comes from devices GP and S23 (days 1029 and 1031). Whether these match the V1
+device is unverified, so A2's V1 calibration may not transfer. H and R1's reference both
+need the axes, t_d, K (and readout, if adopted), per device. Part 7 fixes, before any R
+output:
+- which of these come from metadata or the documented sensor convention;
+- which are fitted, per device, on a seeded **calibration subset** of GyroVD-Real videos,
+  and by which declared criterion (e.g. the forward floor).
+
+Calibration videos are **excluded** from R1 evaluation.
+
+### G4. Holm family (replaces F2's {S, V1})
+
+- The primary superiority family is {S, V1, R1}, Holm-adjusted.
+- Adding R1 costs S and V1 some power. This is the user's trade-off for making real data a
+  primary target.
+- Near-SOTA stays per dataset, outside Holm (5a), for S and V1 only. R1 has no published B6
+  number, so it has no near-SOTA level.
+
+### G5. Methods that become relevant (each needs its own protocol before any output)
 
 - **Protocol 015** (session calibration + per-frame translation): unchanged; its gate G
   runs on V1.
@@ -673,10 +713,15 @@ inspected under this protocol. This part is frozen before any R or V1 output.
 - **A data-term confidence map W** (½‖W ⊙ (Hx − y)‖²) as an M0 ablation, for saturation
   and moving objects. Not started. Protocol 014's weighting evidence was weak.
 
-### G4. Open user decisions (not decided by this part)
+### G6. Open user decisions (not decided by this part)
 
 - Compute for M0 training (A8).
 - Downloading V1 train (236 GB): the only real-mismatch training population.
+- **If M0 trains on V1 train,** the primary V1 row ("both zero-shot from S") stops being the
+  honest headline, and a matched pair needs a GyroDeblurNet retrain. Decide before any V1
+  output.
 - Bringing rolling shutter into H's scope (A1/A2 exclude it).
 - A small real capture with ground truth (RealBlur-style), which would reverse the earlier
   decision not to depend on new rig captures.
+- The 2026-09-26 decision "H derived zero-shot". A learned M7 would revoke it; a per-image
+  fit (015 F) would not.

@@ -6,6 +6,28 @@ cites the committed report that produced it and the commit that fixed its rule b
 run. Superseded material is not kept in the working tree. The state before the
 26 September 2026 cleanup is the git tag `pre-cleanup-2026-09-26`.
 
+## 0. Scoreboard (method × benchmark; update whenever a run lands)
+
+Every cell is a number with its report, or "not run". Official evaluators only. S test is a
+reused test set since 002 Amendment 3 (access 3).
+
+| Method | S test-640 PSNR / SSIM (paper convention) | S test LPIPS | V1 GyroVD-Syn PSNR / SSIM / LPIPS (official evaluator) | R GyroVD-Real: R1 rotation error / failure rate | GyroBlur-Real NIQE / TOPIQ |
+|---|---|---|---|---|---|
+| GyroDeblurNet, paper | 27.28 / 0.7803 | not reported | not reported (S-trained, zero-shot on V1) | — | paper values to cite |
+| B0 blurry input | not run | not run | not run | not run | not run |
+| B6 GyroDeblurNet, our reproduction | **27.2759 / 0.78020** (`reports/protocol008-full640-reproduction-gate.json`) | not run | not run (zero-shot) | not run | not run |
+| DPIR + analytic H (ours, current pipeline) | not run: rule committed (002 Amendment 3, `examples/s_test_baseline.py`), waiting for the user's GPU choice | not run | not run | not run | not run |
+| DPIR + learned recipe (016) | not run | not run | not run | not run | not run |
+
+**Order for filling it:**
+1. S test-640, our pipeline (002 Amendment 3).
+2. V1: B6 zero-shot and our pipeline on the same frames. This is the like-for-like test where
+   GyroDeblurNet has not seen the data. It needs a frame set compatible with the protocol;
+   the 29 videos of 016 are reserved.
+3. R1 on GyroVD-Real, for B6 and ours.
+
+Every other piece of work (016 training, gate G, S0(b)) names the cell it is meant to move.
+
 ## 1. Problem and scope
 
 **Question** (proposal of 22 July 2026): does an IMU-derived, spatially varying blur operator

@@ -65,8 +65,10 @@ def region_psnr(prediction, reference, mask):
 
 def run_case(case, starts, stream, models, device):
     gdn, dru, mats = models
-    read = lambda d: np.array(Image.open(ROOT / f"train/{d}/{case:06d}.png").convert("RGB"),
-                              np.float32) / 255  # noqa: E731
+    def read(d):
+        return np.array(Image.open(ROOT / f"train/{d}/{case:06d}.png").convert("RGB"),
+                        np.float32) / 255
+
     clean, sat = read("avg_blur"), read("sat_mask")
     reference = np.array(Image.open(ROOT / f"train/sharp/{case:06d}.png").convert("RGB"))
     shape, s = clean.shape[:2], starts[case - 1]
@@ -93,7 +95,8 @@ def run_case(case, starts, stream, models, device):
         out_gdn = gyrodeblur.predict(gdn, y, field)
         out_dpir = restore_pnp(
             y, op.forward, op.adjoint, lambda x, sg: denoise(dru, x, sg),
-            noise_sigma=sigma, mask=torch.from_numpy(support).to(device)[None].expand(3, -1, -1),
+            noise_sigma=sigma,
+            mask=torch.from_numpy(support).to(device)[None].expand(3, -1, -1),
         )  # fmt: skip
         row[f"{condition}_sigma"] = sigma
         row[f"{condition}_dpir_nonconverged"] = sum(not r.converged for r in out_dpir.solves)
@@ -150,7 +153,9 @@ def main():
         rsblur.matrices(),
     )  # fmt: skip
     partial = args.out.with_suffix(".partial.jsonl")
-    rows = [json.loads(line) for line in partial.read_text().splitlines()] if partial.exists() else []
+    rows = []
+    if partial.exists():
+        rows = [json.loads(line) for line in partial.read_text().splitlines()]
     done = {r["id"] for r in rows}
     for case in subsample["ids"]:
         if case in done:

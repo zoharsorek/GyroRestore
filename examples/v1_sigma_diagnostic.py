@@ -22,7 +22,12 @@ showed H is not the cause: placeholder axes confirmed, floor ratio 0.095 with t_
             selected here for the scoreboard.
 
     python examples/v1_sigma_diagnostic.py --root SUBSET_DIR --drunet CKPT --out-dir OUT \\
-        --cache-entries 1500000000 [--frames 2]
+        --cache-entries 1500000000 [--frames 2] [--arms blind floor3]
+
+Amendment (10 October 2026, before any restoration; user: "2 x L4 in parallel"): --arms runs
+a subset of the arms so two same-type L4s split the work (blind + floor3 | oracle + floor1).
+Every arm's sigma, frames and code are unchanged; rows of the two halves are merged by
+(video, index) for the summary.
 """
 
 import argparse
@@ -54,6 +59,7 @@ def main():
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--cache-entries", type=int, default=None)
     parser.add_argument("--frames", type=int, default=20, help="timing smoke: first N frames")
+    parser.add_argument("--arms", nargs="+", default=["blind", "oracle", *FLOORS])
     args = parser.parse_args()
     gate_g.CACHE = args.cache_entries
     device = torch.device(args.device)
@@ -88,7 +94,8 @@ def main():
             "sigma": sigmas,
         }
         row["b0"] = gyrodvd_metrics(gate_g.srgb_bytes(frame.y), reference)
-        for arm, sigma in sigmas.items():
+        for arm in args.arms:
+            sigma = sigmas[arm]
             result = restore_pnp(frame.y, op.forward, op.adjoint, lambda x, s: denoise(dru, x, s),
                                  noise_sigma=sigma, mask=mask3)  # fmt: skip
             encoded = gate_g.srgb_bytes(result.image)
@@ -103,7 +110,7 @@ def main():
         with (args.out_dir / "rows.jsonl").open("a") as out:
             out.write(json.dumps(row) + "\n")
         print(n, f"{row['seconds']:.0f} s", flush=True)
-    arms = ["blind", "oracle", *FLOORS]
+    arms = args.arms
     summary = {
         arm: {
             "psnr_minus_b0": float(np.mean([r[arm]["psnr_db"] - r["b0"]["psnr_db"] for r in rows])),

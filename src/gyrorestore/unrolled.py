@@ -10,6 +10,7 @@ B4 runs the same network with the data solves removed; it sees the observation y
 extra channels at every iteration through zero-initialised head channels.
 """
 
+import copy
 import math
 
 import torch
@@ -19,6 +20,7 @@ from gyrorestore.drunet import DRUNet
 from gyrorestore.solver import conjugate_gradient
 
 START_SIGMA = 49 / 255
+DISPLACEMENT_SCALE = 64.0  # pixels; fixed B4 input normalisation (002 Amendment 2 part 4)
 
 
 class Unrolled(nn.Module):
@@ -28,6 +30,7 @@ class Unrolled(nn.Module):
         super().__init__()
         if iterations < 2 or cg_steps < 1 or extra_channels < 0:
             raise ValueError("require >= 2 iterations, >= 1 CG step, nonnegative extra channels")
+        prior = copy.deepcopy(prior)  # B4 widens the head; never mutate the caller's DRUNet
         self.prior, self.iterations, self.cg_steps = prior, iterations, cg_steps
         if extra_channels:  # B4: widen the head for y + extra; new inputs start at zero
             old = prior.m_head
@@ -87,3 +90,30 @@ class Unrolled(nn.Module):
             converged.append(solve.converged)
             z = self.denoise(solve.image, sigma[k], y, None)
         return z, converged
+
+
+def displacement_field(homographies: Tensor, shape: tuple[int, int]) -> Tensor:
+    """B4's motion input: (H_j(p) - p) / 64 px for each pose, as (dx, dy) channel pairs.
+
+    Homographies map observation pixels into the reference image (as in MotionBlur).
+    Pixels whose mapped point leaves the image, or lies behind the camera, are zero.
+    Computed on the full image; training crops slice it (002 Amendment 2 part 4, E2).
+    """
+    if homographies.ndim != 3 or homographies.shape[1:] != (3, 3) or len(shape) != 2:
+        raise ValueError("require Q x 3 x 3 homographies and an H x W shape")
+    h, w = shape
+    y, x = torch.meshgrid(
+        torch.arange(h, dtype=homographies.dtype, device=homographies.device),
+        torch.arange(w, dtype=homographies.dtype, device=homographies.device),
+        indexing="ij",
+    )
+    points = torch.stack((x, y, torch.ones_like(x))).reshape(3, -1)
+    channels = []
+    for pose in homographies:
+        mapped = pose @ points
+        front = mapped[2] > 1e-8
+        u = mapped[0] / torch.where(front, mapped[2], torch.ones_like(mapped[2]))
+        v = mapped[1] / torch.where(front, mapped[2], torch.ones_like(mapped[2]))
+        inside = front & (u >= 0) & (u <= w - 1) & (v >= 0) & (v <= h - 1)
+        channels += [torch.where(inside, u - points[0], 0), torch.where(inside, v - points[1], 0)]
+    return (torch.stack(channels) / DISPLACEMENT_SCALE).reshape(-1, h, w)

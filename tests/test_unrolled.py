@@ -5,7 +5,7 @@ from gyrorestore.drunet import DRUNet
 from gyrorestore.geometry import exposure_homographies
 from gyrorestore.operator import MotionBlur
 from gyrorestore.pnp import schedule
-from gyrorestore.unrolled import Unrolled
+from gyrorestore.unrolled import DISPLACEMENT_SCALE, Unrolled, displacement_field
 
 
 def tiny_prior():
@@ -110,3 +110,19 @@ def test_m0_with_exact_solves_equals_pnp_at_init():
                                 initial=y)  # fmt: skip
     assert all(converged)
     torch.testing.assert_close(out, reference.image, rtol=1e-6, atol=1e-6)
+
+
+def test_displacement_field_and_prior_is_not_mutated():
+    poses = torch.eye(3, dtype=torch.float64).repeat(9, 1, 1)
+    poses[:, 0, 2] = torch.linspace(-2, 2, 9, dtype=torch.float64)
+    field = displacement_field(poses, (6, 8))
+    assert field.shape == (18, 6, 8)
+    expected = torch.tensor(-2 / DISPLACEMENT_SCALE, dtype=field.dtype)
+    torch.testing.assert_close(field[0, 3, 4], expected)
+    assert field[0, 3, 0] == 0  # mapped point leaves the image
+    assert (field[1::2] == 0).all()  # no vertical motion
+    prior = tiny_prior()
+    Unrolled(prior, extra_channels=19)
+    assert prior.m_head.in_channels == 4
+    with pytest.raises(ValueError):
+        displacement_field(poses[0], (6, 8))

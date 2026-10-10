@@ -1,7 +1,8 @@
 # Protocol 016: learned H-recipe network, proof of concept
 
-**Status: DRAFT, 10 October 2026. Not frozen. Nothing trained, nothing implemented.** It is
-frozen (tag `freeze-016`) after the auditor's review and before any training or POC output.
+**Status: FROZEN, 10 October 2026 (tag `freeze-016`), after the auditor's reviews. Nothing
+trained, nothing implemented.** Optimizer numbers come in one dated pre-run amendment, under
+the rules of §5.
 
 ## 0. Decision record (user, 10 October 2026)
 
@@ -159,9 +160,18 @@ first 50 % of steps (easy to hard).
 
 Translation and the exposure profile are frozen in the POC (§2). Only Δω is trained.
 
-**Optimizer and budget:** Adam; the learning rate, batch size and step budget are fixed in
-the freeze from a profiled smoke run (§7). No dev-based checkpoint selection: the final
-checkpoint is used.
+**Optimizer and budget:** Adam. The learning rate, warm-up, batch size, crops per image,
+ramp length and step budget are fixed in **one dated pre-run 016 amendment**, under these
+rules:
+- they are chosen only from the §7 smoke on non-dev S **train** images: timing, utilisation,
+  memory, and the train-crop loss trend;
+- no S-dev, V1 or R output exists when they are set;
+- the learning-rate candidates are fixed now: {3e-4, 1e-3}, with a 200-step linear warm-up.
+  The choice is the largest learning rate whose train loss is finite and non-increasing over
+  the smoke.
+- No dev-based checkpoint selection: the final checkpoint is used.
+
+**Dev corruption seeds:** each S dev image's corruption draws use seed = its image ID.
 
 ## 6. Metrics and POC criteria (fixed before any output)
 
@@ -200,7 +210,9 @@ checkpoint is used.
     implementation failure.
 - Both outcomes are reported whichever way they go.
 - **NIQE / TOPIQ** use `pyiqa==0.1.16` (IQA-PyTorch, PolyForm Noncommercial 1.0.0; academic
-  noncommercial use; isolated, not bundled), with its default NIQE and TOPIQ-NR (KonIQ)
+  noncommercial use, pending the user's confirmation that the use is academic and
+  noncommercial; otherwise a permissively licensed NIQE replaces it and TOPIQ is dropped;
+  isolated, not bundled), with its default NIQE and TOPIQ-NR (KonIQ)
   weights, matching GyroDeblurNet's reported setting. Hashes are recorded at first use.
 
 ## 7. GPU implementation requirements

@@ -747,3 +747,34 @@ Calibration videos are **excluded** from R1 evaluation.
   - The confidence map W is deferred until after gate G.
 - **No gyro-off image-only arm.**
 - **Still open:** compute for M0 training (A8).
+
+## Amendment 3 — 10 October 2026 (user decision: S test access 3, before any output of it)
+
+**Decision (user, verbatim):** "we need to use our pipeline on the same 640 test images, scored
+the same way, next to 27.28 / 0.7803 !"
+
+- **Access 3 to S test (640), logged under A5:** our *current* pipeline, unchanged, in
+  GyroDeblurNet's published setting. It is the analytic H (A2, ideal calibration,
+  `pose_count`) followed by colour DPIR (D2; CG cap 300, blind σ by D1, support = H's valid
+  mask minus `sat_mask`).
+  - **Inputs:** the released test blurry images and the raw test gyro. Our pipeline never
+    uses the released motion field.
+  - **Scoring:** `benchmark.score_predictions`, the convention of the B6 reproduction (008),
+    with input fallback on failure.
+  - **Rule:** `examples/s_test_baseline.py`.
+- **What it is:** a baseline row next to the paper's 27.28 dB / 0.7803 and our B6
+  reproduction (27.2759 / 0.78020).
+  - It is not Freeze B and not a confirmatory test.
+  - It may not select, tune, weight or exclude anything. In particular it may not choose
+    between methods or settings.
+  - The final method is scored on the same 640 later. The reuse is disclosed with it; this
+    access makes S test a reused test set, not a pristine one.
+- **Statistics:** descriptive only, mean and per-image paired difference against B6. S test's
+  bootstrap groups (A5) are not built yet.
+- **Device:** Colab CUDA, one GPU type for all shards; shard = sorted-ID position mod the
+  shard count.
+  - The B6 device check passed on an L4: G6 max |ΔPSNR| 0.0046 dB against the MPS
+    reproduction run, on 3 non-dev train images (`reports/s0a-device-parity.json`).
+  - B6's test scores themselves are reused from 008. B6 is not rerun.
+- **Cost:** measured on the L4 parity run as about 50 s per image for one DPIR, so about
+  9 L4-hours in total. The run waits for the user's go and their choice of GPU.

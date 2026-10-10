@@ -1,0 +1,47 @@
+{
+ "devices": [
+  "mps",
+  "cuda"
+ ],
+ "cases": [
+  {
+   "id": 2181,
+   "max_abs_output_difference": 0.14337915182113647,
+   "psnr_differences": {
+    "noisy_gdn_psnr": 0.004584708921424152,
+    "clean_gdn_psnr": 0.00027286531729586727
+   },
+   "seconds": [
+    1.3905564580054488,
+    119.01543698200021
+   ]
+  },
+  {
+   "id": 4991,
+   "max_abs_output_difference": 0.049630701541900635,
+   "psnr_differences": {
+    "noisy_gdn_psnr": -0.0004812242845311232,
+    "clean_gdn_psnr": -5.030635176339615e-05
+   },
+   "seconds": [
+    1.2773767919861712,
+    107.38251957599982
+   ]
+  },
+  {
+   "id": 5432,
+   "max_abs_output_difference": 0.0006836652755737305,
+   "psnr_differences": {
+    "noisy_gdn_psnr": 0.0008131658288803578,
+    "clean_gdn_psnr": 0.0010109735475438697
+   },
+   "seconds": [
+    1.252186833997257,
+    90.81354857200017
+   ]
+  }
+ ],
+ "tolerance_db": 0.01,
+ "max_abs_dpsnr_db": 0.004584708921424152,
+ "verdict": "PASS"
+}

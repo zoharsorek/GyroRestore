@@ -19,5 +19,6 @@ stable. Amend a frozen rule with a dated explanation; preserve the original outc
 | [012](012-natural-image-feasibility.md) | Four-image matched, gyro and timing feasibility |
 | [013](013-degradation-feasibility.md) | Two-image temporal, noise, saturation and moving-overlay feasibility |
 | [014](014-uncertainty-comparison-respecification.md) | Re-specified fixture configuration and sample sizes for the uncertainty comparison |
+| [015](015-gyro-anchored-correction.md) | DRAFT: session calibration + per-frame planar translation, identifiability, oracle gate |
 
 See the [progress record](../docs/PROGRESS.md) for outcomes and [reports](../reports/README.md) for raw evidence.

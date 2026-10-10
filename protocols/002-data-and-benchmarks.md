@@ -362,3 +362,47 @@ Also reported: M0-F vs M0, and per-stratum results.
 - the B2 grid;
 - a dev check of the blind σ estimator against the oracle σ (bias and spread), reported
   before training.
+
+## Amendment 2, part 1 — 10 October 2026 (user decisions)
+
+**Reason.** User decisions of 10 October 2026, after the auditor's review of the staged
+SOTA plan. No V1 restoration output exists on any split. The GyroVD-Real and GyroVD-Syn
+validation archives were being downloaded at this commit; the V1 test archive is not on disk.
+The remaining A9 items stay open for part 2.
+
+### B1. V1 is co-primary
+
+- A6 applies to both S and V1. The Holm family is {B2, B4} × {S, V1}.
+- Decided before any V1 restoration output, as A9 requires.
+- The V1 test archive is downloaded only at Freeze B.
+
+### B2. V1 sessions are not day-disjoint
+
+- The official V1 train (505 videos), val (50) and test (77) splits share no video. However,
+  all three are drawn from the same seven capture days (0413, 0415, 0419, 0420, 0425, 0426,
+  0427).
+- Any calibration fitted on V1 train or val and applied to V1 test is therefore a
+  **within-day** result, and is labelled that way.
+- GyroVD-Real (days 1029 and 1031; devices GP and S23) is the out-of-session set.
+
+### B3. A GyroDeblurNet-initialised method needs part 2
+
+- A method that starts from GyroDeblurNet's output (working name M6) is a new method family.
+- Before any training, part 2 defines it together with a matched B4 counterpart: the same
+  initialiser, fine-tuning budget and parameter tolerance.
+- The S-dev Stage 0 measurements (matched gap; zero-training physics refinement of the
+  GyroDeblurNet output) are non-confirmatory development work. GyroDeblurNet was trained on all
+  14,600 S training images, so S-dev comparisons favour it, and they are labelled that way.
+
+### B4. Preference study on R is retained
+
+- It requires its own pre-registration (raters, image pairs, randomisation, analysis).
+- It also requires an institutional ethics determination before any rater sees an image.
+- It is descriptive under A1 (R is diagnostics only).
+
+### B5. Calibration and translation fitting move to Protocol 015
+
+- M5 (calibration through the restorer) and the planar translation term are specified in
+  [Protocol 015](015-gyro-anchored-correction.md).
+- Protocol 015 must be frozen before any fit. Until then A1 (rotation-only) and A2 (frozen
+  calibration) govern every 002 method.

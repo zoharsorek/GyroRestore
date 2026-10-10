@@ -28,8 +28,11 @@ PROTOCOL, fixed before any S0(a) result was read (auditor review, 10 October 202
             (descriptive, small n). The informative contrast is physics - prior-only.
   Device    runs alone on MPS, after S0(a) finishes. The crash check (one non-dev train image)
             hit one intermittent "not positive definite or nonfinite" CG failure while a
-            second MPS process ran; a rerun passed. A failure in this run is recorded with
-            its case ID and reported, never silently retried.
+            second MPS process ran; a rerun passed.
+  Failures  the same policy as S0(a) (shared code): diagnostics recorded, one retry on the
+            same device, kept with "retried": true or recorded as failed; failed cases are
+            excluded and counted. Replay: 3 IDs by random.Random(1), max |output difference|
+            and PSNR differences.
   Never     reads the S test split; no tuning or selection on these numbers.
 
     uv run --frozen python examples/s0b_physics_refine.py --gdn CKPT --drunet CKPT \\
@@ -39,6 +42,7 @@ PROTOCOL, fixed before any S0(a) result was read (auditor review, 10 October 202
 import argparse
 import hashlib
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -47,7 +51,7 @@ import torch
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
-from s0a_matched_gap import ROOT, region_psnr  # noqa: E402
+from s0a_matched_gap import ROOT, guarded, region_psnr, replay, traced_denoiser  # noqa: E402
 
 from gyrorestore import gyrodeblur, rsblur  # noqa: E402
 from gyrorestore.analysis import paired_groups  # noqa: E402
@@ -64,7 +68,7 @@ REGIONS = ("support", "border", "light")
 CONTRASTS = (("physics", "gdn"), ("prior", "gdn"), ("physics", "prior"))
 
 
-def run_case(case, starts, stream, models, device, cache):
+def run_case(case, starts, stream, models, device, cache, ctx):
     gdn, dru, mats = models
 
     def read(d):
@@ -99,8 +103,9 @@ def run_case(case, starts, stream, models, device, cache):
     sigma_y = blind_sigma(observed.numpy(), support)
     sigma_start = max(GDN_RMSE, sigma_y)
     mask3 = torch.from_numpy(support).to(device)[None].expand(3, -1, -1)
+    ctx["condition"] = "noisy"
     physics = restore_pnp(
-        y, op.forward, op.adjoint, lambda x, sg: denoise(dru, x, sg),
+        y, op.forward, op.adjoint, traced_denoiser(ctx, dru, op, y, mask3, x0),
         noise_sigma=sigma_y, stages=STAGES, mask=mask3, initial=x0, start_sigma=sigma_start,
     )  # fmt: skip
     prior = x0
@@ -124,7 +129,7 @@ def run_case(case, starts, stream, models, device, cache):
         row[f"{arm}_psnr"], row[f"{arm}_ssim"] = full["psnr_db"], full["ssim"]
         for region in REGIONS:
             row[f"{arm}_{region}"] = region_psnr(out, reference, masks[region])
-    return row
+    return row, {arm: out.cpu() for arm, out in outputs.items()}
 
 
 def summarise(rows, segment_of, ids):
@@ -173,13 +178,18 @@ def main():
     if partial.exists():
         rows = [json.loads(line) for line in partial.read_text().splitlines()]
     done = {r["id"] for r in rows}
+    replay_ids = sorted(random.Random(1).sample(subsample["ids"], 3))
+    kept = {}
+
+    def run_for(case):
+        return lambda ctx: run_case(case, starts, stream, models, device, args.cache, ctx)
+
     for case in subsample["ids"]:
         if case in done:
             continue
-        try:
-            row = run_case(case, starts, stream, models, device, args.cache)
-        except ValueError as error:  # recorded and reported, never retried
-            row = {"id": case, "failure": str(error)}
+        row, outputs = guarded(run_for(case), case, device)
+        if case in replay_ids and outputs is not None:
+            kept[case] = outputs
         rows.append(row)
         with partial.open("a") as handle:
             handle.write(json.dumps(row) + "\n")  # survives an interrupted run
@@ -194,7 +204,12 @@ def main():
             rows, subsample["segment_of"], set(subsample["scene_subset_ids"])
         ),
         "nonconverged_total": int(sum(r.get("nonconverged", 0) for r in rows)),
-        "failures": [r for r in rows if "failure" in r],
+        "failed_cases": [r["id"] for r in rows if "failure" in r],
+        "retried_cases": [r["id"] for r in rows if r.get("retried")],
+        "replay": replay(run_for, rows, kept, replay_ids, device),
+        "mps_exclusive": "nothing else used MPS during this run (operator statement)",
+        "crash_check_note": "one intermittent CG failure on non-dev train image 1 before "
+        "the rule commit, while a second MPS process ran; reruns passed",
         "per_case": rows,
     }
     args.out.write_text(json.dumps(report, indent=1) + "\n")

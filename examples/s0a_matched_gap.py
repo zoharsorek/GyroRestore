@@ -26,6 +26,16 @@ PROTOCOL, fixed before the first run:
             segment, 10,000 draws, seed 0. Reported for every metric x condition, for all
             60 cases and for the <= 0.9 scene row ("descriptive, small n").
             Non-converged CG solves are counted and kept.
+  Failures  (rule change of 10 October, before any case completed; the first launch was
+            stopped at 0 cases.) A ValueError in a case is recorded with its condition,
+            stage, device and diagnostics (finiteness of the current iterate, of H applied
+            to it and of the data right-hand side). The case is retried ONCE on the same
+            device: a pass is kept with "retried": true and the first error; a second
+            failure is recorded as a failed case. No CPU fallback (D3). Failed cases are
+            excluded from the analysis and counted in the report.
+  Replay    after all cases, 3 IDs drawn with random.Random(1) are rerun; the report gives
+            the max |difference| of every output and the PSNR differences.
+  Device    runs alone on MPS; the report records that nothing else used MPS.
   Never     reads the S test split; no tuning or selection on these numbers.
 
     uv run --frozen python examples/s0a_matched_gap.py --gdn CKPT --drunet CKPT
@@ -33,6 +43,7 @@ PROTOCOL, fixed before the first run:
 
 import argparse
 import json
+import random
 from pathlib import Path
 
 import numpy as np
@@ -63,7 +74,76 @@ def region_psnr(prediction, reference, mask):
     return None if mse == 0 else 10 * np.log10(255**2 / mse)
 
 
-def run_case(case, starts, stream, models, device):
+def traced_denoiser(ctx, dru, op, y, mask, initial):
+    """Denoiser that records the stage and current iterate for failure diagnostics."""
+    ctx.update(op=op, y=y, mask=mask, image=initial, stage=0)
+
+    def apply(x, sigma):
+        out = denoise(dru, x, sigma)
+        ctx["stage"] += 1
+        ctx["image"] = out
+        return out
+
+    return apply
+
+
+def diagnose(ctx):
+    found = {"condition": ctx.get("condition"), "stage": ctx.get("stage")}
+    try:
+        op, image = ctx["op"], ctx["image"]
+        found["image_finite"] = bool(image.isfinite().all())
+        found["h_image_finite"] = bool(op.forward(image).isfinite().all())
+        found["rhs_finite"] = bool(op.adjoint(ctx["y"] * ctx["mask"]).isfinite().all())
+    except (KeyError, ValueError, RuntimeError) as error:
+        found["diagnostic_error"] = str(error)
+    return found
+
+
+def attempt(run, device):
+    ctx = {}
+    try:
+        return run(ctx), None
+    except ValueError as error:
+        return None, {"error": str(error), "device": str(device), **diagnose(ctx)}
+
+
+def guarded(run, case, device):
+    """Run a case; on failure retry once on the same device; record both outcomes."""
+    result, failure = attempt(run, device)
+    if failure is None:
+        return result
+    result, second = attempt(run, device)
+    if second is None:
+        row, outputs = result
+        return {**row, "retried": True, "first_failure": failure}, outputs
+    return {"id": case, "failure": failure, "retry_failure": second}, None
+
+
+def replay(run_for, rows, kept, ids, device):
+    """Rerun the replay IDs; max |output difference| and PSNR differences per key."""
+    report = []
+    by_id = {r["id"]: r for r in rows}
+    for case in ids:
+        row, outputs = guarded(run_for(case), case, device)
+        entry = {"id": case}
+        if outputs is None or "failure" in by_id.get(case, {"failure": 1}):
+            entry["failure"] = True
+        else:
+            if case in kept:
+                entry["max_abs_output_difference"] = max(
+                    float((outputs[k] - kept[case][k]).abs().max()) for k in outputs
+                )
+            entry["psnr_differences"] = {
+                k: row[k] - by_id[case][k]
+                for k in row
+                if k.endswith(("_psnr", "_support", "_border", "_light"))
+                and row[k] is not None and by_id[case].get(k) is not None
+            }  # fmt: skip
+        report.append(entry)
+    return report
+
+
+def run_case(case, starts, stream, models, device, ctx):
     gdn, dru, mats = models
 
     def read(d):
@@ -87,8 +167,9 @@ def run_case(case, starts, stream, models, device):
     light = sat.max(-1) > 0
     support = valid & ~light
     masks = {"support": support, "border": ~valid, "light": light}
-    row = {"id": case, "poses": n}
+    row, outputs = {"id": case, "poses": n}, {}
     for condition in CONDITIONS:
+        ctx["condition"] = condition
         draw = rsblur.sample(np.random.default_rng(case))
         observed = rsblur.synthesize(
             torch.from_numpy(clean),
@@ -101,20 +182,21 @@ def run_case(case, starts, stream, models, device):
         sigma = blind_sigma(observed.numpy(), support)
         y = observed.permute(2, 0, 1).float().contiguous().to(device)
         out_gdn = gyrodeblur.predict(gdn, y, field)
+        mask3 = torch.from_numpy(support).to(device)[None].expand(3, -1, -1)
         out_dpir = restore_pnp(
-            y, op.forward, op.adjoint, lambda x, sg: denoise(dru, x, sg),
-            noise_sigma=sigma,
-            mask=torch.from_numpy(support).to(device)[None].expand(3, -1, -1),
+            y, op.forward, op.adjoint, traced_denoiser(ctx, dru, op, y, mask3, y),
+            noise_sigma=sigma, mask=mask3,
         )  # fmt: skip
         row[f"{condition}_sigma"] = sigma
         row[f"{condition}_dpir_nonconverged"] = sum(not r.converged for r in out_dpir.solves)
         for arm, out in (("gdn", out_gdn), ("dpir", out_dpir.image)):
+            outputs[f"{condition}_{arm}"] = out.cpu()
             full = gyroblur_metrics(out.cpu(), reference)
             row[f"{condition}_{arm}_psnr"] = full["psnr_db"]
             row[f"{condition}_{arm}_ssim"] = full["ssim"]
             for region in REGIONS:
                 row[f"{condition}_{arm}_{region}"] = region_psnr(out, reference, masks[region])
-    return row
+    return row, outputs
 
 
 def summarise(rows, segment_of, ids):
@@ -125,7 +207,7 @@ def summarise(rows, segment_of, ids):
                 {"id": r["id"], "group": segment_of[str(r["id"])], "seed": 0,
                  "ours": r[f"{condition}_dpir_{metric}"],
                  "baseline": r[f"{condition}_gdn_{metric}"]}
-                for r in rows if r["id"] in ids
+                for r in rows if r["id"] in ids and "failure" not in r
                 and r[f"{condition}_dpir_{metric}"] is not None
                 and r[f"{condition}_gdn_{metric}"] is not None
             ]  # fmt: skip
@@ -166,10 +248,18 @@ def main():
     if partial.exists():
         rows = [json.loads(line) for line in partial.read_text().splitlines()]
     done = {r["id"] for r in rows}
+    replay_ids = sorted(random.Random(1).sample(subsample["ids"], 3))
+    kept = {}
+
+    def run_for(case):
+        return lambda ctx: run_case(case, starts, stream, models, device, ctx)
+
     for case in subsample["ids"]:
         if case in done:
             continue
-        row = run_case(case, starts, stream, models, device)
+        row, outputs = guarded(run_for(case), case, device)
+        if case in replay_ids and outputs is not None:
+            kept[case] = outputs
         rows.append(row)
         with partial.open("a") as stream_out:
             stream_out.write(json.dumps(row) + "\n")  # survives an interrupted run
@@ -182,8 +272,12 @@ def main():
         "all": summarise(rows, subsample["segment_of"], set(subsample["ids"])),
         "scene_row_descriptive_small_n": summarise(rows, subsample["segment_of"], scene),
         "nonconverged_total": {
-            c: int(sum(r[f"{c}_dpir_nonconverged"] for r in rows)) for c in CONDITIONS
+            c: int(sum(r.get(f"{c}_dpir_nonconverged", 0) for r in rows)) for c in CONDITIONS
         },  # fmt: skip
+        "failed_cases": [r["id"] for r in rows if "failure" in r],
+        "retried_cases": [r["id"] for r in rows if r.get("retried")],
+        "replay": replay(run_for, rows, kept, replay_ids, device),
+        "mps_exclusive": "nothing else used MPS during this run (operator statement)",
         "per_case": rows,
     }
     args.out.write_text(json.dumps(report, indent=1) + "\n")

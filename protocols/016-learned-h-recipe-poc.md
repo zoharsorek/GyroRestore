@@ -267,3 +267,8 @@ The implementation must keep the accelerator busy. These are checked before any 
   zero-shot test is what checks whether that transfers to real mismatch.
 - These three limits are what a later V1 train download would address (a separate
   decision).
+
+## Amendment 1 (10 October 2026, before any implementation output)
+
+**pyiqa licence:** the user confirmed "academic noncommercial". §6's NIQE / TOPIQ therefore
+use `pyiqa==0.1.16` as written; the permissive-NIQE fallback is not needed.

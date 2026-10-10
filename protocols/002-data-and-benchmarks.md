@@ -560,3 +560,31 @@ This part does not make M0 or B4 training-ready. Part 5 must fix:
 - the order of noise synthesis and cropping;
 - the A8 budget and compute, including whether a declared compute-matched B4 arm is run;
 - the latency reporting for M0, B4 and B6 alongside scores.
+
+## Amendment 2, part 5a — 10 October 2026 (user decision: no non-physical control)
+
+**Reason.** On 10 October the user decided that the thesis asks for a competitive physical
+model, not whether physics beats a matched non-physical network. Nothing has been trained,
+and no dev or test output of M0 or B4 exists.
+
+### F1. B4 is dropped
+
+- B4 (A3; part 4, E2) is removed from the method set, together with its compute-matched arm
+  and its code (`displacement_field` and the extra-channel path in `unrolled.py`).
+- **Consequence, stated once:** a win of M0 over B6 shows that the physical model beats the
+  reference. It does not separate the contribution of the explicit H from that of the
+  fine-tuned prior.
+
+### F2. Primary hypothesis (replaces A6's comparison set)
+
+- **Primary:** on the S official test, and on the V1 official test (co-primary, part 1 B1),
+  M0 improves over **B6** (GyroDeblurNet).
+  - Superiority: mean paired PSNR difference > 0, with the one-sided 95 % group-bootstrap
+    lower bound > 0 (A6 analysis, Holm over {S, V1}).
+  - The §5 near-SOTA criterion (lower bound > −0.20 dB) is reported as the lesser claim
+    level when superiority fails.
+- **On V1,** B6 is the released S checkpoint applied zero-shot unless it is retrained
+  (compute-gated, A8). The table states which.
+- **B2 and DPIR** remain as descriptive references (B2 = sanity arm, DPIR = M0 before
+  training). They are not in the Holm family.
+- A4's seeds, final-checkpoint rule and A8's budget now apply to M0 alone.

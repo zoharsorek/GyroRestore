@@ -561,30 +561,65 @@ This part does not make M0 or B4 training-ready. Part 5 must fix:
 - the A8 budget and compute, including whether a declared compute-matched B4 arm is run;
 - the latency reporting for M0, B4 and B6 alongside scores.
 
-## Amendment 2, part 5a — 10 October 2026 (user decision: no non-physical control)
+## Amendment 2, part 5a — 10 October 2026 (user decision: no non-physical control; tag `freeze-A2e-002`)
 
 **Reason.** On 10 October the user decided that the thesis asks for a competitive physical
 model, not whether physics beats a matched non-physical network. Nothing has been trained,
-and no dev or test output of M0 or B4 exists.
+and no dev or test output of M0 or of method B4 exists.
 
-### F1. B4 is dropped
+### F1. Method B4 is dropped
 
-- B4 (A3; part 4, E2) is removed from the method set, together with its compute-matched arm
-  and its code (`displacement_field` and the extra-channel path in `unrolled.py`).
+- **Method B4** (A3's matched no-solve control; part 4, E2) is removed from the method set,
+  together with its compute-matched arm and its code (`displacement_field` and the
+  extra-channel path in `unrolled.py`).
+- **Part 1 §B4 (the preference study on R) is unaffected.**
 - **Consequence, stated once:** a win of M0 over B6 shows that the physical model beats the
   reference. It does not separate the contribution of the explicit H from that of the
   fine-tuned prior.
+- **Superseded clauses.** Every mention of method B4 below is void. Where a clause also
+  names other methods, it stands for them:
+  - A2 "Test-time gyro source";
+  - A3: the B4 row, and the B2 row's "B4 is the informative contrast";
+  - A4: model selection and seeds;
+  - A6: the whole comparison set (replaced by F2);
+  - A7: the tolerance-curve method list;
+  - A8: the budget rule;
+  - A9: "M0 and B4 hyperparameters", which now reads "M0 hyperparameters";
+  - part 1 B1: the Holm family (replaced by F2);
+  - part 1 B3: M6's "matched B4 counterpart". M6 has no matched non-physical control, by
+    the same decision;
+  - part 4 E2 (all of it), and E4/E5's B4 timing, compute-matched arm and B4 latency.
 
-### F2. Primary hypothesis (replaces A6's comparison set)
+### F2. Primary hypothesis (replaces A6's comparison set and part 1 B1's Holm family)
 
-- **Primary:** on the S official test, and on the V1 official test (co-primary, part 1 B1),
-  M0 improves over **B6** (GyroDeblurNet).
-  - Superiority: mean paired PSNR difference > 0, with the one-sided 95 % group-bootstrap
-    lower bound > 0 (A6 analysis, Holm over {S, V1}).
-  - The §5 near-SOTA criterion (lower bound > −0.20 dB) is reported as the lesser claim
-    level when superiority fails.
-- **On V1,** B6 is the released S checkpoint applied zero-shot unless it is retrained
-  (compute-gated, A8). The table states which.
-- **B2 and DPIR** remain as descriptive references (B2 = sanity arm, DPIR = M0 before
-  training). They are not in the Holm family.
-- A4's seeds, final-checkpoint rule and A8's budget now apply to M0 alone.
+- **Primary:** on the S official test, and on the V1 official test (co-primary, part 1
+  B1), M0 improves over **B6** (GyroDeblurNet).
+  - **Superiority:** mean paired PSNR difference > 0, with a one-sided 95 % lower bound
+    > 0. A6's 0.20 dB margin is intentionally removed for M0 vs B6.
+  - **Holm** over {S, V1}. If only one dataset passes after Holm, the claim is per-dataset.
+- **Measurement rules kept from A6:**
+  - the headline metric is the official full-frame evaluator (`benchmark.gyroblur_metrics`),
+    with support-only as a secondary row;
+  - confidence intervals come from the group-level paired bootstrap, 10,000 draws, fixed
+    seed;
+  - blur-size and translation strata are secondary and descriptive.
+- **Lesser level: near-SOTA (§5).** It is evaluated per dataset as a one-sided
+  noninferiority level and is not part of the Holm family. It requires all of:
+  - PSNR lower bound > −0.20 dB;
+  - SSIM lower bound > −0.005;
+  - LPIPS upper bound < +0.010, where compatible.
+- **Eligibility.** B6 is the frozen comparator. The §5 eligible-method refresh still applies
+  immediately before Freeze B, before any SOTA wording. Candidates to check, subject to
+  code and licence: INformer (TIP 2024), GAMD-Net (arXiv 2402.06854), Ye et al., Sensors
+  2026.
+- **V1 training parity.**
+  - The primary V1 row is M0 (trained on S, applied zero-shot) against B6 (the released S
+    checkpoint, zero-shot).
+  - Any V1-retrained pair is a separate row.
+  - Whether B6 is retrained on V1 is decided before any M0 V1 output.
+- **Descriptive rows, outside the Holm family:**
+  - B2 (sanity arm);
+  - DPIR, which is M0 before training (same H, same prior initialisation). M0 − DPIR is the
+    "effect of training" row.
+  - M0-F (A3's declared FFT-loss ablation) is retained.
+- A4's seeds and final-checkpoint rule, and A8's budget, apply to M0 (and M0-F).

@@ -14,9 +14,9 @@ reused test set since 002 Amendment 3 (access 3).
 | Method | S test-640 PSNR / SSIM (paper convention) | S test LPIPS | V1 GyroVD-Syn PSNR / SSIM / LPIPS (official evaluator) | R GyroVD-Real: R1 rotation error / failure rate | GyroBlur-Real NIQE / TOPIQ |
 |---|---|---|---|---|---|
 | GyroDeblurNet, paper | 27.28 / 0.7803 | not reported | not reported (S-trained, zero-shot on V1) | — | paper values to cite |
-| B0 blurry input | not run | not run | not run | not run | not run |
-| B6 GyroDeblurNet, our reproduction | **27.2759 / 0.78020** (`reports/protocol008-full640-reproduction-gate.json`) | not run | not run (zero-shot) | not run | not run |
-| DPIR + analytic H (ours, current pipeline) | **20.974 / 0.6377**: −6.30 dB / −0.143 vs B6 paired, better on 2.0 % of images; 0 failures, 7 non-converged CG solves; A100 (`reports/s-test-baseline/`, rule `b73f37f`) | not run | not run | not run | not run |
+| B0 blurry input | not run | not run | 27.853 / 0.7646 / 0.3762 (20 unseen train videos × 5, `reports/v1-like-for-like/`) | not run | not run |
+| B6 GyroDeblurNet, our reproduction | **27.2759 / 0.78020** (`reports/protocol008-full640-reproduction-gate.json`) | not run | **28.679 / 0.7838 / 0.3723** zero-shot (same frames) | not run | not run |
+| DPIR + analytic H (ours, current pipeline) | **20.974 / 0.6377**: −6.30 dB / −0.143 vs B6 paired, better on 2.0 % of images; 0 failures, 7 non-converged CG solves; A100 (`reports/s-test-baseline/`, rule `b73f37f`) | not run | **23.250 / 0.5822 / 0.4169**: −5.43 dB vs B6 [one-sided 95 % bound −6.01], −4.60 dB vs B0 (worse than the blurry input); 0/20 videos better than B6; 82 non-converged CG solves (rule `46c5afe`) | not run | not run |
 | DPIR + learned recipe (016) | not run | not run | not run | not run | not run |
 
 **Order for filling it:**

@@ -162,3 +162,15 @@ calibration or to the identifiability analysis.
 - No ground-truth image in any blind arm.
 - Oracle σ is for diagnostics only.
 - Failures and non-converged solves are reported, never dropped.
+
+## Amendment 1 — 10 October 2026 (subset day coverage; before any analysis reads it)
+
+The §4a stream (`examples/v1_train_subset.py`, `reports/v1-train-subset.json`) hit the 20 GB
+cap after 43 complete videos, all from **one** capture day (0427). §4a did not say what
+happens in that case. Recorded before the identifiability analysis or the A2 V1 calibration
+reads any of these videos:
+- The analysis proceeds with the day covered (0427), and the days are reported.
+- One day is acceptable for the A2 axis mapping, which is a device constant.
+- The identifiability analysis is labelled **weak (single capture day)**. Its hold rule
+  still applies as written.
+- The 43 video IDs are excluded from any future training set (002 Amendment 2 part 6b).

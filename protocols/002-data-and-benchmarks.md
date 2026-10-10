@@ -726,7 +726,7 @@ Calibration videos are **excluded** from R1 evaluation.
 - The 2026-09-26 decision "H derived zero-shot". A learned M7 would revoke it; a per-image
   fit (015 F) would not.
 
-## Amendment 2, part 6b — 10 October 2026 (user decisions on part 6's open list)
+## Amendment 2, part 6b — 10 October 2026 (user decisions on part 6's open list; tag `freeze-A2g-002`)
 
 **Reason.** The user's answers of 10 October to G6. No V1 or R output exists.
 
@@ -740,8 +740,10 @@ Calibration videos are **excluded** from R1 evaluation.
   depend on rig captures. It needs its own capture protocol, frozen before any capture is
   evaluated, using §1.3's reference rules: registration ≤ 0.25 px median and ≤ 0.5 px p95,
   a residual-blur check, and a reference built without any evaluated method.
-- **Rolling shutter** enters H only if an oracle per-row-timing forward-floor test on the
-  V1 train subset shows a material gain. That test needs its own pre-registered rule.
-- **The confidence map W** is deferred until after gate G.
+- **Adopted on the auditor's recommendation (not a user decision):**
+  - Rolling shutter enters H only if an oracle per-row-timing forward-floor test on the
+    V1 train subset shows a material gain. The numeric threshold for "material" is fixed in
+    that test's pre-registered rule before it runs.
+  - The confidence map W is deferred until after gate G.
 - **No gyro-off image-only arm.**
 - **Still open:** compute for M0 training (A8).

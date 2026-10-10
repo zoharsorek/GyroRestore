@@ -132,6 +132,7 @@ def fit_video(frames, held):
             nuisance[0] = ms * 1e-3
             grid.append(float(sum(f.floor(nuisance, None) for f in frames)))
     best_ms = list(GRID_MS)[int(np.argmin(grid))]
+    print("grid done", flush=True)
     # w scale: 1 px of edge drift over the exposure, w * T * f ~ 1 px.
     w_scale = [1 / ((f.end - f.start) * float(f.k[0, 0])) for f in frames]
     params = {
@@ -156,6 +157,8 @@ def fit_video(frames, held):
         with torch.no_grad():
             params["t_d"].clamp_(best_ms - 1.0, best_ms + 1.0)
         losses.append(float(loss))
+        if len(losses) % 10 == 0:
+            print("adam step", len(losses), flush=True)
     nuisance, ws = unpack(params, w_scale)
     tail = losses[-10:]
     return [x.detach() for x in (nuisance, *ws)], {

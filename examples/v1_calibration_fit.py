@@ -115,7 +115,7 @@ def main():
     picks = []
     for video in chosen:
         folder = args.root / "GyroVD_Syn_train" / video
-        indices = sorted(int(p.name[:6]) for p in (folder / "blur").glob("*_blur.png"))
+        indices = sorted(int(p.name[:6]) for p in (folder / "blur").glob("[0-9]*_blur.png"))
         picks.append((video, folder, random.Random(f"v1-a2-cal:{video}").choice(indices[2:-2])))
     frames = [Frame(folder, i, 2, args.device) for _, folder, i in picks]
     identity = pooled(frames)

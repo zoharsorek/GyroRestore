@@ -182,3 +182,53 @@ def test_pose_count_rejects_invalid_settings(kwargs):
     times, gyro, k = inputs()
     with pytest.raises(ValueError):
         pose_count(times, gyro, k, 0.015, 0.085, (8, 8), **kwargs)
+
+
+@pytest.mark.parametrize("rate", [(0.0, 0.0, 0.0), (0.8, -1.1, 0.6)])
+def test_translation_matches_an_exact_two_view_plane(rate):
+    """Protocol 015 section 2 self-check: sign and mapping direction fixed by a test.
+
+    Points on the plane z = d (reference frame) are imaged by the camera at time t, which
+    is rotated by R_rel and sits at c = (t - t_mid) v. The returned homography must map
+    each observed pixel back to the point's reference pixel (zero rate: check (a);
+    nonzero rate: check (b), exact here because the map is the exact plane homography).
+    """
+    k = torch.tensor([[900.0, 0, 320], [0, 900.0, 240], [0, 0, 1]], dtype=torch.float64)
+    times = torch.linspace(0, 0.04, 9, dtype=torch.float64)
+    gyro = torch.tensor([rate], dtype=torch.float64).repeat(9, 1)
+    depth, velocity = 4.0, torch.tensor([0.3, -0.2, 0.15], dtype=torch.float64)
+    homographies, _ = exposure_homographies(
+        times, gyro, k, 0.0, 0.04, samples=5, translation=velocity / depth
+    )
+    zero, _ = exposure_homographies(times, gyro, k, 0.0, 0.04, samples=5)
+    query = torch.linspace(0, 0.04, 5, dtype=torch.float64)
+    xy = torch.tensor([[-1.0, -0.6], [0.4, 0.2], [1.2, 0.7]], dtype=torch.float64)
+    points = torch.cat([xy * depth, torch.full((3, 1), depth, dtype=torch.float64)], 1)
+    reference_pixels = (k @ points.T).T
+    reference_pixels = reference_pixels[:, :2] / reference_pixels[:, 2:]
+    for j in range(5):
+        # Rotation part alone maps camera-t rays to reference rays: R_rel = K^-1 H0 K.
+        r_rel = torch.linalg.inv(k) @ zero[j] @ k
+        camera = (r_rel.T @ (points - (query[j] - 0.02) * velocity).T).T
+        observed = (k @ camera.T).T
+        observed = observed / observed[:, 2:]
+        mapped = (homographies[j] @ observed.T).T
+        torch.testing.assert_close(mapped[:, :2] / mapped[:, 2:], reference_pixels,
+                                   atol=1e-6, rtol=0)  # fmt: skip
+
+
+def test_translation_is_validated():
+    times = torch.linspace(0, 0.01, 3, dtype=torch.float64)
+    gyro = torch.zeros(3, 3, dtype=torch.float64)
+    k = torch.eye(3, dtype=torch.float64)
+    with pytest.raises(ValueError):
+        exposure_homographies(times, gyro, k, 0.0, 0.01, translation=torch.zeros(2))
+    with pytest.raises(ValueError):
+        exposure_homographies(
+            times,
+            gyro,
+            k,
+            0.0,
+            0.01,
+            translation=torch.tensor([float("nan"), 0, 0], dtype=torch.float64),
+        )

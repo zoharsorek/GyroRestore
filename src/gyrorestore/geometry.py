@@ -40,12 +40,18 @@ def exposure_homographies(
     samples: int = 16,
     camera_from_imu: Tensor | None = None,
     nuisance: Tensor | None = None,
+    translation: Tensor | None = None,
 ) -> tuple[Tensor, Tensor]:
     """Return reference-image sampling homographies and exposure weights.
 
     Nuisance order: clock offset, three gyro biases, three extrinsic corrections.
     The offset shifts camera exposure times into the IMU clock. Gyro interpolation
     is linear; each interval integrates its mean body rate using an SO(3) step.
+
+    `translation` is w = v / d (1/s): constant camera velocity in the reference camera
+    frame over the depth of a fronto-parallel plane (Protocol 015). The camera at time t
+    sits at c = (t - t_mid) v, and the exact plane-induced map from observation to
+    reference rays is (I + (t - t_mid) w n^T / (1 - (t - t_mid) w_z)) R_rel, n = (0, 0, 1).
     """
     if times.ndim != 1 or times.numel() < 2 or gyro.shape != (times.numel(), 3):
         raise ValueError("expected N times and N x 3 gyro rates, N >= 2")
@@ -76,6 +82,11 @@ def exposure_homographies(
         raise ValueError("nuisance must have seven entries with matching dtype and device")
     if not phi.isfinite().all():
         raise ValueError("nuisance must be finite")
+    w = times.new_zeros(3) if translation is None else translation
+    if w.shape != (3,) or w.dtype != times.dtype or w.device != times.device:
+        raise ValueError("translation must have three entries with matching dtype and device")
+    if not w.isfinite().all():
+        raise ValueError("translation must be finite")
     query = torch.linspace(start, end, samples, dtype=times.dtype, device=times.device) + phi[0]
     midpoint = (query[0] + query[-1]) / 2
     if query[0] < times[0] or query[-1] > times[-1]:
@@ -98,8 +109,14 @@ def exposure_homographies(
 
     reference = pose_at(midpoint)
     inverse_k = torch.linalg.inv(intrinsics)
+    normal = times.new_tensor([0.0, 0.0, 1.0])
+
+    def plane(value: Tensor) -> Tensor:
+        tau = value - midpoint
+        return identity + tau * torch.outer(w, normal) / (1 - tau * w[2])
+
     homographies = torch.stack(
-        [intrinsics @ reference.T @ pose_at(value) @ inverse_k for value in query]
+        [intrinsics @ plane(value) @ reference.T @ pose_at(value) @ inverse_k for value in query]
     )
     weights = times.new_ones(samples)
     weights[0] = weights[-1] = 0.5

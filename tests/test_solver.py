@@ -97,3 +97,10 @@ def test_unchecked_cg_matches_checked_and_survives_zero_rhs():
     assert zero.image.isfinite().all() and zero.converged
     with pytest.raises(ValueError):
         conjugate_gradient(lambda v: v * float("nan"), b, steps=2, check=False)
+
+
+def test_unchecked_cg_has_finite_gradients_after_exact_convergence():
+    z = torch.rand(4, dtype=torch.float64, requires_grad=True)
+    result = conjugate_gradient(lambda v: v, z, initial=z, steps=3, check=False)
+    result.image.sum().backward()
+    assert z.grad.isfinite().all()

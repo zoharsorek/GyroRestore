@@ -48,13 +48,14 @@ def conjugate_gradient(
         for _ in range(steps):
             product = apply(direction)
             denominator = (direction * product).sum()
-            alpha = torch.where(denominator > 0, squared / denominator, 0)
+            alpha = _safe_ratio(squared, denominator)
             x = x + alpha * direction
             residual = residual - alpha * product
             next_squared = residual.square().sum()
-            direction = residual + torch.where(squared > 0, next_squared / squared, 0) * direction
+            direction = residual + _safe_ratio(next_squared, squared) * direction
             squared = next_squared
-        norm = float((rhs - apply(x)).detach().norm())
+        with torch.no_grad():
+            norm = float((rhs - apply(x)).norm())
         if not torch.isfinite(torch.tensor(norm)):
             raise ValueError("nonfinite solve result")
         return CGResult(x, steps, norm, norm <= max(atol, rtol * float(rhs.detach().norm())))
@@ -82,6 +83,13 @@ def conjugate_gradient(
     if not torch.isfinite(torch.tensor(norm)):
         raise ValueError("nonfinite solve result")
     return CGResult(x, count, norm, norm <= threshold)
+
+
+def _safe_ratio(numerator: Tensor, denominator: Tensor) -> Tensor:
+    """numerator / denominator where denominator > 0, else 0, with finite gradients."""
+    ok = denominator > 0
+    safe = torch.where(ok, denominator, torch.ones_like(denominator))
+    return torch.where(ok, numerator / safe, torch.zeros_like(numerator))
 
 
 def data_step(

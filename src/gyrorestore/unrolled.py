@@ -1,12 +1,13 @@
-"""M0 (unrolled linearized ADMM with our H) and B4 (the same network without data steps).
+"""M0 (unrolled HQS with truncated-CG data solves on our H) and B4 (no data step).
 
-Follows DMBSR's linearized ADMM (Laroche et al., WACV 2023) as a first-party
-implementation; no DMBSR code is used. One DRUNet prior is shared across iterations.
-Per-iteration (tau, rho, sigma) come from a small MLP of log sigma_y as multiplicative
+M0 is DPIR's half-quadratic splitting made trainable: each of the 8 iterations solves
+(H^T M H + rho I) x = H^T M y + rho z by a fixed number of conjugate-gradient steps,
+warm-started and differentiated through (solver.conjugate_gradient), then denoises with
+one DRUNet shared across iterations. Per-iteration (rho, sigma) are MLP(log sigma_y)
 corrections that are exactly 1 at initialisation, so the untrained schedule is DPIR's:
-sigma from 49/255 down to sigma_y, rho = 0.23 sigma_y^2 / sigma^2, tau = 1 / (L + rho),
-with L estimated per operator by power iteration on H^T M H (column sums of H can exceed 1).
-B4 sees the observation y and its extra channels at every iteration.
+sigma from 49/255 down to sigma_y and rho = 0.23 sigma_y^2 / sigma^2.
+B4 runs the same network with the data solves removed; it sees the observation y and its
+extra channels at every iteration through zero-initialised head channels.
 """
 
 import math
@@ -15,16 +16,19 @@ import torch
 from torch import Tensor, nn
 
 from gyrorestore.drunet import DRUNet
+from gyrorestore.solver import conjugate_gradient
 
 START_SIGMA = 49 / 255
 
 
 class Unrolled(nn.Module):
-    def __init__(self, prior: DRUNet, *, iterations: int = 8, extra_channels: int = 0):
+    def __init__(
+        self, prior: DRUNet, *, iterations: int = 8, cg_steps: int = 20, extra_channels: int = 0
+    ):
         super().__init__()
-        if iterations < 2 or extra_channels < 0:
-            raise ValueError("require at least two iterations and nonnegative extra channels")
-        self.prior, self.iterations = prior, iterations
+        if iterations < 2 or cg_steps < 1 or extra_channels < 0:
+            raise ValueError("require >= 2 iterations, >= 1 CG step, nonnegative extra channels")
+        self.prior, self.iterations, self.cg_steps = prior, iterations, cg_steps
         if extra_channels:  # B4: widen the head for y + extra; new inputs start at zero
             old = prior.m_head
             head = nn.Conv2d(old.in_channels + 3 + extra_channels, old.out_channels, 3, padding=1,
@@ -35,22 +39,22 @@ class Unrolled(nn.Module):
             prior.m_head = head
         self.extra_channels = extra_channels
         self.mlp = nn.Sequential(
-            nn.Linear(1, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 3 * iterations)
+            nn.Linear(1, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 2 * iterations)
         )
         nn.init.zeros_(self.mlp[-1].weight)
         nn.init.zeros_(self.mlp[-1].bias)
 
-    def schedule(self, sigma_y: float, lipschitz: float = 1.0) -> tuple[Tensor, Tensor, Tensor]:
-        """Per-iteration (tau, rho, sigma); DPIR's schedule times learned corrections."""
+    def schedule(self, sigma_y: float) -> tuple[Tensor, Tensor]:
+        """Per-iteration (rho, sigma): DPIR's schedule times learned corrections."""
         if not math.isfinite(sigma_y) or sigma_y <= 0:
             raise ValueError("sigma_y must be positive and finite")
         floor = max(sigma_y, 1e-3)
-        log_y = torch.tensor([[math.log(floor)]], device=self.mlp[0].weight.device)
-        tau_c, rho_c, sigma_c = self.mlp(log_y.to(self.mlp[0].weight.dtype)).view(3, -1).exp()
-        steps = torch.linspace(0, 1, self.iterations, device=log_y.device, dtype=tau_c.dtype)
+        weight = self.mlp[0].weight
+        log_y = torch.tensor([[math.log(floor)]], device=weight.device, dtype=weight.dtype)
+        rho_c, sigma_c = self.mlp(log_y).view(2, -1).exp()
+        steps = torch.linspace(0, 1, self.iterations, device=weight.device, dtype=weight.dtype)
         sigma = torch.exp(math.log(START_SIGMA) * (1 - steps) + math.log(floor) * steps) * sigma_c
-        rho = 0.23 * floor**2 / sigma.square() * rho_c
-        return tau_c / (lipschitz + rho), rho, sigma
+        return 0.23 * floor**2 / sigma.square() * rho_c, sigma
 
     def denoise(self, image: Tensor, sigma: Tensor, y: Tensor, extra: Tensor | None) -> Tensor:
         parts = [image, sigma.expand_as(image[:1])]
@@ -59,34 +63,27 @@ class Unrolled(nn.Module):
         return self.prior(torch.cat(parts)[None])[0]
 
     def forward(self, y, sigma_y, *, op=None, mask=None, extra=None):
-        """C x H x W input; M0 when `op` (forward/adjoint) and `mask` are given, else B4."""
+        """C x H x W input; M0 when `op` (forward/adjoint) and `mask` are given, else B4.
+
+        Returns the output and the M0 solves' convergence flags (empty for B4).
+        """
         if y.ndim != 3 or any(n % 8 for n in y.shape[-2:]):
             raise ValueError("require C x H x W with height and width divisible by 8")
         if (op is None) != (mask is None) or (op is None) == (extra is None):
             raise ValueError("M0 takes op and mask; B4 takes extra")
         if extra is not None and extra.shape != (self.extra_channels, *y.shape[-2:]):
             raise ValueError("extra must have the declared channel count and image size")
-        lipschitz = 1.0 if op is None else operator_norm(op, mask)
-        tau, rho, sigma = self.schedule(sigma_y, lipschitz)
-        x, z, u = y, y, torch.zeros_like(y)
+        rho, sigma = self.schedule(sigma_y)
+        z, converged = y, []
+        rhs_data = None if op is None else op.adjoint(y * mask)
         for k in range(self.iterations):
             if op is None:
                 z = self.denoise(z, sigma[k], y, extra)
                 continue
-            residual = (op.forward(x) - y) * mask
-            x = x - tau[k] * (op.adjoint(residual) + rho[k] * (x - z + u))
-            z = self.denoise(x + u, sigma[k], y, None)
-            u = u + x - z
-        return z
-
-
-@torch.no_grad()
-def operator_norm(op, mask, iterations: int = 10) -> float:
-    """Largest eigenvalue of H^T M H by power iteration (seeded), with a 1 % margin."""
-    generator = torch.Generator().manual_seed(0)
-    v = torch.rand(mask.shape, generator=generator, dtype=torch.float64).to(op.weights)
-    for _ in range(iterations):
-        w = op.adjoint(op.forward(v) * mask)
-        value = float(w.norm() / v.norm())
-        v = w / w.norm()
-    return 1.01 * value
+            solve = conjugate_gradient(
+                lambda v, r=rho[k]: op.adjoint(op.forward(v) * mask) + r * v,
+                rhs_data + rho[k] * z, initial=z, steps=self.cg_steps, rtol=1e-5,
+            )  # fmt: skip
+            converged.append(solve.converged)
+            z = self.denoise(solve.image, sigma[k], y, None)
+        return z, converged

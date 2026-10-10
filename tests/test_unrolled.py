@@ -5,7 +5,7 @@ from gyrorestore.drunet import DRUNet
 from gyrorestore.geometry import exposure_homographies
 from gyrorestore.operator import MotionBlur
 from gyrorestore.pnp import schedule
-from gyrorestore.unrolled import Unrolled, operator_norm
+from gyrorestore.unrolled import Unrolled
 
 
 def tiny_prior():
@@ -21,20 +21,19 @@ def shift_operator(shape):
 
 def test_untrained_schedule_is_dpir():
     model = Unrolled(tiny_prior()).double()
-    tau, rho, sigma = model.schedule(0.02)
+    rho, sigma = model.schedule(0.02)
     reference_rho, reference_sigma = schedule(0.02)
     torch.testing.assert_close(sigma, torch.tensor(reference_sigma, dtype=sigma.dtype), rtol=1e-6,
                                atol=0)  # fmt: skip
     torch.testing.assert_close(rho, torch.tensor(reference_rho, dtype=rho.dtype), rtol=1e-5, atol=0)
-    torch.testing.assert_close(tau, 1 / (1 + rho))
 
 
 def test_m0_trains_end_to_end_through_the_operator():
     y = torch.rand(3, 16, 16, dtype=torch.float64)
     op = shift_operator((16, 16))
     model = Unrolled(tiny_prior()).double()
-    out = model(y, 0.02, op=op, mask=op.mask.expand(3, -1, -1))
-    assert out.shape == y.shape and out.isfinite().all()
+    out, converged = model(y, 0.02, op=op, mask=op.mask.expand(3, -1, -1))
+    assert out.shape == y.shape and out.isfinite().all() and len(converged) == 8
     out.square().mean().backward()
     assert model.prior.m_head.weight.grad.abs().sum() > 0
     assert model.mlp[-1].bias.grad.abs().sum() > 0  # data-step parameters receive gradient
@@ -49,8 +48,10 @@ def test_b4_starts_as_the_prior_and_matches_m0_size():
     y = torch.rand(3, 16, 16, dtype=torch.float64)
     zeros = torch.zeros(extra_channels, 16, 16, dtype=torch.float64)
     random = torch.rand_like(zeros)
-    torch.testing.assert_close(b4(y, 0.02, extra=random), b4(y, 0.02, extra=zeros))
-    b4(y, 0.02, extra=random).mean().backward()
+    out, converged = b4(y, 0.02, extra=random)
+    torch.testing.assert_close(out, b4(y, 0.02, extra=zeros)[0])
+    assert converged == []
+    out.mean().backward()
     assert b4.prior.m_head.weight.grad[:, 4:].abs().sum() > 0  # new channels can learn
 
 
@@ -61,6 +62,8 @@ def test_invalid_inputs():
     with pytest.raises(ValueError):
         Unrolled(tiny_prior(), iterations=1)
     with pytest.raises(ValueError):
+        Unrolled(tiny_prior(), cg_steps=0)
+    with pytest.raises(ValueError):
         model.schedule(0.0)
     with pytest.raises(ValueError):
         model(y[:, :12], 0.02, op=op, mask=op.mask)
@@ -68,15 +71,6 @@ def test_invalid_inputs():
         model(y, 0.02, op=op)
     with pytest.raises(ValueError):
         model(y, 0.02, extra=torch.zeros(1, 16, 16, dtype=torch.float64))
-
-
-def test_operator_norm_matches_dense_eigenvalue():
-    op = shift_operator((8, 8))
-    mask = op.mask.expand(1, -1, -1).double()
-    basis = torch.eye(64, dtype=torch.float64).reshape(64, 1, 8, 8)
-    dense = torch.stack([op.adjoint(op.forward(b) * mask).flatten() for b in basis])
-    largest = float(torch.linalg.eigvalsh(dense).max())
-    assert largest <= operator_norm(op, mask, iterations=200) <= 1.02 * largest
 
 
 def test_crop_operator_is_the_full_operator_restricted_to_the_crop():
@@ -96,3 +90,23 @@ def test_crop_operator_is_the_full_operator_restricted_to_the_crop():
     reference = full.forward(image)[window]
     assert crop.mask.any() and (crop.mask <= full.mask[window[1:]]).all()
     torch.testing.assert_close(inside[:, crop.mask], reference[:, crop.mask])
+
+
+def test_m0_with_exact_solves_equals_pnp_at_init():
+    """Untrained M0 with enough CG steps is DPIR's HQS with the same (shared) denoiser."""
+    from gyrorestore.pnp import restore_pnp
+
+    y = torch.rand(3, 16, 16, dtype=torch.float64)
+    op = shift_operator((16, 16))
+    mask = op.mask.expand(3, -1, -1)
+    model = Unrolled(tiny_prior(), cg_steps=300).double()
+    with torch.no_grad():
+        out, converged = model(y, 0.02, op=op, mask=mask)
+
+        def prior(x, sigma):
+            return model.prior(torch.cat([x, torch.full_like(x[:1], sigma)])[None])[0]
+
+        reference = restore_pnp(y, op.forward, op.adjoint, prior, noise_sigma=0.02, mask=mask,
+                                initial=y)  # fmt: skip
+    assert all(converged)
+    torch.testing.assert_close(out, reference.image, rtol=1e-6, atol=1e-6)

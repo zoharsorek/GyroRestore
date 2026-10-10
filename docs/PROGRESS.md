@@ -16,7 +16,7 @@ reused test set since 002 Amendment 3 (access 3).
 | GyroDeblurNet, paper | 27.28 / 0.7803 | not reported | not reported (S-trained, zero-shot on V1) | — | paper values to cite |
 | B0 blurry input | not run | not run | not run | not run | not run |
 | B6 GyroDeblurNet, our reproduction | **27.2759 / 0.78020** (`reports/protocol008-full640-reproduction-gate.json`) | not run | not run (zero-shot) | not run | not run |
-| DPIR + analytic H (ours, current pipeline) | not run: rule committed (002 Amendment 3, `examples/s_test_baseline.py`), waiting for the user's GPU choice | not run | not run | not run | not run |
+| DPIR + analytic H (ours, current pipeline) | **20.974 / 0.6377**: −6.30 dB / −0.143 vs B6 paired, better on 2.0 % of images; 0 failures, 7 non-converged CG solves; A100 (`reports/s-test-baseline/`, rule `b73f37f`) | not run | not run | not run | not run |
 | DPIR + learned recipe (016) | not run | not run | not run | not run | not run |
 
 **Order for filling it:**

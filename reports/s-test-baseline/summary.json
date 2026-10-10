@@ -1,0 +1,21 @@
+{
+ "cases": 640,
+ "failures": 0,
+ "nonconverged_solves": 7,
+ "paper_gyrodeblurnet": {
+  "psnr_db": 27.28,
+  "ssim": 0.7803
+ },
+ "psnr_db": {
+  "ours": 20.973891614163495,
+  "gyrodeblurnet_reproduced": 27.275913612219362,
+  "mean_difference": -6.302021998055869,
+  "share_ours_better": 0.0203125
+ },
+ "ssim": {
+  "ours": 0.6376529342642,
+  "gyrodeblurnet_reproduced": 0.7802029870290612,
+  "mean_difference": -0.14255005276486124,
+  "share_ours_better": 0.0421875
+ }
+}

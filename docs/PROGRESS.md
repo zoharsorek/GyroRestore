@@ -37,6 +37,7 @@ deterministic deconvolution and gyro-conditioned networks without an explicit op
 | 2026-10-10 | GyroVD-Syn train: only the 015 §4a streamed subset now (video IDs recorded and excluded from any future training set); full download decided after gate G | User decision |
 | 2026-10-10 | A real capture with a sharp reference and gyro will be made (RealBlur-style), reversing the 2026-09-26 "no rig captures" decision; needs its own capture protocol | User decision |
 | 2026-10-10 | No gyro-off image-only arm | User decision |
+| 2026-10-10 | M0 training shelved. Baseline = frozen off-the-shelf pipeline (DPIR + analytic H); research method = a network generating H's full recipe from the IMU, with its own curriculum (Protocol 016, POC on existing data first). Reverses the 2026-09-26 zero-shot-H rule and part 6b's "016 not authorized" | User decision |
 | 2026-10-10 | Long runs (gate G, S0) wait for the user's go-ahead; rapid smoke tests only until then | User decision |
 
 ## 2. Current pipeline

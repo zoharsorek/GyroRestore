@@ -20,6 +20,7 @@ stable. Amend a frozen rule with a dated explanation; preserve the original outc
 | [013](013-degradation-feasibility.md) | Two-image temporal, noise, saturation and moving-overlay feasibility |
 | [014](014-uncertainty-comparison-respecification.md) | Re-specified fixture configuration and sample sizes for the uncertainty comparison |
 | [015](015-gyro-anchored-correction.md) | Session calibration + per-frame planar translation, identifiability, oracle gate |
+| [016](016-learned-h-recipe-poc.md) | DRAFT: learned H-recipe network (IMU tokenizer + 1-D conv), proof of concept on existing data, GPU requirements |
 | [017](017-real-capture-with-reference.md) | DRAFT: real capture with a sharp reference and gyro; rig calibration and pair acceptance |
 
 See the [progress record](../docs/PROGRESS.md) for outcomes and [reports](../reports/README.md) for raw evidence.

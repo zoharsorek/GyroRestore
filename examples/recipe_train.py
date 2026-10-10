@@ -22,6 +22,7 @@ every train loss. Nothing is evaluated on S dev, V1 or R.
 
 import argparse
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -33,7 +34,7 @@ from PIL import Image
 from gyrorestore import recipe, rsblur
 from gyrorestore.benchmark import K
 
-CROP, BATCH, PAD, WARMUP = 256, 8, 4, 200
+CROP, PAD, WARMUP = 256, 4, 200
 LEARNING_RATES = (3e-4, 1e-3)
 SHAPE = (720, 1280)
 PRESENT = torch.tensor([True] * 3 + [False] * 3)
@@ -57,28 +58,31 @@ def windows(root, ids):
 
 
 class Crops(torch.utils.data.Dataset):
-    """Random 256 x 256 crops of sharp, avg_blur and sat_mask (uint8), with the offset."""
+    """`crops` random 256 x 256 crops per decoded image of sharp, avg_blur and sat_mask
+    (uint8), with their offsets: one PNG decode serves several crops (016 §7.3)."""
 
-    def __init__(self, root, ids):
-        self.root, self.ids = root, ids
+    def __init__(self, root, ids, crops):
+        self.root, self.ids, self.crops = root, ids, crops
 
     def __len__(self):
         return len(self.ids)
 
     def __getitem__(self, index):
-        x = int(torch.randint(SHAPE[1] - CROP + 1, ()))
-        y = int(torch.randint(SHAPE[0] - CROP + 1, ()))
-        box = (x, y, x + CROP, y + CROP)
+        x = torch.randint(SHAPE[1] - CROP + 1, (self.crops,))
+        y = torch.randint(SHAPE[0] - CROP + 1, (self.crops,))
 
         def read(kind):
             with Image.open(self.root / f"train/{kind}/{self.ids[index]:06d}.png") as image:
-                return torch.from_numpy(np.array(image.convert("RGB").crop(box)))
+                full = np.asarray(image.convert("RGB"))
+            return torch.stack([torch.from_numpy(full[j : j + CROP, i : i + CROP].copy())
+                                for i, j in zip(x.tolist(), y.tolist(), strict=True)])  # fmt: skip
 
-        return index, torch.tensor([x, y]), read("sharp"), read("avg_blur"), read("sat_mask")
+        repeated = torch.full((self.crops,), index)
+        return repeated, torch.stack((x, y), 1), read("sharp"), read("avg_blur"), read("sat_mask")
 
 
 def step_loss(net, batch, data, strength, mats, device, geo, rng):
-    index, offset, sharp, blur, sat = batch
+    index, offset, sharp, blur, sat = (t.flatten(0, 1) for t in batch)
     times, clean, counts = (t[index].to(device, non_blocking=True) for t in data)
     sharp, blur, sat = (
         t.to(device, non_blocking=True).float().div(255) for t in (sharp, blur, sat)
@@ -172,8 +176,8 @@ def train(args, ids, lr, device):
     )
     data = (times.to(geo), clean.to(geo), counts)
     loader = torch.utils.data.DataLoader(
-        Crops(args.root, ids),
-        batch_size=BATCH,
+        Crops(args.root, ids, args.crops),
+        batch_size=args.batch // args.crops,
         shuffle=True,
         drop_last=True,
         num_workers=args.workers,
@@ -212,7 +216,7 @@ def train(args, ids, lr, device):
                 print(
                     lr,
                     step,
-                    f"{float(loss):.3f}",
+                    f"{loss.item():.3f}",
                     f"wait {ready - wait_start:.3f}s step {done - ready:.3f}s",
                     flush=True,
                 )
@@ -249,9 +253,13 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("data/GyroBlur-Synth"))
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--steps", type=int, default=300)
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=max(4, (os.cpu_count() or 6) - 2))
+    parser.add_argument("--batch", type=int, default=8, help="crops per step")
+    parser.add_argument("--crops", type=int, default=1, help="crops per decoded image")
     parser.add_argument("--out", type=Path, default=Path("reports/recipe-smoke.json"))
     args = parser.parse_args()
+    if args.batch % args.crops:
+        parser.error("--batch must be a multiple of --crops")
     if not args.smoke:
         raise SystemExit("training needs the user's go-ahead and 016's pre-run amendment")
     dev = set(json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"])
@@ -261,7 +269,14 @@ def main():
     ids = [i for i in on_disk if i not in dev]
     assert ids and not dev & set(ids)
     device = torch.device(args.device)
-    report = {"protocol": "016 §7.6 smoke", "train_images": len(ids), "device": str(device)}
+    report = {
+        "protocol": "016 §7.6 smoke",
+        "batch": args.batch,
+        "crops_per_image": args.crops,
+        "workers": args.workers,
+        "train_images": len(ids),
+        "device": str(device),
+    }
     if device.type == "cuda":
         report["gpu"] = torch.cuda.get_device_name()
     report["runs"] = [train(args, ids, lr, device) for lr in LEARNING_RATES]

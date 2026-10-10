@@ -14,6 +14,13 @@ frozen (tag `freeze-016`) after the auditor's review and before any training or 
   f(value, μ, σ, time) followed by a 1-D convolutional encoder; the accelerometer as
   optional channels.
 - "lets start with what we have for a POC before downloading anything".
+- **IMU-only POC (option D),** after the auditor showed that random zero-mean corruption is
+  largely unobservable from the IMU alone: "I think the curriculum should maybe include also
+  injecting the images, but lets start without."
+  - Image injection is a planned later curriculum stage. It needs a 016 amendment before it
+    is added.
+  - The image embedding would enter at the FiLM conditioning point (§2). The amendment would
+    change the input, not the renderer or the Component 2 interface.
 
 These reverse:
 - the 2026-09-26 rule "H derived zero-shot from gyro, exposure and intrinsics";
@@ -37,8 +44,9 @@ thesis claims.
 ## 2. Network (about 1 M parameters)
 
 **Inputs**
-- IMU window: B × 6 × T, T = 128, resampled on a common grid over [start − 0.2 τ_e,
-  end + 0.2 τ_e] (τ_e = exposure length).
+- IMU window: B × 6 × T, T = 128, linearly resampled from the **full** IMU stream (not
+  S's 11-sample window) on a common grid over [start − 0.2 τ_e, end + 0.2 τ_e]
+  (τ_e = exposure length; 0.2 τ_e ≈ 10 ms on S, which covers the ±5 ms t_d range).
   - Channels 0–2 are gyro (rad/s) and channels 3–5 are the accelerometer (m/s²), both in
     the camera frame through the same camera_from_imu.
   - Accelerometer channels are optional, with a per-sample presence flag.
@@ -69,9 +77,19 @@ of that sample and channel:
 
 | Head | Output | Constraint (built in) | Initialisation |
 |---|---|---|---|
-| Rotation | ω̂ = ω_meas + Δω, B × 3 × 128 | Δω = 0.3 rad/s · tanh(·) | last layer zero, so Δω = 0 |
-| Translation | ŵ = v / d, B × 3 × 128 | bounded so the projected drift ≤ 20 px over the exposure; 1 − τ ŵ_z ≥ 0.5 | zero |
-| Exposure profile | p, B × 128 | softmax over in-exposure steps only | uniform (box) |
+| Rotation | ω̂ = ω_meas + Δω, B × 3 × 128 | Δω = 0.65 rad/s · tanh(·) (see below) | last layer zero, so Δω = 0 |
+| Translation | ŵ = v / d, B × 3 × 128 | bounded so the projected drift ≤ 20 px over the exposure; 1 − τ ŵ_z ≥ 0.5 | zero; **frozen in the POC** (S is rotation-only) |
+| Exposure profile | p, B × 128 | softmax over in-exposure steps only | box; **frozen in the POC** (see below) |
+
+- **Δω bound** = 1.5 × (bias 0.05 + noise 0.02 + (scale 3 % + sin 1°) × p99|ω|
+  + t_d 5 ms × p99|ω̇|), with p99|ω| = 1.064 rad/s and p99|ω̇| = 62.5 rad/s² measured on S
+  train's 4,917 windows. This gives 0.649 rad/s, rounded to 0.65.
+- **Why the profile is frozen:** H = Σ_j p_j S(R(τ_j)) is unchanged by any monotone time warp
+  of ω̂ paired with a compensating profile. That is an exact gauge freedom under the forward
+  loss, and S's box synthesis needs no profile.
+- The bounded skip prevents time reversal wherever |ω| > Δω_max / 2. Elsewhere a reversal
+  changes H negligibly.
+- No image branch (YAGNI).
 
 **Before training,** the recipe reproduces the analytic H exactly. This is tested.
 
@@ -98,7 +116,8 @@ of that sample and channel:
 |---|---|---|
 | Train | S train, 4,917 images (002 part 2) | gyro corrupted on the fly (§5); no accelerometer, so the accelerometer is "missing" |
 | Dev | S dev, 583 images | same corruption distribution, fixed seeds |
-| Real-mismatch test, with GT | the 30 V1 val videos **not** in 015's G sample (Random(0) 20); zero-shot | 5 scored frames per video, drawn by random.Random(16); accelerometer present but marked missing (§9) |
+| Smoke video | V1 val 0420/VID_20250420_155853, already used by 015's G smoke | smoke runs only; never scored |
+| Real-mismatch test, with GT | the remaining **29** V1 val videos (the 50 val videos minus G's 20 minus the smoke video); zero-shot | 5 scored frames per video, drawn by random.Random(16); accelerometer present but marked missing (§9); labelled **within-day** (002 part 1 B2) |
 | Real, no GT | GyroVD-Real (R1, 002 G2); GyroBlur-Real (scenes on disk, labelled); drone 120113 (qualitative) | R calibration per G3 is not done: the release convention is a labelled placeholder |
 
 **Excluded:**
@@ -118,15 +137,27 @@ of that sample and channel:
 **Curriculum:** every corruption's maximum magnitude ramps linearly from 0 to full over the
 first 50 % of steps (easy to hard).
 
-**Losses:**
-1. **Forward consistency (primary):** ‖M_clean ⊙ (H_θ x_gt − y)‖₁ on 256 × 256 crops (E3
-   crop rule). y is the stored blurry image with A4's RSBlur noise synthesis.
-2. **Trajectory supervision (S only):** ‖ω̂ − ω_clean‖₁, with weight λ_ω fixed in the
-   freeze.
-3. **Regularisers** (weights fixed in the freeze): smoothness and gyro fidelity (§3).
+**Loss** (terms normalised to comparable scales):
 
-Translation stays at zero on S, which has rotation-only blur, so its head is frozen in the
-POC. The exposure-profile head is trained.
+  L = L_fwd / 0.01 + L_ω / 0.02 + 0.1 · L_fid + 0.01 · L_smooth
+
+- **L_fwd:** mean |M_clean ⊙ (H_θ x_gt − y)| on 256 × 256 crops (E3 crop rule). y is the
+  stored blurry image with A4's RSBlur noise synthesis.
+- **L_ω** (S only): mean |ω̂ − ω_clean|, with ω_clean the clean samples linearly
+  interpolated (the analytic H's own convention).
+- **L_fid:** mean (Δω / 0.02)², the gyro noise level.
+- **L_smooth:** mean squared second difference of ω̂ on the 128-step grid, in (rad/s)².
+
+**Known biases, stated in advance:**
+- **Generator mismatch.** S's blur was synthesised by the release's interpolation of the gyro
+  (cubic spline per the paper; the released code interpolates linearly, and neither matches
+  our piecewise-linear SO(3) path exactly: floor ratio 0.743, PROGRESS). L_fwd therefore
+  partly rewards learning S's generator, which will not transfer. L_ω pins the analytic
+  convention.
+- **Moving objects.** S's pasted moving objects are not masked, so their forward residual is
+  irreducible.
+
+Translation and the exposure profile are frozen in the POC (§2). Only Δω is trained.
 
 **Optimizer and budget:** Adam; the learning rate, batch size and step budget are fixed in
 the freeze from a profiled smoke run (§7). No dev-based checkpoint selection: the final
@@ -152,22 +183,41 @@ checkpoint is used.
 - analytic H from the *corrupted* gyro (what the network must beat);
 - analytic H from the *clean* gyro (the upper bound).
 
-**POC criteria (development only; no thesis claim):**
-- **"POC positive on real mismatch":** V1 val DPIR PSNR gain > 0, with the one-sided 95 %
+**POC criteria (development only; outside 002's Holm family; no thesis claim):**
+- **"POC learns", reported per corruption type.** On S dev, each corruption type is applied
+  **alone** at its full range: white noise, bias, t_d, axis, scale. For each type, report the
+  learned H's forward floor and DPIR PSNR against the corrupted-gyro analytic H, and the share
+  of images improved. "Learns" for a type means the floor improves on ≥ 90 % of images.
+  - This table shows which errors are observable from the IMU alone.
+  - It is the baseline that the later image-injection stage must beat.
+  - Passing on white noise alone is denoising, and is reported as such.
+- **"POC positive on real mismatch":** V1 DPIR PSNR gain > 0 with the one-sided 95 %
   video-bootstrap lower bound > 0.
-- **"POC learns":** on S dev, the learned H's forward floor is below the corrupted-gyro
-  analytic H's for ≥ 90 % of images.
+  - **Expected outcome, stated in advance:** IMU-only, with zero-mean training corruption, the
+    expected V1 gain is ≈ 0 for device-systematic errors (timestamp, axis constants) and for
+    translation and rolling-shutter mismatch.
+  - A null V1 result is therefore the expected POC finding for those error types, not an
+    implementation failure.
 - Both outcomes are reported whichever way they go.
+- **NIQE / TOPIQ** use `pyiqa==0.1.16` (IQA-PyTorch, PolyForm Noncommercial 1.0.0; academic
+  noncommercial use; isolated, not bundled), with its default NIQE and TOPIQ-NR (KonIQ)
+  weights, matching GyroDeblurNet's reported setting. Hashes are recorded at first use.
 
 ## 7. GPU implementation requirements
 
 The implementation must keep the accelerator busy. These are checked before any long run.
 
 1. **Training renderer:** batched `torch.nn.functional.grid_sample` over B·Q warped copies
-   (bilinear, zero padding, align_corners=True), weighted and summed in fp32. It is
-   differentiable with respect to the poses, with no Python loop over poses. A test checks
-   it equals `MotionBlur.forward` to 1e-5 on fixtures (identity, translation, rotation,
-   borders).
+   (bilinear, zero padding, align_corners=True, grid g = 2u / (W − 1) − 1 in (x, y) order),
+   weighted and summed in fp32. It is differentiable with respect to the poses, with no
+   Python loop over poses.
+   - A test checks it equals `MotionBlur.forward` to 1e-5 on fixtures: identity, translation,
+     rotation, exact borders.
+   - Points behind the camera (z ≤ 1e-8) get out-of-range grid values (2.0), never NaN.
+   - The frozen mask is applied after the weighted sum.
+   - Homographies are formed in fp64 on CUDA and cast to fp32 only for the grid.
+   - **MPS:** the test runs with `PYTORCH_ENABLE_MPS_FALLBACK` unset, so a CPU fallback of
+     the grid_sample backward would error rather than run silently.
 2. **Batched geometry on the device:** Rodrigues/SO(3) integration vectorised over B × T in
    float32 on MPS and float64 on CUDA. A test checks it equals `exposure_homographies` to
    1e-6 px in float64.
@@ -192,8 +242,8 @@ The implementation must keep the accelerator busy. These are checked before any 
 
 ## 8. Runs and authorisation
 
-- Smoke tests (minutes) may run on non-dev train images and on V1 val frames outside both
-  015's G sample and this protocol's 30-video test sample.
+- Smoke tests (minutes) may run on non-dev train images and on the declared smoke video
+  (§4) only.
 - Training and evaluation runs need the user's go-ahead, with a measured cost estimate.
 
 ## 9. Known limits of the POC

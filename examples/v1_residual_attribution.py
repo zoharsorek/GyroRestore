@@ -25,6 +25,10 @@ after the V1 residual map, a9f64f9, user's go "C then A"):
   Reading   per fit:  PARALLAX-LIKE  static disappear >= 0.30 and >= 2 x moving disappear;
                       NO-GAIN        static disappear < 0.10 (for w: the single-plane limit);
                       MIXED          otherwise.
+  Fix       (before any attribution share was read; only the per-frame floor ratios of
+            frames 0-4 had printed, absurd at up to 8x): maps are compared on the COMMON
+            support, the intersection of the A2 and every fitted operator's valid mask; a
+            fitted warp shifts the valid border and zero-padded border pixels had dominated.
   Never     restores anything; no V1 like-for-like, val/test or 016 frame is read.
 
     uv run --frozen python examples/v1_residual_attribution.py --root SUBSET_DIR
@@ -122,7 +126,7 @@ def fit(frame, keys):
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
-        losses.append(float(loss))
+        losses.append(float(loss.detach()))
     nuisance, (w,) = gate_g.unpack(params, w_scale)
     return nuisance.detach(), w.detach(), losses
 
@@ -130,7 +134,8 @@ def fit(frame, keys):
 def energy(frame, nuisance, w):
     with torch.no_grad():
         op = frame.operator(nuisance, w)
-        return (op.forward(frame.x) - frame.y).square().sum(0).cpu().numpy()
+        e = (op.forward(frame.x) - frame.y).square().sum(0).cpu().numpy()
+        return e, op.mask.cpu().numpy()
 
 
 def reading(share):
@@ -161,15 +166,17 @@ def main():
             full.times, full.rates, full.k, full.start, full.end, full.shape,
             camera_from_imu=full.align, nuisance=base,
         )  # fmt: skip
-        support = full.operator(base, None).mask.cpu().numpy()
-        e_a2 = energy(full, base, zero_w)
+        e_a2, support = energy(full, base, zero_w)
+        maps = {name: energy(full, nuisance, w) for name, (nuisance, w, _) in fitted.items()}
+        for _, valid in maps.values():
+            support = support & valid  # common support: a fitted warp moves the valid border
         threshold = np.quantile(e_a2[support], 0.95)
         hot = (e_a2 >= threshold) & support
         masks = regions(LABELS[n], support)
         row = {"video": pick["video"], "index": pick["index"],
                "hot_pixels": {r: int((hot & m).sum()) for r, m in masks.items()}}  # fmt: skip
         for name, (nuisance, w, losses) in fitted.items():
-            e_fit = energy(full, nuisance, w)
+            e_fit = maps[name][0]
             row[name] = {"nuisance": nuisance.tolist(), "w": w.tolist(),
                          "half_floor_ratio": losses[-1] / losses[0],
                          "full_floor_ratio": float(e_fit[support].sum() / e_a2[support].sum())}  # fmt: skip

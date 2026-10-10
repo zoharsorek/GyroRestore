@@ -1,7 +1,7 @@
 # Protocol 015: gyro-anchored correction (session calibration + per-frame translation)
 
-**Status: DRAFT, 10 October 2026. Not frozen. No fit has been run.** It is frozen by a
-commit tagged `freeze-015` after the auditor's review. Protocol 002 Amendments 1 and 2
+**Status: FROZEN, 10 October 2026 (tag `freeze-015`), after two auditor reviews. No fit has
+been run.** Changes after this point require a dated amendment. Protocol 002 Amendments 1 and 2
 continue to govern the 002 methods (A1 rotation-only, A2 frozen calibration).
 
 ## 1. Question
@@ -34,8 +34,12 @@ The delta under test:
   - Like `MotionBlur`, H maps **observation** pixels into the reference sharp image.
   - **The sign and mapping direction are fixed by a test, not by prose.** Before any fit, a
     self-check projects 3D points on a plane at depth d with an exact two-view model
-    (rotation R, translation (t_j − t_mid)·v). It asserts that the formula's H reproduces the
-    sampled positions to < 1e-6 px for small w.
+    (rotation R, translation (t_j − t_mid)·v):
+    - (a) R = I, pure translation: the formula's H reproduces the sampled positions to
+      < 1e-6 px. This fixes the sign and the direction.
+    - (b) R ≠ I, at the rig's 95th-percentile angular rate and the 15 px w half-width: the
+      deviation of the first-order formula from the exact model is below 0.05 px. The value
+      is reported.
   - **Primary:** a fronto-parallel plane, n = (0, 0, 1), giving 3 parameters per frame.
   - **Secondary:** a general plane (+2), only if the primary passes G.
 - **Session parameters** θ_s = [t_d, b_x, b_y, b_z, δr_x, δr_y, δr_z], on the existing
@@ -66,16 +70,27 @@ The delta under test:
   - **Scaled parameters.** Each parameter is divided by a fixed physical scale: t_d per 1 ms,
     b per 0.013 rad/s, δr per 0.5°, and w per the value giving 1 px of edge drift over the
     exposure.
-  - J = ∂(H_θ x_gt)/∂θ on the support. Fisher information F = JᵀJ / σ², with σ the
-    noise-only rms.
+  - J = ∂(H_θ x_gt)/∂θ on the support, evaluated at θ = the A2 calibration with w = 0.
+    Fisher information F = JᵀJ / σ².
+  - **σ.** The V1 train blur is clean (noise is added on the fly, per the GyroVD README;
+    confirmed on the extracted files, §4a). One seeded draw of the release's noise pipeline
+    is added, and σ is that draw's noise-only rms (a diagnostic σ, as A4 permits). If the
+    train subset is unavailable (fallback), σ is the blind A4 estimate, and this is stated.
   - **Session information marginalises the frame parameters** (Schur complement):
     F_s = F_ss − Σ_f F_sf F_ff⁻¹ F_fs. Pooling F_ss alone would count bias information that w
     absorbs.
   - Reported: eigenvalues and eigenvectors of F_s (scaled), per-frame F_ff, and the
     Cramér–Rao standard deviation of every parameter.
-- **Rule (fixed before G):** a whole parameter is held at its A2 value if its Cramér–Rao
-  standard deviation exceeds half of its prior half-width. Prior half-widths: t_d 20 ms,
-  b 0.05 rad/s, δr 1°, w the value giving 15 px of edge drift.
+- **Rule (fixed before G):** a whole parameter is held at its A2 value if the **median over
+  the identifiability videos** (over frames, for w) of its Cramér–Rao standard deviation
+  exceeds half of its prior half-width. Prior half-widths: t_d 20 ms, b 0.05 rad/s, δr 1°,
+  w the value giving 15 px of edge drift.
+- **Consequences, stated in advance.**
+  - If the rule holds w, G tests θ_s only. The translation half of the question is then
+    answered "not identifiable" before G.
+  - If the rule holds every θ_s parameter, G tests w only. The calibration half is then
+    answered "not identifiable".
+  - If it holds both, G does not run and the line stops.
 - **Bound.** The analysis at x_gt is an **upper bound** on blind identifiability.
 
 ## 4. Gate G: oracle upper bound
@@ -85,16 +100,29 @@ The delta under test:
 002 A2 fits the V1 axis mapping and fixed offset on V1 *train*, which is deferred (236 GB).
 Both arms of G use H at that A2 calibration, so A2 must be fitted first.
 - **Preferred:** fetch a V1 train subset by streaming the beginning of
-  `GyroVD_Syn_train.tar.gz.part-000` and extracting its first 20 complete videos. A gzip tar
-  stream decodes from its start. The A2 calibration and the identifiability analysis use these.
+  `GyroVD_Syn_train.tar.gz.part-000` and extracting its first 20 complete videos in archive
+  order. A gzip tar stream decodes from its start. The A2 calibration and the
+  identifiability analysis use these.
+  - **Day coverage.** Record each video's capture day. If fewer than 3 days are covered,
+    continue streaming until at least 3 days are, capped at 20 GB read. Report the days. One
+    day is acceptable for the A2 axis mapping (a device constant) but weak for the
+    identifiability analysis.
+  - **Replay record:** the byte range of part-000 read, and the SHA-256 of each extracted
+    video's file list and files.
+  - **Check:** confirm on the extracted files that the train blur is clean (needed for σ).
+  - A subset of the official train split is still "the V1 training split" under A2. Archive
+    order is result-blind and deterministic.
 - **Fallback, if streaming fails** (needs 002 Amendment 2 part 2): the 50 V1 val videos are
   split by video with seed 0: 10 for the A2 calibration, 10 for identifiability, and 20 for G.
   All three sets are disjoint **by video**.
 
 ### 4b. Sample
 
-20 V1 val videos × 5 frames (seed 0). None of these videos contributes to the A2 calibration
-or to the identifiability analysis.
+20 V1 val videos × 5 frames. The sampler, with `random.Random(0)`: first draw the 20 videos
+from the val datalist; then draw 5 frames per video from that video's official **scored**
+IDs (excluding the first and last two frames of each 100-frame sequence; 002 §95, A5), so
+G's frames match V1's evaluator population. None of these videos contributes to the A2
+calibration or to the identifiability analysis.
 
 **Procedure:**
 1. Fit θ_s (per video) and θ_f (per frame) with oracle access to the ground-truth sharp

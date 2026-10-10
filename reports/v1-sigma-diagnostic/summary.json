@@ -1,11 +1,50 @@
 {
  "frames": 20,
- "merged_from": ["rows_a.jsonl (blind, floor3)", "rows_b.jsonl (oracle, floor1)"],
- "b0": {"psnr_db": 29.130, "ssim": 0.7973},
- "psnr_minus_b0": {"blind": -5.104, "oracle": -2.313, "floor1": -1.974, "floor3": -0.622},
- "ssim_minus_b0": {"blind": -0.1776, "oracle": -0.0485, "floor1": -0.0431, "floor3": -0.0256},
- "frames_better_than_b0": {"blind": 2, "oracle": 4, "floor1": 5, "floor3": 8},
- "nonconverged_solves": {"blind": 15, "oracle": 0, "floor1": 0, "floor3": 0},
- "median_sigma_per_255": {"blind": 0.16, "oracle": 1.94, "floor1": 2.55, "floor3": 7.65},
- "note": "descriptive, in-sample calibration frames; nothing selected for the scoreboard"
+ "merged_from": [
+  "rows_a.jsonl (blind, floor3)",
+  "rows_b.jsonl (oracle, floor1)"
+ ],
+ "b0": {
+  "psnr_db": 29.13,
+  "ssim": 0.7973
+ },
+ "psnr_minus_b0": {
+  "blind": -5.104,
+  "oracle": -2.313,
+  "floor1": -1.974,
+  "floor3": -0.622
+ },
+ "ssim_minus_b0": {
+  "blind": -0.1776,
+  "oracle": -0.0485,
+  "floor1": -0.0431,
+  "floor3": -0.0256
+ },
+ "frames_better_than_b0": {
+  "blind": 2,
+  "oracle": 4,
+  "floor1": 5,
+  "floor3": 8
+ },
+ "nonconverged_solves": {
+  "blind": 15,
+  "oracle": 0,
+  "floor1": 0,
+  "floor3": 0
+ },
+ "median_sigma_per_255": {
+  "blind": 0.16,
+  "oracle": 1.94,
+  "floor1": 2.55,
+  "floor3": 7.65
+ },
+ "note": "descriptive, in-sample calibration frames; nothing selected for the scoreboard",
+ "irls3": {
+  "psnr_minus_floor3": 0.028512767751322343,
+  "frames_better_than_floor3": 18,
+  "ssim_minus_floor3": 0.00026705265045166013,
+  "psnr_minus_b0": -0.5939745608681637,
+  "frames_better_than_b0": 8,
+  "reading": "NO GAIN"
+ }
 }

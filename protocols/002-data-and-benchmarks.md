@@ -487,7 +487,7 @@ no metric recorded). No dev σ value and no dev output of any method exists at t
 - The device of every arm is recorded with each result. CPU/MPS parity for GyroDeblurNet
   (G6) has not been shown, so arms are never mixed across devices within one comparison.
 
-## Amendment 2, part 4 — 10 October 2026 (M0 and B4 as implemented, before any training)
+## Amendment 2, part 4 — 10 October 2026 (M0 and B4 as implemented, before any training; tag `freeze-A2d-002`)
 
 **Reason.** Implementation of A3. Nothing has been trained, and no dev output of M0 or B4
 exists. The checks below are unit tests and smoke runs on non-dev train image 1 only.
@@ -505,9 +505,9 @@ exists. The checks below are unit tests and smoke runs on non-dev train image 1 
 - **Why not linearized ADMM.** A single linearized gradient step per iteration risks a
   data step too weak to separate M0 from B4 on heavy blur. The user chose truncated CG on
   10 October.
-- **Why not deepinv.** deepinv 0.4.2's ADMM uses an exact CG prox, and its unfolded
-  parameters are fixed per iteration, whereas A3 requires them to be a function of σ.
-  deepinv is therefore not a dependency.
+- **Why not deepinv.** deepinv 0.4.2's unfolded models hold per-iteration parameters as fixed
+  parameters, whereas A3 requires them to be a function of the image's σ. (Its HQS could
+  otherwise express M0's CG data step.) deepinv is therefore not a dependency.
 - **No DMBSR code is used** (it is unlicensed).
 - **Schedule.** (ρ_k, σ_k) = DPIR's schedule for the image's blind σ_y (σ from 49/255 down to
   max(σ_y, 1e-3); ρ = 0.23 σ_y² / σ²), times exp(MLP(log σ_y)).
@@ -522,7 +522,13 @@ exists. The checks below are unit tests and smoke runs on non-dev train image 1 
 - The same network and schedule with the data solves removed.
 - At every iteration the shared DRUNet's head receives: z (3), the σ map (1), the
   observation y (3), our H's per-pixel displacement field at 9 poses (18) and the
-  data-term mask (1). The head channels for y, displacement and mask are zero-initialised,
+  data-term mask (1).
+- **Displacement field** (`unrolled.displacement_field`, commit `c088128`):
+  - poses = `exposure_homographies(..., samples=9)` with the same calibration and midpoint
+    reference as M0's H;
+  - each channel pair = H_j(p) − p in pixels, divided by a fixed 64 px;
+  - zero where the mapped point leaves the image or lies behind the camera;
+  - computed on the full image, then sliced for training crops (E3). The head channels for y, displacement and mask are zero-initialised,
   so B4 starts as M0's prior.
 - Parameters: 32,658,960 against M0's 32,646,288 (+0.04 %).
 
@@ -542,3 +548,15 @@ exists. The checks below are unit tests and smoke runs on non-dev train image 1 
 - **Extrapolation, not a measurement:** 10,000 M0 steps ≈ 24 h on this machine. A8
   requires equal optimizer steps and training pixels for M0 and B4.
 - The numeric budget and the compute choice (A8) remain open until the user decides.
+
+### E5. Open until part 5, before any training
+
+This part does not make M0 or B4 training-ready. Part 5 must fix:
+- the base training loss (A3 states only M0-F's FFT-L1 addition);
+- the optimizer, learning-rate schedule, batch size and crop size;
+- the crop-sampling rule (e.g. uniform, or reject crops below a valid-pixel fraction);
+- where σ_y is computed in training (recommended: the full image's support, as at
+  inference);
+- the order of noise synthesis and cropping;
+- the A8 budget and compute, including whether a declared compute-matched B4 arm is run;
+- the latency reporting for M0, B4 and B6 alongside scores.

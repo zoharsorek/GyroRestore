@@ -5,7 +5,10 @@ from torch import Tensor
 
 # Fixed-pose operators up to this many stencil entries (4 x poses x pixels) precompute
 # their gather indices and weights once (about 12 bytes each); larger ones stream per pose.
+# Cached poses are applied in blocks of at most BLOCK_ENTRIES entries, which bounds the
+# C x entries temporary of each gather/scatter.
 CACHE_ENTRIES = 25_000_000
+BLOCK_ENTRIES = 8_000_000
 
 
 class MotionBlur:
@@ -24,6 +27,7 @@ class MotionBlur:
         shape: tuple[int, int],
         *,
         mask: Tensor | None = None,
+        cache_entries: int | None = None,
     ):
         if homographies.ndim != 3 or homographies.shape[1:] != (3, 3):
             raise ValueError("homographies must have shape Q x 3 x 3")
@@ -61,6 +65,7 @@ class MotionBlur:
         self.mask = mask.detach().clone()
         self.calls = {"forward": 0, "adjoint": 0}
         self._cache = None
+        self.cache_entries = CACHE_ENTRIES if cache_entries is None else cache_entries
 
     def _stencil(self, pose: Tensor) -> tuple[Tensor, Tensor, Tensor]:
         h, w = self.shape
@@ -103,21 +108,23 @@ class MotionBlur:
         return self.homographies.requires_grad or self.weights.requires_grad
 
     def _cached(self):
-        """Stacked (4Q x HW) indices and weight-folded coefficients for fixed poses."""
-        if self._cache is None and 4 * len(self.weights) * self._pixels.shape[1] <= CACHE_ENTRIES:
+        """Blocks of stacked indices and weight-folded coefficients for fixed poses."""
+        pixels = self._pixels.shape[1]
+        if self._cache is None and 4 * len(self.weights) * pixels <= self.cache_entries:
+            per_block = max(1, BLOCK_ENTRIES // (4 * pixels))
             stencils = [self._stencil(pose)[:2] for pose in self.homographies]
-            indices = torch.cat([i for i, _ in stencils])
-            coefficients = torch.cat(
-                [c * w for (_, c), w in zip(stencils, self.weights, strict=True)]
-            )
-            self._cache = (indices, coefficients)
+            folded = [(i, c * w) for (i, c), w in zip(stencils, self.weights, strict=True)]
+            self._cache = [
+                (torch.cat([i for i, _ in block]), torch.cat([c for _, c in block]))
+                for block in (folded[k : k + per_block] for k in range(0, len(folded), per_block))
+            ]
         return self._cache
 
     def _forward(self, image: Tensor) -> Tensor:
         cache = None if self._differentiable_poses() else self._cached()
         if cache is not None:
-            indices, coefficients = cache
-            sampled = (image.flatten(1)[:, indices] * coefficients).sum(1)
+            flat = image.flatten(1)
+            sampled = sum((flat[:, i] * c).sum(1) for i, c in cache)
             return sampled.reshape_as(image) * self.mask
         flat = image.flatten(1)
         result = torch.zeros_like(flat)
@@ -129,12 +136,13 @@ class MotionBlur:
     def _adjoint(self, residual: Tensor) -> Tensor:
         cache = None if self._differentiable_poses() else self._cached()
         if cache is not None:
-            indices, coefficients = cache
             flat = (residual * self.mask).flatten(1)
-            source = (flat[:, None, :] * coefficients).flatten(1)
-            result = torch.zeros_like(flat).scatter_add(
-                1, indices.flatten()[None].expand(flat.shape[0], -1), source
-            )
+            result = torch.zeros_like(flat)
+            for indices, coefficients in cache:
+                source = (flat[:, None, :] * coefficients).flatten(1)
+                result = result.scatter_add(
+                    1, indices.flatten()[None].expand(flat.shape[0], -1), source
+                )
             return result.reshape_as(residual)
         flat = (residual * self.mask).flatten(1)
         result = torch.zeros_like(flat)

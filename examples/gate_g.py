@@ -61,6 +61,7 @@ from gyrorestore.pnp import blind_sigma, restore_pnp
 GRID_MS = range(-20, 21)
 SCALE = {"t_d": 1e-3, "b": 0.013, "dr": math.radians(0.5)}
 ADAM_STEPS, ADAM_LR, MARGIN_DB, DRAWS = 60, 0.05, 0.30, 10_000
+CACHE = None  # stencil-cache limit (entries); --cache-entries raises it on large GPUs
 
 
 def synchronize(device):
@@ -98,11 +99,14 @@ class Frame:
     def operator(self, nuisance, w, mask=None):
         h, weights = self.homographies(nuisance, w)
         return MotionBlur(h.float().to(self.device), weights.float().to(self.device),
-                          self.shape, mask=mask)  # fmt: skip
+                          self.shape, mask=mask, cache_entries=CACHE)  # fmt: skip
 
     def floor(self, nuisance, w):
         """||M (H x_gt - y)||^2 / |M|; per-pose checkpointing keeps memory flat."""
         op = self.operator(nuisance, w, self.mask)
+        if not torch.is_grad_enabled():  # grid: fixed poses, cached path
+            residual = op.forward(self.x) - self.y * self.mask
+            return residual.square().sum() / (3 * self.mask.sum())
         flat, total = self.x.flatten(1), torch.zeros_like(self.x.flatten(1))
 
         def sample(pose, weight, image):
@@ -227,7 +231,10 @@ def main():
     parser.add_argument("--drunet", required=True)
     parser.add_argument("--device", default="mps")
     parser.add_argument("--out", type=Path, default=Path("reports/gate-g.json"))
+    parser.add_argument("--cache-entries", type=int, default=None)
     args = parser.parse_args()
+    global CACHE
+    CACHE = args.cache_entries
     if not args.smoke:
         raise SystemExit(
             "the full G run needs the user's go-ahead and the A2 V1 "

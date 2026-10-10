@@ -147,13 +147,22 @@ def test_cached_stencils_equal_streaming_and_stay_adjoint(monkeypatch):
     poses[:, 0, 2] = torch.tensor([-1.3, -0.2, 0.4, 1.1])
     poses[:, 1, 2] = torch.tensor([0.5, 0.1, -0.3, -0.7])
     weights = torch.tensor([0.1, 0.4, 0.3, 0.2], dtype=torch.float64)
+    monkeypatch.setattr(module, "BLOCK_ENTRIES", 2 * 4 * 63)  # two poses per block
     cached = MotionBlur(poses, weights, (7, 9))
     image, probe = (torch.rand(2, 7, 9, dtype=torch.float64) for _ in range(2))
     forward, adjoint = cached.forward(image), cached.adjoint(probe)
-    assert cached._cache is not None
+    assert cached._cache is not None and len(cached._cache) == 2
     monkeypatch.setattr(module, "CACHE_ENTRIES", 0)
     streamed = MotionBlur(poses, weights, (7, 9))
     torch.testing.assert_close(forward, streamed.forward(image), rtol=1e-12, atol=1e-12)
     torch.testing.assert_close(adjoint, streamed.adjoint(probe), rtol=1e-12, atol=1e-12)
     assert streamed._cache is None
     torch.testing.assert_close((forward * probe).sum(), (image * adjoint).sum())
+
+
+def test_cache_limit_is_per_operator():
+    poses = torch.eye(3, dtype=torch.float64).repeat(2, 1, 1)
+    weights = torch.full((2,), 0.5, dtype=torch.float64)
+    small = MotionBlur(poses, weights, (4, 5), cache_entries=0)
+    small.forward(torch.rand(1, 4, 5, dtype=torch.float64))
+    assert small._cache is None

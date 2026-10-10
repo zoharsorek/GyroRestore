@@ -74,6 +74,7 @@ def synthesize(
     x = x @ lin2xyz @ torch.linalg.inv(ccm) / gains  # 2-4 to camera RAW
     if noise:  # 5 shot (Poisson) + read (Gaussian)
         x = torch.poisson(x.clamp_min(0) / draw.shot, generator=generator) * draw.shot
-        x = x + torch.randn(x.shape, generator=generator, dtype=x.dtype) * np.sqrt(draw.read)
+        read = torch.randn(x.shape, generator=generator, dtype=x.dtype, device=x.device)
+        x = x + read * np.sqrt(draw.read)
     x = torch.clip(x * gains, 0, 1)  # 6 white balance
     return torch.clip(x @ ccm @ xyz2lin, 0, 1)  # 7-8 back to linear RGB

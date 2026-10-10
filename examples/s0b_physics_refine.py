@@ -135,7 +135,7 @@ def summarise(rows, segment_of, ids):
                 {"id": r["id"], "group": segment_of[str(r["id"])], "seed": 0,
                  "ours": r[f"{ours}_{metric}"], "baseline": r[f"{baseline}_{metric}"]}
                 for r in rows
-                if r["id"] in ids
+                if r["id"] in ids and "failure" not in r
                 and r[f"{ours}_{metric}"] is not None
                 and r[f"{baseline}_{metric}"] is not None
             ]  # fmt: skip
@@ -176,7 +176,10 @@ def main():
     for case in subsample["ids"]:
         if case in done:
             continue
-        row = run_case(case, starts, stream, models, device, args.cache)
+        try:
+            row = run_case(case, starts, stream, models, device, args.cache)
+        except ValueError as error:  # recorded and reported, never retried
+            row = {"id": case, "failure": str(error)}
         rows.append(row)
         with partial.open("a") as handle:
             handle.write(json.dumps(row) + "\n")  # survives an interrupted run
@@ -190,7 +193,8 @@ def main():
         "scene_row_descriptive_small_n": summarise(
             rows, subsample["segment_of"], set(subsample["scene_subset_ids"])
         ),
-        "nonconverged_total": int(sum(r["nonconverged"] for r in rows)),
+        "nonconverged_total": int(sum(r.get("nonconverged", 0) for r in rows)),
+        "failures": [r for r in rows if "failure" in r],
         "per_case": rows,
     }
     args.out.write_text(json.dumps(report, indent=1) + "\n")

@@ -152,15 +152,21 @@ These are the verdicts from the checks run in this project; none is an exhaustiv
 
 | Idea | Closest prior work | Status |
 |---|---|---|
-| Established unfolding + H estimated from the image | Carbajal et al. (J-MKPD), TCI 2023; DMBSR (Laroche et al., WACV 2023); Blur2seq (Carbajal et al., 2025) | Taken; we swap in a measured H |
+| Established unfolding + H estimated from the image | Carbajal et al. (J-MKPD), TCI 2023; DMBSR (Laroche et al., WACV 2023); Blur2seq (Carbajal et al., arXiv 2510.20539: NN-predicted 3D rotation trajectory → differentiable projective blur → model-based restorer, end to end) | Taken; we swap in a measured H |
 | Unrolled restorer with a gyro-derived operator | none found | Open, but thin (a sensor swap) |
-| Gyro-initialised calibration (t_d, bias, rotation centre) from the blurry image | Hu et al. CVPR 2016; Park & Levoy CVPR 2014 | Taken (classical) |
+| Calibration from the blurry image | Hu et al. CVPR 2016: single image, online time delay + rotation centre only (intrinsics pre-calibrated, no bias), then image-based PSF refinement scored by light streaks/edge patches and a hand-crafted prior; Park & Levoy CVPR 2014: multi-shot joint rotation centre, drift and time delay | Taken (classical). Open delta: gyro-only, heavy blur without streaks/edges, learned unrolled prior, session pooling |
 | Fitting low-dimensional operator parameters through a trained unrolled network | Gossard & Weiss, arXiv 2202.11342 | Taken (general mechanism) |
-| Session-level IMU calibration from cross-frame consistency | Karpenko et al. 2011 / Gyroflow; OpenVINS and VINS self-calibration | Taken; open only via a restorer under heavy blur |
+| Session-level IMU calibration from cross-frame consistency | Park & Levoy CVPR 2014 (multi-shot, closest); Karpenko et al. 2011 / Gyroflow; Ovrén & Forssén ICRA 2015; OpenVINS and VINS self-calibration | Taken; open only via a restorer under heavy blur. Hu 2016 measured per-shot delays of 10–120 ms, so a session-level t_d must be checked on GyroVD |
 | Uncertainty-weighted reblur loss, IMU self-supervision | Ma, Luo, Li, JVCIR 2026 (104812) | Concept taken. Cite its concepts, not its numbers: they are internally inconsistent. |
 | IMU blur-regime classification | airborne IMU blur detection; PROBE (arXiv 1708.00174); gyro key-frame patents | Established |
 | Iterative flow on restored frames | Kim & Lee CVPR 2015; Pan et al. CVPR 2020 | Taken; out of scope (translation) |
-| Plane + parallax translation blur | Joshi 2010; Hu et al. CVPR 2014; Xu & Jia 2012 | Classical; out of scope |
+| Plane + parallax translation blur | Joshi 2010; Hu et al. CVPR 2014 (no IMU); Xu & Jia 2012 | Classical; out of scope |
+| Single-image IMU translation and depth | Hu et al. CVPR 2016: accelerometer double integration, per-tile PDAF depth, fronto-parallel homography C(R + T[0,0,1]/d)C⁻¹; Joshi 2010 (single depth) | Taken. Open only as gyro-only translation fitted from the image under heavy blur (Hu's stated failure case) |
+| Camera rotational and translational velocity from one blurry image, no IMU | Chen & Clark, "Image as an IMU", ICCV 2025 (arXiv 2503.17358) | Competitor/initialiser for a translation term; needs a baseline or ablation |
+| Dense blur trajectory from one image | MoTDiff (arXiv 2510.26173) | Cite; low threat (no IMU, no calibration) |
+| Single-image smartphone gyro deblurring, rolling shutter | Šindelář, Šroubek, Milanfar, CVPRW 2014 | Classical; cite |
+| Training with synthetic calibration error | DeepGyro (Mustaniemi et al., WACV 2019): timing and gyro-scale perturbations; GyroDeblurNet: rotation-centre error and gyro noise | Taken; contrast is explicit fitted calibration vs robustness training |
+| Bias vs translation identifiability | per frame, constant bias f·b·τ and lateral velocity f·v·τ/d give near-identical uniform drift | Constraint, not prior art: fit bias/δr/t_d per session and translation per frame |
 | Universal inverse filter over a kernel gallery (D³) | ensemble Wiener filter; NSSR-DIL BMVC 2024; Polyblur | Re-derivation; not usable for motion blur |
 | Optics × motion transfer-function cascade | Hadar, Dror, Kopeika (SPIE 1991; Opt. Eng. 1992, 1994) | Textbook; cite it as a fidelity step |
 

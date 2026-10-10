@@ -48,6 +48,13 @@ PROTOCOL, fixed before the first run:
             runs both arms on 3 non-dev TRAIN images on MPS and on an L4; G6 tolerance
             |dPSNR| <= 0.01 dB paired for every output, else stop and report. One case is
             timed there for the cost estimate, and the run waits for the user's go.
+  Oracle-sigma amendment (10 October 2026, before any case completed; auditor, after the
+            S test-640 baseline read -6.30 dB): in the noisy condition only, a THIRD arm
+            "dpiroracle" runs the same DPIR with sigma = the std over the support of
+            (noisy - noiseless) for the case's own draw (rsblur noise=False, same draw).
+            Descriptive diagnostic separating "wrong sigma" from "wrong noise model":
+            contrasts oracle - blind and every arm vs GDN. Device: one A100 (S's DPIR
+            reference device since 002 Amendment 3), not L4; L4 parity stands for B6.
             Everything else above is unchanged.
 
     uv run --frozen python examples/s0a_matched_gap.py --gdn CKPT --drunet CKPT
@@ -202,7 +209,20 @@ def run_case(case, starts, stream, models, device, ctx):
         )  # fmt: skip
         row[f"{condition}_sigma"] = sigma
         row[f"{condition}_dpir_nonconverged"] = sum(not r.converged for r in out_dpir.solves)
-        for arm, out in (("gdn", out_gdn), ("dpir", out_dpir.image)):
+        arms = [("gdn", out_gdn), ("dpir", out_dpir.image)]
+        if condition == "noisy":  # Amendment: descriptive oracle-sigma DPIR arm
+            noiseless = rsblur.synthesize(
+                torch.from_numpy(clean), torch.from_numpy(sat), draw, mats, noise=False
+            )
+            oracle = float((observed - noiseless).numpy()[support].std())
+            out_oracle = restore_pnp(
+                y, op.forward, op.adjoint, traced_denoiser(ctx, dru, op, y, mask3, y),
+                noise_sigma=oracle, mask=mask3,
+            )  # fmt: skip
+            row["noisy_oracle_sigma"] = oracle
+            row["noisy_dpiroracle_nonconverged"] = sum(not r.converged for r in out_oracle.solves)
+            arms.append(("dpiroracle", out_oracle.image))
+        for arm, out in arms:
             outputs[f"{condition}_{arm}"] = out.cpu()
             full = gyroblur_metrics(out.cpu(), reference)
             row[f"{condition}_{arm}_psnr"] = full["psnr_db"]
@@ -232,6 +252,16 @@ def summarise(rows, segment_of, ids):
             result["mean_dpir"] = float(np.mean([p["ours"] for p in pairs]))
             result["mean_gdn"] = float(np.mean([p["baseline"] for p in pairs]))
             summary[key] = result
+    for metric in ("psnr", "ssim", *REGIONS):  # oracle sigma vs blind sigma, noisy only
+        pairs = [
+            {"id": r["id"], "group": segment_of[str(r["id"])], "seed": 0,
+             "ours": r[f"noisy_dpiroracle_{metric}"], "baseline": r[f"noisy_dpir_{metric}"]}
+            for r in rows if r["id"] in ids and "failure" not in r
+            and r.get(f"noisy_dpiroracle_{metric}") is not None
+            and r[f"noisy_dpir_{metric}"] is not None
+        ]  # fmt: skip
+        if len({p["group"] for p in pairs}) >= 2:
+            summary[f"oracle_minus_blind_{metric}"] = paired_groups(pairs)
     return summary
 
 

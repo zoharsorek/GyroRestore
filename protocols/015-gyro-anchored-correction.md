@@ -27,10 +27,17 @@ The delta under test:
 
 - **H with translation.** H_j = K (R_refᵀ R(t_j) − (t_j − t_mid) w nᵀ) K⁻¹. This is the
   plane-induced homography under constant camera velocity v, with w = v / d.
+  - w and n are expressed in the **reference** camera frame. The model is first order: it
+    ignores the rotation of the translation direction during the exposure.
+  - t_mid is the t_d-shifted exposure midpoint, the same reference as `geometry.py`
+    (the query times include the offset).
+  - Like `MotionBlur`, H maps **observation** pixels into the reference sharp image.
+  - **The sign and mapping direction are fixed by a test, not by prose.** Before any fit, a
+    self-check projects 3D points on a plane at depth d with an exact two-view model
+    (rotation R, translation (t_j − t_mid)·v). It asserts that the formula's H reproduces the
+    sampled positions to < 1e-6 px for small w.
   - **Primary:** a fronto-parallel plane, n = (0, 0, 1), giving 3 parameters per frame.
   - **Secondary:** a general plane (+2), only if the primary passes G.
-  - Sign convention: this formula. Hu 2016 eq. 11 writes +T; ours is the negated
-    camera-motion form.
 - **Session parameters** θ_s = [t_d, b_x, b_y, b_z, δr_x, δr_y, δr_z], on the existing
   `exposure_homographies` nuisance vector.
   - **Session unit (primary):** one video.
@@ -39,7 +46,14 @@ The delta under test:
 - **Rate sign** is fixed from the documented sensor convention and never fitted
   (`reports/blind-axes.json`).
 - **During any fit,** the pose count N and the support mask are frozen at their A2 values.
-  `t_d` is restricted to one IMU sample interval around its start, or handled piecewise.
+- **t_d search.** First a coarse 1-D grid on the forward floor, ±20 ms at 1 ms steps; then
+  continuous refinement within the best bracket. The grid profile is reported. (Hu 2016
+  measured 10–120 ms phone delays; GyroVD's recorded exposure times probably leave a small
+  residual, but that is unmeasured.)
+- **Unmodelled confound: rolling shutter.** GyroVD-Syn blur is built from real phone frames,
+  so rolling shutter is present, and A2 does not model it. Fitted t_d and w can absorb
+  rolling-shutter skew. Diagnostic: fitted w and the forward residual against vertical
+  image position (row).
 
 ## 3. Identifiability analysis (runs before any blind fit)
 
@@ -48,20 +62,39 @@ The delta under test:
     (f·b·τ against f·w·τ); they differ only through perspective at the image edges.
   - δr is confounded with the direction of w.
   - t_d needs angular acceleration within the exposure.
-- **Measurement:** on V1 train, or V1 val if no train subset can be fetched, at the
-  ground-truth sharp image:
-  - the Gauss–Newton Hessian of the forward floor ‖H_θ x_gt − y‖² on the support;
-  - computed per frame, and pooled per session;
-  - reported as eigenvalues, condition numbers and the leading weak directions.
-- **Rule:**
-  - Parameters whose pooled Hessian eigen-direction has relative curvature below 1e-3 of the
-    largest are held at their A2 values.
-  - This rule is applied before G and recorded in the report.
+- **Measurement** on the identifiability videos (§4a), at the ground-truth sharp image:
+  - **Scaled parameters.** Each parameter is divided by a fixed physical scale: t_d per 1 ms,
+    b per 0.013 rad/s, δr per 0.5°, and w per the value giving 1 px of edge drift over the
+    exposure.
+  - J = ∂(H_θ x_gt)/∂θ on the support. Fisher information F = JᵀJ / σ², with σ the
+    noise-only rms.
+  - **Session information marginalises the frame parameters** (Schur complement):
+    F_s = F_ss − Σ_f F_sf F_ff⁻¹ F_fs. Pooling F_ss alone would count bias information that w
+    absorbs.
+  - Reported: eigenvalues and eigenvectors of F_s (scaled), per-frame F_ff, and the
+    Cramér–Rao standard deviation of every parameter.
+- **Rule (fixed before G):** a whole parameter is held at its A2 value if its Cramér–Rao
+  standard deviation exceeds half of its prior half-width. Prior half-widths: t_d 20 ms,
+  b 0.05 rad/s, δr 1°, w the value giving 15 px of edge drift.
+- **Bound.** The analysis at x_gt is an **upper bound** on blind identifiability.
 
 ## 4. Gate G: oracle upper bound
 
-**Data and sample:** a seeded sample of 10 V1 val videos × 5 frames, in which no frame
-contributes to the identifiability analysis.
+### 4a. Data (resolves the A2 dependency on V1 train)
+
+002 A2 fits the V1 axis mapping and fixed offset on V1 *train*, which is deferred (236 GB).
+Both arms of G use H at that A2 calibration, so A2 must be fitted first.
+- **Preferred:** fetch a V1 train subset by streaming the beginning of
+  `GyroVD_Syn_train.tar.gz.part-000` and extracting its first 20 complete videos. A gzip tar
+  stream decodes from its start. The A2 calibration and the identifiability analysis use these.
+- **Fallback, if streaming fails** (needs 002 Amendment 2 part 2): the 50 V1 val videos are
+  split by video with seed 0: 10 for the A2 calibration, 10 for identifiability, and 20 for G.
+  All three sets are disjoint **by video**.
+
+### 4b. Sample
+
+20 V1 val videos × 5 frames (seed 0). None of these videos contributes to the A2 calibration
+or to the identifiability analysis.
 
 **Procedure:**
 1. Fit θ_s (per video) and θ_f (per frame) with oracle access to the ground-truth sharp
@@ -69,13 +102,15 @@ contributes to the identifiability analysis.
 2. Restore with DPIR (frozen DRUNet, 8 stages, CG cap 300, blind σ per A4), once with H at the
    A2 calibration and once with H at the oracle-fitted θ. The prior is identical in both.
 
-**Rule (PSNR at the video level, paired, bootstrap 10,000 draws, fixed seed):**
-- **Pass:** mean gain ≥ 0.30 dB **and** the 95 % lower bound > 0.
+**Rule (PSNR averaged per video, then paired across the 20 videos):**
+- **Pass:** mean gain ≥ 0.30 dB, **and** the one-sided 95 % lower bound > 0 by **both** a
+  percentile bootstrap (10,000 draws, seed 0) and a t-interval on the video means.
 - **Fail:** the M5/translation line stops. The negative result is reported.
 
 **Also reported:**
 - the floor reduction from θ_s alone, θ_f alone, and both;
-- the zero-injection V1 floor.
+- the zero-injection V1 floor and DPIR's V1 PSNR at the A2 calibration, so that 0.30 dB has
+  a reference.
 
 ## 5. Blind fit F (only if G passes; specified in a 015 amendment before the run)
 

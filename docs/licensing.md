@@ -41,8 +41,17 @@ separate first-party adaptations; neither is presented as unchanged upstream cod
 On 10 October 2026 the user decided to build a new research method that starts from the
 official GyroDeblurNet checkpoint's output (002 Amendment 2, B3). This extends the academic
 integration authorization above to derived research use of the weights; their explicit terms
-remain unverified, and the weights are not redistributed. GyroVD-Real and GyroVD-Syn (val)
-were downloaded from `huggingface.co/datasets/rimchang/GyroDVD` at revision
-`874aec86a97efea6bfc4346af80ff799b1f23dbf` under the stated CC BY 4.0 dataset license.
-GyroBlur-Real was downloaded from the authors' public Google Drive folder; its terms remain
-unverified, as for GyroBlur-Synth.
+remain unverified, and the weights are not redistributed.
+
+Downloads of 10 October 2026, correcting the wording of commit `449db0b`, which recorded them
+as complete while they were still running:
+
+- `GyroVD_Real.tar.gz` from `huggingface.co/datasets/rimchang/GyroDVD` at revision
+  `874aec86a97efea6bfc4346af80ff799b1f23dbf`, CC BY 4.0. Complete at 10:33; SHA-256
+  `f9c60b4f2d535ad068bbec2bb416f6f0eb72d98b2a3e828dd489491cb5280dee`, equal to the
+  published LFS hash.
+- `GyroVD_Syn_val.tar.gz`, same revision. In progress; the published LFS hash is
+  `1dc73ec677047646de5bb6bf9bdde386b33b6e0139cd3bcd2ba0316b99ab0465`.
+- GyroBlur-Real, from the authors' public Google Drive folder. **Incomplete:** files for 11
+  of 99 scene folders (42 files), after which Google Drive refused further automated access.
+  Its terms remain unverified, as for GyroBlur-Synth.

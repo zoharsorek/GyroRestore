@@ -65,14 +65,17 @@ def region_psnr(prediction, reference, mask):
 
 def run_case(case, starts, stream, models, device):
     gdn, dru, mats = models
+
     def read(d):
-        return np.array(Image.open(ROOT / f"train/{d}/{case:06d}.png").convert("RGB"),
-                        np.float32) / 255
+        return (
+            np.array(Image.open(ROOT / f"train/{d}/{case:06d}.png").convert("RGB"), np.float32)
+            / 255
+        )
 
     clean, sat = read("avg_blur"), read("sat_mask")
     reference = np.array(Image.open(ROOT / f"train/sharp/{case:06d}.png").convert("RGB"))
     shape, s = clean.shape[:2], starts[case - 1]
-    t_ns, rates = stream[0][s:s + 11], stream[1][s:s + 11]
+    t_ns, rates = stream[0][s : s + 11], stream[1][s : s + 11]
     field = torch.from_numpy(generate(t_ns, rates, K, shape).vectors).permute(2, 0, 1)
     field = field.float().contiguous().to(device)
     t = torch.tensor((t_ns - t_ns[0]) * 1e-9, dtype=torch.float64)
@@ -87,9 +90,14 @@ def run_case(case, starts, stream, models, device):
     row = {"id": case, "poses": n}
     for condition in CONDITIONS:
         draw = rsblur.sample(np.random.default_rng(case))
-        observed = rsblur.synthesize(torch.from_numpy(clean), torch.from_numpy(sat), draw, mats,
-                                     torch.Generator().manual_seed(case),
-                                     noise=condition == "noisy")
+        observed = rsblur.synthesize(
+            torch.from_numpy(clean),
+            torch.from_numpy(sat),
+            draw,
+            mats,
+            torch.Generator().manual_seed(case),
+            noise=condition == "noisy",
+        )
         sigma = blind_sigma(observed.numpy(), support)
         y = observed.permute(2, 0, 1).float().contiguous().to(device)
         out_gdn = gyrodeblur.predict(gdn, y, field)
@@ -115,7 +123,8 @@ def summarise(rows, segment_of, ids):
         for metric in ("psnr", "ssim", *REGIONS):
             pairs = [
                 {"id": r["id"], "group": segment_of[str(r["id"])], "seed": 0,
-                 "ours": r[f"{condition}_dpir_{metric}"], "baseline": r[f"{condition}_gdn_{metric}"]}
+                 "ours": r[f"{condition}_dpir_{metric}"],
+                 "baseline": r[f"{condition}_gdn_{metric}"]}
                 for r in rows if r["id"] in ids
                 and r[f"{condition}_dpir_{metric}"] is not None
                 and r[f"{condition}_gdn_{metric}"] is not None
@@ -172,8 +181,9 @@ def main():
         "difference": "DPIR - GyroDeblurNet (negative = GyroDeblurNet ahead)",
         "all": summarise(rows, subsample["segment_of"], set(subsample["ids"])),
         "scene_row_descriptive_small_n": summarise(rows, subsample["segment_of"], scene),
-        "nonconverged_total": {c: int(sum(r[f"{c}_dpir_nonconverged"] for r in rows))
-                               for c in CONDITIONS},  # fmt: skip
+        "nonconverged_total": {
+            c: int(sum(r[f"{c}_dpir_nonconverged"] for r in rows)) for c in CONDITIONS
+        },  # fmt: skip
         "per_case": rows,
     }
     args.out.write_text(json.dumps(report, indent=1) + "\n")

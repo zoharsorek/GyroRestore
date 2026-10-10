@@ -1,0 +1,8 @@
+{
+ "device": "NVIDIA A100-SXM4-40GB",
+ "pyiqa": "0.1.16",
+ "lpips_weights_sha256": {
+  "alexnet-owt-7be5be79.pth": "7be5be791159472b1fbf3c69796f7cb30dca7ad8466c2df70058c37116cdee02",
+  "LPIPS_v0.1_alex-df73285e.pth": "df73285e35b22355a2df87cdb6b70b343713b667eddbda73e1977e0c860835c0"
+ }
+}

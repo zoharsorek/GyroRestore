@@ -9,8 +9,10 @@ from gyrorestore.uncertainty import LowRankNoise
 
 
 def select_device(name: str) -> torch.device:
-    if name not in {"cpu", "mps"}:
-        raise ValueError("validated device options are cpu or mps")
+    if name not in {"cpu", "mps", "cuda"}:
+        raise ValueError("validated device options are cpu, mps or cuda")
+    if name == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA is unavailable on this host")
     if name == "mps":
         if not torch.backends.mps.is_available():
             raise ValueError("MPS is unavailable on this host")

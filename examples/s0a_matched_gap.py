@@ -37,6 +37,15 @@ PROTOCOL, fixed before the first run:
             the max |difference| of every output and the PSNR differences.
   Device    runs alone on MPS; the report records that nothing else used MPS.
   Never     reads the S test split; no tuning or selection on these numbers.
+  Device amendment (10 October 2026, before any case completed; no case output exists):
+            the run moves from MPS to CUDA on one Colab A100, both arms on the same device,
+            nothing else on that GPU (the user: "we must then first have the like-for-like
+            comparison against GyroDeblurNet"). MotionBlur's stencil cache limit is raised
+            to --cache-entries (commit 666a360; exact, a speed setting only). Before any
+            case: examples/s0a_device_parity.py runs both arms on 3 non-dev TRAIN images on
+            MPS and on the A100; G6 tolerance |dPSNR| <= 0.01 dB paired for every output,
+            else stop and report. One case is timed there for the cost estimate, and the
+            run waits for the user's go. Everything else above is unchanged.
 
     uv run --frozen python examples/s0a_matched_gap.py --gdn CKPT --drunet CKPT
 """
@@ -51,6 +60,7 @@ import torch
 from PIL import Image
 
 from gyrorestore import gyrodeblur, rsblur
+from gyrorestore import operator as operator_module
 from gyrorestore.analysis import paired_groups
 from gyrorestore.benchmark import K, gyroblur_metrics
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, denoise, load_drunet
@@ -228,7 +238,10 @@ def main():
     parser.add_argument("--drunet", required=True)
     parser.add_argument("--device", default="mps")
     parser.add_argument("--out", type=Path, default=Path("reports/s0a-matched-gap.json"))
+    parser.add_argument("--cache-entries", type=int, default=None)
     args = parser.parse_args()
+    if args.cache_entries is not None:
+        operator_module.CACHE_ENTRIES = args.cache_entries
     device = torch.device(args.device)
     subsample = json.loads(Path("reports/s0a-subsample.json").read_text())
     scene = set(subsample["scene_subset_ids"])
@@ -277,7 +290,7 @@ def main():
         "failed_cases": [r["id"] for r in rows if "failure" in r],
         "retried_cases": [r["id"] for r in rows if r.get("retried")],
         "replay": replay(run_for, rows, kept, replay_ids, device),
-        "mps_exclusive": "nothing else used MPS during this run (operator statement)",
+        "device_exclusive": f"nothing else used {args.device} during this run (operator statement)",
         "per_case": rows,
     }
     args.out.write_text(json.dumps(report, indent=1) + "\n")

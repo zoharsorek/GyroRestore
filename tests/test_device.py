@@ -11,7 +11,10 @@ from gyrorestore.uncertainty import LowRankNoise
 
 def test_device_selection_and_unavailable(monkeypatch):
     assert select_device("cpu") == torch.device("cpu")
-    with pytest.raises(ValueError, match="cpu or mps"):
+    with pytest.raises(ValueError, match="cpu, mps or cuda"):
+        select_device("cuda:1")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(ValueError, match="CUDA is unavailable"):
         select_device("cuda")
     monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
     with pytest.raises(ValueError, match="unavailable"):

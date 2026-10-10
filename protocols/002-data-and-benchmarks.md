@@ -623,3 +623,60 @@ and no dev or test output of M0 or of method B4 exists.
     "effect of training" row.
   - M0-F (A3's declared FFT-loss ablation) is retained.
 - A4's seeds and final-checkpoint rule, and A8's budget, apply to M0 (and M0-F).
+
+## Amendment 2, part 6 — 10 October 2026 (DRAFT, user scope: real-world images are the target)
+
+**Reason.** The user, 10 October 2026: "the work should address real world blurry images.
+the synthetic datasets are only the very baseline, but the interesting cases of course are
+the real data". No output of M0 exists on any split. No R output of any method has been
+inspected under this protocol. This part is frozen before any R or V1 output.
+
+### G1. Track roles (replaces A1's "R: diagnostics only")
+
+- **S (GyroBlur-Synth):** the baseline track. It is kept as frozen (parts 1–5a).
+- **V1 (GyroVD-Syn):** the quantitative proxy for real mismatch (real gyro, real camera
+  motion, ground truth). It is co-primary as in F2.
+- **R (GyroVD-Real, GyroBlur-Real):** a **primary target** track with its own claim rules
+  (G2). Claims there are about the measures in G2, never about PSNR to ground truth.
+- **Drone captures:** qualitative only (unchanged).
+
+### G2. Real-data evaluation, frozen before any R output
+
+- **Comparison:** M0 against B6, both trained on S, applied zero-shot (same parity rule as
+  F2), on identical inputs. Real frames are linearised per A2 before H. The linearisation
+  rule is fixed in part 7 before any R output.
+- **R-primary measure 1, downstream feature matching (GyroVD-Real):**
+  - Consecutive restored frames of each video are matched with a fixed detector and matcher
+    and a fixed RANSAC model. The outcome is the RANSAC inlier count per frame pair.
+  - Grouping is by video, using the group bootstrap of A6.
+  - Superiority: M0 − B6 lower bound > 0.
+  - Detector, matcher, thresholds and frame-pair rule are fixed in part 7, before any R
+    output. Precedent: Mustaniemi et al., ICPR 2018.
+- **R-primary measure 2, preference study** (part 1 §B4): pre-registered, blind, and gated
+  on an ethics determination.
+- **Descriptive only:**
+  - no-reference quality metrics, pinned to GyroDVD's published real-data protocol after
+    reading it, and stated to be weak and gameable;
+  - reblur residual under the fitted calibration (Levin bias noted);
+  - fixed-rule visual panels including worst cases.
+- **GyroBlur-Real** is labelled with its scene count until the download is complete
+  (currently 11 of 99 scenes).
+
+### G3. Methods that become relevant (each needs its own protocol before any output)
+
+- **Protocol 015** (session calibration + per-frame translation): unchanged; its gate G
+  runs on V1.
+- **A residual learned operator (working name M7, Protocol 016):** r(t) = r_gyro(t) + Δr(t),
+  with Δr a low-order, hard-bounded correction shared per video and w per frame. Δr = 0
+  reproduces A2. Its degrees of freedom must pass a Cramér–Rao/Schur analysis like 015's.
+  Not started.
+- **A data-term confidence map W** (½‖W ⊙ (Hx − y)‖²) as an M0 ablation, for saturation
+  and moving objects. Not started. Protocol 014's weighting evidence was weak.
+
+### G4. Open user decisions (not decided by this part)
+
+- Compute for M0 training (A8).
+- Downloading V1 train (236 GB): the only real-mismatch training population.
+- Bringing rolling shutter into H's scope (A1/A2 exclude it).
+- A small real capture with ground truth (RealBlur-style), which would reverse the earlier
+  decision not to depend on new rig captures.

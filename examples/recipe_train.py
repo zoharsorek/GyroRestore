@@ -131,7 +131,9 @@ def step_loss(net, batch, data, strength, mats, device, geo, rng):
     smooth = (gyro + delta).diff(n=2, dim=-1).square().mean()
     terms = {"fwd": fwd, "omega": omega, "fid": fid, "smooth": smooth}
     loss = fwd / 0.01 + omega / 0.02 + 0.1 * fid + 0.01 * smooth
-    return loss, {k: float(v.detach()) for k, v in terms.items()} | {"mask": float(mask.float().mean())}
+    return loss, {k: float(v.detach()) for k, v in terms.items()} | {
+        "mask": float(mask.float().mean())
+    }
 
 
 def gpu_monitor():
@@ -253,7 +255,9 @@ def main():
     if not args.smoke:
         raise SystemExit("training needs the user's go-ahead and 016's pre-run amendment")
     dev = set(json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"])
-    on_disk = sorted(int(p.stem) for p in (args.root / "train/sharp").glob("*.png"))
+    on_disk = sorted(
+        int(p.stem) for p in (args.root / "train/sharp").glob("*.png") if p.stem.isdigit()
+    )
     ids = [i for i in on_disk if i not in dev]
     assert ids and not dev & set(ids)
     device = torch.device(args.device)

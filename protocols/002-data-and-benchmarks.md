@@ -781,6 +781,11 @@ the same way, next to 27.28 / 0.7803 !"
   `reports/operator-provenance.json`:
   - a −3..+3 start-index sweep on 7 test cases has its minimum at offset 0;
   - on 40 test cases the gyro H beats the released field on the forward floor.
-- **Run (user, 10 October 2026):** "go with 4 × L4".
+- **Run (user, 10 October 2026):** "go with 4 × L4", then, before any test output existed,
+  "abort! launch one A100 instead".
+  - The run is one A100 with a single shard (`--shards 1`).
+  - B6 is not rerun here, so the L4 G6 check is not needed for this row.
+  - The A100 becomes DPIR's reference device. Any later DPIR comparison on another GPU type
+    needs its own parity check.
 - **Cost:** measured on the L4 parity run as about 50 s per image for one DPIR, so about
   9 L4-hours in total. The run waits for the user's go and their choice of GPU.

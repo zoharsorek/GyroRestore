@@ -820,3 +820,22 @@ against the baseline". The auditor recommended the set.
     16 × 960 × 540 field; finite output in 1.6 s.
 - **Expected days:** probably all 0427, because the 43 already stopped inside that day.
   "≥ 2 days" is not achievable without reading far more of the archive. Stated, not fixed.
+
+## Amendment 5 — 11 October 2026 (V1 like-for-like: ours with the σ floor; before any frame is restored)
+
+**Why:** the V1 σ diagnostic (9f81b6d, ee8ab6f) showed that the blind σ (~0.2/255 on GyroVD-Syn)
+makes DPIR invert model error: −5.1 dB vs B0 on the calibration frames. The preregistered fixed
+floor σ = max(blind, 7.65/255) ("floor3") recovered ~4.5 dB. IRLS at c = 3 × floor gave no
+gain (7e00041). User, verbatim: "go with L4".
+
+**Rule:** `examples/v1_lfl_floor3.py`; its docstring is the frozen specification.
+- **Frames:** the same 100 frames as Amendment 4, re-streamed. Every file's SHA-256 must match
+  the committed set before any restoration.
+- **New row:** "ours (floor3 σ, A2 t_d = +5 ms)". Descriptive. B0, B6 and the old "ours" row
+  are reused from 2a32e9d, not rerun.
+- **Selection disclosed:** floor3 and t_d were chosen on the 20 calibration frames from the
+  43 reserved videos, which are disjoint from these 100. floor3 was the better of a
+  preregistered pair (floor1, floor3); oracle σ is not deployable.
+- **Device:** one L4 via `colab run`, so the VM releases itself. The earlier V1 rows ran on
+  the A100; this device difference is stated.
+- **Statistics:** paired video-level bootstrap of floor3 against B6, B0 and the old ours row.

@@ -38,6 +38,7 @@ PROTOCOL (002 Amendment 4), committed before any frame of this set is read:
 
 import argparse
 import hashlib
+import http.client
 import json
 import random
 import shutil
@@ -70,24 +71,47 @@ ARMS = ("b0", "b6", "ours")
 
 
 class Chain:
-    """The archive's parts read in order as one byte stream."""
+    """The archive's parts read in order as one byte stream.
+
+    A dropped connection resumes the same part at its byte offset (HTTP Range) instead of
+    skipping to the next part; a part ends only when its Content-Length has been read.
+    """
 
     def __init__(self):
-        self.part, self.raw = 0, self._open(0)
+        self.part, self.offset = 0, 0
+        self._open()
 
-    def _open(self, n):
-        name = PART.replace("part-000", f"part-{n:03d}")
-        return urllib.request.urlopen(
-            f"https://huggingface.co/datasets/{REPO}/resolve/{REVISION}/{name}"
-        )
+    def _open(self):
+        name = PART.replace("part-000", f"part-{self.part:03d}")
+        url = f"https://huggingface.co/datasets/{REPO}/resolve/{REVISION}/{name}"
+        for attempt in range(8):
+            try:
+                request = urllib.request.Request(url)
+                if self.offset:
+                    request.add_header("Range", f"bytes={self.offset}-")
+                self.raw = urllib.request.urlopen(request, timeout=120)
+                self.length = self.offset + int(self.raw.headers["Content-Length"])
+                return
+            except OSError as error:
+                print("reopen failed", name, self.offset, error, flush=True)
+                time.sleep(2**attempt)
+        raise RuntimeError(f"cannot open {name} at {self.offset}")
 
     def read(self, size=-1):
-        data = self.raw.read(size)
-        while not data:
-            self.part += 1
-            self.raw = self._open(self.part)
-            data = self.raw.read(size)
-        return data
+        while True:
+            try:
+                data = self.raw.read(size)
+            except (OSError, http.client.HTTPException) as error:
+                print("read failed, resuming", self.part, self.offset, error, flush=True)
+                data = b""
+            if data:
+                self.offset += len(data)
+                return data
+            if self.offset < self.length:  # short read: resume this part
+                self._open()
+            else:
+                self.part, self.offset = self.part + 1, 0
+                self._open()
 
 
 def stream(dest):

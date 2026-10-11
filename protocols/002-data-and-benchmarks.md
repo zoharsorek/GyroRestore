@@ -846,3 +846,10 @@ gain (7e00041). User, verbatim: "go with L4".
   then stopped the VM. No frame was restored, and no score was produced or read.
 - **Attempt 2:** the same committed rule (9a3d0cd), unchanged. L4 session v1f3b runs a detached
   job; a local watcher does bounded checks (60 s limit) and releases at JOB_DONE or 3 h.
+- **Attempt 2** (v1f3b, ~09:48–10:16): the re-stream failed at ~27 GB (14 of 20 videos) with
+  `tarfile.ReadError: invalid compressed data`. No frame was restored and no score was produced.
+  - Cause: `Chain` treated a dropped HTTP connection's short read as the end of the part and
+    moved on to the next part.
+  - Fix (engineering only; output unchanged and still SHA-verified): resume the same part at its
+    byte offset with HTTP Range. Tested against a straight read across a forced reconnect.
+- **Attempt 3:** the same rule with the fixed stream, plus a VM-side self-release backstop.

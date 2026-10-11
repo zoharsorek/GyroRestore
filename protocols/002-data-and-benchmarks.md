@@ -883,3 +883,20 @@ scene, so all scenes are used.
 - **Device:** B6 for the calibration runs on MPS (G6-checked). The run uses one L4: a
   detached job, a bounded watcher and a kernel self-release backstop.
 - **Out of scope:** no claim of superiority. GyroVD-Real (R1) is a separate step.
+
+## Amendment 7 — 12 October 2026 (S test inputs: input statistics only; before any statistic is computed)
+
+**Why:** S0(a) found DPIR scoring 18.6 dB on synthesised dev inputs against 21.0 dB on the
+released test inputs, while B6 scores about the same on both (27.19 vs 27.28). Before any
+017 training on our synthesis, the auditor asked to check whether our degradation matches
+the released test degradation.
+
+**Access:** the 640 test/avg_blur and sat_mask inputs that access 3 already read.
+- Input statistics only.
+- No sharp images, no method outputs, no selection.
+
+**Rule:** `examples/s_input_stats.py`; its docstring is the frozen specification.
+- **Reading:** if the statistics match, the gap is scene difficulty and training proceeds
+  as planned.
+- If they differ, 017's training synthesis is aligned to the test inputs' statistics,
+  inputs only, before any training.

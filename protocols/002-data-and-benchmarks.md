@@ -853,3 +853,33 @@ gain (7e00041). User, verbatim: "go with L4".
   - Fix (engineering only; output unchanged and still SHA-verified): resume the same part at its
     byte offset with HTTP Range. Tested against a straight read across a forced reconnect.
 - **Attempt 3:** the same rule with the fixed stream, plus a VM-side self-release backstop.
+
+## Amendment 6 — 11 October 2026 (GyroBlur-Real, descriptive; before any GyroBlur-Real output)
+
+**Why:** the user, verbatim: "please run also our's and baseline on the real testset". They
+chose GyroBlur-Real and the size "5 frames per video". GyroBlur-Real has one image per
+scene, so all scenes are used.
+
+**Data:** all 99 scenes, downloaded by the user from the authors' Google Drive folder on
+11 October 2026. 405 files, each equal to its zip CRC. Stored at
+`PortableSSD/Zohar Research/benchmarks/GyroBlur-Real_dl/GyroBlur-Real`.
+
+**Rule:** `examples/r_gyroblur_real.py`; its docstring is the frozen specification.
+- **Inputs:** both arms get exactly B6's released real-data inputs:
+  - the DNG decode;
+  - 760 × 1000 size;
+  - the 11-sample gyro window over the 50 ms exposure (every scene);
+  - B6's hard-coded S22 K.
+- **B6's field:** a line-by-line port of `real_data/test.py`. Two independent ports agree
+  exactly (max |Δ| = 0).
+- **Sign convention:** B6's real-data field is the negative of its synthetic generator's for
+  the same inputs (ratio ≈ −1.00). So ours does not assume B6's axis flips.
+- **Our axes:** fitted among the 24 proper signed permutations by the forward floor, on 10
+  seeded calibration scenes, with B6's output as the sharp proxy (there is no ground truth).
+  The fit is frozen and the calibration scenes are excluded from every comparison.
+- **σ:** floor3, the V1 rule.
+- **Metrics:** NIQE, BRISQUE and TopIQ-NR (KonIQ), as in GyroDVD's real-data table. Weak and
+  descriptive (G2). Fixed-rule panels.
+- **Device:** B6 for the calibration runs on MPS (G6-checked). The run uses one L4: a
+  detached job, a bounded watcher and a kernel self-release backstop.
+- **Out of scope:** no claim of superiority. GyroVD-Real (R1) is a separate step.

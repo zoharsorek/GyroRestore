@@ -54,8 +54,9 @@ as complete while they were still running:
   bytes (equal to the published size). SHA-256
   `1dc73ec677047646de5bb6bf9bdde386b33b6e0139cd3bcd2ba0316b99ab0465`, verified at 12:25,
   equal to the published LFS hash.
-- GyroBlur-Real, from the authors' public Google Drive folder. **Incomplete:** files for 11
-  of 99 scene folders (42 files), after which Google Drive refused further automated access.
+- GyroBlur-Real, from the authors' public Google Drive folder. Automated download stopped at
+  11 of 99 scenes; on 11 October 2026 the user downloaded the full folder in a browser
+  (2 zips; all 99 scenes, 405 files, every file equal to its zip CRC).
   Its terms remain unverified, as for GyroBlur-Synth.
 
 On 10 October 2026 the colour DRUNet checkpoint was obtained from the same

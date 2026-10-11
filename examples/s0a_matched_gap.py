@@ -56,6 +56,13 @@ PROTOCOL, fixed before the first run:
             contrasts oracle - blind and every arm vs GDN. Device: one A100 (S's DPIR
             reference device since 002 Amendment 3), not L4; L4 parity stands for B6.
             Everything else above is unchanged.
+  Floor3 amendment (11 October 2026, before any case ran; user: "go ahead with C on the
+            A100"; auditor: fold a floor3 arm next to oracle-sigma): in BOTH conditions a
+            fourth arm "dpirfloor3" runs the same DPIR with sigma = max(blind, 7.65/255), the
+            V1 rule (002 A5). In "clean" the blind sigma is near zero, the V1 failure mode,
+            so the clean-condition ceiling question ("is noise THE problem?") is read on
+            dpirfloor3, not on the blind arm. Contrasts: floor3 - blind and floor3 - GDN per
+            condition. Descriptive; nothing is selected here.
 
     uv run --frozen python examples/s0a_matched_gap.py --gdn CKPT --drunet CKPT
 """
@@ -81,6 +88,7 @@ from gyrorestore.pnp import blind_sigma, restore_pnp
 
 ROOT = Path("data/GyroBlur-Synth")
 CONDITIONS = ("noisy", "clean")
+FLOOR = 7.65 / 255
 REGIONS = ("support", "border", "light")
 
 
@@ -210,6 +218,12 @@ def run_case(case, starts, stream, models, device, ctx):
         row[f"{condition}_sigma"] = sigma
         row[f"{condition}_dpir_nonconverged"] = sum(not r.converged for r in out_dpir.solves)
         arms = [("gdn", out_gdn), ("dpir", out_dpir.image)]
+        out_floor = restore_pnp(  # Floor3 amendment: both conditions
+            y, op.forward, op.adjoint, traced_denoiser(ctx, dru, op, y, mask3, y),
+            noise_sigma=max(sigma, FLOOR), mask=mask3,
+        )  # fmt: skip
+        row[f"{condition}_dpirfloor3_nonconverged"] = sum(not r.converged for r in out_floor.solves)
+        arms.append(("dpirfloor3", out_floor.image))
         if condition == "noisy":  # Amendment: descriptive oracle-sigma DPIR arm
             noiseless = rsblur.synthesize(
                 torch.from_numpy(clean), torch.from_numpy(sat), draw, mats, noise=False
@@ -262,6 +276,21 @@ def summarise(rows, segment_of, ids):
         ]  # fmt: skip
         if len({p["group"] for p in pairs}) >= 2:
             summary[f"oracle_minus_blind_{metric}"] = paired_groups(pairs)
+    for condition in CONDITIONS:  # Floor3 amendment
+        for metric in ("psnr", "ssim", *REGIONS):
+            for base in ("dpir", "gdn"):
+                pairs = [
+                    {"id": r["id"], "group": segment_of[str(r["id"])], "seed": 0,
+                     "ours": r[f"{condition}_dpirfloor3_{metric}"],
+                     "baseline": r[f"{condition}_{base}_{metric}"]}
+                    for r in rows if r["id"] in ids and "failure" not in r
+                    and r.get(f"{condition}_dpirfloor3_{metric}") is not None
+                    and r[f"{condition}_{base}_{metric}"] is not None
+                ]  # fmt: skip
+                if len({p["group"] for p in pairs}) >= 2:
+                    result = paired_groups(pairs)
+                    result["mean_floor3"] = float(np.mean([p["ours"] for p in pairs]))
+                    summary[f"{condition}_floor3_minus_{base}_{metric}"] = result
     return summary
 
 

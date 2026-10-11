@@ -839,3 +839,10 @@ gain (7e00041). User, verbatim: "go with L4".
 - **Device:** one L4 via `colab run`, so the VM releases itself. The earlier V1 rows ran on
   the A100; this device difference is stated.
 - **Statistics:** paired video-level bootstrap of floor3 against B6, B0 and the old ours row.
+
+**Run log (Amendment 5):**
+- **Attempt 1** (`colab run`, L4, session v1f3, 11 October 2026 ~08:19–08:47): the local client
+  lost its connection during the re-stream, after 18 of 20 videos, before the SHA check. `colab run`
+  then stopped the VM. No frame was restored, and no score was produced or read.
+- **Attempt 2:** the same committed rule (9a3d0cd), unchanged. L4 session v1f3b runs a detached
+  job; a local watcher does bounded checks (60 s limit) and releases at JOB_DONE or 3 h.

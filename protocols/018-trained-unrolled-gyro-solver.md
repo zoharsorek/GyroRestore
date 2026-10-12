@@ -167,3 +167,32 @@ before the freeze, and every compute stage in §8 needs the user's go.
     and filter details;
   - answers to §9: coverage rule, schedule-only after the pilot.
   - All are applied in this revision.
+
+## Amendment 1 — 12 October 2026 (pilot reference and dev schedule; before launch)
+
+**Why:** profiling (`9e19f5c`) fixes the pilot as 128² crops, CG 10, 8 iterations and about
+30k samples on one L4. With CG 10, the model at initialisation is not exactly DPIR floor3
+(CG cap 300), so part of any gain could come from compensating truncation. The auditor
+agreed to a stricter reference at zero extra compute.
+
+**Dev noise:** every dev input is synthesised exactly as S0(a) (`s0a_matched_gap.py`):
+- `rsblur.sample(np.random.default_rng(case))`;
+- `rsblur.synthesize` on the full CPU float32 frame with `torch.Generator().manual_seed(case)`.
+
+**Reference:** S0(a)'s noisy DPIR floor3 rows at CG cap 300 on its 60 dev cases (mean 19.93),
+paired by case.
+- **Truncation gap:** init (CG 10) − DPIR (CG 300) on those 60.
+
+**Dev schedule:**
+- **init and end:** the full 583;
+- **2/3 point:** a fixed stratified subset of 150. It is drawn by `random.Random(0)` within
+  saturated-fraction terciles (computed on the inputs, 50 per tercile), and it is used only
+  for the "still rising" check.
+
+**Continue criterion (replaces §8.2's), all three required:**
+- (a) end − init ≥ +0.5 dB on the full 583;
+- (b) end − DPIR floor3 (CG 300) ≥ +0.5 dB on the 60-case subset, paired;
+- (c) end − 2/3 > 0 on the 150-subset.
+
+The hard stops stand, and so does a cost stop: if the first dev pass's measured time
+projects a total above 12 units, the job stops.

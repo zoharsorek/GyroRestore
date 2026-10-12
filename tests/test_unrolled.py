@@ -79,7 +79,7 @@ def test_m0_with_exact_solves_equals_pnp_at_init():
     y = torch.rand(3, 16, 16, dtype=torch.float64)
     op = shift_operator((16, 16))
     mask = op.mask.expand(3, -1, -1)
-    model = Unrolled(tiny_prior(), cg_steps=300).double()
+    model = Unrolled(tiny_prior(), cg_steps=300, rtol=1e-12).double()
     with torch.no_grad():
         out, converged = model(y, 0.02, op, mask)
 

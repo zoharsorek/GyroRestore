@@ -45,15 +45,20 @@ def conjugate_gradient(
     direction = residual
     squared = residual.square().sum()
     if not check:
+        # Freeze once converged (on device, no host sync): past convergence the step ratios
+        # are round-off and forced steps drift (018 smoke, 12 Oct: 5.2 dB at 300 steps).
+        threshold = torch.clamp(rtol * rhs.detach().norm(), min=atol)
         for _ in range(steps):
+            active = squared.detach().sqrt() > threshold
             product = apply(direction)
             denominator = (direction * product).sum()
-            alpha = _safe_ratio(squared, denominator)
+            alpha = torch.where(active, _safe_ratio(squared, denominator), 0.0)
             x = x + alpha * direction
             residual = residual - alpha * product
             next_squared = residual.square().sum()
-            direction = residual + _safe_ratio(next_squared, squared) * direction
-            squared = next_squared
+            beta = torch.where(active, _safe_ratio(next_squared, squared), 0.0)
+            direction = residual + beta * direction
+            squared = torch.where(active, next_squared, squared)
         with torch.no_grad():
             norm = float((rhs - apply(x)).norm())
         if not torch.isfinite(torch.tensor(norm)):

@@ -104,3 +104,32 @@ def test_unchecked_cg_has_finite_gradients_after_exact_convergence():
     result = conjugate_gradient(lambda v: v, z, initial=z, steps=3, check=False)
     result.image.sum().backward()
     assert z.grad.isfinite().all()
+
+
+def test_unchecked_cg_freezes_after_convergence_instead_of_drifting():
+    # 018 smoke (12 Oct): 300 forced unchecked steps on a float32 blur system gave 5.2 dB;
+    # past convergence the step ratios are round-off. Converged entries must freeze.
+    generator = torch.Generator().manual_seed(2)
+    q = torch.linalg.qr(torch.randn(16, 16, generator=generator))[0]
+    matrix = q @ torch.diag(torch.logspace(0, 3, 16)) @ q.T
+    rhs = torch.randn(16, generator=generator)
+    reference = torch.linalg.solve(matrix.double(), rhs.double())
+    images = [
+        conjugate_gradient(lambda x: matrix @ x, rhs, steps=n, rtol=1e-5, check=False).image
+        for n in (40, 300, 1000)
+    ]
+    # frozen: more steps change nothing; accurate to the recurrence (no true-residual restart,
+    # which would need a host sync), so a looser tolerance than the checked path
+    assert torch.equal(images[0], images[1]) and torch.equal(images[1], images[2])
+    torch.testing.assert_close(images[2].double(), reference, atol=1e-3, rtol=1e-3)
+
+
+def test_unchecked_cg_on_a_blur_system_matches_checked_at_many_steps(motion_case):
+    op = motion_case
+    y = torch.rand(3, *op.shape, generator=torch.Generator().manual_seed(1)).float()
+    op32 = type(op)(op.homographies.float(), op.weights.float(), op.shape)
+    apply = lambda v: op32.adjoint(op32.forward(v)) + 0.01 * v  # noqa: E731
+    rhs = op32.adjoint(y)
+    checked = conjugate_gradient(apply, rhs, initial=y, steps=300, rtol=1e-5)
+    unchecked = conjugate_gradient(apply, rhs, initial=y, steps=300, rtol=1e-5, check=False)
+    torch.testing.assert_close(unchecked.image, checked.image, atol=1e-3, rtol=1e-3)

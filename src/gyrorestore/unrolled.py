@@ -35,6 +35,7 @@ class Unrolled(nn.Module):
         floor: float = 0.0,
         bound: float | None = None,
         amp: bool = False,
+        rtol: float = 1e-5,
     ):
         super().__init__()
         if iterations < 2 or cg_steps < 1:
@@ -42,7 +43,7 @@ class Unrolled(nn.Module):
         if bound is not None and bound <= 1:
             raise ValueError("bound must exceed 1")
         self.prior, self.iterations, self.cg_steps = prior, iterations, cg_steps
-        self.floor, self.bound, self.amp = floor, bound, amp
+        self.floor, self.bound, self.amp, self.rtol = floor, bound, amp, rtol
         self.register_buffer("lo", torch.full((features,), -math.inf))
         self.register_buffer("hi", torch.full((features,), math.inf))
         self.mlp = nn.Sequential(
@@ -91,7 +92,7 @@ class Unrolled(nn.Module):
         for k in range(self.iterations):
             solve = conjugate_gradient(
                 lambda v, r=rho[k]: op.adjoint(op.forward(v) * mask) + r * v,
-                rhs_data + rho[k] * z, initial=z, steps=self.cg_steps, rtol=1e-5, check=False,
+                rhs_data + rho[k] * z, initial=z, steps=self.cg_steps, rtol=self.rtol, check=False,
             )  # fmt: skip
             converged.append(solve.converged)
             z = self.denoise(solve.image, sigma[k])

@@ -320,3 +320,38 @@ about 10 s per full frame, which is intrinsic: 8 × (DRUNet + 20 CG applies). Th
 - init (CG 10) is +0.63 dB above CG 300 (smoke, 8 cases). This is recorded as a dev
   FINDING: early-stopped CG regularises.
 - It is not a baseline improvement without a held-out check.
+
+## Amendment 5 — 13 October 2026 (the next run is the lean 2 × 2; before launch)
+
+**Why:** the user, 12 October: "the next run should answer whether training the denoiser and
+generating the floor noise from context is beneficial and closes the gap with baseline". This
+changes A2's rule that "ablations run only if the pilot passes A1".
+
+**Run:** one L4, sequential, lean settings (A4), with the arms in this order:
+1. both;
+2. denoiser only (S0(a): the prior is the main lever, so the more informative arm runs second);
+3. σ only.
+
+Each arm's end checkpoint and report go to Drive, SHA-verified and reloaded, the moment the arm
+ends (S9). A mid-run kill therefore loses at most one arm. The mask and init caches are built
+once and reused.
+
+**Short-circuit (pre-agreed):** if "both" ends with end − init < +0.2 dB on the 150, the other
+two arms are skipped automatically and the VM is released. If everything trainable does
+nothing, attribution is moot.
+
+**Cost:**
+- each arm stops on its own measured projection above cap/3, where the cap is the user's
+  total;
+- the VM backstop covers the whole chain plus downloads.
+
+**Reading the results:**
+- per arm: end − init on the 150 (the A1 criterion);
+- the 2 × 2 effects, labelled "conditional on one training seed", with differences under
+  0.2 dB not attributable (A2).
+- **Gap to B6:** end_minus_b6 is reported as "dev, B6-favoured, small n". It covers the S0(a)
+  pairs inside the 150 (about 15), and GDN was trained on every dev image (002 part 1 B3).
+  Whether the gap closes is answered only on the S test (access 4, a new amendment), for the
+  winning arm's final checkpoint only.
+- The run also logs the widest corrupted-gyro path (the 128² crop guard). A non-zero skip
+  count needs an explanation.

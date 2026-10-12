@@ -164,6 +164,12 @@ class Samples(torch.utils.data.Dataset):
                     return None  # skipped and counted; none expected at 128^2 (max path 85 px)
         window = (slice(top, top + crop), slice(left, left + crop))
         y, sharp = full[window], read("sharp")[window]
+        corners = torch.tensor(
+            [[0.0, crop - 1, 0, crop - 1], [0, 0, crop - 1, crop - 1], [1, 1, 1, 1]]
+        )
+        path = h @ corners.double()
+        path = path[:, :2] / path[:, 2:]
+        span = float((path.amax(0) - path.amin(0)).max())  # widest corrupted-gyro path, px
         support = valid & ~torch.from_numpy(light[window])
         return {
             "y": y.permute(2, 0, 1).contiguous(),
@@ -175,6 +181,7 @@ class Samples(torch.utils.data.Dataset):
             "context": torch.tensor(context),
             "fallback": fallback,
             "redraws": redraws,
+            "span": span,
             "data_seconds": time.perf_counter() - start,
         }
 
@@ -468,6 +475,7 @@ def main():
         "fallbacks": 0,
         "redraws": 0,
         "skipped": 0,
+        "span": 0.0,
         "data_seconds": [],
         "contexts": [],
     }
@@ -530,6 +538,7 @@ def main():
             "fallbacks": seen["fallbacks"],
             "redraws": seen["redraws"],
             "skipped": seen["skipped"],
+            "max_corrupted_span": seen["span"],
             "data_seconds_mean": float(np.mean(seen["data_seconds"] or [0])),
             "lo": seen["lo"],
             "hi": seen["hi"],
@@ -598,6 +607,7 @@ def main():
             seen["contexts"].append(item["context"].tolist())
             seen["fallbacks"] += int(item["fallback"])
             seen["redraws"] += item["redraws"]
+            seen["span"] = max(seen["span"], item["span"])
             seen["data_seconds"].append(item["data_seconds"])
             c = item["context"].tolist()
             seen["lo"] = (

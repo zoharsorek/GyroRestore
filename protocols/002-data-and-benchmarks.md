@@ -947,3 +947,12 @@ backstop.
   - From here on, GyroBlur-Real reports only same-pipeline head-to-head results (the A6
     path). Any further reproduction variant needs a new amendment.
 - **Files:** `reports/gbr-repro/` (rows, summary, panels for scenes 001, 050 and 100).
+
+**A8 closure (12 October 2026, auditor agreed):**
+- **NIQE:** reproduced. The raw path with MATLAB-style NIQE gives 4.57, against the paper's
+  4.47 (within ±0.30). Any future comparison with the paper's NIQE uses exactly that setup.
+- **TopIQ:** an unresolved discrepancy, now closed.
+  - GyroDVD reports B6 at TopIQ 0.3866 on GyroVD-Real, in the same range as ours, which
+    suggests the paper used a different TopIQ setup.
+  - The auditor's optional check of other TopIQ weights (flive, spaq) was not run. Only 3
+    of the 99 B6 outputs were kept, and the user rules out compute on the Mac.

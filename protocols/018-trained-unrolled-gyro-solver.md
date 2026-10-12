@@ -196,3 +196,29 @@ paired by case.
 
 The hard stops stand, and so does a cost stop: if the first dev pass's measured time
 projects a total above 12 units, the job stops.
+
+## Amendment 2 — 12 October 2026 (full 2 × 2 attribution; before any pilot output)
+
+**Why:** user, 12 October: "if we're doing both, we cant ablate". §7's schedule-only arm
+alone cannot separate the denoiser's effect from the interaction. A denoiser-only arm
+completes a 2 × 2.
+
+**Arms (replaces §7's 018 rows):**
+- **untrained:** DPIR floor3 (the model at initialisation; the pilot's init pass);
+- **σ only:** the context MLP trained, DRUNet frozen at KAIR `drunet_color`;
+- **denoiser only (new):** DRUNet fine-tuned; the MLP is not trained and stays at identity,
+  so the schedule is exactly floor3;
+- **both:** the pilot (018 full).
+
+**Order and rules:**
+- The pilot runs first as the go/no-go, unchanged (`071a7dc`).
+- The two ablation arms run only if the pilot passes Amendment 1's criterion. They run in
+  parallel on two L4s with everything else identical to the pilot: data, seeds, crops,
+  samples, optimizer, learning rates for the trained part, dev schedule and stops.
+- Attribution is read on the full 583 dev at the end checkpoint of each arm. The
+  interaction is both − σ only − denoiser only + untrained.
+- No arm's result changes the pilot's checkpoint or the full-run recipe without a further
+  amendment.
+
+**Cost:** about one pilot each (about 10 units per arm on an L4). This needs the user's go
+with the pilot's measured cost.

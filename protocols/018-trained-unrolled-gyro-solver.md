@@ -231,3 +231,48 @@ with the pilot's measured cost.
   over the dev contexts, at the init, 2/3 and end checkpoints the pilot already saves. This
   is computed post hoc from those checkpoints, with no change to the pilot's code, and shows
   whether the schedule moved at all.
+
+## Amendment 3 — 12 October 2026 (training context matches dev; smoke definition of done)
+
+**Why:** the first smoke at `81e26a0` (21:58) showed the a, b fit falling back on 27 of 40
+training crops (68 %). The A7 fit needs at least 2 brightness bins with more than 500 flat
+pixels, and a 128² crop rarely has them. Training contexts were therefore mostly the
+placeholder (a = 0), while dev contexts come from full frames. That is a train/dev shift
+inside the MLP, and it would make the pilot unusable as Amendment 2's "both" arm. The user
+stopped the pilot at 22:13, during the init pass. No pilot output was produced; the L4 cost
+about 0.9 units.
+
+**Change (training input only):**
+- RSBlur noise is synthesised on the full frame with the same draws, then cropped. Synthesis
+  is per pixel, so the crop's noise distribution is unchanged.
+- Blind σ and the (a, b) context are computed on the full noisy frame with dev's estimator:
+  the clean-gyro valid region minus sat_mask, as S0(a). Training σ and context are now the
+  same statistic as dev's and as the S test's (the coverage targets p90 and max were full-frame
+  values).
+- The crop, the corrupted-gyro crop operator, the data term on the crop support minus
+  sat_mask, the loss and the optimizer are unchanged.
+- The whole-crop σ fallback of `071a7dc` is removed: a full-frame support is never empty.
+
+**Instrumentation (no effect on results):**
+- Dev cases are prefetched by loader workers; per-case seeds make this order-independent.
+- The dev passes report time split into wait, estimate and model.
+- A second cost stop runs at min(1000, samples / 2) training samples, using the measured
+  seconds per sample. It stops if the projected total is above 12 units, and also reports
+  the full-scale projection (30,000 samples, 583 + 150 + 583 dev cases).
+
+**Smoke definition of done** (`examples/u018_smoke_dod.py`; the job launches the pilot only
+if all pass). The smoke is 200 samples and 8 dev cases, with S0(a)'s cases first.
+- **G0 (gated in the job):** the repo and data SHAs match, and `tests/test_unrolled.py`
+  passes.
+- **G1 complete:** the init and end dev passes, the criterion, coverage and the measured
+  projection are all present, and the smoke did not stop.
+- **G2 finite:** every dev PSNR is finite.
+- **G3 dev parity:** each dev case's blind σ equals S0(a)'s `noisy_sigma` (relative 1e-4), so
+  the dev synthesis is S0(a)'s.
+- **G4 S0(a) level:** the init mean is within 1 dB of S0(a)'s DPIR floor3 (CG 300) on the
+  paired cases.
+- **G5 context:** the training a, b fallback share is at most 0.10.
+- **G6 cost:** the measured full-scale projection is at most 12 units.
+
+If G6 fails, the pilot does not launch, and the measured cost goes to the user for a budget
+decision. A failure of any other gate is a bug, fixed before any relaunch.

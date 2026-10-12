@@ -12,9 +12,10 @@ PROTOCOL: 018 (tag freeze-018) with Amendment 1; compute stage 2, user go 12 Oct
             Context clipping: lo / hi = the running min / max of training contexts, set
             before every dev pass and saved with the checkpoint (018 §2 guard).
   Train     the 4,917 non-dev S train images, one random 128^2 crop per sample (E3 crop
-            operator, pose count from the clean gyro on the full frame; blind sigma on the
-            crop's support, or on the whole crop if the support leaves no usable wavelet
-            coefficient, counted as whole_crop_sigma), RSBlur noise
+            operator, pose count from the clean gyro on the full frame), RSBlur noise
+            synthesised on the full frame then cropped; blind sigma and context computed on
+            the full noisy frame with dev's estimator (clean-gyro valid region minus
+            sat_mask), 018 Amendment 3
             (train.py draws), H from the gyro corrupted by 016 draw_corruption at strength
             min(1, (epoch + 1) / 3); data term on the crop's support minus sat_mask; loss
             full-frame MSE (018 §3). SAMPLES samples, BATCH per optimizer step by
@@ -67,6 +68,7 @@ BINS = ((0, 0.15), (0.15, 0.4), (0.4, 1.01))
 TEST_P90, TEST_MAX = 13.9 / 255, 22.63 / 255
 L4_UNITS_PER_HOUR, BUDGET = 2.0, 12.0  # ponytail: conservative flat rate, not metered
 K64 = torch.tensor(K, dtype=torch.float64)
+S0A_ROWS = "reports/s0a-matched-gap.rows.jsonl"
 
 
 def noise_context(img, base):
@@ -110,25 +112,35 @@ class Samples(torch.utils.data.Dataset):
         top, left = int(rng.integers(SHAPE[0] - CROP + 1)), int(rng.integers(SHAPE[1] - CROP + 1))
         window = (slice(top, top + CROP), slice(left, left + CROP))
 
+        start = time.perf_counter()
+
         def read(kind):
             with Image.open(self.root / f"train/{kind}/{self.ids[j]:06d}.png") as image:
-                return np.asarray(image.convert("RGB"), np.float32)[window] / 255
+                return torch.from_numpy(np.asarray(image.convert("RGB"), np.float32) / 255)
 
-        sharp, blur, sat = (
-            torch.from_numpy(read(k).copy()) for k in ("sharp", "avg_blur", "sat_mask")
-        )
-        y = rsblur.synthesize(
+        blur, sat = read("avg_blur"), read("sat_mask")
+        full = rsblur.synthesize(
             blur,
             sat,
             rsblur.sample(rng),
             self.mats,
             torch.Generator().manual_seed(int(rng.integers(1 << 62))),
         )
+        exposure = slice(PAD, PAD + 11)
+        t = self.times[j][exposure]
+        # sigma and context on the full noisy frame with dev's estimator (clean-gyro valid
+        # region minus sat_mask), so the MLP sees the same context type in training and dev
+        hc, wc = exposure_homographies(
+            t, self.clean[j][exposure], K64, 0.0, float(t[-1]), samples=int(self.counts[j])
+        )
+        light = sat.numpy().max(-1) > 0
+        frame_support = MotionBlur(hc.float(), wc.float(), SHAPE).mask.numpy() & ~light
+        sigma = blind_sigma(full.numpy(), frame_support)
+        context, fallback, _ = noise_context(full.numpy(), max(sigma, FLOOR))
+        y, sharp = full[window], read("sharp")[window]
         gen = torch.Generator().manual_seed(int(rng.integers(1 << 62)))
         draw = recipe.draw_corruption(1, self.times.shape[1], self.strength, generator=gen)
         measured = recipe.corrupt(self.times[j][None], self.clean[j][None], draw)[0]
-        exposure = slice(PAD, PAD + 11)
-        t = self.times[j][exposure]
         shifted = K64.clone()
         shifted[0, 2] -= left
         shifted[1, 2] -= top
@@ -136,22 +148,17 @@ class Samples(torch.utils.data.Dataset):
             t, measured[exposure], shifted, 0.0, float(t[-1]), samples=int(self.counts[j])
         )
         valid = MotionBlur(h.float(), w.float(), (CROP, CROP)).mask
-        support = valid & ~torch.from_numpy(sat.numpy().max(-1) > 0)
-        try:
-            sigma, whole = blind_sigma(y.numpy(), support.numpy()), False
-        except ValueError:  # crop all saturated / out of view: estimate on the whole crop
-            sigma, whole = blind_sigma(y.numpy(), np.ones((CROP, CROP), bool)), True
-        context, fallback, _ = noise_context(y.numpy(), max(sigma, FLOOR))
+        support = valid & ~torch.from_numpy(light[window])
         return {
-            "y": y.permute(2, 0, 1),
-            "x": sharp.permute(2, 0, 1),
+            "y": y.permute(2, 0, 1).contiguous(),
+            "x": sharp.permute(2, 0, 1).contiguous(),
             "h": h.float(),
             "w": w.float(),
             "support": support,
             "sigma": sigma,
             "context": torch.tensor(context),
             "fallback": fallback,
-            "whole": whole,
+            "data_seconds": time.perf_counter() - start,
         }
 
 
@@ -194,17 +201,31 @@ def region_psnr(prediction, reference, mask):
 @torch.no_grad()
 def evaluate(model, ids, args, starts, stream, mats, device, label):
     model.eval()
-    rows, start = [], time.perf_counter()
-    for case in ids:
-        observed, reference, light, h, w = dev_case(args.root, case, starts, stream, mats)
+    rows, start, split = [], time.perf_counter(), {"wait": 0.0, "estimate": 0.0, "model": 0.0}
+    # dev_case (read, S0(a) synthesis, homographies) is prefetched by workers; per-case seeds
+    # make it order-independent, so this only overlaps CPU work with the GPU
+    cases = torch.utils.data.DataLoader(
+        ids,
+        batch_size=None,
+        num_workers=args.workers,
+        collate_fn=lambda case: (case, dev_case(args.root, case, starts, stream, mats)),
+    )
+    tick = time.perf_counter()
+    for case, (observed, reference, light, h, w) in cases:
+        split["wait"] += time.perf_counter() - tick
+        tick = time.perf_counter()
         op = MotionBlur(h.float().to(device), w.float().to(device), SHAPE, cache_entries=args.cache)
         valid = op.mask.cpu().numpy()
         support = valid & ~light
         sigma = blind_sigma(observed.numpy(), support)
         context, fallback, residual = noise_context(observed.numpy(), max(sigma, FLOOR))
+        split["estimate"] += time.perf_counter() - tick
+        tick = time.perf_counter()
         y = observed.permute(2, 0, 1).float().contiguous().to(device)
         mask = torch.from_numpy(support).to(device)[None].expand(3, -1, -1)
         out, converged = model(y, sigma, op, mask, context=context)
+        torch.cuda.synchronize()
+        split["model"] += time.perf_counter() - tick
         full = gyroblur_metrics(out.cpu(), reference)
         rows.append(
             {
@@ -219,11 +240,13 @@ def evaluate(model, ids, args, starts, stream, mats, device, label):
                 "light": region_psnr(out, reference, light),
             }
         )
+        tick = time.perf_counter()
     seconds = time.perf_counter() - start
     model.train()
     mean = float(np.mean([r["psnr"] for r in rows]))
-    print("DEV", label, json.dumps({"n": len(rows), "psnr": mean, "seconds": seconds}), flush=True)
-    return {"label": label, "rows": rows, "mean_psnr": mean, "seconds": seconds}
+    timing = {"n": len(rows), "psnr": mean, "seconds": seconds} | split
+    print("DEV", label, json.dumps(timing), flush=True)
+    return {"label": label, "rows": rows, "mean_psnr": mean} | timing
 
 
 def subset150(root, dev_ids):
@@ -259,7 +282,10 @@ def main():
         int(p.stem) for p in (args.root / "train/sharp").glob("*.png") if p.stem.isdigit()
     )
     ids = [i for i in on_disk if i not in set(dev_ids)]
-    dev_ids = [i for i in dev_ids if i in set(on_disk)][: args.dev_limit]
+    dev_ids = [i for i in dev_ids if i in set(on_disk)]
+    if args.dev_limit is not None:  # smoke: S0(a)'s cases first, so its parity checks have pairs
+        s0a = {json.loads(x)["id"] for x in Path(S0A_ROWS).read_text().splitlines()}
+        dev_ids = sorted(dev_ids, key=lambda c: (c not in s0a, c))[: args.dev_limit]
     sub = (
         [c for c in subset150(args.root, dev_ids) if c in dev_ids]
         if args.dev_limit is None
@@ -305,7 +331,7 @@ def main():
             {"params": model.mlp.parameters(), "lr": LR_MLP},
         ]
     )
-    seen = {"lo": None, "hi": None, "sigmas": [], "fallbacks": 0, "whole": 0}
+    seen = {"lo": None, "hi": None, "sigmas": [], "fallbacks": 0, "data_seconds": []}
     report = {"train_images": len(ids), "dev": len(dev_ids), "subset": sub, "evals": []}
     wall = time.perf_counter()
 
@@ -328,7 +354,7 @@ def main():
             "max": float(s.max()),
             "pass": bool((s >= TEST_P90).mean() >= 0.1 and s.max() >= TEST_MAX),
             "fallbacks": seen["fallbacks"],
-            "whole_crop_sigma": seen["whole"],
+            "data_seconds_mean": float(np.mean(seen["data_seconds"] or [0])),
             "lo": seen["lo"],
             "hi": seen["hi"],
         }
@@ -348,7 +374,8 @@ def main():
 
     step, done, epoch, accum = 0, 0, 0, 0
     two_thirds = int(args.samples * 2 / 3)
-    checked = False
+    checked, costed, train_start = False, False, time.perf_counter()
+    per_case = init["seconds"] / max(1, len(dev_ids))
     while done < args.samples:
         dataset = Samples(args.root, ids, times, clean, counts, min(1.0, (epoch + 1) / 3), epoch)
         order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(epoch))
@@ -362,7 +389,7 @@ def main():
         for (item,) in loader:
             seen["sigmas"].append(item["sigma"])
             seen["fallbacks"] += int(item["fallback"])
-            seen["whole"] += int(item["whole"])
+            seen["data_seconds"].append(item["data_seconds"])
             c = item["context"].tolist()
             seen["lo"] = (
                 c if seen["lo"] is None else [min(a, b) for a, b in zip(seen["lo"], c, strict=True)]
@@ -401,6 +428,27 @@ def main():
                         ),
                         flush=True,
                     )
+            if not costed and done >= min(1000, args.samples // 2):
+                costed = True
+                rate = (time.perf_counter() - train_start) / done
+                hours = (
+                    time.perf_counter() - wall + (args.samples - done) * rate
+                ) / 3600 + per_case * (len(sub) + len(dev_ids)) / 3600
+                report["projection_measured"] = {
+                    "seconds_per_sample": rate,
+                    "hours": hours,
+                    "units": hours * L4_UNITS_PER_HOUR,
+                    # the full pilot at this rate (583 + 150 + 583 dev cases): the smoke's DoD
+                    "full_scale_units": (SAMPLES * rate + per_case * 1316)
+                    / 3600
+                    * L4_UNITS_PER_HOUR,
+                }
+                print("PROJECTION", json.dumps(report["projection_measured"]), flush=True)
+                if hours * L4_UNITS_PER_HOUR > BUDGET:
+                    report["stopped"] = "measured projected cost above 12 units"
+                    save("stopped")
+                    print("STOP", report["stopped"], flush=True)
+                    return
             if not checked and done >= two_thirds:
                 checked = True
                 set_clip()
@@ -420,9 +468,7 @@ def main():
     end = evaluate(model, dev_ids, args, starts, stream, mats, device, "end")
     report["evals"].append(end)
     by_end = {r["id"]: r["psnr"] for r in end["rows"]}
-    s0a = [
-        json.loads(x) for x in Path("reports/s0a-matched-gap.rows.jsonl").read_text().splitlines()
-    ]
+    s0a = [json.loads(x) for x in Path(S0A_ROWS).read_text().splitlines()]
     pairs = [
         (by_end[r["id"]], r["noisy_dpirfloor3_psnr"])
         for r in s0a

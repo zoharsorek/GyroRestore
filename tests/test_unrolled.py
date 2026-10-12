@@ -108,9 +108,10 @@ def test_018_guard_bounds_factors_and_clips_context():
     with torch.no_grad():
         model.mlp[-1].bias.fill_(50.0)  # an extreme learned correction
         model.mlp[-1].weight.normal_()
-    _, base_sigma = schedule(floor)
+    untrained = Unrolled(tiny_prior(), features=3, floor=floor, bound=2.0).double()
+    _, base_sigma = untrained.schedule(0.002, context=[-6.0, -9.0, -12.0])  # double, not float32
     _, sigma = model.schedule(0.002, context=[-6.0, -9.0, -12.0])
-    ratio = sigma / torch.tensor(base_sigma, dtype=sigma.dtype)
+    ratio = sigma / base_sigma
     assert (ratio <= 2 + 1e-9).all() and (ratio >= 0.5 - 1e-9).all()
     model.lo.copy_(torch.tensor([-5.0, -5.0, -5.0]))
     model.hi.copy_(torch.tensor([-1.0, -1.0, -1.0]))

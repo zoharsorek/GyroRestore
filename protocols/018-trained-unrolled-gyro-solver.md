@@ -222,3 +222,12 @@ completes a 2 × 2.
 
 **Cost:** about one pilot each (about 10 units per arm on an L4). This needs the user's go
 with the pilot's measured cost.
+
+**Analysis additions (auditor review of `81e26a0`, before any output):**
+- **One training seed per arm:** each main effect and the interaction are reported with the
+  paired dev bootstrap CI over scene groups, labelled "conditional on one training seed".
+  Differences under about 0.2 dB are treated as not attributable.
+- **σ trajectory, recorded whatever the outcome:** the per-stage (ρ, σ) correction factors
+  over the dev contexts, at the init, 2/3 and end checkpoints the pilot already saves. This
+  is computed post hoc from those checkpoints, with no change to the pilot's code, and shows
+  whether the schedule moved at all.

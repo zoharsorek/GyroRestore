@@ -269,10 +269,30 @@ if all pass). The smoke is 200 samples and 8 dev cases, with S0(a)'s cases first
 - **G2 finite:** every dev PSNR is finite.
 - **G3 dev parity:** each dev case's blind σ equals S0(a)'s `noisy_sigma` (relative 1e-4), so
   the dev synthesis is S0(a)'s.
-- **G4 S0(a) level:** the init mean is within 1 dB of S0(a)'s DPIR floor3 (CG 300) on the
-  paired cases.
+- **G1b clip range:** the training [lo, hi] context range is recorded and finite. The pilot
+  records its own range in report.json and in each checkpoint.
+- **G2b train loss:** the per-step losses are finite, and the second-half mean is at most
+  1.5 × the first-half mean. This is a blow-up detector: 25 noisy steps under warm-up.
+- **G4 S0(a) level (a bug detector, asymmetric):** DPIR300 − 1.5 dB ≤ init (CG 10) ≤
+  DPIR300 + 0.3 dB, as the mean over the paired S0(a) cases, with per-case values reported.
+  Truncation can plausibly only cost; beating the full solve by more than 0.3 dB signals a
+  wrong σ base, H or seed.
 - **G5 context:** the training a, b fallback share is at most 0.10.
-- **G6 cost:** the measured full-scale projection is at most 12 units.
+- **G5b context parity:** each dev context feature's median lies inside the training
+  [lo, hi], so the clip does not bind at dev. Training and dev medians and ranges are
+  reported.
+- **G6 cost:** the measured full-scale projection is at most 12 units, the cap the user
+  approved.
 
-If G6 fails, the pilot does not launch, and the measured cost goes to the user for a budget
-decision. A failure of any other gate is a bug, fixed before any relaunch.
+A failure of any other gate is a bug, fixed before any relaunch.
+
+**G6 fallback, agreed now (auditor):**
+- **(a) Adopted regardless:** the dev init pass is shared across all 2 × 2 arms. The untrained
+  model and the seeds are identical, so this saves about one dev pass per ablation arm.
+- **(b) Projection 12–16 units:** the pilot does not launch. The measured numbers go to the
+  user: raise the cap, or cut the samples to 20k with the continue criterion unchanged.
+- **(c) Projection above 16 units:** fix the speed first, guided by the timing split. If
+  "wait" dominates: more loader workers, or pre-synthesised dev noise. If "model"
+  dominates: larger CG-cache entries, or AMP for eval.
+- Eval already runs under `torch.no_grad()`, with the operator cache on and no gradient on
+  the poses.

@@ -235,6 +235,7 @@ def evaluate(model, ids, args, starts, stream, mats, device, label):
                 "sigma": sigma,
                 "fallback": fallback,
                 "fit_residual": residual,
+                "context": context,
                 "support": region_psnr(out, reference, support),
                 "border": region_psnr(out, reference, ~valid),
                 "light": region_psnr(out, reference, light),
@@ -331,8 +332,21 @@ def main():
             {"params": model.mlp.parameters(), "lr": LR_MLP},
         ]
     )
-    seen = {"lo": None, "hi": None, "sigmas": [], "fallbacks": 0, "data_seconds": []}
-    report = {"train_images": len(ids), "dev": len(dev_ids), "subset": sub, "evals": []}
+    seen = {
+        "lo": None,
+        "hi": None,
+        "sigmas": [],
+        "fallbacks": 0,
+        "data_seconds": [],
+        "contexts": [],
+    }
+    report = {
+        "train_images": len(ids),
+        "dev": len(dev_ids),
+        "subset": sub,
+        "evals": [],
+        "step_losses": [],
+    }
     wall = time.perf_counter()
 
     def set_clip():
@@ -357,6 +371,7 @@ def main():
             "data_seconds_mean": float(np.mean(seen["data_seconds"] or [0])),
             "lo": seen["lo"],
             "hi": seen["hi"],
+            "context_median": np.median(seen["contexts"], 0).tolist() if seen["contexts"] else None,
         }
 
     init = evaluate(model, dev_ids, args, starts, stream, mats, device, "init")
@@ -372,7 +387,7 @@ def main():
         print("STOP", report["stopped"], flush=True)
         return
 
-    step, done, epoch, accum = 0, 0, 0, 0
+    step, done, epoch, accum, batch_loss = 0, 0, 0, 0, 0.0
     two_thirds = int(args.samples * 2 / 3)
     checked, costed, train_start = False, False, time.perf_counter()
     per_case = init["seconds"] / max(1, len(dev_ids))
@@ -388,6 +403,7 @@ def main():
         )
         for (item,) in loader:
             seen["sigmas"].append(item["sigma"])
+            seen["contexts"].append(item["context"].tolist())
             seen["fallbacks"] += int(item["fallback"])
             seen["data_seconds"].append(item["data_seconds"])
             c = item["context"].tolist()
@@ -407,6 +423,7 @@ def main():
                 print("STOP", report["stopped"], flush=True)
                 return
             (loss / BATCH).backward()
+            batch_loss += float(loss) / BATCH
             done, accum = done + 1, accum + 1
             if accum == BATCH:
                 for group, base in zip(optimizer.param_groups, (LR_PRIOR, LR_MLP), strict=True):
@@ -415,6 +432,8 @@ def main():
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
                 step, accum = step + 1, 0
+                report["step_losses"].append(batch_loss)
+                batch_loss = 0.0
                 if step % 50 == 0:
                     print(
                         "STEP",

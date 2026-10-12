@@ -1,6 +1,7 @@
 # Protocol 018: trained unrolled gyro solver (M0 un-shelved)
 
-**Status: DRAFT, 12 October 2026. Not frozen. Nothing is trained or implemented beyond M0's
+**Status: FROZEN, 12 October 2026 (tag `freeze-018`), after the auditor's review. Low-noise
+share = 0 for the pilot. Previously: DRAFT. Not frozen. Nothing is trained or implemented beyond M0's
 existing code.** It is frozen (tag `freeze-018`) after the auditor's review. No compute runs
 before the freeze, and every compute stage in §8 needs the user's go.
 
@@ -62,6 +63,10 @@ before the freeze, and every compute stage in §8 needs the user's go.
   - **Output:** per-stage multiplicative corrections on the floor3 schedule's (ρ, σ),
     identity at initialisation (M0's zero last layer). The untrained model is therefore
     exactly DPIR floor3, the same as the continue-criterion reference.
+  - **Extrapolation guard (auditor, freeze condition):** the MLP's context inputs are clipped
+    to the per-feature min/max of the training-input log (recorded in training, applied at
+    inference). Each σ correction factor is bounded to [0.5, 2] by tanh scaling, so
+    σ_k ≥ 0.5 × the floor3 base everywhere.
 - **Not in the first pilot,** each needing an amendment:
   - the per-pixel data-weight map W;
   - sat_mask and support mask as prior inputs.

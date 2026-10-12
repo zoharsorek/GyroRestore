@@ -22,5 +22,6 @@ stable. Amend a frozen rule with a dated explanation; preserve the original outc
 | [015](015-gyro-anchored-correction.md) | Session calibration + per-frame planar translation, identifiability, oracle gate |
 | [016](016-learned-h-recipe-poc.md) | DRAFT: learned H-recipe network (IMU tokenizer + 1-D conv), proof of concept on existing data, GPU requirements |
 | [017](017-real-capture-with-reference.md) | DRAFT: real capture with a sharp reference and gyro; rig calibration and pair acceptance |
+| [018](018-trained-unrolled-gyro-solver.md) | DRAFT: trained unrolled gyro solver (M0 + fine-tuned DRUNet + context MLP for per-stage ρ, σ); real-world rules and artefact guard |
 
 See the [progress record](../docs/PROGRESS.md) for outcomes and [reports](../reports/README.md) for raw evidence.

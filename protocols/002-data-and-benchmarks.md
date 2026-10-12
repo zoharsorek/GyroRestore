@@ -928,3 +928,22 @@ backstop.
 
 **GyroVD-Real targets** (GyroDVD Table 2, B6 retrained on GyroVD-Syn): NIQE 3.72 / BRISQUE
 33.59 / TopIQ 0.3866. Reproducing them is part of R1, which needs its own rule.
+
+**A8 result (12 October 2026, rule `9965ff0`, staging split `3f4b3f5`):** Gate R-paper is
+**not passed**, so the label is "unresolved discrepancy".
+- **Runs:** CPU staging, then one T4 for about 12 minutes. All 99 scenes ran and every metric
+  loaded.
+- **Orientation:** the png orientation check passes (median luma correlation 0.79 for k=3,
+  −0.02 for k=1).
+- **B6 means (NIQE pyiqa / NIQE matlab / TopIQ):**
+  - raw: 6.91 / 4.57 / 0.324;
+  - png: 5.88 / 4.23 / 0.276;
+  - png-lin: 4.84 / 3.71 / 0.294.
+- **Reading:**
+  - NIQE can land within ±0.30 of 4.47 (raw with the MATLAB-style NIQE, 4.57), so the NIQE gap
+    can be explained by which implementation is used.
+  - No variant comes near TopIQ 0.548 (the maximum is 0.324), so the TopIQ gap remains
+    unexplained.
+  - From here on, GyroBlur-Real reports only same-pipeline head-to-head results (the A6
+    path). Any further reproduction variant needs a new amendment.
+- **Files:** `reports/gbr-repro/` (rows, summary, panels for scenes 001, 050 and 100).

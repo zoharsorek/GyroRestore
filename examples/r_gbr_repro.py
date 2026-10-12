@@ -60,7 +60,8 @@ def shipped(path, k):
 
 
 def luma_corr(a, b):
-    return float(np.corrcoef(a.astype(np.float64).mean(-1).ravel(), b.astype(np.float64).mean(-1).ravel())[0, 1])
+    a, b = (x.astype(np.float64).mean(-1).ravel() for x in (a, b))
+    return float(np.corrcoef(a, b)[0, 1])
 
 
 def run(args):
@@ -80,14 +81,15 @@ def run(args):
         scene = meta_path.stem
         meta = json.loads(meta_path.read_text())
         raw = np.asarray(Image.open(args.prep / f"{scene}.png").convert("RGB"))
-        png = shipped(args.shipped / scene / "blurry.png", 3)
+        source = args.shipped / scene / "blurry.png"
+        png = shipped(source, 3)
         row = {"scene": scene, "corr_k3": luma_corr(png, raw),
-               "corr_k1": luma_corr(shipped(args.shipped / scene / "blurry.png", 1), raw)}  # fmt: skip
+               "corr_k1": luma_corr(shipped(source, 1), raw)}  # fmt: skip
         field = b6_field(meta, device)
         for variant, rgb in (("raw", raw), ("png", png), ("png-lin", png)):
             y = torch.from_numpy(rgb).permute(2, 0, 1).float().div(255).to(device)
             if variant == "png-lin":
-                y = y ** 2.2
+                y = y**2.2
             b6 = gyrodeblur.predict(gdn, y, field)
             for arm, image in (("b0", y), ("b6", b6)):
                 encoded = encode(image)
@@ -110,9 +112,10 @@ def summarise(path):
     for variant in VARIANTS:
         for niqe in ("niqe", "niqe_matlab"):
             means = out[f"{variant}_b6"]
-            if niqe in means and "topiq_nr" in means and gate is None:
-                if (abs(means[niqe] - PAPER["niqe"]) <= TOL["niqe"]
-                        and abs(means["topiq_nr"] - PAPER["topiq_nr"]) <= TOL["topiq_nr"]):  # fmt: skip
+            if gate is None and niqe in means and "topiq_nr" in means:
+                near = (abs(means[niqe] - PAPER["niqe"]) <= TOL["niqe"],
+                        abs(means["topiq_nr"] - PAPER["topiq_nr"]) <= TOL["topiq_nr"])  # fmt: skip
+                if all(near):
                     gate = {"variant": variant, "niqe_impl": niqe}
     out["gate"] = gate or "unresolved discrepancy"
     print(json.dumps(out, indent=1))

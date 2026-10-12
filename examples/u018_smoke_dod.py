@@ -13,8 +13,10 @@ unit tests are gated in the job before the smoke runs.
   G1b clip range   the training [lo, hi] context range is recorded and finite
   G2b train loss   per-step losses finite; second-half mean <= 1.5 x first-half mean (a
                    blow-up detector: 25 noisy steps under warm-up)
-  G4 S0(a) level   bug detector, asymmetric: DPIR300 - 1.5 <= init (CG 10) <= DPIR300 + 0.3
-                   dB, mean over the paired S0(a) cases; per-case values reported
+  G4 CG 300 check  the untrained model at CG 300 reproduces S0(a)'s DPIR floor3 CG 300 within
+                   0.1 dB (mean over the --cg-check cases). init (CG 10) - S0(a) is reported
+                   as a finding: the smoke at b820146 found CG 10 +0.63 dB above CG 300, and
+                   early-stopped CG regularising was the leading explanation
   G5 context       training a, b fallback share <= 0.10 (the 68 % crop fallback is gone)
   G5b parity       each dev context feature median lies inside the training [lo, hi]
   G6 cost          the measured full-scale projection <= 12 units
@@ -38,6 +40,11 @@ init = evals.get("init", {}).get("rows", [])
 paired = [(r, s0a[r["id"]]) for r in init if s0a.get(r["id"], {}).get("noisy_dpirfloor3_psnr")]
 level = [r["psnr"] - s["noisy_dpirfloor3_psnr"] for r, s in paired]
 lo, hi = cov.get("lo"), cov.get("hi")
+cg300 = [
+    r["psnr"] - s0a[r["id"]]["noisy_dpirfloor3_psnr"]
+    for r in report.get("cg300_check", [])
+    if s0a.get(r["id"], {}).get("noisy_dpirfloor3_psnr")
+]
 losses = report.get("step_losses", [])
 half = len(losses) // 2
 dev_median = (
@@ -55,7 +62,7 @@ checks = {
     "G2b_train_loss": half > 0
     and all(map(math.isfinite, losses))
     and sum(losses[half:]) / (len(losses) - half) <= 1.5 * sum(losses[:half]) / half,
-    "G4_s0a_level": bool(level) and -1.5 <= sum(level) / len(level) <= 0.3,
+    "G4_cg300_check": bool(cg300) and abs(sum(cg300) / len(cg300)) <= 0.1,
     "G5_context": cov.get("n", 0) > 0 and cov["fallbacks"] / cov["n"] <= 0.10,
     "G5b_context_parity": bool(dev_median and lo and hi)
     and all(a <= m <= b for a, m, b in zip(lo, dev_median, hi, strict=True)),
@@ -64,6 +71,7 @@ checks = {
 info = {
     "pairs": len(paired),
     "init_minus_s0a": sum(level) / len(level) if level else None,
+    "cg300_minus_s0a_per_case": cg300,
     "init_minus_s0a_per_case": {r["id"]: d for (r, _), d in zip(paired, level, strict=True)},
     "context_train_median": cov.get("context_median"),
     "context_dev_median": dev_median,

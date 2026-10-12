@@ -296,3 +296,27 @@ A failure of any other gate is a bug, fixed before any relaunch.
   dominates: larger CG-cache entries, or AMP for eval.
 - Eval already runs under `torch.no_grad()`, with the operator cache on and no gradient on
   the poses.
+
+## Amendment 4 — 12 October 2026 (lean pilot; pending the user's go)
+
+**Why:** the smoke at `b820146` measured the full pilot at 32.9 units. Dev is model-bound at
+about 10 s per full frame, which is intrinsic: 8 × (DRUNet + 20 CG applies). The auditor's
+12 October audit proposed a go/no-go for at most about 5 units.
+
+**Lean pilot (`--lean`):**
+- every dev pass (init, 2/3 and end) runs on the fixed 150 stratified subset;
+- 15,000 samples;
+- everything else as A3.
+- **Criterion:** A1's three parts on the 150. (a) end − init ≥ +0.5 dB; (b) end − DPIR300 ≥
+  +0.5 dB on the S0(a) cases inside the 150; (c) end − 2/3 > 0.
+- The full 583 is scored only for a model that will be reported.
+
+**Engineering changes (run record):**
+- the clean-gyro full-frame masks are precomputed on the GPU (σ and context only; the data
+  term keeps the E3 crop-operator mask, which is asserted);
+- one torch thread per loader worker.
+
+**G4 replaced:** the untrained model at CG 300 must reproduce S0(a) within 0.1 dB, on 2 cases.
+- init (CG 10) is +0.63 dB above CG 300 (smoke, 8 cases). This is recorded as a dev
+  FINDING: early-stopped CG regularises.
+- It is not a baseline improvement without a held-out check.

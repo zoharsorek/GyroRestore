@@ -63,6 +63,7 @@ from gyrorestore.unrolled import Unrolled  # noqa: E402
 
 FLOOR, SHAPE, CROP = 7.65 / 255, (720, 1280), 128
 SAMPLES, BATCH, WARMUP = 30_000, 8, 200
+LEAN_SAMPLES = 15_000  # lean pilot (auditor audit 12 Oct): every dev pass on the 150 subset
 LR_PRIOR, LR_MLP, CLIP = 1e-5, 1e-3, 1.0
 BINS = ((0, 0.15), (0.15, 0.4), (0.4, 1.01))
 TEST_P90, TEST_MAX = 13.9 / 255, 22.63 / 255
@@ -98,8 +99,8 @@ def noise_context(img, base):
 class Samples(torch.utils.data.Dataset):
     """One training sample per index: a random crop of a random non-dev train image."""
 
-    def __init__(self, root, ids, times, clean, counts, strength, seed):
-        self.root, self.ids, self.times, self.clean = root, ids, times, clean
+    def __init__(self, root, ids, times, clean, counts, masks, strength, seed):
+        self.root, self.ids, self.times, self.clean, self.masks = root, ids, times, clean, masks
         self.counts, self.strength, self.seed = counts, strength, seed
         self.mats = rsblur.matrices()
 
@@ -130,11 +131,9 @@ class Samples(torch.utils.data.Dataset):
         t = self.times[j][exposure]
         # sigma and context on the full noisy frame with dev's estimator (clean-gyro valid
         # region minus sat_mask), so the MLP sees the same context type in training and dev
-        hc, wc = exposure_homographies(
-            t, self.clean[j][exposure], K64, 0.0, float(t[-1]), samples=int(self.counts[j])
-        )
         light = sat.numpy().max(-1) > 0
-        frame_support = MotionBlur(hc.float(), wc.float(), SHAPE).mask.numpy() & ~light
+        frame_valid = np.unpackbits(self.masks[j], count=SHAPE[0] * SHAPE[1]).reshape(SHAPE)
+        frame_support = frame_valid.astype(bool) & ~light
         sigma = blind_sigma(full.numpy(), frame_support)
         context, fallback, _ = noise_context(full.numpy(), max(sigma, FLOOR))
         y, sharp = full[window], read("sharp")[window]
@@ -274,6 +273,8 @@ def main():
     parser.add_argument("--cache", type=int, default=1_500_000_000)
     parser.add_argument("--samples", type=int, default=SAMPLES)
     parser.add_argument("--dev-limit", type=int, default=None, help="smoke only")
+    parser.add_argument("--lean", action="store_true", help="every dev pass on the 150 subset")
+    parser.add_argument("--cg-check", type=int, default=0, help="smoke: CG 300 init on N cases")
     args = parser.parse_args()
     device = torch.device("cuda")
     torch.manual_seed(0)
@@ -292,6 +293,8 @@ def main():
         if args.dev_limit is None
         else dev_ids
     )
+    if args.lean:
+        dev_ids = sub
     print(
         "DATA", json.dumps({"train": len(ids), "dev": len(dev_ids), "subset": len(sub)}), flush=True
     )
@@ -311,6 +314,16 @@ def main():
         np.array([[float(v) for v in r[1:]] for r in rows]),
     )
     mats = rsblur.matrices()
+    # the clean-gyro full-frame valid region per train image (sigma and context only; the data
+    # term keeps the E3 crop-operator mask): fixed per image, so built once on the GPU, packed
+    tick, masks = time.perf_counter(), []
+    for t, c, n in zip(times, clean, counts, strict=True):
+        t, c = t[PAD : PAD + 11], c[PAD : PAD + 11]
+        h, w = exposure_homographies(t, c, K64, 0.0, float(t[-1]), samples=int(n))
+        op = MotionBlur(h.float().to(device), w.float().to(device), SHAPE, cache_entries=0)
+        masks.append(np.packbits(op.mask.cpu().numpy()))
+    mask_seconds = time.perf_counter() - tick
+    print("MASKS", json.dumps({"n": len(masks), "seconds": mask_seconds}), flush=True)
 
     prior = load_drunet(args.drunet, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3)
     model = (
@@ -341,6 +354,7 @@ def main():
         "contexts": [],
     }
     report = {
+        "lean": args.lean,
         "train_images": len(ids),
         "dev": len(dev_ids),
         "subset": sub,
@@ -375,6 +389,12 @@ def main():
         }
 
     init = evaluate(model, dev_ids, args, starts, stream, mats, device, "init")
+    if args.cg_check:  # bug check: the untrained model at CG 300 must reproduce S0(a)'s DPIR300
+        model.cg_steps = 300
+        report["cg300_check"] = evaluate(
+            model, dev_ids[: args.cg_check], args, starts, stream, mats, device, "cg300"
+        )["rows"]
+        model.cg_steps = 10
     report["evals"].append(init)
     init_sub = float(np.mean([r["psnr"] for r in init["rows"] if r["id"] in sub]))
     hours_dev = init["seconds"] / 3600
@@ -392,7 +412,9 @@ def main():
     checked, costed, train_start = False, False, time.perf_counter()
     per_case = init["seconds"] / max(1, len(dev_ids))
     while done < args.samples:
-        dataset = Samples(args.root, ids, times, clean, counts, min(1.0, (epoch + 1) / 3), epoch)
+        dataset = Samples(
+            args.root, ids, times, clean, counts, masks, min(1.0, (epoch + 1) / 3), epoch
+        )
         order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(epoch))
         loader = torch.utils.data.DataLoader(
             torch.utils.data.Subset(dataset, order.tolist()),
@@ -400,6 +422,7 @@ def main():
             num_workers=args.workers,
             collate_fn=collate,
             prefetch_factor=4,
+            worker_init_fn=lambda _: torch.set_num_threads(1),  # no oversubscription
         )
         for (item,) in loader:
             seen["sigmas"].append(item["sigma"])
@@ -415,6 +438,7 @@ def main():
             )
             op = MotionBlur(item["h"].to(device), item["w"].to(device), (CROP, CROP))
             mask = item["support"].to(device)[None].expand(3, -1, -1)
+            assert bool((mask[0] <= op.mask).all()), "data-term mask outside the crop operator"
             out, _ = model(item["y"].to(device), item["sigma"], op, mask, context=c)
             loss = (out - item["x"].to(device)).square().mean()
             if not torch.isfinite(loss):
@@ -458,9 +482,12 @@ def main():
                     "hours": hours,
                     "units": hours * L4_UNITS_PER_HOUR,
                     # the full pilot at this rate (583 + 150 + 583 dev cases): the smoke's DoD
-                    "full_scale_units": (SAMPLES * rate + per_case * 1316)
-                    / 3600
-                    * L4_UNITS_PER_HOUR,
+                    "full_scale_units": (
+                        (LEAN_SAMPLES * rate + per_case * 450)
+                        if args.lean
+                        else (SAMPLES * rate + per_case * 1316)
+                    )
+                    + mask_seconds / 3600 * L4_UNITS_PER_HOUR,
                 }
                 print("PROJECTION", json.dumps(report["projection_measured"]), flush=True)
                 if hours * L4_UNITS_PER_HOUR > BUDGET:

@@ -14,6 +14,7 @@ context); no arm of ours, no selection of anything ours uses.
                         760 x 1000, uint8, /255 (what test.py literally feeds if ./blurry.png
                         is the shipped file run through process_raw_blurry's geometry)
               png-lin   the same, linearised ((/255) ** 2.2) before the network
+            The png geometry is staged on a CPU runtime (lossless PNG; same arrays).
             Orientation check (no choice made): Pearson correlation of the png and raw luma
             for k=3 and k=1, reported per scene.
   B6        official GyroBlur-Synth checkpoint, field from r_gyroblur_real.b6_field (A6 port).
@@ -28,7 +29,8 @@ context); no arm of ours, no selection of anything ours uses.
             "unresolved discrepancy" label (002 section 2.1), and only same-pipeline
             head-to-head results are reported. The tolerance is set before any output.
 
-    python examples/r_gbr_repro.py --run --prep DIR --shipped DIR --gdn CKPT --out DIR
+    python examples/r_gbr_repro.py --stage --prep DIR --shipped DIR --staged DIR   # CPU runtime
+    python examples/r_gbr_repro.py --run --prep DIR --staged DIR --gdn CKPT --out DIR  # T4
     python examples/r_gbr_repro.py --summarise ROWS.jsonl
 """
 
@@ -64,6 +66,20 @@ def luma_corr(a, b):
     return float(np.corrcoef(a, b)[0, 1])
 
 
+def stage(args):
+    """CPU runtime: the png variant (lossless PNG) and the orientation check, per scene."""
+    args.staged.mkdir(parents=True, exist_ok=True)
+    for meta_path in sorted(args.prep.glob("*.json")):
+        scene = meta_path.stem
+        raw = np.asarray(Image.open(args.prep / f"{scene}.png").convert("RGB"))
+        source = args.shipped / scene / "blurry.png"
+        png = shipped(source, 3)
+        Image.fromarray(png).save(args.staged / f"{scene}.png")
+        corr = {"corr_k3": luma_corr(png, raw), "corr_k1": luma_corr(shipped(source, 1), raw)}
+        (args.staged / f"{scene}.json").write_text(json.dumps(corr) + "\n")
+        print("STAGED", scene, json.dumps(corr), flush=True)
+
+
 def run(args):
     import pyiqa
 
@@ -81,10 +97,8 @@ def run(args):
         scene = meta_path.stem
         meta = json.loads(meta_path.read_text())
         raw = np.asarray(Image.open(args.prep / f"{scene}.png").convert("RGB"))
-        source = args.shipped / scene / "blurry.png"
-        png = shipped(source, 3)
-        row = {"scene": scene, "corr_k3": luma_corr(png, raw),
-               "corr_k1": luma_corr(shipped(source, 1), raw)}  # fmt: skip
+        png = np.asarray(Image.open(args.staged / f"{scene}.png").convert("RGB"))
+        row = {"scene": scene} | json.loads((args.staged / f"{scene}.json").read_text())
         field = b6_field(meta, device)
         for variant, rgb in (("raw", raw), ("png", png), ("png-lin", png)):
             y = torch.from_numpy(rgb).permute(2, 0, 1).float().div(255).to(device)
@@ -124,6 +138,8 @@ def summarise(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", action="store_true")
+    parser.add_argument("--stage", action="store_true")
+    parser.add_argument("--staged", type=Path)
     parser.add_argument("--summarise")
     parser.add_argument("--prep", type=Path)
     parser.add_argument("--shipped", type=Path)
@@ -131,7 +147,12 @@ def main():
     parser.add_argument("--out", type=Path)
     parser.add_argument("--keep", nargs="*", default=["001", "050", "100"])
     args = parser.parse_args()
-    run(args) if args.run else summarise(args.summarise)
+    if args.stage:
+        stage(args)
+    elif args.run:
+        run(args)
+    else:
+        summarise(args.summarise)
 
 
 if __name__ == "__main__":

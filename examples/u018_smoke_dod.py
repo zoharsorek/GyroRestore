@@ -19,9 +19,9 @@ unit tests are gated in the job before the smoke runs.
                    early-stopped CG regularising was the leading explanation
   G5 context       training a, b fallback share <= 0.10 (the 68 % crop fallback is gone)
   G5b parity       each dev context feature median lies inside the training [lo, hi]
-  G6 cost          the measured full-scale projection <= 12 units
+  G6 cost          the measured full-scale projection <= CAP units (argv 2, default 12)
 
-    python examples/u018_smoke_dod.py SMOKE_DIR
+    python examples/u018_smoke_dod.py SMOKE_DIR [CAP]
 """
 
 import json
@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 report = json.loads((Path(sys.argv[1]) / "report.json").read_text())
+CAP = float(sys.argv[2]) if len(sys.argv) > 2 else 12.0  # units the user approved
 evals = {e["label"]: e for e in report.get("evals", [])}
 cov, proj = report.get("coverage", {}), report.get("projection_measured", {})
 s0a = {
@@ -66,7 +67,7 @@ checks = {
     "G5_context": cov.get("n", 0) > 0 and cov["fallbacks"] / cov["n"] <= 0.10,
     "G5b_context_parity": bool(dev_median and lo and hi)
     and all(a <= m <= b for a, m, b in zip(lo, dev_median, hi, strict=True)),
-    "G6_cost": proj.get("full_scale_units", math.inf) <= 12.0,
+    "G6_cost": proj.get("full_scale_units", math.inf) <= CAP,
 }
 info = {
     "pairs": len(paired),

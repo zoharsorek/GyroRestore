@@ -6,6 +6,11 @@ warm-started and differentiated through (solver.conjugate_gradient), then denois
 one DRUNet shared across iterations. Per-iteration (rho, sigma) are MLP(log sigma_y)
 corrections that are exactly 1 at initialisation, so the untrained schedule is DPIR's:
 sigma from 49/255 down to sigma_y and rho = 0.23 sigma_y^2 / sigma^2.
+
+Protocol 018 options: `floor` (the base schedule ends at max(sigma_y, floor), floor3 =
+7.65/255), `features` (context inputs, clipped to the buffers lo/hi recorded from the
+training inputs), `bound` (each correction factor in [1/bound, bound] by tanh scaling)
+and `amp` (bfloat16 autocast on the prior only, CUDA).
 """
 
 import math
@@ -20,37 +25,67 @@ START_SIGMA = 49 / 255
 
 
 class Unrolled(nn.Module):
-    def __init__(self, prior: DRUNet, *, iterations: int = 8, cg_steps: int = 20):
+    def __init__(
+        self,
+        prior: DRUNet,
+        *,
+        iterations: int = 8,
+        cg_steps: int = 20,
+        features: int = 1,
+        floor: float = 0.0,
+        bound: float | None = None,
+        amp: bool = False,
+    ):
         super().__init__()
         if iterations < 2 or cg_steps < 1:
             raise ValueError("require at least two iterations and one CG step")
+        if bound is not None and bound <= 1:
+            raise ValueError("bound must exceed 1")
         self.prior, self.iterations, self.cg_steps = prior, iterations, cg_steps
+        self.floor, self.bound, self.amp = floor, bound, amp
+        self.register_buffer("lo", torch.full((features,), -math.inf))
+        self.register_buffer("hi", torch.full((features,), math.inf))
         self.mlp = nn.Sequential(
-            nn.Linear(1, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 2 * iterations)
+            nn.Linear(features, 64),
+            nn.ReLU(),
+            nn.Linear(64, 64),
+            nn.ReLU(),
+            nn.Linear(64, 2 * iterations),
         )
         nn.init.zeros_(self.mlp[-1].weight)
         nn.init.zeros_(self.mlp[-1].bias)
 
-    def schedule(self, sigma_y: float) -> tuple[Tensor, Tensor]:
-        """Per-iteration (rho, sigma): DPIR's schedule times learned corrections."""
+    def schedule(self, sigma_y: float, context=None) -> tuple[Tensor, Tensor]:
+        """Per-iteration (rho, sigma): DPIR's schedule on max(sigma_y, floor) times learned
+        corrections; `context` defaults to [log of that base]."""
         if not math.isfinite(sigma_y) or sigma_y <= 0:
             raise ValueError("sigma_y must be positive and finite")
-        floor = max(sigma_y, 1e-3)
+        base = max(sigma_y, self.floor, 1e-3)
         weight = self.mlp[0].weight
-        log_y = torch.tensor([[math.log(floor)]], device=weight.device, dtype=weight.dtype)
-        rho_c, sigma_c = self.mlp(log_y).view(2, -1).exp()
+        features = [math.log(base)] if context is None else context
+        x = torch.as_tensor(features, device=weight.device, dtype=weight.dtype)
+        x = torch.clamp(x, self.lo.to(x), self.hi.to(x))[None]
+        raw = self.mlp(x).view(2, -1)
+        if self.bound is not None:
+            raw = math.log(self.bound) * torch.tanh(raw)
+        rho_c, sigma_c = raw.exp()
         steps = torch.linspace(0, 1, self.iterations, device=weight.device, dtype=weight.dtype)
-        sigma = torch.exp(math.log(START_SIGMA) * (1 - steps) + math.log(floor) * steps) * sigma_c
-        return 0.23 * floor**2 / sigma.square() * rho_c, sigma
+        sigma = torch.exp(math.log(START_SIGMA) * (1 - steps) + math.log(base) * steps) * sigma_c
+        return 0.23 * base**2 / sigma.square() * rho_c, sigma
 
     def denoise(self, image: Tensor, sigma: Tensor) -> Tensor:
-        return self.prior(torch.cat([image, sigma.expand_as(image[:1])])[None])[0]
+        stacked = torch.cat([image, sigma.expand_as(image[:1])])[None]
+        with torch.autocast("cuda", torch.bfloat16, enabled=self.amp and image.is_cuda):
+            out = self.prior(stacked)[0]
+        return out.to(image.dtype)
 
-    def forward(self, y: Tensor, sigma_y: float, op, mask: Tensor) -> tuple[Tensor, list[bool]]:
+    def forward(
+        self, y: Tensor, sigma_y: float, op, mask: Tensor, context=None
+    ) -> tuple[Tensor, list[bool]]:
         """C x H x W input; returns the output and every solve's convergence flag."""
         if y.ndim != 3 or any(n % 8 for n in y.shape[-2:]):
             raise ValueError("require C x H x W with height and width divisible by 8")
-        rho, sigma = self.schedule(sigma_y)
+        rho, sigma = self.schedule(sigma_y, context)
         z, converged = y, []
         rhs_data = op.adjoint(y * mask)
         for k in range(self.iterations):

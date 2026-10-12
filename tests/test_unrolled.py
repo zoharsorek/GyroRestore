@@ -90,3 +90,32 @@ def test_m0_with_exact_solves_equals_pnp_at_init():
                                 initial=y, rtol=1e-12)  # fmt: skip
     assert all(converged)
     torch.testing.assert_close(out, reference.image, rtol=1e-6, atol=1e-6)
+
+
+def test_018_floor_base_is_dpir_floor3_at_init():
+    floor = 7.65 / 255
+    model = Unrolled(tiny_prior(), features=3, floor=floor, bound=2.0).double()
+    rho, sigma = model.schedule(0.002, context=[-6.0, -9.0, -12.0])
+    reference_rho, reference_sigma = schedule(floor)
+    torch.testing.assert_close(sigma, torch.tensor(reference_sigma, dtype=sigma.dtype), rtol=1e-6,
+                               atol=0)  # fmt: skip
+    torch.testing.assert_close(rho, torch.tensor(reference_rho, dtype=rho.dtype), rtol=1e-5, atol=0)
+
+
+def test_018_guard_bounds_factors_and_clips_context():
+    floor = 7.65 / 255
+    model = Unrolled(tiny_prior(), features=3, floor=floor, bound=2.0).double()
+    with torch.no_grad():
+        model.mlp[-1].bias.fill_(50.0)  # an extreme learned correction
+        model.mlp[-1].weight.normal_()
+    _, base_sigma = schedule(floor)
+    _, sigma = model.schedule(0.002, context=[-6.0, -9.0, -12.0])
+    ratio = sigma / torch.tensor(base_sigma, dtype=sigma.dtype)
+    assert (ratio <= 2 + 1e-9).all() and (ratio >= 0.5 - 1e-9).all()
+    model.lo.copy_(torch.tensor([-5.0, -5.0, -5.0]))
+    model.hi.copy_(torch.tensor([-1.0, -1.0, -1.0]))
+    far, _ = model.schedule(0.002, context=[-60.0, 9.0, -1.0])
+    edge, _ = model.schedule(0.002, context=[-5.0, -1.0, -1.0])
+    torch.testing.assert_close(far, edge)
+    with pytest.raises(ValueError):
+        Unrolled(tiny_prior(), bound=1.0)

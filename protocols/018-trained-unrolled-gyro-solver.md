@@ -26,9 +26,16 @@ before the freeze, and every compute stage in §8 needs the user's go.
 
 ## 1. Claims this protocol can support
 
-- **C1 (primary):** mean PSNR / SSIM on the S test (640) and GyroVD-Syn test. The comparison
-  is against B6's published 27.28 / 0.7803 and GyroDVD Table 2's retrained B6, 32.34 / 0.8458.
-  Scored once, after the freeze of a single checkpoint.
+- **C1 (primary):** mean PSNR / SSIM, scored once on the frozen final checkpoint (§4).
+  - **S test (640):** against B6's 27.28 / 0.7803.
+  - **GyroVD-Syn test:** the primary row is 018 against B6 zero-shot. Both are trained on S
+    only, so the comparison is like for like.
+  - GyroDVD's retrained B6 (32.34 / 0.8458) appears as a separate, labelled reference:
+    "trained on GyroVD; not like-for-like". It is never C1's comparator.
+  - **Data disparity, stated next to every C1 number:** B6 trained on all 14,600 S train
+    images (dev included); 018 trains on 4,917.
+  - **Access:** scoring S test again needs a 002 amendment (access 4), and V1 test needs the
+    Freeze B rule. Both are written and committed before either test is scored.
 - **C2 (real):** on GyroBlur-Real and GyroVD-Real, same-pipeline head-to-head against B6 under
   the claim rule in §6. A comparison with the paper's NIQE uses A8's pinned setup (raw path,
   MATLAB-style NIQE).
@@ -43,12 +50,18 @@ before the freeze, and every compute stage in §8 needs the user's go.
   - our analytic H from the gyro, fixed and never learned;
   - 8 iterations, with truncated CG differentiated through (no implicit differentiation);
   - one shared colour DRUNet, initialised from KAIR `drunet_color` and fine-tuned.
+- **Base schedule:** DPIR's schedule on floor3 σ = max(blind, 7.65/255), the validated
+  deployable rule.
+  - Reason: S training (RSBlur σ ≳ 4/255) never shows the MLP near-noiseless inputs, so a
+    blind-σ base would extrapolate into the −5 dB V1 failure on low-noise inputs.
 - **Context MLP (the hypernetwork):** input (log blind σ, log Poisson a, log Gaussian b).
-  - a and b are fitted per image from the input alone, by the flat-region std-vs-brightness
-    profile (A7's measure).
-  - Output: per-stage multiplicative corrections to DPIR's (ρ, σ), identity at
-    initialisation (M0's zero last layer). The untrained model is therefore exactly DPIR
-    with blind σ, and the floor3 rule is not built in.
+  - a and b are fitted per image from the input alone, by least squares of the flat-region
+    variance against brightness (A7's measure).
+  - **Fallback:** with fewer than 2 populated brightness bins (each needs more than 500 flat
+    pixels), set a = 0 and b = blind σ², and flag the image. The fit residual is logged.
+  - **Output:** per-stage multiplicative corrections on the floor3 schedule's (ρ, σ),
+    identity at initialisation (M0's zero last layer). The untrained model is therefore
+    exactly DPIR floor3, the same as the continue-criterion reference.
 - **Not in the first pilot,** each needing an amendment:
   - the per-pixel data-weight map W;
   - sat_mask and support mask as prior inputs.
@@ -61,21 +74,29 @@ before the freeze, and every compute stage in §8 needs the user's go.
 - **Noise:** RSBlur synthesis per sample (`rsblur.sample`, `rsblur.synthesize`, train.py
   draws), unchanged; A7 confirmed it.
   - **Coverage check (auditor):** the pilot logs the blind σ of every training input. It
-    confirms the sampled distribution covers the S test's upper tail (p90 13.9/255).
+    passes if at least 10 % have blind σ ≥ 13.9/255 (the S test's p90) and the maximum is at
+    least the S test's maximum.
+  - **Optional low-noise share:** a small fraction of low-ISO, near-clean draws, so the MLP
+    sees low-noise inputs. This is distributional, not tuned to the test. The share is fixed
+    at the freeze.
   - The synthesis is never tuned to the test set. If coverage fails, an amendment decides.
 - **Gyro error:** H is built from a corrupted gyro window by `recipe.draw_corruption` (016's
   kinds), ramped from 0 to full strength. The blur itself always comes from the clean gyro.
   - This is the real-world robustness lever, as in B6's own gyro-error curriculum.
 - **Crops:** 128², then 256², using the E3 crop operator (002 A2 part 4).
-- **Loss:** mean squared error on the valid support (PSNR loss, as B6).
+- **Loss:** full-frame mean squared error (PSNR loss on all pixels, as B6). The data term
+  stays on the support. Reason: S0(a)'s biggest deficits are borders (23.1 vs 27.2) and
+  saturated lights (14.6 vs 20.3), where only the prior can help. Dev reports support,
+  border and light-region PSNR.
 - **Precision:** AMP on the prior only.
 - **Limitations:** the noise model is the S22 camera, while the real sets come from other
   phones (Pixel 9 Pro XL, S23 and others).
 
 ## 4. Selection
 
-- Checkpoints are selected by mean PSNR on the full 583-image S dev only, also reported in
-  saturated-fraction strata (A7).
+- **002 A4 is kept:** the final checkpoint, with no dev-based selection. S dev (all 583
+  images, also reported in saturated-fraction strata, A7) is used only for §8's continue
+  and stop criteria and for the §7 ablations.
 - No learning rate, early stop, curriculum or architecture choice is made after seeing any
   real image or any test set.
 
@@ -93,11 +114,13 @@ before the freeze, and every compute stage in §8 needs the user's go.
 ## 6. Artefact guard and the real-set claim rule (to be fixed before any output)
 
 - **Ringing measure:** output-only, the same code for every arm.
-  - Edges: Canny on B0 with fixed thresholds (to fix: 50/150 on 8-bit luma, edges at least
-    3 px from the border).
+  - **Edges:** Canny on B0's 8-bit luma, thresholds 50/150, at least 3 px from the border.
+    Edges with step height under 0.05 (on [0, 1]) are excluded, so noise isn't scored as
+    ringing.
   - **Overshoot:** the mean of max(excursion beyond the local plateau within ±6 px along the
     gradient) / step height.
-  - **Halo:** high-pass energy in flat bands 3–10 px from edges, relative to B0's.
+  - **Halo:** the energy of a 5 × 5 Laplacian of Gaussian (σ = 1) in flat bands 3–10 px
+    from edges, relative to B0's.
   - **Validation:** a sanity check, not a selection, on A6's existing panels, where ringing is
     known. The measure must rank ours above B6 there.
 - **Claim "ours beats B6 on real NR metrics" only if all of these hold:**
@@ -111,7 +134,8 @@ before the freeze, and every compute stage in §8 needs the user's go.
 
 - untrained DPIR with blind σ (the 018 model at initialisation);
 - untrained DPIR with floor3;
-- 018, schedule only (MLP trained, DRUNet frozen);
+- 018, schedule only (MLP trained, DRUNet frozen): run after the pilot, and only if the
+  pilot passes. It answers attribution;
 - 018, full (MLP + DRUNet);
 - B6, for reference.
 
@@ -125,14 +149,16 @@ before the freeze, and every compute stage in §8 needs the user's go.
 2. **Pilot, 5–10 units, GPU chosen from profiling:**
    - 018 full, with the dev curve every N steps.
    - **Continue criterion (set now):** the 583-dev mean PSNR at the pilot's end is at least
-     +0.5 dB over untrained DPIR floor3 on the same dev, and still rising over the last
-     third. Otherwise stop and report.
+     +0.5 dB over untrained DPIR floor3 (the model at initialisation) on the same dev, and
+     still rising over the last third. Otherwise stop and report.
+   - **Hard stops:** a non-finite loss, or a dev PSNR more than 1 dB below the start.
 3. **Full run:** budget proposed to the user with the pilot's numbers.
 
-## 9. Open items for the auditor
+## 9. Review record
 
-- the coverage criterion's exact form;
-- Canny thresholds and the ±6 px window;
-- the +10 % margin;
-- whether schedule-only (§7) belongs in the pilot or after it;
-- the a, b fit method.
+- **12 October, auditor review of `2f8645a`:**
+  - must-fix items: full-frame loss, floor3 base, C1 comparator parity, keep A4;
+  - smaller items: data disparity, R1 prerequisite, hard stops, a/b fallback, edge-height
+    and filter details;
+  - answers to §9: coverage rule, schedule-only after the pilot.
+  - All are applied in this revision.

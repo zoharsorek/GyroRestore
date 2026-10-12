@@ -32,6 +32,8 @@ before the freeze, and every compute stage in §8 needs the user's go.
 - **C2 (real):** on GyroBlur-Real and GyroVD-Real, same-pipeline head-to-head against B6 under
   the claim rule in §6. A comparison with the paper's NIQE uses A8's pinned setup (raw path,
   MATLAB-style NIQE).
+  - **Prerequisite for C2(c):** the per-device GyroVD-Real calibration (002 part 6 G3), which
+    is not done yet. Without it, C2 cannot be claimed.
 - **C3 (attribution):** what training adds over untrained DPIR with floor3 σ, read from §7's
   ablations on S dev.
 

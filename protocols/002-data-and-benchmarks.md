@@ -900,3 +900,31 @@ the released test degradation.
   as planned.
 - If they differ, 017's training synthesis is aligned to the test inputs' statistics,
   inputs only, before any training.
+
+## Amendment 8 — 12 October 2026 (Gate R-paper: reproduce B6's published GyroBlur-Real-S scores; before any output)
+
+**Why:** the user added a goal on 12 October: beat the baselines on the real sets' published
+metrics too, with no training on real data. The auditor required a reproduction gate first,
+like G5 for S. Our port of B6's real-data path gives NIQE 6.98 / TopIQ 0.326 (A6), while the
+paper's Table 1 gives 4.47 / 0.548.
+
+**Lead:** the released `real_data/test.py` computes the DNG demosaic and discards it. The
+network then reads `./blurry.png` from the working directory, so the paper's input may have
+been the PNG shipped in each scene folder.
+
+**Rule:** `examples/r_gbr_repro.py`; its docstring is the frozen specification.
+- **Arms:** B6 and B0 only.
+- **Scenes:** all 99 (083 is absent from the authors' folder).
+- **Input variants:** raw, png, png-lin.
+- **Metrics:** pyiqa NIQE (two implementations), BRISQUE (two), TopIQ-NR.
+- **Tolerance:** NIQE ±0.30 and TopIQ ±0.030, fixed before any output.
+- **Pass:** the first matching variant becomes the GyroBlur-Real input and metric convention
+  for every arm from then on.
+- **Fail:** the result is labelled "unresolved discrepancy" (§2.1), and only same-pipeline
+  head-to-head results are reported.
+
+**Device:** one T4 (inference only), with a detached job, a bounded watcher and the kernel
+backstop.
+
+**GyroVD-Real targets** (GyroDVD Table 2, B6 retrained on GyroVD-Syn): NIQE 3.72 / BRISQUE
+33.59 / TopIQ 0.3866. Reproducing them is part of R1, which needs its own rule.

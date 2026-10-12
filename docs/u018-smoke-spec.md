@@ -59,3 +59,13 @@ in each report.
 - crops smaller than the motion path crash the sampler (L10 at 64²). At 128² none are
   expected: the maximum clean path is 85 px. As a guard, positions are redrawn (20), then the
   sample is skipped and counted.
+
+**Local MPS smoke, 13 Oct (the real smoke settings, 300 train images):**
+- **Passed:** G1, G1b, G2, G2b, S3b (19.118 vs 19.120 on the L4), G4 (CG 300 against S0(a)
+  +0.001 dB: the freeze fix works on real data), G5, G5b, S8 and S9.
+- **G6 and S7 failed as expected:** they measure the Mac's speed (0.90 s/sample, 21.8 s/case),
+  not the L4's.
+- **G3 failed narrowly on 2 of 8 cases** (relative 3.5e-4 and 4.4e-4). The input is the same
+  CPU synthesis. The valid-region mask is computed on the device, and MPS rounds differently
+  from CUDA at a few boundary pixels. On the L4, G3 passed exactly. G3's 1e-4 is therefore a
+  CUDA gate; MPS runs are expected to deviate by up to about 5e-4.

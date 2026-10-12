@@ -12,7 +12,9 @@ PROTOCOL: 018 (tag freeze-018) with Amendment 1; compute stage 2, user go 12 Oct
             Context clipping: lo / hi = the running min / max of training contexts, set
             before every dev pass and saved with the checkpoint (018 §2 guard).
   Train     the 4,917 non-dev S train images, one random 128^2 crop per sample (E3 crop
-            operator, pose count from the clean gyro on the full frame), RSBlur noise
+            operator, pose count from the clean gyro on the full frame; blind sigma on the
+            crop's support, or on the whole crop if the support leaves no usable wavelet
+            coefficient, counted as whole_crop_sigma), RSBlur noise
             (train.py draws), H from the gyro corrupted by 016 draw_corruption at strength
             min(1, (epoch + 1) / 3); data term on the crop's support minus sat_mask; loss
             full-frame MSE (018 §3). SAMPLES samples, BATCH per optimizer step by
@@ -135,7 +137,10 @@ class Samples(torch.utils.data.Dataset):
         )
         valid = MotionBlur(h.float(), w.float(), (CROP, CROP)).mask
         support = valid & ~torch.from_numpy(sat.numpy().max(-1) > 0)
-        sigma = blind_sigma(y.numpy(), support.numpy())
+        try:
+            sigma, whole = blind_sigma(y.numpy(), support.numpy()), False
+        except ValueError:  # crop all saturated / out of view: estimate on the whole crop
+            sigma, whole = blind_sigma(y.numpy(), np.ones((CROP, CROP), bool)), True
         context, fallback, _ = noise_context(y.numpy(), max(sigma, FLOOR))
         return {
             "y": y.permute(2, 0, 1),
@@ -146,6 +151,7 @@ class Samples(torch.utils.data.Dataset):
             "sigma": sigma,
             "context": torch.tensor(context),
             "fallback": fallback,
+            "whole": whole,
         }
 
 
@@ -299,7 +305,7 @@ def main():
             {"params": model.mlp.parameters(), "lr": LR_MLP},
         ]
     )
-    seen = {"lo": None, "hi": None, "sigmas": [], "fallbacks": 0}
+    seen = {"lo": None, "hi": None, "sigmas": [], "fallbacks": 0, "whole": 0}
     report = {"train_images": len(ids), "dev": len(dev_ids), "subset": sub, "evals": []}
     wall = time.perf_counter()
 
@@ -322,6 +328,7 @@ def main():
             "max": float(s.max()),
             "pass": bool((s >= TEST_P90).mean() >= 0.1 and s.max() >= TEST_MAX),
             "fallbacks": seen["fallbacks"],
+            "whole_crop_sigma": seen["whole"],
             "lo": seen["lo"],
             "hi": seen["hi"],
         }
@@ -355,6 +362,7 @@ def main():
         for (item,) in loader:
             seen["sigmas"].append(item["sigma"])
             seen["fallbacks"] += int(item["fallback"])
+            seen["whole"] += int(item["whole"])
             c = item["context"].tolist()
             seen["lo"] = (
                 c if seen["lo"] is None else [min(a, b) for a, b in zip(seen["lo"], c, strict=True)]

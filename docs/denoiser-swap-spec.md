@@ -30,9 +30,13 @@ CG 10, DPIR schedule.
 
 1. **R-blind:** `gaussian_color_denoising_blind.pth`, trained on σ ∈ [0, 50]/255. It ignores
    the schedule's σ_k.
-2. **R-snap:** `gaussian_color_denoising_sigma{15,25,50}.pth`. Iteration k uses the model
-   whose σ is nearest σ_k in log scale. The schedule runs 49 → max(σ_y, 7.65)/255, so the
-   last iterations use σ15 and are expected to over-smooth.
+2. **R-scale** (replaces R-snap, auditor). It uses the σ15 model with denoiser scaling
+   (Xu, Sun, Liu, Wohlberg, Kamilov 2020): z = D₁₅(μx)/μ, μ = 15/(255 σ_k) clamped to
+   [0.3, 3]. R-snap was dropped because it is structurally flawed: floor3 snaps every late
+   stage to σ15, about 2× over-smoothing where detail is recovered.
+
+Both variants are fixed a priori. SwinIR (same fixed-σ issue, R-scale applies) is the
+fallback only if Restormer drops.
 
 ## Comparator and measurement
 
@@ -44,9 +48,14 @@ CG 10, DPIR schedule.
   - Both use the S0(a) synthesis and the official byte PSNR/SSIM.
 - **Reported:** per variant Δ = variant − DRUNet, paired, plus the per-region Δ and seconds
   per case.
-- **Stage 1 (MPS, free):**
-  - Go to stage 2 if a variant has Δ ≥ +0.3 dB with at least 6 of 8 cases better.
-  - Otherwise the swap is dropped, recorded as a negative result.
+- **Stage 1 (MPS, free; three-way rule, auditor).** With a per-case SD of about 0.5 dB,
+  8 cases can justify going ahead but not dropping.
+  - **Go to stage 2:** Δ ≥ +0.3 dB and at least 6 of 8 better.
+  - **Drop** (a negative result): Δ < 0.
+  - **Extend:** if 0 ≤ Δ < 0.3, extend free on MPS to 24 cases (the next 16 of the 150 in
+    file order), then apply the same go/drop thresholds once; below +0.3 at 24, drop.
+  - Seconds per frame are measured. Stage 2 is priced from a 2-frame L4 timing, not
+    extrapolated.
 - **Stage 2 (GPU):** priced from stage 1's measured s/case on L4 after a short smoke, then
   the user's go. Its criterion: Δ ≥ +0.3 dB with the bootstrap 95 % lower bound > 0 on the
   150.
@@ -62,9 +71,15 @@ CG 10, DPIR schedule.
   and wrong config (BiasFree LayerNorm).
 - **T4:** full frame 720×1280 runs on MPS within memory (24 GB Mac); if not, 256² tiles with
   32 px overlap, recorded as an adaptation.
-- **T5:** the wrapper picks the right snap model for σ_k in {49, 30, 20, 12, 8}/255.
+- **T5:** R-scale's μ for σ_k in {49, 30, 20, 12, 7.65}/255, including the clamp.
+- **T6:** on a σ = 7.65/255 synthetic patch, R-scale beats the plain σ15 model.
 
 ## Scope notes
+
+- **Domain:** Restormer and DRUNet were both trained on sRGB, and the S inputs are equally
+  off-domain for both, so the comparison is fair.
+- **Order:** the A6 σ arm waits for this result. A learned σ is denoiser-specific, so it runs
+  on the winning denoiser.
 
 - On S0(a) the clean-input gap to B6 is −4.5 dB. Its region split is about 0.41 interior,
   0.08 borders and 0.51 lights. A prior swap can only act on the interior share; lights and

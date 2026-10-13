@@ -454,3 +454,7 @@ per-iteration (σ_k, ρ_k) schedule beat DPIR's fixed schedule on S dev?
 
 **Analysis:** computed after the run from report.json rows by a committed script, written
 before any output. One seed; a dev result, not a thesis claim.
+
+**A6 hold (13 Oct):** the σ arm waits for the denoiser-swap stage 1
+(`docs/denoiser-swap-spec.md`). A learned σ is denoiser-specific, so it runs on the winning
+prior (auditor).

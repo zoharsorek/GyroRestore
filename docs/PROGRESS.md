@@ -20,6 +20,17 @@ reused test set since 002 Amendment 3 (access 3).
 | DPIR + analytic H, σ floor (ours, floor3 σ = max(blind, 7.65/255), A2 t_d = +5 ms; 002 A5) | not run | not run | **28.052 / 0.7490 / 0.4441**: −0.63 dB vs B6 [one-sided 95 % bounds −1.17, −0.07], +0.20 dB vs B0 [−0.49, +0.86]; SSIM and LPIPS worse than B0 (over-smoothing); better than B6 on 36/100 frames, 5/20 videos; 0 non-converged; L4, B0/B6 reused from the A100 run (`reports/v1-lfl-floor3/`, rule `9a3d0cd`; floor3 chosen on the disjoint calibration frames) | not run | NIQE 6.63 / TopIQ 0.372: vs B6 −0.35 [−0.50, −0.20] / +0.045 [+0.030, +0.060]; BRISQUE n.s.; visibly more ringing (002 A6, descriptive) |
 | DPIR + learned recipe (016) | not run | not run | not run | not run | not run |
 
+**Where the S gap to B6 sits (13 Oct; S0(a) dev rows, 60 cases, B6-favoured).** About 3/4 of
+it is the interior under noise, about 1/5 is saturated lights, and borders are negligible. The
+shares are the region MSE gap of DPIR floor3 vs B6, with per-case region shares fitted by NNLS
+from the total MSE (fit error median 0.18 %, max 2.2 %; border = ~valid overlaps light, so the
+split is approximate).
+
+| condition | gap | support / border / light share | gap if that one region matched B6 |
+|---|---|---|---|
+| noisy | −7.27 dB | 0.74 / 0.04 / 0.21 | −2.94 / −7.07 / −6.37 |
+| clean | −4.50 dB | 0.41 / 0.08 / 0.51 | −2.85 / −4.20 / −3.03 |
+
 **Order for filling it:**
 1. S test-640, our pipeline (002 Amendment 3).
 2. V1: B6 zero-shot and our pipeline on the same frames. This is the like-for-like test where

@@ -529,3 +529,18 @@ a thesis claim.
   - The 2/3 copy waits for the report written after the checkpoint (fake-file test).
 - **User's go (13 Oct): "go L4 5.6".** Cap 5.6 units: budget stop and preflight 5.6; backstop
   5.6 ÷ 1.7 h + 15 min = 213 min after start. 018 total if every stop fires: 3.7 + 5.6 = 9.3.
+
+**A7 run record (u018d-2102, L4, 21:02–00:03, about 5.1 units; 018 total about 8.8):**
+- The preflight was OK; the projection was 5.44 against the 5.6 cap; the 2/3 checkpoint was
+  persisted (`MID_PERSISTED`), and so was the end checkpoint (`PERSISTED true`). The VM
+  released itself at JOB_DONE; the backstop did not fire.
+- **Primary:** Δ = end − init = **+2.26 dB** [95 % CI +1.95, +2.58] on the 150; 98.7 % of
+  cases improved; Δ SSIM +0.082. 2/3: 23.50; end: 23.47 (init 21.22).
+- **Per region:** support +2.57, border +1.35, light +1.15.
+- **Verdict (frozen script): "between".** Δ ≥ 0.5 with CI low > 0, but end − 2/3 = −0.03, so
+  it is not still rising. By the pre-agreed rule this is not "success": the gain plateaued by
+  10k samples.
+- **Gap to B6** (dev, B6-favoured, n = 14): −5.95 → −3.49 (closes 2.46 dB). end − DPIR floor3
+  CG 300 on the same pairs: +3.58.
+- Report: `reports/u018-a7/`. Checkpoints: Drive `thesis-data/u018/denoiser/`. One seed; a dev
+  result, not a thesis claim.

@@ -1,0 +1,62 @@
+repo.tar: OK
+gbs.tar: OK
+/content/weights/drunet_color.pth: OK
+torch 2.10.0+cu128 cuda True NVIDIA L4
+NVIDIA L4, 23034 MiB
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_u018.py:204: no MPS or weights
+58 passed, 1 skipped, 14 warnings in 74.92s (0:01:14)
+TESTS_OK
+PREFLIGHT denoiser OK {"root": "data/GyroBlur-Synth", "drunet": "/content/weights/drunet_color.pth", "out": "/content/denoiser", "arm": "denoiser", "device": "cuda", "workers": 8, "cache": 1500000000, "samples": 15000, "batch": 8, "crop": 128, "iterations": 8, "cg_steps": 10, "train_limit": null, "dev_limit": null, "lean": true, "cg_check": 0, "mask_cache": "/content/drive/MyDrive/thesis-data/u018/masks.npz", "init_cache": "/content/drive/MyDrive/thesis-data/u018/init150.json", "persist": "/content/drive/MyDrive/thesis-data/u018/denoiser", "budget": 5.6, "units_per_hour": 1.7}
+DATA {"train": 4917, "dev": 150, "subset": 150}
+MASKS {"n": 4917, "loaded": true, "seconds": 0.0, "spot_check": true}
+/content/repo/examples/u018_pilot.py:631: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  batch_loss += float(loss) / args.batch
+STEP {"step": 50, "samples": 400, "loss": 0.010068475268781185, "hours": 0.05051797798888888}
+STEP {"step": 100, "samples": 800, "loss": 0.026501469314098358, "hours": 0.09927265608666667}
+PROJECTION {"seconds_per_sample": 0.44050789950666663, "per_case": 10.925302515073332, "units": 4.670770215227157, "full_scale_units": 5.441891072625305}
+STEP {"step": 150, "samples": 1200, "loss": 0.00760508980602026, "hours": 0.14847898497166662}
+STEP {"step": 200, "samples": 1600, "loss": 0.008377255871891975, "hours": 0.19745297758416666}
+STEP {"step": 250, "samples": 2000, "loss": 0.0013904602965340018, "hours": 0.24649419147333326}
+STEP {"step": 300, "samples": 2400, "loss": 0.006282526068389416, "hours": 0.29540034358}
+STEP {"step": 350, "samples": 2800, "loss": 0.0017945391591638327, "hours": 0.34436801513722226}
+STEP {"step": 400, "samples": 3200, "loss": 0.0013594571501016617, "hours": 0.3930193260805555}
+STEP {"step": 450, "samples": 3600, "loss": 0.021923363208770752, "hours": 0.44171307556111106}
+STEP {"step": 500, "samples": 4000, "loss": 0.05681155249476433, "hours": 0.4908760292997222}
+STEP {"step": 550, "samples": 4400, "loss": 0.00293979374691844, "hours": 0.5398332062783333}
+STEP {"step": 600, "samples": 4800, "loss": 0.03742288798093796, "hours": 0.5891940574783333}
+STEP {"step": 650, "samples": 5200, "loss": 0.006400596350431442, "hours": 0.6388961051661111}
+STEP {"step": 700, "samples": 5600, "loss": 0.007185739930719137, "hours": 0.688199936826389}
+STEP {"step": 750, "samples": 6000, "loss": 0.011480160057544708, "hours": 0.7371769395355555}
+STEP {"step": 800, "samples": 6400, "loss": 0.003249748144298792, "hours": 0.785653187761111}
+STEP {"step": 850, "samples": 6800, "loss": 0.002699565840885043, "hours": 0.8350284646608334}
+STEP {"step": 900, "samples": 7200, "loss": 0.017698898911476135, "hours": 0.8844005342486111}
+STEP {"step": 950, "samples": 7600, "loss": 0.017243152484297752, "hours": 0.9335166937761111}
+STEP {"step": 1000, "samples": 8000, "loss": 0.005273856222629547, "hours": 0.9831594334152778}
+STEP {"step": 1050, "samples": 8400, "loss": 0.006773124448955059, "hours": 1.0324091310819443}
+STEP {"step": 1100, "samples": 8800, "loss": 0.006670788861811161, "hours": 1.081320695798889}
+STEP {"step": 1150, "samples": 9200, "loss": 0.003174301004037261, "hours": 1.130466789945}
+STEP {"step": 1200, "samples": 9600, "loss": 0.011202911846339703, "hours": 1.1792576317302779}
+STEP {"step": 1250, "samples": 10000, "loss": 0.01219116896390915, "hours": 1.228961729522778}
+DEV two_thirds {"n": 150, "psnr": 23.501695730403565, "seconds": 1639.344939341, "wait": 2.3615862670012575, "estimate": 45.96098734499628, "model": 1509.3998750880064}
+MID_PERSISTED
+STEP {"step": 1300, "samples": 10400, "loss": 0.022568490356206894, "hours": 1.7329435098705557}
+STEP {"step": 1350, "samples": 10800, "loss": 0.003726741997525096, "hours": 1.7814473499377776}
+STEP {"step": 1400, "samples": 11200, "loss": 0.007428806275129318, "hours": 1.8298356971908334}
+STEP {"step": 1450, "samples": 11600, "loss": 0.009953110478818417, "hours": 1.8783032175144445}
+STEP {"step": 1500, "samples": 12000, "loss": 0.000438421790022403, "hours": 1.9267824611266668}
+STEP {"step": 1550, "samples": 12400, "loss": 6.317926454357803e-05, "hours": 1.9747898775655557}
+STEP {"step": 1600, "samples": 12800, "loss": 2.4074946850305423e-05, "hours": 2.023655282976111}
+STEP {"step": 1650, "samples": 13200, "loss": 0.011439293622970581, "hours": 2.0719628378225003}
+STEP {"step": 1700, "samples": 13600, "loss": 0.0008249726379290223, "hours": 2.1204477764963885}
+STEP {"step": 1750, "samples": 14000, "loss": 0.0031726788729429245, "hours": 2.1692675579130554}
+STEP {"step": 1800, "samples": 14400, "loss": 0.01922798901796341, "hours": 2.217735381632222}
+STEP {"step": 1850, "samples": 14800, "loss": 0.004101283848285675, "hours": 2.2669741254375}
+DEV end {"n": 150, "psnr": 23.472541260348542, "seconds": 1636.7188528269999, "wait": 2.040444898992064, "estimate": 45.9898632709901, "model": 1509.4776610659865}
+PERSISTED true
+CRITERION {"a_end_minus_init": 2.256036467861584, "b_end_minus_dpir_cg300": 3.58251189734166, "b_pairs": 14, "c_end_minus_two_thirds": -0.029154470055022585, "end_minus_b6": -3.490221692694907, "init_minus_b6": -5.952959108758217, "b6_pairs": 14, "continue": false}
+COVERAGE {"n": 15000, "share_ge_p90": 0.0362, "max": 0.06756098925712768, "pass": false, "fallbacks": 120, "redraws": 0, "skipped": 0, "max_corrupted_span": 79.8990064662803, "data_seconds_mean": 0.8794653450794627, "lo": [-3.5065579414367676, -23.025850296020508, -23.025850296020508], "hi": [-2.6947245597839355, -3.6527535915374756, -6.665575981140137], "context_median": [-3.459341287612915, -5.052070617675781, -10.10236644744873]}
+ARM_EXIT denoiser 0
+A6 {"n": 150, "delta": 2.256036467861578, "ci": [1.9496023555164268, 2.5837049050783003], "improved": 0.9866666666666667, "end_minus_two_thirds": -0.029154470055031467, "verdict": "between", "ssim": 0.08213862921758741, "regions": {"support": 2.574545018344781, "border": 1.3521392360098223, "light": 1.1481325171298977}, "end_minus_b6": -3.490221692694907, "b6_label": "dev, B6-favoured, small n"}
+JOB_DONE

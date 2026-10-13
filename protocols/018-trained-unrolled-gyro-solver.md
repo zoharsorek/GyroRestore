@@ -355,3 +355,14 @@ nothing, attribution is moot.
   winning arm's final checkpoint only.
 - The run also logs the widest corrupted-gyro path (the 128² crop guard). A non-zero skip
   count needs an explanation.
+
+**A5 run record, 13 Oct:**
+- u018x-0942 (0.55 units): Drive OAuth not completed, released unused.
+- u018x-1012 (about 1.1): smoke, every gate PASS except G6_cost. The full-scale projection was
+  5.87 against cap/3 = 5.33, because the one-off 150-case init pass (about 0.8) was charged to
+  arm 1.
+- The user then approved a total of about 19 units including the 1.65 already spent (option
+  (a), full 2×2).
+- Per-arm budgets are split to match the shared init: both 6.0 (it computes and caches the
+  init); denoiser 5.4 and sigma 5.4 (they reuse it). The smoke's G6 gate uses 6.0.
+- Worst case if every arm stops at its budget: 1.65 + smoke about 0.7 + 16.8 = about 19.2.

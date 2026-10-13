@@ -395,3 +395,53 @@ nothing, attribution is moot.
   | 1012 | G6 stop | 1.1 |
   | 1223 | sample-default stop | 2.05 |
   | total | | 3.7 |
+
+## Amendment 6 — 13 October 2026 (σ arm alone, frozen DRUNet; before launch)
+
+**Why:** the user decided not to fine-tune the denoiser (13 Oct). This replaces Amendment 5's
+2 × 2 with a single question.
+
+**Question:** with DRUNet frozen at its published weights, does a learned per-image,
+per-iteration (σ_k, ρ_k) schedule beat DPIR's fixed schedule on S dev?
+
+**Unchanged from Amendments 1–5:**
+- the model: floor3; 8 iterations; CG 10; the context MLP with factors bounded to [0.5, 2],
+  identity at initialisation;
+- training data and sampler (A3), the optimiser and the MLP learning rate;
+- 15k samples (`--samples 15000`, asserted by the preflight);
+- the dev synthesis (S0(a)), the 150 subset (`reports/u018-subset150.json`) and the cached
+  init (21.217 dB, 0c84c6a key);
+- the stops: non-finite loss; more than 1 dB below init at 2/3; budget.
+
+**Arm:** `--arm sigma` (Adam over the MLP only; DRUNet frozen). No other arm runs.
+- Budget stop 5.25 units. Spent on 018 A5 so far: 3.7.
+- The smoke is not rerun: same code, passed at 13:07.
+
+**Primary result.** Δ = end − init on the 150, paired by case, reported with:
+- a bootstrap 95 % interval over cases (10,000 resamples, `numpy.random.default_rng(0)`);
+- the share of cases improved.
+
+**Criterion** (replaces A1 for this arm):
+- **Success:** both (a) and (c) hold. Then the saturation data-term weight (019 draft §5) is
+  built onto this arm next.
+  - (a) Δ ≥ +0.5 dB AND the interval's lower bound > 0;
+  - (c) end − 2/3 > 0 on the 150 (still rising).
+- **Null:** Δ < +0.2 dB, or the interval includes 0. σ tuning is then not a lever with this
+  denoiser.
+- **Between:** reported as is; nothing is built on it without a new amendment.
+- **Dropped:** A1 (b) (end − DPIR floor3 CG 300 ≥ +0.5). CG 10 truncation alone puts init
+  about +0.6 dB above it (smoke, 8 cases), so it passes without any learning.
+
+**Secondary results (descriptive):**
+- Δ per region (support / border / light) and Δ SSIM.
+- **Share of the oracle-σ ceiling recovered:**
+  - on the 14 S0(a) cases inside the 150, the ratio (end − init) / (S0(a) noisy DPIR
+    oracle-σ − noisy DPIR floor3);
+  - on all 60 S0(a) cases, oracle-σ − floor3 = +1.68 dB mean, +0.76 median, better on 49
+    of 60;
+  - this is an indicative ceiling, not a bound: oracle σ is one scalar per image at CG 300,
+    while the arm learns per-iteration factors at CG 10.
+- The gap to B6, labelled "dev, B6-favoured, small n".
+
+**Analysis:** computed after the run from report.json rows by a committed script, written
+before any output. One seed; a dev result, not a thesis claim.

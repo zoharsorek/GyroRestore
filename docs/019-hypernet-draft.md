@@ -117,3 +117,31 @@ frozen DRUNet) with and without upstream DPIR's per-iteration flip/rotate. Run o
 - The plain run reproduced 19.118 dB (S3b).
 - **Decision:** x8 is not adopted, and no GPU run is spent on it. This is dev evidence with
   small n.
+
+## 7. Rule: V1 ceiling test for a learned H (before any output)
+
+**Question:** can any better H improve V1 restoration in this pipeline?
+
+**Frames and fits:**
+- the 20 V1 calibration frames of `reports/v1-residual-attribution/rows.json`;
+- the per-frame "both" fit (nuisance θ, 7 values, and translation w, 3 values) from
+  `examples/v1_residual_attribution.py`, used as the oracle H;
+- these frames have already informed decisions (floor3, IRLS c, attribution), so this is a
+  dev gate, not a claim.
+
+**Arms:** DPIR floor3 (colour DRUNet, frozen, CG cap 300, 002 A5), the same σ and settings in
+both:
+- (a) the A2 H;
+- (b) the oracle H.
+
+**Metric:** the official V1 evaluator (PSNR, SSIM), paired by frame. Δ = (b) − (a), with a
+bootstrap 95 % interval (10,000 resamples, `default_rng(0)`) and the share of frames
+improved.
+
+**Gate:**
+- **Fail:** Δ < 0.3 dB, or the interval's lower bound ≤ 0. RecipeNet is deferred: no learned
+  H can pay off on V1 here.
+- **Pass:** Δ ≥ 0.3 dB with the lower bound > 0. Then the 019 RecipeNet plan (image
+  embedding, decoupled training), and the V1-train data question goes to the user.
+
+**Cost:** about 40 full-frame DPIR runs on one L4, about 1 unit. Run only on the user's go.

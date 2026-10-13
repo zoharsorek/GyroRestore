@@ -75,3 +75,33 @@ The **ParamNet** (generalising the 018 MLP) feeds every fixed number the solver 
 6. **Scale.** The 13 Oct region decomposition puts 74 % of the noisy S gap in the interior
    (the prior and σ), 21 % in lights and 4 % in borders. ParamNet targets the first two;
    RecipeNet targets none of them on S.
+
+## 5. Audit (thesis_auditor, 13 Oct): direction OK, not to be built yet
+
+**Order:**
+1. Run the 018 2×2 first. ParamNet's (σ_k, ρ_k) part is its σ arm.
+2. Then a V1 **ceiling test**, about 1 unit. On the 20 V1 calibration frames with their
+   fitted oracle (θ, w), run DPIR floor3 with the A2 H and with the oracle H.
+   - If oracle − A2 < 0.3 dB, no learned H can help V1 in this pipeline: RecipeNet is dropped
+     or deferred.
+   - The test can run under a one-paragraph rule.
+3. Only if the ceiling is ≥ 0.3 dB: RecipeNet **with an image embedding** (IMU-only can't
+   observe zero-mean or device-systematic error; this moves the novelty position toward
+   Blur2seq, which must be stated).
+   - **Decoupled training:** first RecipeNet alone with 016's forward-consistency loss, then
+     frozen inside the unroll.
+   - **Joint fine-tuning** only if that shows a gain. Pose gradients through every streamed
+     CG apply are far slower than 018's cached path. Measure both stages in a smoke before
+     pricing.
+   - 016's frozen translation head can't express V1's translation and parallax residual.
+
+**Changes to the draft:**
+- Drop the RecipeNet-magnitude input to ParamNet; it can come later as one arm on the winner.
+- The σ floor is not learned. On S, the blind σ is almost always above the floor, so the
+  floor gets no gradient; it stays fixed from the V1 evidence.
+- The saturation weight is learned. Its input is the observed clip, y ≥ 1 − ε per channel
+  with ε fixed, so it is deployable on real JPEGs. It is added to the 018 winner.
+- Training on V1 is the user's decision, asked only if the ceiling test passes.
+- A fresh held-out V1 set (new videos, IDs recorded) for the final 019 claim. The 100
+  like-for-like frames and the 20 calibration frames have already been used for decisions.
+- A short claim-only 019 protocol before any training compute.

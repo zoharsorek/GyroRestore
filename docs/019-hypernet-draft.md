@@ -131,8 +131,9 @@ frozen DRUNet) with and without upstream DPIR's per-iteration flip/rotate. Run o
 
 **Arms:** DPIR floor3 (colour DRUNet, frozen, CG cap 300, 002 A5), the same σ and settings in
 both:
-- (a) the A2 H;
-- (b) the oracle H.
+- (a) the A2 H, including the fitted t_d = +5 ms;
+- (b) the oracle H: the A2 H with the frame's full-resolution "both" (θ, w) fit (not the
+  half-resolution search values), so the arms differ only by the oracle (θ, w).
 
 **Metric:** the official V1 evaluator (PSNR, SSIM), paired by frame. Δ = (b) − (a), with a
 bootstrap 95 % interval (10,000 resamples, `default_rng(0)`) and the share of frames

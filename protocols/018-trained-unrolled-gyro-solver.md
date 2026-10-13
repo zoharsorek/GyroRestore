@@ -428,19 +428,28 @@ per-iteration (σ_k, ρ_k) schedule beat DPIR's fixed schedule on S dev?
   - (c) end − 2/3 > 0 on the 150 (still rising).
 - **Null:** Δ < +0.2 dB, or the interval includes 0. σ tuning is then not a lever with this
   denoiser.
-- **Between:** reported as is; nothing is built on it without a new amendment.
+- **Weak positive:** 0.2 ≤ Δ < 0.5 with the interval's lower bound > 0. σ learning helps,
+  but below the success bar. Nothing is built on it without a new amendment.
 - **Dropped:** A1 (b) (end − DPIR floor3 CG 300 ≥ +0.5). CG 10 truncation alone puts init
   about +0.6 dB above it (smoke, 8 cases), so it passes without any learning.
 
 **Secondary results (descriptive):**
 - Δ per region (support / border / light) and Δ SSIM.
-- **Share of the oracle-σ ceiling recovered:**
-  - on the 14 S0(a) cases inside the 150, the ratio (end − init) / (S0(a) noisy DPIR
-    oracle-σ − noisy DPIR floor3);
-  - on all 60 S0(a) cases, oracle-σ − floor3 = +1.68 dB mean, +0.76 median, better on 49
-    of 60;
-  - this is an indicative ceiling, not a bound: oracle σ is one scalar per image at CG 300,
-    while the arm learns per-iteration factors at CG 10.
+- **Matched oracle-σ reference** (auditor, 13 Oct). In the same job, on the same device, the
+  UNTRAINED model at CG 10 is run with the scalar oracle σ on the 14 S0(a) cases inside the
+  150:
+  - the oracle σ is S0(a)'s recorded `noisy_oracle_sigma` (the std of observed − noiseless
+    over the support);
+  - the floor is off, as in S0(a)'s oracle arm.
+
+  Two numbers are reported on those 14 cases as means with bootstrap CIs, both at CG 10 and
+  both against the same init:
+  - the learned Δ;
+  - the oracle Δ.
+
+  Their ratio of means is reported, labelled indicative (n = 14). The CG 300 S0(a) oracle
+  gain (+1.68 mean on the 60) is not used as a denominator, since it mixes baselines.
+- The preflight (A5 run record) asserts the σ arm's effective arguments.
 - The gap to B6, labelled "dev, B6-favoured, small n".
 
 **Analysis:** computed after the run from report.json rows by a committed script, written

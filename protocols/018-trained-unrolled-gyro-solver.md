@@ -527,3 +527,5 @@ a thesis claim.
   - The preflight passes the A7 argv, and fails on a wrong budget, on the 30k sample default,
     and on arm "both".
   - The 2/3 copy waits for the report written after the checkpoint (fake-file test).
+- **User's go (13 Oct): "go L4 5.6".** Cap 5.6 units: budget stop and preflight 5.6; backstop
+  5.6 ÷ 1.7 h + 15 min = 213 min after start. 018 total if every stop fires: 3.7 + 5.6 = 9.3.

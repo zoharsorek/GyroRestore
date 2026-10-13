@@ -74,3 +74,10 @@ def test_mismatched_case_sets_are_refused():
     rep["evals"][1]["rows"] = rep["evals"][1]["rows"][:-1]
     with pytest.raises(ValueError):
         analyse(rep, [])
+
+
+def test_ratio_is_not_applicable_when_the_oracle_ci_includes_zero():
+    rep = report(0.5)
+    init = rep["evals"][0]["rows"]
+    rows = [{"id": c, "psnr": init[c]["psnr"] + d} for c, d in ((3, 0.1), (7, -0.1))]
+    assert analyse(rep, rows)["oracle"]["ratio_of_means"] == "n/a (oracle CI includes 0)"

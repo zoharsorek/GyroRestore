@@ -462,3 +462,11 @@ prior (auditor).
 **A6 hold lifted (13 Oct):** the denoiser swap was screened out (Restormer −1.6 / −1.8 dB on
 case 14 at 18–28× the cost; `docs/denoiser-swap-spec.md`). The σ arm runs on DRUNet as
 written.
+
+**A6 reporting rule (13 Oct, before launch; prompted by the 2-case MPS oracle smoke,
+`reports/a6-oracle-smoke/`):**
+- At CG 10 the scalar oracle σ added about 0 dB on cases 14 and 287 (−0.06, +0.00), against
+  +0.26 and +0.97 at CG 300 (S0(a)).
+- The learned / oracle ratio of means is therefore reported only when the oracle's 95 % CI
+  excludes 0; otherwise "n/a".
+- The verdict zones are unchanged. A6 has to win on the absolute criterion.

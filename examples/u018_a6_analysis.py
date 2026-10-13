@@ -83,7 +83,11 @@ def analyse(report, oracle_rows):
             "n": len(pairs),
             "learned": {"mean": learned[0], "ci": learned[1]},
             "oracle": {"mean": reference[0], "ci": reference[1]},
-            "ratio_of_means": learned[0] / reference[0] if reference[0] else None,
+            # A6 reporting rule (13 Oct, after the 2-case MPS smoke): only when the oracle's CI
+            # excludes 0; otherwise the ratio is unstable and reported as not applicable
+            "ratio_of_means": learned[0] / reference[0]
+            if reference[1][0] > 0 or reference[1][1] < 0
+            else "n/a (oracle CI includes 0)",
             "label": "indicative (n small; scalar oracle sigma, CG 10, same init)",
         }
     crit = report.get("criterion") or {}

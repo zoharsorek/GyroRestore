@@ -105,3 +105,15 @@ The **ParamNet** (generalising the 018 MLP) feeds every fixed number the solver 
 - A fresh held-out V1 set (new videos, IDs recorded) for the final 019 claim. The 100
   like-for-like frames and the 20 calibration frames have already been used for decisions.
 - A short claim-only 019 protocol before any training compute.
+
+## 6. DPIR's per-iteration flip/rotate (x8), 13 Oct: not adopted
+
+`examples/x8_check.py` (632b384) ran the untrained 018 model (floor3, 8 iterations, CG 10,
+frozen DRUNet) with and without upstream DPIR's per-iteration flip/rotate. Run on MPS, on the
+8 S0(a)-first dev cases (`reports/x8-check/mps-8.json`).
+- **Result:** x8 − plain = **−0.09 dB** PSNR (better on 1 of 8 cases), −0.006 SSIM.
+- **Per case:** six cases are within ±0.02 dB; case 100 is −0.39 and case 877 is −0.29.
+- **Regions:** support −0.10, border −0.02, light −0.04.
+- The plain run reproduced 19.118 dB (S3b).
+- **Decision:** x8 is not adopted, and no GPU run is spent on it. This is dev evidence with
+  small n.

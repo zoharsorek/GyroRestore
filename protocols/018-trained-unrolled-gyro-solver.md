@@ -366,3 +366,16 @@ nothing, attribution is moot.
 - Per-arm budgets are split to match the shared init: both 6.3 (it computes and caches the
   init); denoiser 5.25 and sigma 5.25 (they reuse it). The smoke's G6 gate uses 6.3. The margins (7 % on arm 1 and 3.5 % on arms 2–3 above the measured 5.87 and about 5.07) cover the rate scatter seen between L4 smokes (0.451 to 0.477 s per sample).
 - Worst case if every arm stops at its budget: 1.65 + smoke about 0.7 + 16.8 = about 19.2.
+- u018x-1223 (about 2.05 units, 12:23–13:43):
+  - the smoke and DoD passed, all 14 gates (G6 at 5.68);
+  - the 150-case init was computed and cached on Drive (21.217 dB);
+  - arm "both" then stopped itself at its first projection, 8.62 units against a 6.3 budget.
+  - Cause: `--lean` sets the dev passes but not the sample count, and job.sh passed no
+    `--samples`, so the arm was set to the 30k default. The budget stop worked as intended;
+    nothing was trained past 1k samples.
+  - Fix for the rerun: job.sh passes `--samples 15000`. The pilot code is unchanged, so the
+    init cache key still holds. `--lean` is to imply 15k in code after this run (a code change
+    now would invalidate the cache).
+  - The smoke is not rerun: same code, passed at 13:07.
+  - Rerun budgets: 5.25 per arm (init cached for all three). Spent so far 3.7. Expected total
+    about 18.4; worst case about 19.7.

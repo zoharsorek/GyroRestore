@@ -506,3 +506,24 @@ B6-favoured, small n".
 
 **Analysis:** the committed A6 script, written before any output. One seed; a dev result, not
 a thesis claim.
+
+**A7 audit (auditor, 13 Oct) and launch record:**
+- **Cap:** the user's go names the GPU (L4) and the cap: either 5.25 (about 3 % above the
+  expected 5.1, with a real risk of a false projection stop) or 5.6. Either cap stays inside
+  the user's earlier approval of about 19 units (3.7 + 5.6 = 9.3). The budget stop and the
+  preflight both use the cap.
+- **Backstop:** no scoring wrapper. The VM unassigns itself at cap ÷ 1.7 h + 15 min after the
+  job starts (start.py). The 2/3 checkpoint and its report are copied to Drive as soon as they
+  are complete (job.sh, `MID_PERSISTED`), so they survive the backstop.
+  - **Fallback if the backstop fires:** the 2/3 checkpoint is scored on the 150 later, in a
+    short L4 job, and is reported as a 2/3 result with no "still rising" test.
+- **"both" skipped (auditor agrees).** Limitation, recorded: a per-iteration learned σ_k with
+  a fine-tuned prior is untested here. The evidence against σ is a scalar oracle on 2 cases.
+- **Local checks before launch:**
+  - MPS smoke of `--arm denoiser`: 40 train images, 16 samples, 2 dev cases, 2:55 wall. It ran
+    every stage: init, projection, 2/3, end, criterion, coverage.
+    - DRUNet weights moved: +0.005 dB after 2 steps.
+    - The analysis script ran on the smoke's report.
+  - The preflight passes the A7 argv, and fails on a wrong budget, on the 30k sample default,
+    and on arm "both".
+  - The 2/3 copy waits for the report written after the checkpoint (fake-file test).

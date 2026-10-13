@@ -363,6 +363,6 @@ nothing, attribution is moot.
   arm 1.
 - The user then approved a total of about 19 units including the 1.65 already spent (option
   (a), full 2×2).
-- Per-arm budgets are split to match the shared init: both 6.0 (it computes and caches the
-  init); denoiser 5.4 and sigma 5.4 (they reuse it). The smoke's G6 gate uses 6.0.
+- Per-arm budgets are split to match the shared init: both 6.3 (it computes and caches the
+  init); denoiser 5.25 and sigma 5.25 (they reuse it). The smoke's G6 gate uses 6.3. The margins (7 % on arm 1 and 3.5 % on arms 2–3 above the measured 5.87 and about 5.07) cover the rate scatter seen between L4 smokes (0.451 to 0.477 s per sample).
 - Worst case if every arm stops at its budget: 1.65 + smoke about 0.7 + 16.8 = about 19.2.

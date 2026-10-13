@@ -379,3 +379,19 @@ nothing, attribution is moot.
   - The smoke is not rerun: same code, passed at 13:07.
   - Rerun budgets: 5.25 per arm (init cached for all three). Spent so far 3.7. Expected total
     about 18.4; worst case about 19.7.
+- **Config preflight for the rerun** (auditor, 13 Oct). Before any training, job.sh parses each
+  arm's real argv through the pilot's own parser and aborts (PREFLIGHT_FAIL) unless:
+  - samples 15000, batch 8, crop 128, iterations 8, cg_steps 10, lean true, cg_check 0;
+  - dev_limit and train_limit unset; device cuda; units_per_hour 1.7;
+  - the arm and budget as listed above;
+  - init_cache, mask_cache and persist all set.
+  Tested locally: it passes for the three arms, and fails on the 1223 argv (samples 30000), on
+  a wrong budget, and on a missing init cache.
+- **Units ledger (A5):**
+
+  | attempt | outcome | units |
+  |---|---|---|
+  | 0942 | no OAuth | 0.55 |
+  | 1012 | G6 stop | 1.1 |
+  | 1223 | sample-default stop | 2.05 |
+  | total | | 3.7 |

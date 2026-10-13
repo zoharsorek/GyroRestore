@@ -30,10 +30,14 @@ CG 10, DPIR schedule.
 
 1. **R-blind:** `gaussian_color_denoising_blind.pth`, trained on σ ∈ [0, 50]/255. It ignores
    the schedule's σ_k.
-2. **R-scale** (replaces R-snap, auditor). It uses the σ15 model with denoiser scaling
-   (Xu, Sun, Liu, Wohlberg, Kamilov 2020): z = D₁₅(μx)/μ, μ = 15/(255 σ_k) clamped to
-   [0.3, 3]. R-snap was dropped because it is structurally flawed: floor3 snaps every late
-   stage to σ15, about 2× over-smoothing where detail is recovered.
+2. **R-snap:** `gaussian_color_denoising_sigma{15,25,50}.pth`. Iteration k uses the model
+   whose σ is nearest σ_k in log scale.
+   - **R-scale was dropped by local test T6** (13 Oct). Denoiser scaling D₁₅(μx)/μ breaks
+     Restormer, which is not scale-equivariant. On three 128² S crops at σ = 7.65/255:
+     scaled 24.7 / 29.2 / 28.0 dB vs plain σ15 43.2 / 38.1 / 41.2, against the noisy input at
+     30.4. A mean-centred scaling also failed (30.9 / 28.1 / 26.8).
+   - The over-smoothing concern does not hold: the plain σ15 model at 7.65/255 noise equals
+     the blind model (43.2 vs 43.3, 38.1 vs 38.0, 41.2 vs 41.2). Revised T6 asserts this.
 
 Both variants are fixed a priori. SwinIR (same fixed-σ issue, R-scale applies) is the
 fallback only if Restormer drops.
@@ -71,8 +75,10 @@ fallback only if Restormer drops.
   and wrong config (BiasFree LayerNorm).
 - **T4:** full frame 720×1280 runs on MPS within memory (24 GB Mac); if not, 256² tiles with
   32 px overlap, recorded as an adaptation.
-- **T5:** R-scale's μ for σ_k in {49, 30, 20, 12, 7.65}/255, including the clamp.
-- **T6:** on a σ = 7.65/255 synthetic patch, R-scale beats the plain σ15 model.
+- **T5:** the snap choice for σ_k in {49, 36, 30, 20, 19, 12, 7.65}/255.
+- **T6 (revised):** at σ = 7.65/255 the σ15 model improves the input by more than 5 dB and
+  is within 0.5 dB of the blind model.
+- All pass (`tests/test_restormer.py`, 8 tests).
 
 ## Scope notes
 

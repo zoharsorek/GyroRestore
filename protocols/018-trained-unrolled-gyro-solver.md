@@ -458,3 +458,7 @@ before any output. One seed; a dev result, not a thesis claim.
 **A6 hold (13 Oct):** the σ arm waits for the denoiser-swap stage 1
 (`docs/denoiser-swap-spec.md`). A learned σ is denoiser-specific, so it runs on the winning
 prior (auditor).
+
+**A6 hold lifted (13 Oct):** the denoiser swap was screened out (Restormer −1.6 / −1.8 dB on
+case 14 at 18–28× the cost; `docs/denoiser-swap-spec.md`). The σ arm runs on DRUNet as
+written.

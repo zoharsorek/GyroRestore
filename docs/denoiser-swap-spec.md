@@ -91,3 +91,26 @@ fallback only if Restormer drops.
   0.08 borders and 0.51 lights. A prior swap can only act on the interior share; lights and
   borders depend on the data term.
 - Recorded in docs/licensing.md before use.
+
+## Result (13 Oct): screened out on a single case (id 14) plus cost; not a full stage-1 test
+
+On MPS, untrained 018 M0, the same synthesis and metrics (`reports/denoiser-swap/`):
+
+| prior | PSNR | Δ PSNR | Δ SSIM | Δ support | Δ border | Δ light | s/case |
+|---|---|---|---|---|---|---|---|
+| DRUNet | 22.388 | — | — | — | — | — | 22 |
+| R-blind | 20.766 | −1.62 | −0.112 | −1.69 | −1.42 | −0.42 | 390 (18×) |
+| R-snap | 20.567 | −1.82 | −0.159 | −2.04 | −0.70 | −0.18 | 626 (28×) |
+
+- **The 8-case run was lost.** It was stopped at 44 min (too long for a local run, auditor
+  15:42), and its output was lost to a pipe buffer. The script now appends each case's row to
+  `<out>.rows.jsonl` as it finishes.
+- **Both variants are far below DRUNet:** about 3× the typical per-case SD, at 18–28× the
+  compute.
+- **Decision (auditor-agreed rule):** the swap is dropped. The door stays open for a cheaper
+  σ-conditional prior. SwinIR (the fallback) is not tried: it has the same fixed-σ issue and
+  costs more.
+- **Reading:** as a plug-and-play prior on HQS iterates (deconvolution artefacts rather than
+  Gaussian noise), Restormer's published weights do worse than DRUNet's continuous σ-map
+  control.
+- **Next:** the A6 σ arm runs on DRUNet; its hold is lifted.

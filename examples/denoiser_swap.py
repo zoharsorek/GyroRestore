@@ -109,9 +109,23 @@ def main():
     mats = rsblur.matrices()
 
     results = {}
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    rows_path = args.out.with_suffix(".rows.jsonl")  # one line per finished case, flushed
     for variant in args.variants.split(","):
         model = make_model(variant, args, device)
-        results[variant] = evaluate(model, ids, args, starts, stream, mats, device, variant)
+        parts = []
+        for case in ids:  # per case, so an interrupted run keeps every finished row
+            part = evaluate(model, [case], args, starts, stream, mats, device, variant)
+            parts.append(part)
+            with rows_path.open("a") as f:
+                f.write(
+                    json.dumps({"variant": variant, "seconds": part["seconds"]} | part["rows"][0])
+                    + "\n"
+                )
+        rows = [p["rows"][0] for p in parts]
+        seconds = sum(p["seconds"] for p in parts)
+        results[variant] = {"label": variant, "rows": rows, "n": len(rows), "seconds": seconds,
+                            "mean_psnr": float(np.mean([r["psnr"] for r in rows]))}  # fmt: skip
         del model
 
     summary = {}
@@ -129,7 +143,6 @@ def main():
             for k, v in gains.items()
         } | {"seconds_per_case": result["seconds"] / result["n"]}
     print("SWAP", json.dumps(summary), flush=True)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps({"ids": ids, "summary": summary} | results, default=str) + "\n")
 
 

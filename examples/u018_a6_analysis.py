@@ -1,4 +1,4 @@
-"""018 Amendment 6 analysis, frozen before any output: the sigma arm's verdict.
+"""018 Amendments 6 and 7 analysis, frozen before any output: the trained arm's verdict.
 
 Inputs: the arm's report.json (evals init / two_thirds / end, per-case rows) and the matched
 oracle-sigma rows (u018_oracle_sigma.py, same job and device).
@@ -99,9 +99,10 @@ def analyse(report, oracle_rows):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("report", type=Path)
-    parser.add_argument("oracle_rows", type=Path)
+    parser.add_argument("oracle_rows", type=Path, nargs="?", help="A6 only; A7 has none")
     args = parser.parse_args()
-    rows = [json.loads(x) for x in args.oracle_rows.read_text().splitlines() if x.strip()]
+    text = args.oracle_rows.read_text() if args.oracle_rows else ""
+    rows = [json.loads(x) for x in text.splitlines() if x.strip()]
     print("A6", json.dumps(analyse(json.loads(args.report.read_text()), rows)), flush=True)
 
 

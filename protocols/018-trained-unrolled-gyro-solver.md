@@ -470,3 +470,39 @@ written.
 - The learned / oracle ratio of means is therefore reported only when the oracle's 95 % CI
   excludes 0; otherwise "n/a".
 - The verdict zones are unchanged. A6 has to win on the absolute criterion.
+
+## Amendment 7 — 13 October 2026 (DRUNet fine-tuning arm; replaces A6 before launch)
+
+**Why:** the user, 13 Oct: "lets perform fine-tuning DRUNet for S". This reverses the "exclude
+denoiser fine-tuning" decision behind A6. A6 (σ arm) does not run. Its oracle smoke already
+lowered σ's prior: at CG 10 the scalar oracle σ added about 0 dB on 2 cases. S0(a) also puts
+most of the gap in the prior (noisy interior 0.74 share; about 4.5 dB on clean S with a frozen
+prior).
+
+**Question:** with the context MLP held at identity (DPIR's fixed schedule, floor3), does
+fine-tuning DRUNet end-to-end through the unrolled solver beat the frozen DRUNet on S dev?
+
+**Arm:** `--arm denoiser` (Adam over DRUNet only, lr 1e-5; the MLP stays at identity). It is
+A5's second arm, unchanged. No other arm runs. The "both" arm is not run: σ adds about 0 at
+CG 10 (A6 smoke), and one arm answers the user's question.
+
+**Unchanged:** A6's list (model, data, sampler, optimiser, 15k samples, dev synthesis, the 150
+subset, the cached init 21.217 dB at the 0c84c6a key, the stops), the preflight, and the
+persisting of each checkpoint to Drive.
+- Budget stop 5.25 units (A5's denoiser budget). Spent on 018 so far: 3.7.
+- The smoke is not rerun on the GPU: the same code passed all 14 gates at 13:07 in "both",
+  which trains DRUNet through the same path. A local MPS smoke of `--arm denoiser` runs
+  before launch.
+
+**Primary result and verdict zones:** exactly as A6 (Δ = end − init on the 150, paired; the
+10k bootstrap CI with `default_rng(0)`; the share improved; success / weak / null), computed
+by `examples/u018_a6_analysis.py` without oracle rows. On success, the next amendment decides
+the S test access (A5: winning arm's final checkpoint only) and whether "both" runs.
+
+**Secondary (descriptive):** Δ per region and Δ SSIM. The gap to B6 is labelled "dev,
+B6-favoured, small n".
+- **Real-set note:** a fine-tuned DRUNet is trained on synthetic noise only (RSBlur), so §5
+  holds. Its real-set effect is unknown until the freeze; §6's artefact guard applies.
+
+**Analysis:** the committed A6 script, written before any output. One seed; a dev result, not
+a thesis claim.

@@ -220,3 +220,20 @@ videos, the 23 not used by the 20 calibration frames share no video with (a) tho
 or (b) the 100 V1 like-for-like frames. They are a DEV held-out set only. They are from the
 same day (0427) as the A2 calibration, so not independent of day-level calibration error. Any
 thesis claim is on the protected V1 split, touched once, as frozen.
+
+**§7b result (14 Oct, one L4, bd-1249, code 3ff43e3, 12:49–13:57, about 1.9 units;
+`reports/v1-ceiling-breakdown/`).** Gate: A2 +0.00001 dB, oracle −0.00004 dB. Descriptive.
+
+| group | swap-in Δ (alone) | swap-out Δ (removed from oracle) | top group, frames |
+|---|---|---|---|
+| w (fronto-parallel translation) | **+0.73** [+0.14, +1.31] | **+0.84** [+0.37, +1.33] | 14 |
+| b (gyro bias) | **+0.49** [+0.17, +0.81] | **+0.52** [+0.10, +0.97] | 3 |
+| dr (rotation offset) | +0.08 [+0.04, +0.12] | −0.01 [−0.06, +0.03] | 2 |
+| t_d (time offset) | −0.02 [−0.12, +0.07] | +0.02 [−0.03, +0.07] | 1 |
+
+- Full oracle Δ +1.36 [+0.63, +2.13]; Σ swap-in +1.28, so the groups are nearly additive.
+- Use clause → RecipeNet v1 outputs: **b, dr, w**. dr qualifies only through a +0.08 dB
+  swap-in and adds nothing once b and w are set (swap-out ≈ 0); flagged for the auditor.
+- t_d carries nothing on V1. This is the opposite of what the 015 A4 scan perturbed on S.
+- w is translation, which the gyro does not measure, and S has none (its true w = 0). An
+  S-only RecipeNet therefore cannot learn the largest V1 group from S as built.

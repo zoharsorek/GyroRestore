@@ -297,3 +297,53 @@ Consequences (to be costed and audited):
 - **Comparison and write-up:** the 26 Sep "single-image gyro methods only; translation a
   limitation" framing changes. The comparison set needs revisiting.
 - §8a (bias visibility) remains valid for the b part.
+
+## 9. Full-recipe RecipeNet (t_d, b, dr, w): framing, costing, learnability probe (DRAFT)
+
+**Framing (doc note, auditor 14 Oct):**
+- The thesis becomes single-image gyro deblurring with a learned correction for planar
+  translation plus gyro bias.
+- GyroDeblurNet (B6) stays the primary baseline on S and V1. GyroDVD stays out, because it is a
+  video method.
+- Where planar w should matter: near scenes, where translation over depth makes visible blur
+  (GyroVD). Where it should not: far scenes (GyroBlur-Real, the drone), where w ≈ 0 and b
+  should dominate.
+
+**Label spread from the 20 §7 fits (all groups):**
+- t_d − 5 ms: mean −0.5, SD 1.3 ms;
+- b: SD 0.010–0.018 rad/s per axis;
+- dr: SD 0.50–0.60° per axis;
+- w: SD 0.013 / 0.020 / 0.031 1/s, mean (0.003, 0.001, 0.027).
+
+**A′ — S re-rendered with our operator (no download):**
+- Data: the 4,917 S train sharp frames, re-blurred on the fly with OUR operator over (t_d, b,
+  dr, w) drawn from the spread above, plus S's noise model (rsblur). Labels are exact and in
+  the same H family as the oracle ceiling.
+- Risks:
+  - our operator replaces S's real averaged-frame blur, a domain shift toward our model;
+  - planar w on scenes with depth;
+  - 018 A7 showed that S-trained gains need not transfer to V1.
+- Cost: rendering is one operator forward per sample, done on the fly; training is a
+  regression net with MSE on the labels and no restorer in the loop. About 2–4 L4 units.
+
+**B — streamed V1 train, other days:**
+- Data: about 20 GB, about 40 videos, streamed on a CPU runtime (cheap).
+- Labels: the full §7 fit, ≤ about 0.5–1 min per frame on L4. For N = 1,000 frames (25 per
+  video) that is about 8–17 L4 h, about 14–28 units.
+- Training: about 1–2 units. Total about 16–31 units plus evaluation.
+
+**Shared dev evaluation (§8c, extended):**
+- 46 seeded frames from the 23 held-out local videos.
+- Arms: A2 vs RecipeNet, DPIR floor3.
+- Full oracle fits on the same frames give the recovered share.
+- Per-group swap-in reporting, and a pre-registered fallback to A2 for any group whose
+  per-group swap-in Δ is < 0 on dev (t_d and dr carried about 0 on V1).
+- Cost: about 46 × (2 × 27 s + about 60 s) ≈ 1.5 L4 h ≈ 2.5 units.
+
+**C — learnability probe before either full training (≤ 0.3 units; spec and tests to follow):**
+- Train a small net on a small A′ set; test on held-out A′ samples.
+- Per group, compare held-out label MSE with the zero predictor (A2). A group passes if the net
+  cuts the MSE by ≥ 25 % with a bootstrap CI excluding 0.
+- w has no gyro signal, so the net must read it from the blur shape alone. 015 A4 showed that
+  hand-made scores could not see t_d. The probe checks that a net can see w before B's labels
+  are paid for.

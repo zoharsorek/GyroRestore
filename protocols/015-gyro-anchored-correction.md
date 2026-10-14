@@ -203,3 +203,63 @@ reads any of these videos:
   floor value.
 - The full mode refuses to run until the A2 V1 calibration and the identifiability outputs
   exist and the user gives the go-ahead.
+
+## Amendment 3 — 14 October 2026 (blind fit F, cheap version; DRAFT for audit, before any code)
+
+**Why:** 019 §7 passed on the 20 V1 calibration frames: the oracle (θ, w) H gives
++1.36 dB [+0.63, +2.13] over A2 with DPIR floor3 (`reports/v1-transfer-ceiling/`). The
+auditor asked for a GT-free fit of the same (θ, w) before any RecipeNet training or V1-train
+download. It measures how much of the +1.36 is reachable without the sharp frame, and it is
+the zero-training baseline RecipeNet must beat. This is §5's blind fit F, run on the §7
+frames in place of G's val sample.
+
+**Frames:** the same 20 calibration frames. They are in-sample for A2 (axes and t_d were
+chosen on them), so this is a dev gate, not a claim. §7's results on them are already known;
+the rules below are fixed before any blind-fit output. No GT image enters the fit.
+
+**Parameters:** as the §7 oracle: θ = (t_d, b, δr), 7 values, and w, 3 values, per frame,
+started at A2 (t_d = +5 ms, the rest 0). Pose count and support are frozen at A2 (§2).
+Scaled units and step sizes are as in `v1_residual_attribution.fit`.
+
+**Primary score (§5 choice): held-out reblur.** A prior-tied energy needs a free λ, and
+reblur alone is excluded (Levin et al. 2009).
+- **Partition:** a fixed checkerboard of 64 × 64 px blocks over the frame, intersected with
+  the A2 support: P1 = even blocks, P2 = odd blocks. It is fixed before any output.
+- **Alternation, K = 2 rounds** (fixed). Each round:
+  1. restore x̂ under the current H, with the data term on P1 only (the mask is P1 ∩ support);
+  2. with x̂ fixed, fit (θ, w) by Adam (60 steps, lr 0.05, the attribution fit) to minimise
+     the reblur residual ‖M_P2 (H(θ, w) x̂ − y)‖² / |P2|, on held-out pixels only.
+- The inner restorer is the 018 model at its untrained setting (frozen DRUNet, 8 iterations,
+  CG 10, floor3). On frame 0 it matched DPIR floor3 CG 300 (31.297 vs 31.297), and it is
+  about 3× cheaper. This is fixed.
+- **Collapse guard:** H stays anchored to the gyro (offsets only, the t_d grid bound ±20 ms
+  as in §2), so the identity-H solution of Levin's failure is out of reach. The final
+  held-out residual is reported against A2's. If it ends above A2's, the frame keeps A2 (Δ
+  = 0) in a guarded reading, as in §7.
+
+**Final scoring:** DPIR floor3 (frozen DRUNet, restore_pnp, CG cap 300) with the blind H and
+the FULL support, against the same restorer with A2 H on the same frames in the same job,
+using the V1 official evaluator. The frame-0 gate is as in 018 A8 (the A2 arm reproduces
+31.2968 within 0.05 dB).
+
+**Reading** (Δ = blind − A2, paired by frame, bootstrap 95 % CI with 10,000 resamples,
+`default_rng(0)`, share improved):
+- **RECOVERS:** Δ ≥ +0.3 dB and CI low > 0. Then RecipeNet must beat this fit (speed or
+  accuracy) to be worth training.
+- **HURTS:** Δ ≤ −0.3 dB and CI high < 0.
+- **NONE:** otherwise. Then a GT-free fit cannot reach the ceiling here, and RecipeNet must
+  learn what a fit cannot.
+- **Descriptive:** the share of the oracle gain recovered, Δ_blind / Δ_oracle (reported only
+  if the oracle CI excludes 0, which it does); per-frame parameter distance to the §7 oracle
+  fit; the held-out residual at A2 vs blind; per-frame Δ against §7's ceiling Δ.
+
+**Comparators not run here (§5):** the Hu-2016-style estimator and Image-as-an-IMU.
+Out of scope for this cheap step; stated.
+
+**Cost:** one L4 run if the MPS smoke times it above minutes per frame. Estimated per frame
+on L4: 2 × (inner restore about 15 s + fit about 30 s) + 2 final DPIR CG 300 restores (A2 and
+blind, about 45 s each) ≈ 3.0 min, so 20 frames plus setup is about 75 min, about 2 units. The
+cap is proposed to the user after the MPS smoke times one frame. Local unit tests (partition,
+guard, reading zones) and an MPS 1-frame smoke come first.
+
+**Never:** V1 like-for-like frames, V1 val/test, S test, 016 frames; no GT in any fit step.

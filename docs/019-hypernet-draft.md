@@ -558,3 +558,11 @@ held-out frame read):**
   `._*` files are skipped.
 - **Local dry run (MPS):** 12 steps, batch 2, on calibration video 0, with no test and the
   weights discarded. At lr 1e-3 the recipe moved 0.38–0.66 SD per group; stable.
+
+**§9E training videos (14 Oct; `reports/v1-probe-train.json`, committed before training reads
+them):** 0419/VID_20250419_153530, 0419/VID_20250419_151943 and 0419/VID_20250419_152730 (day
+0419). The archive was read to 42.3 GB; the days passed were 0427 and 0419; 1,512 file SHAs are
+recorded. Overlap checks all pass: every video is in the V1 train datalist, none is in the
+43-video subset or among the like-for-like set's videos, and none is on day 0427. Staged tar
+SHA-256: 5e365a5e…c3ca3dc. Also staged: the A7 end.pt (SHA verified) and the 40-frame held-out
+pack (6cc7796c…).

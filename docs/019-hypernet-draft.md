@@ -515,3 +515,8 @@ on a 64 × 64 crop of V1 calibration frame 0 at A2.
   few px, which may hide the cues for w and b. If the probe fails, input resolution is the
   first suspect before any "not learnable" conclusion.
 - **Cap:** 1.2 units, with the usual backstop and self-release.
+
+**§8a result (14 Oct, MPS, local; `reports/bias-visibility/`): VISIBLE, narrowly.** The mean loss at
+±1 SD of the V1 b spread is 0.34 dB (rule ≥ 0.3); at ±2 SD it is 1.08 dB; 5 S dev cases. Since the
+end-to-end re-plan (§9D) it is context only: training no longer depends on S or on a hand-made
+score seeing b.

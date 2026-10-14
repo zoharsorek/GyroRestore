@@ -237,3 +237,14 @@ thesis claim is on the protected V1 split, touched once, as frozen.
 - t_d carries nothing on V1. This is the opposite of what the 015 A4 scan perturbed on S.
 - w is translation, which the gyro does not measure, and S has none (its true w = 0). An
   S-only RecipeNet therefore cannot learn the largest V1 group from S as built.
+- **Auditor ruling (14 Oct, on c4f4be7), overriding the use clause's mechanical output:** dr is
+  dropped, because its swap-out ≈ 0 [−0.06, +0.03] means it adds nothing once b and w are set.
+  RecipeNet v1 = {b, w}.
+- **b stability (free, from the §7 rows):** the 20 frames come from 20 different videos, so a
+  per-video spread cannot be measured here. Across frames, b's mean is ≈ 0 on every axis
+  (+0.003, −0.001, +0.000) and its SD is 0.010–0.018 with random sign. So the fitted b is not
+  a constant device bias; it is a per-frame correction that a per-frame predictor must make.
+- **Scope question for the user (Q0):** on 26 Sep the thesis was scoped to single image,
+  rotation only, with translation a documented limitation on GyroVD. w is translation, and
+  it is the largest group (14/20 frames, ≈ 0.8 dB). RecipeNet predicting w would reverse that
+  scope, so it is the user's call before options A/B.

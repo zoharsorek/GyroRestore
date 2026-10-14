@@ -606,3 +606,7 @@ ceiling test (same frames, shared loading), on the user's go with the cost.
   post-hoc observation on 20 dev frames.
 - Neither hypothesis is excluded: S-noise overfit, and the γ-domain confound (stated before
   output).
+- **Framing (auditor, 14 Oct):** the NEUTRAL transfer means A7's +2.26 dB did not carry over to
+  V1. So far the A7 gain is S-specific and is not evidence for the real-data goal. r = 0.66
+  (approx. 95 % CI [0.31, 0.85]) stays descriptive. If RecipeNet is trained, its per-frame Δ
+  is recorded so the relation can be checked on fresh frames.

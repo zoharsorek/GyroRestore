@@ -173,3 +173,11 @@ improved.
   (θ offset + w), not for H in general. It is a dev gate on 20 in-sample frames.
 - Per §7, the 019 RecipeNet plan (image embedding, decoupled training) is next, and the
   V1-train data question goes to the user.
+- **Framing (auditor, 14 Oct):** the PASS is conservative, since A2's axes and t_d were chosen
+  on these same 20 frames, which favours the A2 arm. The oracle uses the sharp GT, so +1.36 dB
+  is an upper bound on what any recipe predictor can get from this H family.
+- **Auditor's order:** RecipeNet with the frozen DRUNet first, so its effect stays separate
+  from A7's. Combine the two only after each has its own result. Before any RecipeNet
+  training or the V1-train download, run a GT-free per-image fit of the same (θ offset, w) on
+  the 20 frames. It measures how much of the +1.36 is reachable without GT, and is the
+  zero-training baseline RecipeNet must beat. Its margins are pre-registered in its own spec.

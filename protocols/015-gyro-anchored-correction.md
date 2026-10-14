@@ -371,6 +371,11 @@ fit line stops, per A4.**
   (t_d ±10 ms costs 2.4–4.4 dB), so the H error is real and large while every GT-free score
   stays flat or prefers a wrong H. A ±1° rotation offset moves PSNR by ≤ 0.3 dB, so the rotation
   clause was near-unreachable for any score; the t_d clause alone already fails all three.
+- **Scope (auditor, on f5e1232):** none of 4 NR scores (held-out reblur, red, sparsity,
+  denoiser residual), with the CG-10 018 restorer, identifies t_d on 3 S cases. This is
+  not a claim that GT-free fitting is impossible.
+- **Rule-design lesson:** the ±1° rotation rise clause was close to unreachable (±1° moves
+  PSNR ≤ 0.3 dB on S). Future scans size each offset by its PSNR cost first.
 - Disclosure: the pre-audit timing smoke also scored td−20 on case 2 (after the rule was
   committed); the auditor ruled it harmless.
 - **Next (A4's stop rule):** the 019 fallback. RecipeNet learns H errors supervised from

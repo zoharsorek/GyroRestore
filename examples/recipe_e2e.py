@@ -207,17 +207,16 @@ def frames_of(root):
     return out
 
 
-def held_out(test_root):
-    """2 seeded frames per calibration video, never the calibration frame (019 §9E)."""
+def held_out(test_root=None):
+    """2 seeded frames per calibration video, never the calibration frame (019 §9E).
+
+    Chosen from indices 1-100 (every calibration video has exactly these; checked 14 Oct), so
+    the choice does not depend on which frames are on disk (the job gets only the 40)."""
     rng = np.random.default_rng(0)
     picks = json.loads(Path("reports/v1-a2-calibration.json").read_text())["frames"]
     out = []
     for pick in picks:
-        video = test_root / "GyroVD_Syn_train" / pick["video"]
-        indices = sorted(
-            int(p.name.split("_")[0]) for p in (video / "blur").glob("[0-9]*_blur.png")
-        )
-        choices = [i for i in indices if i != pick["index"]]
+        choices = [i for i in range(1, 101) if i != pick["index"]]
         out += [(pick["video"], int(i)) for i in rng.choice(choices, 2, replace=False)]
     return out
 

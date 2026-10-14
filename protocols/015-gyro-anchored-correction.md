@@ -352,3 +352,26 @@ restores × 19 points × 3 cases on MPS, timed by a 1-point smoke after this com
   rise clause; largest-worst-rise choice; the stop rule.
 - **Implementation fix:** the scan's gyro window is widened to 6 samples (4.76 ms each) per
   side, because 018's PAD 4 does not bracket t_d = ±20 ms (`s_scene(..., pad)`).
+
+**A4 result (14 Oct, one L4, session scan-1158, code 2267528, 11:58–12:38, about 1.15 units; cap
+raised 0.8 → 1.5 by the user mid-run; `reports/blur-score-scan/`): NO SCORE PASSES. The GT-free
+fit line stops, per A4.**
+- Gate: S case 2 at the truth reproduced the MPS smoke within 0.005 dB.
+- No candidate meets the rule on all 3 cases (S dev 2, 6, 11):
+
+  | score | argmin (case 2 / 6 / 11) | worst rise (needs ≥ 1.05) |
+  |---|---|---|
+  | red (data + denoiser residual) | +12.5 / −20 / −5 ms | 0.94 |
+  | sparsity ‖∇x̂‖₁/‖∇x̂‖₂ | −2.5 / −15 / −5 ms | 0.96 |
+  | denoiser residual | −15 / +17.5 / +5 ms | 0.78 |
+
+- The held-out control (A3's score) is again lower at a wrong t_d on 2 of 3 cases (case 2 at
+  +10 ms, case 6 at −10 ms).
+- Descriptive (sharp image read after scoring): restored PSNR peaks at the truth on every case
+  (t_d ±10 ms costs 2.4–4.4 dB), so the H error is real and large while every GT-free score
+  stays flat or prefers a wrong H. A ±1° rotation offset moves PSNR by ≤ 0.3 dB, so the rotation
+  clause was near-unreachable for any score; the t_d clause alone already fails all three.
+- Disclosure: the pre-audit timing smoke also scored td−20 on case 2 (after the rule was
+  committed); the auditor ruled it harmless.
+- **Next (A4's stop rule):** the 019 fallback. RecipeNet learns H errors supervised from
+  training data; the V1-train download question goes to the user.

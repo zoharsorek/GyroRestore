@@ -157,11 +157,11 @@ def inner_model(drunet, device):
 # ---------------------------------------------------------------- M1: S identifiability
 
 
-def s_scene(root, case, starts, stream, mats, device):
+def s_scene(root, case, starts, stream, mats, device, pad=None):
     """An S dev case as a scene (true H: clean gyro, nuisance 0, w 0); no sharp image."""
     observed, _, light, _, _ = u018_pilot.dev_case(root, case, starts, stream, mats)
     s = starts[case - 1]
-    pad = u018_pilot.PAD
+    pad = pad or u018_pilot.PAD  # 015 A4 widens it so t_d +-20 ms stays bracketed
     t_ns, rates = stream[0][s - pad : s + 11 + pad], stream[1][s - pad : s + 11 + pad]
     sc = gate_g.Frame.__new__(gate_g.Frame)
     sc.name, sc.device = str(case), device

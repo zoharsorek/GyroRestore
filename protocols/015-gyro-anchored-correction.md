@@ -338,3 +338,17 @@ then V1. **If none passes:** the GT-free fit line stops; fallback is the 019 hyp
 **Implementation:** `examples/blur_score_scan.py`; `tests/test_blur_score_scan.py` (8 tests:
 grid, pass zones, one-step tolerance, flat rotation, choice, sparsity sign). Cost about 3
 restores × 19 points × 3 cases on MPS, timed by a 1-point smoke after this commit.
+
+**Audit (auditor, 14 Oct, on 649c72c): accepted, with 2 changes (applied):**
+- **Runtime:** heldout (a) runs only at t_d −10, 0, +10 ms. It is a descriptive control and no
+  longer a candidate; the candidates are (b) red, (c) sparsity and (d) denoiser. One case per
+  process (`--case-index`, each about ≤ 10 min), rows written per case, then a judge-only call.
+- **Support caveat:** M is fixed at the truth here, to isolate the score from mask changes. A
+  real fit's support moves with H, so a pass here is necessary, not sufficient. The rerun of A3
+  check M1 must use the fit's own support per iteration, as A3 does. That M1 rerun is the gate.
+- **Small:** the restored PSNR per grid point is logged (descriptive), with the sharp image read
+  only after every score of the case is computed.
+- **Accepted as drafted:** per-pixel means over σ²; D at the floor3 σ; rotation points in the
+  rise clause; largest-worst-rise choice; the stop rule.
+- **Implementation fix:** the scan's gyro window is widened to 6 samples (4.76 ms each) per
+  side, because 018's PAD 4 does not bracket t_d = ±20 ms (`s_scene(..., pad)`).

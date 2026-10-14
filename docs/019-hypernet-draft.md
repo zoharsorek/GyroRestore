@@ -404,3 +404,11 @@ restorer deblurs with H(recipe), and the loss is on the restored image vs the sh
 - Supporting evidence that the end-to-end signal exists: in 015 A4, restored PSNR (with GT)
   peaks sharply at the true t_d on all 3 S cases (±10 ms costs 2.4–4.4 dB), and in §7b the
   GT-fitted b and w carry the V1 gain.
+
+**User decision (14 Oct): the restorer inside RecipeNet's loop uses the FINE-TUNED DRUNet from
+018 A7** (`thesis-data/u018/denoiser/end.pt`, the checkpoint 018 A8 tested on V1), not the
+frozen published one. This supersedes the auditor's earlier order (frozen DRUNet first, to
+keep RecipeNet's effect separate from A7's).
+- Attribution then needs both arms on the same frames: A2 + fine-tuned DRUNet (the 018 A8
+  "finetuned" arm) vs RecipeNet + fine-tuned DRUNet.
+- On V1, the A7 checkpoint alone was NEUTRAL (+0.11 dB [−0.55, +0.77]; 018 A8).

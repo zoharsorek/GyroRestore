@@ -453,3 +453,48 @@ on a 64 × 64 crop of V1 calibration frame 0 at A2.
 - MPS float32: finite, cosine to CPU autograd = 1.0000.
 - The real A7 `end.pt` is on Drive only. The GPU job reruns this test with it on the VM CPU as
   its first step, and stops on failure.
+
+### 9E. End-to-end mini-probe on V1: spec (DRAFT, for audit; before any code output)
+
+- **end.pt:** copied from Drive to the Mac once, on a CPU runtime with the user's drivemount. Its
+  SHA-256 is committed, and the gradcheck is rerun locally with it. The GPU job then only
+  verifies the SHA.
+- **Training data:** the first 3 complete videos, in archive order, whose day is not 0427 and
+  that are not in any excluded list. They are streamed from rimchang/GyroDVD (revision
+  874aec86…, `GyroVD_Syn_train.tar.gz` parts read as one gzip stream) on a CPU runtime and
+  staged to Drive. IDs, day, bytes read and file SHA-256s go in `reports/v1-probe-train.json`,
+  committed before training reads them.
+- **Held-out frames:** in each of the 20 calibration videos, 2 frames chosen seeded
+  (`default_rng(0)`) among indices 1–100, excluding that video's calibration frame. That gives
+  40 frames, packed locally from the SSD. They never touch the 23-video evaluation set, the 100
+  like-for-like frames, or V1 val/test.
+- **RecipeNet:**
+  - Input: the blurry frame area-downsampled by 4 (270 × 480, plus coordinate channels), and the
+    gyro rates linearly resampled to 32 samples over [start − 20 ms, end + 20 ms].
+  - Network: a small CNN with global average and max pooling, plus an MLP on the gyro, giving 10
+    outputs.
+  - Recipe = A2 + 3 · SD_§7 · tanh(out), per component. The last layer is zero-initialised, so
+    step 0 is exactly A2.
+- **Loss:** on each sample, a random 256 × 256 crop. H(recipe) uses K shifted to the crop, and the
+  pose count is frozen at A2 for the crop. The crop is restored by the 018 model (8 iterations,
+  CG 10, floor3, AMP) with the A7 fine-tuned DRUNet, frozen. The loss is the MSE vs the sharp
+  crop on the crop's A2 valid mask. Gradients reach only RecipeNet.
+  `torch.utils.checkpoint` wraps each unroll iteration, if the smoke shows it is needed.
+- **Optimisation:** Adam 1e-4, batch 4, seed 0. The step count is set from the smoke's measured
+  s/step so that training fits about 25 min on L4, and it is frozen in the job before launch.
+- **Test (end of training, plus step 0 as a check that it equals A2):** the 40 held-out frames
+  at full resolution, restored by the same restorer (018 + fine-tuned DRUNet, CG 10) under A2
+  and under RecipeNet's recipe. Each arm uses its own valid mask. Score: V1 PSNR on sRGB bytes.
+  - Δ = RecipeNet − A2, with a cluster bootstrap over the 20 videos (10,000, `default_rng(0)`).
+  - **PASS iff Δ ≥ +0.3 dB and CI low > 0.** Otherwise FAIL, and the main run is not launched as
+    specced.
+  - Reported: the share of frames improved, and per-group movement (mean |recipe − A2| / SD
+    per group).
+- **Smoke (MPS, local, before the job):**
+  - a crop-H test (crop H = the window of the full-frame H on interior pixels at a non-A2
+    recipe);
+  - peak memory and s/step at 128² and 256², with and without checkpointing;
+  - 20 training steps on one local non-held-out video, to confirm the loss moves and step 0
+    equals A2.
+- **Cost:** streaming on a CPU runtime (small); the L4 job is about 0.8–1.0 unit (setup about
+  8 min, training about 25 min, test 40 × 2 restores at about 12 s each ≈ 16 min); cap 1.2.

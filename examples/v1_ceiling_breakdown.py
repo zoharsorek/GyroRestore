@@ -17,6 +17,8 @@ PROTOCOL (019 §7b; committed before any output):
             g alone is removed), each a bootstrap 95 % CI (10,000, default_rng(0)); the sum of
             swap-in means vs the full oracle mean (non-additivity); per-frame top swap-in
             group. Descriptive only (dev frames already used for A2): no pass/fail.
+  Use       RecipeNet v1 outputs = groups with swap-in or swap-out CI low > 0; none but
+            the full CI low > 0: all four ("non-separable on n = 20").
 
     python examples/v1_ceiling_breakdown.py --root SUBSET_DIR --drunet CKPT --out-dir OUT
         [--frames N] [--gate-only]
@@ -66,6 +68,10 @@ def summarise(rows):
     out["sum_swap_in"] = sum(v["swap_in"]["mean"] for v in out["groups"].values())
     top = [max(GROUPS, key=lambda g, r=r: r[f"in_{g}"]) for r in rows]
     out["top_group_count"] = {g: top.count(g) for g in GROUPS}
+    out["outputs"] = [g for g, v in out["groups"].items()
+                      if v["swap_in"]["ci"][0] > 0 or v["swap_out"]["ci"][0] > 0]  # fmt: skip
+    if not out["outputs"] and out["full"]["ci"][0] > 0:
+        out["outputs"], out["note"] = list(GROUPS), "non-separable on n = 20"
     out["label"] = "descriptive; 20 dev frames already used for A2"
     return out
 

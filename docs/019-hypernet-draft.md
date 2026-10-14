@@ -203,8 +203,13 @@ outputs, and whether an S-only RecipeNet (perturbations we choose) can target th
   a bootstrap 95 % CI (10,000, `default_rng(0)`); Σ swap-in vs the full +1.36
   (non-additivity); the per-frame top swap-in group. Descriptive only, no pass/fail: these are
   in-sample dev frames already used for A2.
-- **Use:** groups whose swap-in or swap-out CI excludes 0 become RecipeNet v1's outputs. The
-  others stay at A2 unless the auditor rules otherwise on the numbers.
+- **Use (auditor, on c869722):** a group becomes a RecipeNet v1 output iff its swap-in CI low
+  > 0 or its swap-out CI low > 0. If no group qualifies while the full oracle Δ CI low > 0,
+  the gain is joint: RecipeNet v1 predicts all four groups and the report says
+  "non-separable on n = 20". 8 CIs on 20 frames without multiplicity correction: this only
+  picks outputs, it is not a claim.
+- **Accepted (auditor, 14 Oct, on c869722)** with the use clause above. MPS frame-0 gate
+  smoke: A2 +0.0001 dB, oracle +0.00003 dB vs the committed L4 rows.
 - **Cost (user's go, 14 Oct: swap-in + swap-out, cap 2.6 units):** 160 × about 27 s
   (v1-lfl-floor3 timing), plus setup, ≈ 1.3 L4 h ≈ 2.2 units.
 - **Implementation:** `examples/v1_ceiling_breakdown.py`; `tests/test_v1_ceiling_breakdown.py`

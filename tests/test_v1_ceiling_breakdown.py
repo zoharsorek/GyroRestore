@@ -47,3 +47,16 @@ def test_summary_additive_case():
     assert out["groups"]["dr"]["swap_out"]["mean"] == pytest.approx(1.0)
     assert out["top_group_count"] == {"t_d": 0, "b": 0, "dr": 5, "w": 0}
     assert set(out["groups"]) == set(GROUPS)
+
+
+def test_outputs_need_a_positive_ci_low_and_fall_back_to_joint():
+    rows = [{"a2": 20.0 + k, "oracle": 21.5 + k} for k in range(6)]
+    for k, r in enumerate(rows):
+        for g in GROUPS:
+            r[f"in_{g}"] = r["a2"] - 1.0  # every swap-in reliably hurts
+            r[f"out_{g}"] = r["oracle"] + (0.1 if k % 2 else -0.1)  # swap-out CI spans 0
+    out = summarise(rows)
+    assert out["outputs"] == list(GROUPS) and out["note"] == "non-separable on n = 20"
+    for r in rows:
+        r["in_dr"] = r["a2"] + 1.0
+    assert summarise(rows)["outputs"] == ["dr"]

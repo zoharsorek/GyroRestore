@@ -412,3 +412,44 @@ keep RecipeNet's effect separate from A7's).
 - Attribution then needs both arms on the same frames: A2 + fine-tuned DRUNet (the 018 A8
   "finetuned" arm) vs RecipeNet + fine-tuned DRUNet.
 - On V1, the A7 checkpoint alone was NEUTRAL (+0.11 dB [−0.55, +0.77]; 018 A8).
+
+### 9D. End-to-end re-plan (auditor, 14 Oct, on 95155e1 and 701243d)
+
+- **Data:** option B (streamed V1 train, other days). A′ is dropped for training. 9C (2433401)
+  is archived unrun, superseded.
+- **Restorer in the loop:** the 018 model (8 iterations, CG 10, floor3) with the 018 A7
+  fine-tuned DRUNet, frozen at the A7 state. Only RecipeNet trains; co-training would be a
+  separate, costed arm.
+- **RecipeNet outputs:** initialised to the exact A2 recipe (zero correction, so step 0 is the
+  baseline), and bounded at ±3 SD of the §7 spread through tanh.
+- **Primary comparison:** A2 + fine-tuned DRUNet vs RecipeNet + fine-tuned DRUNet, on the same
+  frames.
+  - Descriptive reference: A2 + frozen DRUNet (about +25 % eval cost), so the write-up can
+    separate the fine-tuning effect, the RecipeNet effect and the combination.
+  - Caveat recorded before output: 018 A8 found the fine-tuned DRUNet helps most where A2's H is
+    most wrong (r = 0.66 with the ceiling Δ). So RecipeNet's gain on top of it may be smaller
+    than the frozen-DRUNet ceiling (+1.36).
+- **Mini-probe on V1 (before the main run, ≤ about 1 unit plus streaming):**
+  - train on 2–3 streamed videos from another day;
+  - hold out non-calibration frames of the 20 calibration videos, so the 23-video evaluation
+    stays untouched;
+  - pass: held-out PSNR vs A2 ≥ +0.3 dB with CI low > 0 (both arms with the fine-tuned DRUNet);
+    per-group parameter movement is reported.
+- **Evaluation:**
+  - the 23 videos split by video, seeded, into 8 for fallback and checkpoint decisions and 15
+    reported;
+  - vs A2, +0.3 dB with CI low > 0;
+  - recovered share (oracle fits) descriptive;
+  - real sets scored once at the end, with no selection.
+- **Price (ballpark for the user):** streaming + probe (≤ 1) + main run (about 5, re-priced from
+  the probe's measured seconds per sample) + eval (about 2.5 + 25 %).
+
+**Gradient test (auditor must-fix 3): PASS, local, 14 Oct.** `examples/recipe_gradcheck.py`,
+on a 64 × 64 crop of V1 calibration frame 0 at A2.
+- Loss w.r.t. all 10 recipe parameters, through H(recipe) and the 018 unroll (CG 10, 8
+  iterations).
+- CPU float64, autograd vs central finite differences: largest relative error 5e-4. Published
+  DRUNet, and also an A7-format checkpoint from the MPS smoke, to exercise loading.
+- MPS float32: finite, cosine to CPU autograd = 1.0000.
+- The real A7 `end.pt` is on Drive only. The GPU job reruns this test with it on the VM CPU as
+  its first step, and stops on failure.

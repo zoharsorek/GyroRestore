@@ -248,3 +248,6 @@ thesis claim is on the protected V1 split, touched once, as frozen.
   rotation only, with translation a documented limitation on GyroVD. w is translation, and
   it is the largest group (14/20 frames, ≈ 0.8 dB). RecipeNet predicting w would reverse that
   scope, so it is the user's call before options A/B.
+- **User decision on Q0 (14 Oct): bias only, keep the 26 Sep scope.** RecipeNet v1 predicts a
+  per-frame gyro-bias correction b. Translation w stays a documented limitation on GyroVD.
+  The ceiling on the 20 frames is about +0.5 dB (b swap-in +0.49).

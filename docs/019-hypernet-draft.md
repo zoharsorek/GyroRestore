@@ -520,3 +520,6 @@ on a 64 × 64 crop of V1 calibration frame 0 at A2.
 ±1 SD of the V1 b spread is 0.34 dB (rule ≥ 0.3); at ±2 SD it is 1.08 dB; 5 S dev cases. Since the
 end-to-end re-plan (§9D) it is context only: training no longer depends on S or on a hand-made
 score seeing b.
+- **A7 end.pt (14 Oct):** copied from Drive (`thesis-data/u018/denoiser/end.pt`), SHA-256
+  c528735fdd675d1d29ca44419423fd22ef5adab7ff6c1a4702258091ec40f53b. The gradcheck with it
+  passes: CPU float64 max relative error 9e-4; MPS cosine 1.0000. GPU jobs verify this SHA.

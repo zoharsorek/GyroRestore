@@ -162,3 +162,14 @@ improved.
     + w), not for H in general".
   - The A2 arm is rerun in the job, not taken from the committed rows, to keep the pairs
     same-run.
+
+**§7 result (14 Oct, v1chk-0834; `reports/v1-transfer-ceiling/`): PASS.**
+- Δ = oracle − A2 = **+1.36 dB** [95 % CI +0.63, +2.13]; 17/20 frames improved (85 %);
+  median +1.01; Δ SSIM +0.024.
+- Each arm vs B0: A2 −0.62, oracle +0.74. A better H takes DPIR floor3 from below the blurry
+  input to above it on these frames.
+- No fit failed (max floor_ratio 0.86), so the guarded reading is not needed.
+- Label: the oracle H was fitted with the sharp GT; this is an upper bound for this H family
+  (θ offset + w), not for H in general. It is a dev gate on 20 in-sample frames.
+- Per §7, the 019 RecipeNet plan (image embedding, decoupled training) is next, and the
+  V1-train data question goes to the user.

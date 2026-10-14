@@ -593,3 +593,16 @@ ceiling test (same frames, shared loading), on the user's go with the cost.
   the committed 31.2968.
 - **User's go (14 Oct): "go L4 3".** A8 + 019 §7 on one L4, cap 3 units, backstop 3 ÷ 1.7 h
   + 15 min = 121 min after start.
+
+**A8 run record (v1chk-0834, L4, 08:34–09:14, about 1.1 units; 018 + 019 total about 9.9):**
+- Tests OK; the frame-0 gate passed (+0.00002 dB vs the committed row); the backstop did not
+  fire. Report: `reports/v1-transfer-ceiling/`.
+- **Transfer: NEUTRAL.** Δ = fine-tuned − frozen = +0.11 dB [95 % CI −0.55, +0.77]; 9/20
+  frames improved; Δ SSIM +0.007. Each arm vs B0: frozen −0.47, fine-tuned −0.36. Per-frame
+  Δ ranges from −2.11 to +2.99 (median −0.31).
+- **Descriptive, not pre-registered:** the per-frame transfer Δ correlates with the ceiling
+  Δ (Pearson r = 0.66, n = 20). The fine-tuned prior gains most where the A2 H is most wrong.
+  This is consistent with training on corrupted-gyro H (016 draw_corruption), but it is a
+  post-hoc observation on 20 dev frames.
+- Neither hypothesis is excluded: S-noise overfit, and the γ-domain confound (stated before
+  output).

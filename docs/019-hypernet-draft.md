@@ -279,3 +279,21 @@ loading. An end-to-end PSNR loss would be a separate, costed option.
 - margin: +0.3 dB with CI low > 0. 46 frames give a CI half-width of about ±0.2 dB at a
   per-frame SD of about 0.7.
 - The b distribution comes from the 20 dev frames; this is recorded.
+
+**User decision (14 Oct, after the recipe explanation): RecipeNet predicts ALL non-fixed recipe
+parameters (t_d, b, dr, w).** This supersedes the Q0 answer (b only) and the auditor's dr
+ruling. It also reverses the 26 Sep scope, because w is translation: translation is now
+modelled, as a plane facing the camera (fronto-parallel). The fixed inputs stay fixed (gyro
+samples, exposure window, K, axis mapping, pose count N). Ceiling on the 20 frames: the full
++1.36 dB.
+
+Consequences (to be costed and audited):
+- **Option A (S):** S's true t_d, b, dr and w are all 0, and S blur comes from averaged real
+  frames with no translation. Training w on S therefore needs S re-rendered from the sharp
+  images with our own operator. That is a synthetic-blur domain shift and needs a planar-scene
+  assumption.
+- **Option B (V1 train, other days):** §7's full oracle fit gives labels for all four groups,
+  at ≤ about 1 min per frame on L4. With A weakened, B is the natural data path for w.
+- **Comparison and write-up:** the 26 Sep "single-image gyro methods only; translation a
+  limitation" framing changes. The comparison set needs revisiting.
+- §8a (bias visibility) remains valid for the b part.

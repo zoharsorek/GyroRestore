@@ -347,3 +347,48 @@ Consequences (to be costed and audited):
 - w has no gyro signal, so the net must read it from the blur shape alone. 015 A4 showed that
   hand-made scores could not see t_d. The probe checks that a net can see w before B's labels
   are paid for.
+
+**Audit (auditor, 14 Oct, on 9a5238a): costing accepted, with changes (applied):**
+- **M1:** the probe baseline is the TRAIN-MEAN predictor, not zero; R² per group. (w_z has
+  mean 0.027 against SD 0.031, so a constant alone would beat zero by about 40 %.)
+- **M2:** the per-group fallback must not be selected on the reported frames. The 23 held-out
+  videos are split by video, seeded (`default_rng(0)`): 8 videos for the fallback decision and
+  15 for the reported evaluation.
+- **Threshold:** R² ≥ 0.5 with bootstrap CI low > 0 for b AND for w, the groups that carry V1's
+  gain. R² for t_d and dr is reported but not required.
+- **Downstream check, in the probe:** about 10 held-out A′ frames restored with predicted vs
+  train-mean vs true parameters. Pass also needs a recovered PSNR share ≥ 0.3 of the
+  true-parameter gain.
+- **Framing:** an A′ pass shows the parameters can be learned under our own operator, not that
+  they transfer. The V1 evaluation stays the gate.
+
+### 9C. Learnability probe: frozen spec (before any output)
+
+`examples/recipe_probe.py`; tests in `tests/test_recipe_probe.py`.
+- **Parameters:** (t_d, b, dr, w) drawn per sample from independent Gaussians with the per-
+  component mean and SD of the 20 §7 fits. t_d is taken relative to A2's 5 ms, so S's truth
+  plus the drawn offset. Labels are standardised by those means and SDs.
+- **Rendering (A′):**
+  - The sharp S train or dev frame (linear PNG) is 2 × 2 area-downsampled to 360 × 640, with K
+    scaled to match.
+  - It is blurred with our operator H(params) over the frame's S gyro window (6-sample pad).
+    The pose count is frozen at the mean parameters.
+  - Then the S noise model is applied (`rsblur.synthesize`, seeded draw, sat mask 0).
+  - Recorded: S's focal length (2139 px) differs from V1's (1357 px), so pixel-blur scales
+    differ.
+- **Sets:** 2,000 training samples from S train ids and 300 held-out samples from S dev ids,
+  with ids and parameters seeded.
+- **Net:** a small CNN on the blurry image plus coordinate channels, global average and max
+  pooling, concatenated with an MLP on the gyro window (23 × 3 rates) → 10 standardised
+  outputs. MSE loss, Adam 1e-3, batch 16, 3,000 steps, seed 0.
+- **R² per group** (pooled over its components) on the 300 held-out samples: R² = 1 − SSE_net /
+  SSE_train-mean. Bootstrap 95 % CI over samples (10,000, `default_rng(0)`).
+- **Downstream:** the first 10 held-out samples are restored with the 018 model, untrained
+  (frozen DRUNet, CG 10, floor3), under predicted, train-mean and true parameters. The support
+  is the true H's valid mask for all three. PSNR is computed against the downsampled sharp
+  frame. Share = mean(pred − mean) / mean(true − mean).
+- **PASS** iff R²_b ≥ 0.5 and R²_w ≥ 0.5, each with CI low > 0, AND share ≥ 0.3. Otherwise
+  FAIL: no option-B labels are bought for a group the net cannot see.
+- **Cost:** about 0.4 L4 units (setup, rendering about 5 min, training a few minutes,
+  downstream about 3 min); cap 0.6. It needs the S train tar from Drive, so the user must run
+  drivemount.

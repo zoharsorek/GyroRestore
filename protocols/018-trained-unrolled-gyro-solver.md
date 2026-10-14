@@ -591,3 +591,5 @@ ceiling test (same frames, shared loading), on the user's go with the cost.
     frozen; no rule changes.
 - **GPU gate:** the job first reruns frame 0 and stops unless the A2 arm is within 0.05 dB of
   the committed 31.2968.
+- **User's go (14 Oct): "go L4 3".** A8 + 019 §7 on one L4, cap 3 units, backstop 3 ÷ 1.7 h
+  + 15 min = 121 min after start.

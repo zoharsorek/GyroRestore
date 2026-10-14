@@ -80,7 +80,7 @@ def sparsity(x, support):
     """||grad x||_1 / ||grad x||_2 over forward differences with both ends in the support."""
     dx = (x[:, :, 1:] - x[:, :, :-1])[:, support[:, 1:] & support[:, :-1]]
     dy = (x[:, 1:] - x[:, :-1])[:, support[1:] & support[:-1]]
-    g = torch.cat([dx.flatten(), dy.flatten()]).double()
+    g = torch.cat([dx.flatten(), dy.flatten()]).cpu().double()  # MPS has no float64
     return float(g.abs().sum() / g.square().sum().sqrt())
 
 

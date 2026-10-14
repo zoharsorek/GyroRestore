@@ -523,3 +523,24 @@ score seeing b.
 - **A7 end.pt (14 Oct):** copied from Drive (`thesis-data/u018/denoiser/end.pt`), SHA-256
   c528735fdd675d1d29ca44419423fd22ef5adab7ff6c1a4702258091ec40f53b. The gradcheck with it
   passes: CPU float64 max relative error 9e-4; MPS cosine 1.0000. GPU jobs verify this SHA.
+
+**§9E MPS smoke (14 Oct, local; the calibration frame of calibration video 0, dev already; no
+held-out frame read):**
+- **Pose freeze (auditor (b)):** at the +3 SD and −3 SD corner recipes, H·x with A2-frozen
+  poses vs recomputed poses gives PSNR 60.7 dB (13 vs 11 poses) and 62.2 dB (13 vs 17). That
+  passes the ≥ 45 dB rule, so the poses stay frozen at A2.
+- **Memory and time per sample on MPS, with the A7 fine-tuned DRUNet:**
+
+  | crop | plain | checkpointed |
+  |---|---|---|
+  | 128² | 11.9 GB, 4.8 s | 1.7 GB, 3.0 s |
+  | 256² | 29.8 GB, 33.3 s | 4.7 GB, 5.7 s |
+
+  Loss and gradient are identical with and without checkpointing (also unit-tested), so
+  checkpointing is ON.
+- **20 steps (batch 1, 128², lr 1e-4):** the recipe moves steadily off A2 but slowly, with max
+  |recipe − A2| / SD rising linearly to 0.018. The per-crop loss is noisy, as expected with a new
+  crop at every step.
+- Tests: `tests/test_recipe_e2e.py` (5): crop H equals the window of the full H; step 0 equals
+  A2 and outputs stay bounded; spread; checkpointed unroll equals plain; cluster bootstrap and
+  reading.

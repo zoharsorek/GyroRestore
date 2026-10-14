@@ -302,3 +302,39 @@ guard, reading zones) and an MPS 1-frame smoke come first.
 - **Likely mechanism** (the auditor's flagged risk, not tested): with 64 px blocks, the
   held-out prediction is mostly inpainting of block interiors the restorer never saw, plus
   noise. The H signal sits only in a band about one blur extent wide at block edges.
+
+## Amendment 4 — blur-model score scan (DRAFT, 14 Oct, for audit; before any output)
+
+**Why:** 015 A3 check M1 (blind blur-model fit by held-out reblur) failed. With x̂ free, a wrong H
+re-blurs as well as the right one; only the prior separates them (auditor, 14 Oct). Before any
+new fit, scan which GT-free score has its minimum at the true H on S. Local MPS, no GPU units.
+
+**Cases:** the 3 S dev cases of A3 check M1 (`dev_ids[:3]`); true H = clean-gyro H (nuisance 0,
+w 0). No sharp image is read. Never S test, V1, or 016 frames.
+
+**Grid (19 points per case):** t_d from −20 to +20 ms in 2.5 ms steps (17), all else at truth;
+plus a rotation offset of −1° and +1° on the case's M1 axis (x, y, z for cases 1–3).
+
+**Fixed per case:** support M = the scene's support at the truth (valid & ~light) for every
+point, so the mask does not move with H; σ = max(blind σ of y on M, 7.65/255) (floor3).
+
+**Restore:** x̂ = the 018 model untrained (frozen DRUNet, 8 iterations, CG 10), full support.
+
+**Scores (lower = better H), D = frozen DRUNet at σ:**
+- (a) **heldout:** A3's 2-fold held-out reblur. Negative control; expected to fail.
+- (b) **red:** [mean_M (Hx̂ − y)² + mean_M (x̂ − D(x̂))²] / σ², λ = 1 frozen.
+- (c) **sparsity:** ‖∇x̂‖₁ / ‖∇x̂‖₂ on M (Krishnan et al. 2011).
+- (d) **denoiser:** mean_M (x̂ − D(x̂))² / σ².
+
+**PASS** (per score) iff on ALL 3 cases: (i) its argmin over the 19 points is a t_d point within
+2.5 ms of the truth; and (ii) its value at t_d −10 ms, +10 ms and at both rotation offsets is
+≥ 1.05 × its value at the truth.
+
+**Choice:** among the passers, the largest worst-case rise (min over cases and those 4 points of
+value / value at truth). It is frozen, then A3 check M1 is rerun with it (w bounded or frozen),
+then V1. **If none passes:** the GT-free fit line stops; fallback is the 019 hypernetwork
+(RecipeNet) learning H errors supervised, and the V1-train download question goes to the user.
+
+**Implementation:** `examples/blur_score_scan.py`; `tests/test_blur_score_scan.py` (8 tests:
+grid, pass zones, one-step tolerance, flat rotation, choice, sparsity sign). Cost about 3
+restores × 19 points × 3 cases on MPS, timed by a 1-point smoke after this commit.

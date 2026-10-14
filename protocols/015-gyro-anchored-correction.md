@@ -286,3 +286,19 @@ guard, reading zones) and an MPS 1-frame smoke come first.
   re-timed by the MPS smoke and put to the user.
 - **Implementation:** `examples/blind_fit.py` (modes `s-ident` for M1 and `v1`);
   `tests/test_blind_fit.py` (8 tests: folds, zones, guard, NaN-sentinel isolation).
+
+**A3 M1 result (14 Oct, MPS, local; `reports/blind-fit-m1/`): FAIL. No GPU run, per M1.**
+- On case 1 (S dev case 2; t_d +10 ms, δr_x +0.5°), the held-out residual at the TRUE H
+  (0.00566) is above the one at the perturbed start (0.00548). The fit then moved further
+  from the truth: scaled error 10.0 → 15.8, t_d +10 → +14 ms. A failure on any case fails
+  M1's "every case" clause, so cases 2–3 were not run (7.6 min per case on MPS).
+- **Post-failure diagnostic** (descriptive; S case 2 only; uses its sharp image;
+  `diag_post_failure.py`). The perturbation is not invisible:
+  - the clean-blur floor is 2.4e-5 at the truth vs 1.9e-3 perturbed (×79);
+  - the 018 untrained restoration is 18.16 dB at the truth vs 15.17 dB perturbed (−3.0 dB);
+  - the scene's H at nuisance 0 equals dev_case's H (max difference 3e-13).
+
+  So the objective is blind to an H error that costs 3 dB. It is not a weak test.
+- **Likely mechanism** (the auditor's flagged risk, not tested): with 64 px blocks, the
+  held-out prediction is mostly inpainting of block interiors the restorer never saw, plus
+  noise. The H signal sits only in a band about one blur extent wide at block edges.

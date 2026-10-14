@@ -6,7 +6,7 @@ to the 10 recipe parameters (t_d, b xyz, dr xyz, w xyz) as A2 + 3 SD tanh(out), 
 zero-initialised (step 0 is exactly A2). Training: random 256^2 crops of the streamed
 train videos, H(recipe) with K shifted to the crop and poses frozen at A2, restored by the
 018 model (8 iterations, CG 10, floor3) with the 018 A7 fine-tuned DRUNet, frozen; loss =
-MSE vs the sharp crop on the crop's A2 valid mask; only RecipeNet trains (Adam 1e-4, batch 4,
+MSE vs the sharp crop on the crop's A2 valid mask; only RecipeNet trains (Adam 1e-3, batch 4,
 seed 0). Test: the 40 held-out frames (2 seeded per calibration video, never its calibration
 frame) at full resolution, A2 vs RecipeNet with the same restorer, each arm its own valid
 mask, V1 PSNR on sRGB bytes; D with a cluster bootstrap over videos (10,000, default_rng(0));
@@ -192,7 +192,7 @@ def crop_loss(net, model, frame, geometry, rng, device, crop, use_checkpoint):
     op = geometry.operator(recipe, k, (crop, crop), poses, device, mask=mask)
     m3 = mask[None].expand(3, -1, -1)
     out = unroll(model, y, sigma, op, m3, context, use_checkpoint)
-    return ((out - x) * m3).square().sum() / m3.sum()
+    return ((out - x) * m3).square().sum() / m3.sum(), recipe
 
 
 # ---------------------------------------------------------------- data
@@ -202,7 +202,7 @@ def frames_of(root):
     """(video dir, 1-based index) for every blurry frame under root/GyroVD_Syn_train."""
     out = []
     for video in sorted((root / "GyroVD_Syn_train").glob("*/*")):
-        for path in sorted((video / "blur").glob("*_blur.png")):
+        for path in sorted((video / "blur").glob("[0-9]*_blur.png")):
             out.append((video, int(path.name.split("_")[0])))
     return out
 
@@ -214,7 +214,9 @@ def held_out(test_root):
     out = []
     for pick in picks:
         video = test_root / "GyroVD_Syn_train" / pick["video"]
-        indices = sorted(int(p.name.split("_")[0]) for p in (video / "blur").glob("*_blur.png"))
+        indices = sorted(
+            int(p.name.split("_")[0]) for p in (video / "blur").glob("[0-9]*_blur.png")
+        )
         choices = [i for i in indices if i != pick["index"]]
         out += [(pick["video"], int(i)) for i in rng.choice(choices, 2, replace=False)]
     return out
@@ -272,7 +274,7 @@ def test(net, model, test_root, device, out_dir, frames=None):
     delta, ci = cluster_bootstrap([r["video"] for r in rows], gains)
     sd = net.sd.cpu()
     moved = torch.tensor([r["recipe"] for r in rows]) - a2_base()
-    groups = {"t_d": slice(0, 1), "b": slice(1, 4), "dr": slice(4, 7), "w": slice(7, 10)}
+    groups = GROUPS
     return {
         "frames": len(rows),
         "delta": delta,
@@ -287,42 +289,87 @@ def test(net, model, test_root, device, out_dir, frames=None):
 # ---------------------------------------------------------------- main
 
 
+GROUPS = {"t_d": slice(0, 1), "b": slice(1, 4), "dr": slice(4, 7), "w": slice(7, 10)}
+BUDGET_S, MAX_STEPS, TIMED, LR = 25 * 60, 1500, 10, 1e-3
+SATURATED = 2.9
+
+
+def stability(losses, saturation):
+    """Auditor's UNSTABLE label: rising loss (last third > first third) or saturated outputs
+    (more than half the batch with any |recipe - A2| / SD > 2.9, on average over the last
+    third of the steps)."""
+    third = max(len(losses) // 3, 1)
+    rising = float(np.mean(losses[-third:])) > float(np.mean(losses[:third]))
+    saturated = float(np.mean(saturation[-third:])) > 0.5
+    return {"loss_rising": rising, "saturated": saturated, "unstable": rising or saturated}
+
+
+class Frames:
+    """Training frames decoded once into RAM (float16), handed out as float32."""
+
+    def __init__(self, pool):
+        self.pool, self.cache = pool, {}
+
+    def __call__(self, n):
+        if n not in self.cache:
+            f = read_gyrodvd_frame(*self.pool[n])
+            f["blur"], f["sharp"] = f["blur"].astype(np.float16), f["sharp"].astype(np.float16)
+            self.cache[n] = f
+        f = dict(self.cache[n])
+        f["blur"], f["sharp"] = f["blur"].astype(np.float32), f["sharp"].astype(np.float32)
+        return f
+
+
 def train(args, device):
     torch.manual_seed(0)
     rng = np.random.default_rng(0)
     model = restorer(args.drunet, args.finetuned, device)
     net = RecipeNet(spread()).to(device)
     pool = frames_of(args.train_root)
-    first = read_gyrodvd_frame(*pool[0])
-    image, gyro = net_inputs(first)
+    frames = Frames(pool)
+    image, gyro = net_inputs(frames(0))
     with torch.no_grad():  # step 0 is exactly A2
         assert torch.equal(net(image[None].to(device), gyro[None].to(device))[0].cpu(), a2_base())
-    optimizer = torch.optim.Adam(net.parameters(), lr=1e-4)
+    optimizer = torch.optim.Adam(net.parameters(), lr=LR)
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    began = time.perf_counter()
-    for step in range(args.steps):
+    began, steps, step = time.perf_counter(), args.max_steps, 0
+    losses_log, saturation = [], []
+    while step < steps:
         optimizer.zero_grad()
-        losses = []
+        losses, moved = [], []
         while len(losses) < args.batch:
-            video, index = pool[int(rng.integers(len(pool)))]
-            frame = read_gyrodvd_frame(video, index)
-            loss = crop_loss(net, model, frame, Geometry(frame), rng, device, args.crop,
-                             args.checkpoint)  # fmt: skip
-            if loss is None:
+            frame = frames(int(rng.integers(len(pool))))
+            result = crop_loss(net, model, frame, Geometry(frame), rng, device, args.crop,
+                               args.checkpoint)  # fmt: skip
+            if result is None:
                 continue
+            loss, recipe = result
             (loss / args.batch).backward()
             losses.append(float(loss))
+            moved.append((recipe.detach() - a2_base()).abs() / net.sd)
         optimizer.step()
-        if step % 25 == 0 or step == args.steps - 1:
-            print(
-                "STEP",
-                step,
-                f"{np.mean(losses):.6f}",
-                f"{(time.perf_counter() - began) / (step + 1):.2f} s/step",
-                flush=True,
-            )
+        moved = torch.stack(moved)
+        losses_log.append(float(np.mean(losses)))
+        saturation.append(float((moved.amax(1) > SATURATED).float().mean()))
+        step += 1
+        if step == TIMED:  # steps rule (auditor): fit 25 min at the measured pace, cap 1,500
+            pace = (time.perf_counter() - began) / TIMED
+            steps = min(int(BUDGET_S // pace), args.max_steps)
+            print("STEPS_RULE", f"{pace:.2f} s/step", steps, flush=True)
+        if step % 25 == 0 or step == steps:
+            groups = {g: round(float(moved[:, s].mean()), 4) for g, s in GROUPS.items()}
+            print("STEP", step, f"{losses_log[-1]:.6f}", json.dumps(groups), flush=True)
     torch.save(net.state_dict(), args.out_dir / "recipenet.pt")
-    summary = test(net, model, args.test_root, device, args.out_dir, args.test_frames)
+    summary = (
+        {}
+        if args.test_frames == 0
+        else test(  # 0: engineering dry run
+            net, model, args.test_root, device, args.out_dir, args.test_frames
+        )
+    )
+    summary |= {"steps": steps, "stability": stability(losses_log, saturation)}
+    if summary["stability"]["unstable"]:
+        summary["reading"] = "UNSTABLE/SATURATED"  # auditor, before output
     (args.out_dir / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     print("PROBE", json.dumps(summary), flush=True)
 
@@ -358,9 +405,10 @@ def smoke(args, device):
                 torch.mps.empty_cache()
             rng = np.random.default_rng(0)
             tick = time.perf_counter()
-            loss = None
-            while loss is None:
-                loss = crop_loss(net, model, frame, Geometry(frame), rng, device, crop, use)
+            result = None
+            while result is None:
+                result = crop_loss(net, model, frame, Geometry(frame), rng, device, crop, use)
+            loss = result[0]
             loss.backward()
             peak = torch.mps.driver_allocated_memory() / 1e9 if device.type == "mps" else None
             grads = sum(float(p.grad.abs().sum()) for p in net.parameters() if p.grad is not None)
@@ -369,13 +417,14 @@ def smoke(args, device):
                   f"peak {peak} GB", f"loss {float(loss):.6f}", f"gradsum {grads:.3e}",
                   flush=True)  # fmt: skip
     # 20 steps on this one frame (batch 1, 128^2): the loss must move off A2
-    optimizer = torch.optim.Adam(net.parameters(), lr=1e-4)
+    optimizer = torch.optim.Adam(net.parameters(), lr=LR)
     rng = np.random.default_rng(1)
     for step in range(args.steps):
         optimizer.zero_grad()
-        loss = None
-        while loss is None:
-            loss = crop_loss(net, model, frame, Geometry(frame), rng, device, 128, True)
+        result = None
+        while result is None:
+            result = crop_loss(net, model, frame, Geometry(frame), rng, device, 128, True)
+        loss = result[0]
         loss.backward()
         optimizer.step()
         image, gyro = net_inputs(frame)
@@ -399,7 +448,8 @@ def main():
     parser.add_argument("--finetuned", required=True)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--out-dir", type=Path)
-    parser.add_argument("--steps", type=int, default=0)
+    parser.add_argument("--steps", type=int, default=0, help="smoke steps")
+    parser.add_argument("--max-steps", type=int, default=MAX_STEPS, help="dry runs only")
     parser.add_argument("--batch", type=int, default=4)
     parser.add_argument("--crop", type=int, default=CROP)
     parser.add_argument("--checkpoint", action="store_true")

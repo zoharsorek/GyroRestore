@@ -544,3 +544,17 @@ held-out frame read):**
 - Tests: `tests/test_recipe_e2e.py` (5): crop H equals the window of the full H; step 0 equals
   A2 and outputs stay bounded; spread; checkpointed unroll equals plain; cluster bootstrap and
   reading.
+
+**Audit (auditor, 14 Oct, on e68d0df): smoke accepted; spec changes frozen before launch:**
+- **lr 1e-3** (was 1e-4), so that a FAIL means "not learnable", not "didn't move".
+- **Steps rule:** time the first 10 steps on L4; steps = min(floor(25 min / s per step), 1,500);
+  logged as STEPS_RULE.
+- **Logging:** mean |recipe − A2| / SD per group every 25 steps.
+- **UNSTABLE/SATURATED label:** the reading is UNSTABLE/SATURATED, not PASS or FAIL, if either
+  holds:
+  - the mean training loss over the last third of steps exceeds that over the first third; or
+  - on average over the last third, more than half of each batch has some output above 2.9 SD.
+- **Engineering only:** training frames are decoded once into RAM (float16), and AppleDouble
+  `._*` files are skipped.
+- **Local dry run (MPS):** 12 steps, batch 2, on calibration video 0, with no test and the
+  weights discarded. At lr 1e-3 the recipe moved 0.38–0.66 SD per group; stable.

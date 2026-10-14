@@ -16,6 +16,7 @@ from recipe_e2e import (  # noqa: E402
     cluster_bootstrap,
     reading,
     spread,
+    stability,
     unroll,
 )
 
@@ -96,3 +97,9 @@ def test_cluster_bootstrap_and_reading():
     delta, ci = cluster_bootstrap(videos, gains)
     assert delta == pytest.approx(np.mean(gains)) and ci[0] > 0 and reading(delta, ci) == "PASS"
     assert reading(0.29, [0.1, 0.5]) == "FAIL" and reading(0.5, [-0.1, 1.0]) == "FAIL"
+
+
+def test_stability_label():
+    assert not stability([3, 3, 2, 2, 1, 1], [0, 0, 0, 0, 0, 0])["unstable"]
+    assert stability([1, 1, 2, 2, 3, 3], [0] * 6)["loss_rising"]
+    assert stability([3, 3, 2, 2, 1, 1], [0, 0, 0, 0, 1, 1])["saturated"]

@@ -251,3 +251,31 @@ thesis claim is on the protected V1 split, touched once, as frozen.
 - **User decision on Q0 (14 Oct): bias only, keep the 26 Sep scope.** RecipeNet v1 predicts a
   per-frame gyro-bias correction b. Translation w stays a documented limitation on GyroVD.
   The ceiling on the 20 frames is about +0.5 dB (b swap-in +0.49).
+
+## 8. RecipeNet v1 (gyro bias b only): plan after Q0 (auditor, 14 Oct)
+
+**Expected payoff, stated up front:** the b ceiling on the 20 frames (+0.49 dB) is about the
+size of our V1 gap to B6 (GyroDeblurNet), −0.63 dB on the 100 like-for-like frames. Full b
+recovery would roughly close that gap, not beat it.
+
+**Order:** option A (S with simulated b) first; option B (streamed V1 train from other days,
+with b-only oracle labels) only if A does not transfer.
+
+**8a. Visibility pre-check (local MPS, before any A training):** `examples/bias_visibility.py`,
+with the rule in its docstring. In short: on 5 S dev cases, b = ±1 and ±2 × the V1 per-axis SD
+(seeded sign pattern per case), restored with the 018 model, untrained (frozen DRUNet, CG 10),
+under the true vs the biased H. VISIBLE iff the mean loss at ±1 SD ≥ 0.3 dB. Otherwise A is
+redesigned or skipped for B. This is the 015 A4 lesson: check that the effect shows in the
+data before learning it. Tests: `tests/test_bias_visibility.py` (3).
+
+**8b. Training (to be specced after 8a):** decoupled. RecipeNet regresses b from image + gyro
+with MSE on the known S label, with no restorer in the loop, so well under 1 L4 unit plus data
+loading. An end-to-end PSNR loss would be a separate, costed option.
+
+**8c. Dev eval (to be pre-registered before training):**
+- frames: a seeded choice on the 23 held-out local V1 videos;
+- reading: RecipeNet b vs A2 (b = 0), plus the share recovered against a b-only oracle fit on
+  the same frames (about 1 min/frame extra);
+- margin: +0.3 dB with CI low > 0. 46 frames give a CI half-width of about ±0.2 dB at a
+  per-frame SD of about 0.7.
+- The b distribution comes from the 20 dev frames; this is recorded.

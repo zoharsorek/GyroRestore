@@ -498,3 +498,20 @@ on a 64 × 64 crop of V1 calibration frame 0 at A2.
     equals A2.
 - **Cost:** streaming on a CPU runtime (small); the L4 job is about 0.8–1.0 unit (setup about
   8 min, training about 25 min, test 40 × 2 restores at about 12 s each ≈ 16 min); cap 1.2.
+
+**Audit (auditor, 14 Oct, on ee744f2): §9E accepted, with:**
+- **Must-fix (applied):** the training videos must come from V1 TRAIN only and share no video
+  with the 100 like-for-like frames. `examples/v1_stream_probe.py` keeps only videos listed in
+  `datalist/GyroVD_Syn_train.txt` and not in the 43-video subset or the like-for-like set's
+  20 videos (63 excluded); checks are recorded in the report. Checked now: the like-for-like
+  set's 20 videos are all V1 train, day 0427. The train datalist shares no video with
+  test/val/chal. The calibration videos share none with the like-for-like set.
+- **(a)** The probe Δ is labelled "018 CG10 restorer". It is not compared numerically with the
+  §7 DPIR CG300 ceiling. The main evaluation stays DPIR floor3 (§8c).
+- **(b)** Poses stay frozen at A2 only if a test backs it. At the corner recipes (all outputs
+  +3 SD, and all −3 SD) on frame 0, H·x with A2-frozen poses vs recomputed poses must reach
+  PSNR ≥ 45 dB. If it fails, poses are recomputed per step.
+- **Recorded before output:** at ¼ input resolution, a blur extent of tens of px shrinks to a
+  few px, which may hide the cues for w and b. If the probe fails, input resolution is the
+  first suspect before any "not learnable" conclusion.
+- **Cap:** 1.2 units, with the usual backstop and self-release.

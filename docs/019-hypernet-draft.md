@@ -392,3 +392,15 @@ Consequences (to be costed and audited):
 - **Cost:** about 0.4 L4 units (setup, rendering about 5 min, training a few minutes,
   downstream about 3 min); cap 0.6. It needs the S train tar from Drive, so the user must run
   drivemount.
+
+**User decision (14 Oct): RecipeNet is trained END-TO-END for single-image deblurring.** Each
+sample is one blurry image plus its gyro. RecipeNet predicts the recipe (t_d, b, dr, w), the
+restorer deblurs with H(recipe), and the loss is on the restored image vs the sharp image.
+- No parameter labels are trained on, so option B no longer needs the per-frame oracle fits
+  (about 14–28 units saved).
+- The restorer is in the training loop, so cost is like 018 A7 (about 5 units per run).
+- 9C (label-regression probe) is superseded as the training method. Whether a reduced version
+  stays as a cheap visibility check is for the auditor.
+- Supporting evidence that the end-to-end signal exists: in 015 A4, restored PSNR (with GT)
+  peaks sharply at the true t_d on all 3 S cases (±10 ms costs 2.4–4.4 dB), and in §7b the
+  GT-fitted b and w carry the V1 gain.

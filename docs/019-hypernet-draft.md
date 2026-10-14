@@ -154,3 +154,11 @@ improved.
   (Adam, 60 steps, lr 0.05, poses frozen at A2, fit mask = the A2 operator's valid mask).
 - Each arm restores with its own operator's valid mask and its own floor3 σ.
 - The reading is as frozen above: PASS iff Δ ≥ 0.3 dB with CI low > 0.
+- **Audit additions (auditor, 14 Oct, before output):**
+  - **Fit guard:** a frame whose oracle fit ends with floor_ratio > 1 (worse than A2) also
+    gets a guarded reading with that frame's oracle set to its A2 result (Δ = 0). Both
+    readings are reported, so a failed fit cannot count as a ceiling loss.
+  - **Label:** "oracle H fitted with the sharp GT: an upper bound for this H family (θ offset
+    + w), not for H in general".
+  - The A2 arm is rerun in the job, not taken from the committed rows, to keep the pairs
+    same-run.

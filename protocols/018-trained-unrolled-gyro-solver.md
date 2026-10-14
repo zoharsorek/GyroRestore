@@ -575,6 +575,9 @@ improved.
 **Known confound (stated before output):** the prior was fine-tuned on S's 8-bit PNGs as
 stored, while V1 frames go through the V1 pipeline's γ = 2.2 linearisation (`benchmark.read_gyrodvd_frame`). A
 NEUTRAL or OVERFIT reading may therefore reflect the input domain, not S-specific noise.
+- **Support differs from A7 (auditor):** S training and dev used valid & ~light (sat_mask);
+  here the support is the operator's valid mask only, since V1 has no saturation mask. Both
+  arms share it, so the pairing holds.
 
 **Run:** examples/v1_transfer_ceiling.py, part "transfer". It runs in one L4 job with 019 §7's
 ceiling test (same frames, shared loading), on the user's go with the cost.

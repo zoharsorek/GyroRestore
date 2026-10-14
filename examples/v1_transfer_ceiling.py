@@ -17,6 +17,10 @@ PROTOCOL (018 Amendment 8 and docs/019-hypernet-draft.md §7; committed before a
             and (b) the oracle H: the A2 H plus the frame's "both" fit (t_d, b, dr, w) redone
             at FULL resolution with v1_residual_attribution's fit (Adam, 60 steps, lr 0.05,
             poses frozen at A2). Each arm uses its own operator's valid mask. D = (b) - (a).
+            Guard: a frame whose fit ends with floor_ratio > 1 also gets a guarded reading
+            with its oracle set to its A2 result (D = 0), so a failed fit is not a ceiling
+            loss. An upper bound for this H family (theta offset + w), fitted with the sharp
+            GT; not for H in general.
 
   Both      bootstrap 95 % CI of the mean D (10,000 resamples, default_rng(0)), the share of
             frames improved, D SSIM, each arm vs B0. Readings as frozen in the amendments:
@@ -111,7 +115,7 @@ def summarise(part, rows):
     first, second = ARMS[part]
     gains = [r[second]["psnr_db"] - r[first]["psnr_db"] for r in rows]
     delta, ci = bootstrap(gains)
-    return {
+    out = {
         "frames": len(rows),
         "delta": delta,
         "ci": ci,
@@ -124,6 +128,13 @@ def summarise(part, rows):
         "nonconverged": {arm: sum(r[arm]["nonconverged"] for r in rows) for arm in (first, second)},
         "reading": reading(part, delta, ci),
     }
+    failed = [n for n, r in enumerate(rows) if r.get("fit", {}).get("floor_ratio", 0) > 1]
+    if failed:  # 019 §7 guard: a fit that ended worse than A2 counts as no gain, not a loss
+        guarded = bootstrap([0.0 if n in failed else g for n, g in enumerate(gains)])
+        out["failed_fits"] = failed
+        out["guarded"] = {"delta": guarded[0], "ci": guarded[1],
+                          "reading": reading(part, *guarded)}  # fmt: skip
+    return out
 
 
 def main():

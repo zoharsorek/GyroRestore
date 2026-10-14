@@ -52,3 +52,16 @@ def test_boundaries_are_as_frozen():
     assert reading("transfer", 0.3, [0.0, 1]) == "NEUTRAL"
     assert reading("transfer", -0.3, [-1, -0.01]) == "OVERFIT"
     assert reading("transfer", -0.3, [-1, 0.0]) == "NEUTRAL"
+
+
+def test_a_failed_fit_gets_a_guarded_reading_with_zero_gain():
+    data = rows("a2", "oracle", 0.4)
+    for r in data:
+        r["fit"] = {"floor_ratio": 0.7}
+    data[0]["fit"]["floor_ratio"] = 1.2
+    data[0]["oracle"]["psnr_db"] = data[0]["a2"]["psnr_db"] - 6  # the failed fit hurts
+    out = summarise("ceiling", data)
+    assert out["failed_fits"] == [0] and out["reading"] == "FAIL"
+    assert out["guarded"]["delta"] == pytest.approx(0.4 * 19 / 20)
+    assert out["guarded"]["reading"] == "PASS"
+    assert "guarded" not in summarise("ceiling", rows("a2", "oracle", 0.4))

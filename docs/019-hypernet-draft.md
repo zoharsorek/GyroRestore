@@ -181,3 +181,37 @@ improved.
   training or the V1-train download, run a GT-free per-image fit of the same (θ offset, w) on
   the 20 frames. It measures how much of the +1.36 is reachable without GT, and is the
   zero-training baseline RecipeNet must beat. Its margins are pre-registered in its own spec.
+
+## 7b. Rule: which parameters carry the V1 ceiling gain (before any output)
+
+**Why:** the GT-free fit line stopped (015 A3 check M1 FAIL; 015 A4 score scan: none passes).
+RecipeNet is next. Reading the committed §7 fits (no compute) showed that on V1 the oracle
+barely moves t_d (4.5 ± 1.3 ms vs A2's 5 ms), but moves the rotation offset dr (max |dr|
+0.24–1.27°), the gyro bias b and w. Which group carries the +1.36 dB decides RecipeNet's
+outputs, and whether an S-only RecipeNet (perturbations we choose) can target them.
+
+**Design (auditor, 14 Oct; no refits):**
+- **Frames:** the 20 §7 frames, with §7's committed oracle fits
+  (`reports/v1-transfer-ceiling/ceiling.rows.jsonl`).
+- **Groups:** t_d, b, dr, w; A2 = t_d 5 ms, all else 0, w none.
+- **swap-in:** A2 with only g at the oracle value. **swap-out:** the oracle with only g reset
+  to A2. That is 8 restores per frame, 160 in total.
+- **Restore:** DPIR floor3 CG 300, each H with its own valid mask; V1 scoring as §7.
+- **Gate:** frame 0's A2 and full oracle, rebuilt from the stored parameters, reproduce the
+  committed §7 rows within 0.05 dB each, on L4.
+- **Report:** per group, swap-in Δ = swap-in − A2 and swap-out Δ = oracle − swap-out, each with
+  a bootstrap 95 % CI (10,000, `default_rng(0)`); Σ swap-in vs the full +1.36
+  (non-additivity); the per-frame top swap-in group. Descriptive only, no pass/fail: these are
+  in-sample dev frames already used for A2.
+- **Use:** groups whose swap-in or swap-out CI excludes 0 become RecipeNet v1's outputs. The
+  others stay at A2 unless the auditor rules otherwise on the numbers.
+- **Cost (user's go, 14 Oct: swap-in + swap-out, cap 2.6 units):** 160 × about 27 s
+  (v1-lfl-floor3 timing), plus setup, ≈ 1.3 L4 h ≈ 2.2 units.
+- **Implementation:** `examples/v1_ceiling_breakdown.py`; `tests/test_v1_ceiling_breakdown.py`
+  (3 tests: exactly one group swapped, no aliasing, summary arithmetic).
+
+**C4, held-out set for RecipeNet decisions (checked 14 Oct):** of the 43 local V1 train
+videos, the 23 not used by the 20 calibration frames share no video with (a) those 20 frames
+or (b) the 100 V1 like-for-like frames. They are a DEV held-out set only. They are from the
+same day (0427) as the A2 calibration, so not independent of day-level calibration error. Any
+thesis claim is on the protected V1 split, touched once, as frozen.

@@ -544,3 +544,47 @@ a thesis claim.
   CG 300 on the same pairs: +3.58.
 - Report: `reports/u018-a7/`. Checkpoints: Drive `thesis-data/u018/denoiser/`. One seed; a dev
   result, not a thesis claim.
+
+## Amendment 8 — 14 October 2026 (V1 transfer check of the A7 checkpoint; before any output)
+
+**Why:** the user, 14 Oct: "b + c", on the auditor's plan after A7. S test access is held until
+the method is final, since at −3.5 dB vs B6 on dev it would spend the one-shot test to confirm
+a loss.
+
+**Question:** does the DRUNet fine-tuned on S (A7 end checkpoint) help or hurt on V1, where the
+synthesis is different and nearly noiseless?
+
+**Frames:** the 20 V1 calibration frames (`reports/v1-a2-calibration.json`). This is
+development data that already informed floor3, IRLS c and the attribution, so it is a dev
+check, not a claim. It never reads the 100 like-for-like frames, V1 val/test, S test or 016.
+
+**Arms:** the 018 model at its A7 configuration (8 iterations, CG 10, MLP at identity,
+floor3), with the A2 H (t_d = +5 ms), support = the operator's valid mask, and the same σ in
+both arms:
+- frozen: the published colour DRUNet;
+- fine-tuned: the A7 end checkpoint (Drive `thesis-data/u018/denoiser/end.pt`).
+
+**Metric and reading:** the V1 official evaluator on sRGB bytes. Δ = fine-tuned − frozen,
+paired by frame, with a bootstrap 95 % CI (10,000 resamples, `default_rng(0)`) and the share
+improved.
+- **TRANSFERS:** Δ ≥ +0.3 dB and CI low > 0;
+- **OVERFIT:** Δ ≤ −0.3 dB and CI high < 0 (fitted to S's noise model);
+- **NEUTRAL:** otherwise.
+- Also reported: Δ SSIM, each arm − B0, and the non-converged counts.
+
+**Known confound (stated before output):** the prior was fine-tuned on S's 8-bit PNGs as
+stored, while V1 frames go through the V1 pipeline's γ = 2.2 linearisation (`benchmark.read_gyrodvd_frame`). A
+NEUTRAL or OVERFIT reading may therefore reflect the input domain, not S-specific noise.
+
+**Run:** examples/v1_transfer_ceiling.py, part "transfer". It runs in one L4 job with 019 §7's
+ceiling test (same frames, shared loading), on the user's go with the cost.
+- **Local checks (before any GPU run):** 7 unit tests (each reading zone, the boundaries, one
+  frame carrying the mean, pairing). MPS smoke on frame 0 with the A7 MPS-smoke checkpoint as
+  a stand-in, both parts: 290 s.
+  - The A2 DPIR arm reproduced the committed L4 floor3 row (31.2969 vs 31.2968 dB); B0 is
+    identical.
+  - Disclosed: the smoke printed the ceiling Δ on frame 0 (+0.89 dB; the full-res fit floor
+    ratio was 0.710 vs 0.706 stored). This is 1 of the 20 gate frames, seen after 019 §7 was
+    frozen; no rule changes.
+- **GPU gate:** the job first reruns frame 0 and stops unless the A2 arm is within 0.05 dB of
+  the committed 31.2968.

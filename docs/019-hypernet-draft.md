@@ -146,3 +146,11 @@ improved.
   embedding, decoupled training), and the V1-train data question goes to the user.
 
 **Cost:** about 40 full-frame DPIR runs on one L4, about 1 unit. Run only on the user's go.
+
+**§7 implementation (14 Oct, before any output; user's go "b + c"):**
+- `examples/v1_transfer_ceiling.py`, part "ceiling", runs in the same L4 job as 018 A8.
+- The rows of `reports/v1-residual-attribution/rows.json` hold the HALF-resolution fits, so
+  the oracle (θ, w) is refitted per frame at full resolution with that script's own `fit`
+  (Adam, 60 steps, lr 0.05, poses frozen at A2, fit mask = the A2 operator's valid mask).
+- Each arm restores with its own operator's valid mask and its own floor3 σ.
+- The reading is as frozen above: PASS iff Δ ≥ 0.3 dB with CI low > 0.

@@ -204,7 +204,7 @@ reads any of these videos:
 - The full mode refuses to run until the A2 V1 calibration and the identifiability outputs
   exist and the user gives the go-ahead.
 
-## Amendment 3 — 14 October 2026 (blind fit F, cheap version; DRAFT for audit, before any code)
+## Amendment 3 — 14 October 2026 (blind fit F, cheap version; accepted by the auditor with M1–M3, before any code)
 
 **Why:** 019 §7 passed on the 20 V1 calibration frames: the oracle (θ, w) H gives
 +1.36 dB [+0.63, +2.13] over A2 with DPIR floor3 (`reports/v1-transfer-ceiling/`). The
@@ -263,3 +263,26 @@ cap is proposed to the user after the MPS smoke times one frame. Local unit test
 guard, reading zones) and an MPS 1-frame smoke come first.
 
 **Never:** V1 like-for-like frames, V1 val/test, S test, 016 frames; no GT in any fit step.
+
+**Audit (auditor, 14 Oct, on 6a06499): plan (a)→(b)→(c) and spec accepted, with:**
+- **M1, identifiability test (local, before any GPU time):** 3 S dev cases (not the 20 V1
+  frames), whose true H is the clean-gyro H (nuisance 0, w 0). The fit starts from t_d ±10 ms
+  plus a 0.5° rotation offset, one axis per case: (+10 ms, x, +0.5°), (−10, y, +0.5°),
+  (+10, z, −0.5°). The full K = 2 procedure runs.
+  - **PASS** iff it recovers ≥ 50 % of the scaled parameter error (gate_g units, Euclidean)
+    on ≥ 2 of 3 cases, AND on every case the held-out residual at the truth is below the one
+    at the perturbed start.
+  - **FAIL:** stop and report, no GPU run. M1 is what separates "NONE because the objective
+    is blind" from "NONE because the H family has no reachable gain".
+- **M2, 2-fold:** each round restores x̂1 from P1 and x̂2 from P2 and fits
+  L = reblur(x̂1 on P2) + reblur(x̂2 on P1). The guard compares the 2-fold held-out residual
+  with x̂1, x̂2 re-restored under each H (A2 and final), not the quantity just minimised.
+- **M3, GT isolation:** the fit sees a scene copy without the sharp image. The V1 reference
+  is read only after the fit returns. A test runs the fit with a NaN sentinel sharp image
+  and requires finite results.
+- **Also:** per-round parameters and losses are logged (K = 1 vs K = 2 visible); the inner
+  restorer's PSNR at A2 is logged per frame (descriptive); a NONE is conservative (A2 was
+  calibrated on these frames). The cost of about 2 units, rising with 2-fold to about 3, is
+  re-timed by the MPS smoke and put to the user.
+- **Implementation:** `examples/blind_fit.py` (modes `s-ident` for M1 and `v1`);
+  `tests/test_blind_fit.py` (8 tests: folds, zones, guard, NaN-sentinel isolation).

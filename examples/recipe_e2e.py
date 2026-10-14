@@ -357,7 +357,11 @@ def train(args, device):
             print("STEPS_RULE", f"{pace:.2f} s/step", steps, flush=True)
         if step % 25 == 0 or step == steps:
             groups = {g: round(float(moved[:, s].mean()), 4) for g, s in GROUPS.items()}
-            print("STEP", step, f"{losses_log[-1]:.6f}", json.dumps(groups), flush=True)
+            # auditor: share of the batch with a saturated output, per group
+            sat = {g: round(float((moved[:, s].amax(1) > SATURATED).float().mean()), 2)
+                   for g, s in GROUPS.items()}  # fmt: skip
+            print("STEP", step, f"{losses_log[-1]:.6f}", json.dumps(groups), "sat",
+                  json.dumps(sat), flush=True)  # fmt: skip
     torch.save(net.state_dict(), args.out_dir / "recipenet.pt")
     summary = (
         {}

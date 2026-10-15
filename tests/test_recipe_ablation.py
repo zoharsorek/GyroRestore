@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
@@ -22,6 +23,7 @@ from recipe_ablation import (  # noqa: E402
     rank,
     rank_frames,
     s_check_cases,
+    sealed,
     summarise,
     v1_dev_videos,
     v1_splits,
@@ -145,3 +147,11 @@ def test_committed_splits_file_matches_the_code():
     rank_videos, eval_videos = v1_splits()
     assert stored["rank_videos"] == rank_videos and stored["eval_videos"] == eval_videos
     assert [tuple(x) for x in stored["rank_frames"]] == rank_frames()
+
+
+def test_training_refuses_to_start_if_an_eval_video_is_present(tmp_path):
+    (tmp_path / "GyroVD_Syn_train" / v1_splits()[0][0]).mkdir(parents=True)
+    sealed(tmp_path)  # a rank video is fine
+    (tmp_path / "GyroVD_Syn_train" / v1_splits()[1][0]).mkdir(parents=True)
+    with pytest.raises(SystemExit):
+        sealed(tmp_path)

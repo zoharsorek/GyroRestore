@@ -281,11 +281,22 @@ def restore_full(model, frame, recipe, device):
     return out
 
 
+def sealed(*roots):
+    """Auditor: the 15 eval videos stay sealed until the winning arm is frozen."""
+    eval_videos = v1_splits()[1]
+    for root in roots:
+        if root is not None:
+            present = [v for v in eval_videos if (root / "GyroVD_Syn_train" / v).exists()]
+            if present:
+                raise SystemExit(f"eval videos must stay sealed, found under {root}: {present}")
+
+
 def readings(net, model, args, device, limit=None):
     from gyrorestore.benchmark import V1_CAMERA_FROM_IMU, V1_K
 
-    rows = []
+    rows, rank_videos = [], set(v1_splits()[0])
     for video, index in rank_frames()[:limit]:
+        assert video in rank_videos  # never an eval video
         root = args.v1_dev / "GyroVD_Syn_train" / video
         frame = read_gyrodvd_frame(root, index) | {"dataset": V1, "k": V1_K,
                                                    "align": V1_CAMERA_FROM_IMU}  # fmt: skip
@@ -364,6 +375,7 @@ def rank(rows_by_arm):
 
 
 def train(args, device):
+    sealed(args.v1_dev, args.v1_train)
     torch.manual_seed(0)
     rng = np.random.default_rng(0)  # the same stream for every arm: skips depend on the base
     model = restorer(args.drunet, args.finetuned, device)

@@ -709,3 +709,12 @@ These apply after §9E, whatever its reading, and change nothing in §9E itself.
    bootstrap, 10,000, rng 0); otherwise PASS.
 6. ≈ 5 units on 3 parallel L4s, on the user's go. Each L4 gets its own watcher, backstop and
    self-release, and data is staged via Drive (no VM idles on uploads).
+
+**V1 dev frames (15 Oct, 85a0d72):** re-streamed from part-000 because the PortableSSD is not
+available. 232 rank files and 7,560 eval files were kept; every SHA equals the subset's record,
+none are missing, and the pack is staged as `thesis-data/probe/v1dev.tar` (fa2ad3f3…). The
+auditor's condition (on 85a0d72): the eval videos stay sealed until the winning arm is frozen.
+- **Job side:** the job extracts only the 8 rank videos from v1dev.tar, by the list in
+  `reports/v1-dev-splits.json`.
+- **Code side:** `sealed()` stops training if any eval video exists under the V1 roots, and
+  readings assert that every frame is from a rank video (tested).

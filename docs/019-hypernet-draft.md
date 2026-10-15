@@ -718,3 +718,23 @@ auditor's condition (on 85a0d72): the eval videos stay sealed until the winning 
   `reports/v1-dev-splits.json`.
 - **Code side:** `sealed()` stops training if any eval video exists under the V1 roots, and
   readings assert that every frame is from a rank video (tested).
+
+**Launch 1 lost (15 Oct, 15:15–15:57 IDT; 2 L4s, ≈ 1.2 units): no data, nothing unsealed.**
+Both VMs stopped answering at about 15:20 while still copying the data from Drive, and Colab
+ended both about 37 min later. The job log was on the VMs only, so the cause is unconfirmed.
+The account balance was 250 units, so running out of units is ruled out; the likely trigger is
+two VMs pulling the same multi-GB tars through the Drive FUSE mount at once. Neither job
+reached the timing step, so N was never set. **The protocol is unchanged.** Launch changes
+(auditor, on the incident):
+1. **Rank-only tar.** A CPU VM cuts v1dev.tar down to the 8 rank videos (232 files) as
+   `thesis-data/probe/v1rank.tar`, with its SHA. The eval videos never reach a GPU VM, and the
+   job refuses to run unless exactly 8 videos are present.
+2. **Bounded copies.** Every Drive copy has a 10-min bound and logs its size and seconds. A
+   hang becomes COPY_TIMEOUT, then JOB_DONE and a self-release. Arm VMs start 3 min apart.
+3. **Log on Drive.** job.log is mirrored to `probe/ablation/log_<tag>.txt` every 30 s.
+4. **No idle VM.** The timing runs as its own short job; N is committed; then the arms launch
+   with N baked in.
+5. **Watcher self-stop.** 5 failed peeks in a row (10 min) means VM_UNRESPONSIVE, and the
+   watcher stops the session.
+6. **Data per VM.** gbs_train.tar (9.36 GB, the whole S train: the sampler and the S check
+   draw from it), probe_train.tar (§9E's 3 V1 train videos) and v1rank.tar.

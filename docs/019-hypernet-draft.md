@@ -647,3 +647,49 @@ These apply after §9E, whatever its reading, and change nothing in §9E itself.
   within the bound.
 - Scale (±3 %) and white noise are not expressible in the recipe and stay an irreducible
   residual on S.
+
+**§9F implementation and MPS smoke (15 Oct; `examples/recipe_ablation.py`, for audit):**
+- **Code:** it reuses §9E's Geometry, checkpointed unroll, restorer, cluster bootstrap and
+  stability label. Geometry now takes a frame's own K and axis mapping, with V1's as the
+  default; the §9E tests are unchanged and pass.
+- **Choices made here, for the auditor's ruling:**
+  - **Equal steps:** a fixed N for all three arms (default 250), not §9E's per-arm steps rule.
+    Equal steps is what "same data, steps and seed" needs. The data stream is identical across
+    arms by construction, since crop skips depend only on the base recipe. N is to be set from
+    the L4 pace (see the costing below).
+  - **Gyro features:** resampled to 32 samples over the exposure ± 15 ms (was 20 ms; S's
+    windows reach only 19 ms past the exposure), rotated into camera axes, then multiplied by
+    (f_y, f_x, half-diagonal) × exposure and divided by a fixed 32 px. Roll is scaled by the
+    half-diagonal because roll blur depends on the distance from the centre, not on f.
+  - **S loss and support** exclude sat_mask pixels, as 018's data term. V1 has no sat_mask.
+  - **V1 rank frames (C4):** 8 of the 23 dev videos, chosen by default_rng(0).permutation, then
+    5 seeded frames each from 1–100 (all 23 videos have exactly 1–100, checked against
+    `reports/v1-train-subset.json`), so 40 frames.
+  - **S check (C3):** 40 cases by default_rng(0) from the 433 S dev cases outside the 150
+    subset. The input is S0(a)'s synthesis (dev_case). The gyro is corrupted at strength 1 with
+    Generator(case). Sigma is computed as 018's dev does it (clean-gyro valid region minus
+    sat_mask), so the arms differ only in H. Proposed pass rule: mean Δ (recipe − zero) ≥ 0.
+  - **Readings** use recipe vs base, each with its own valid mask, and each set's published
+    PSNR convention.
+- **Tests (`tests/test_recipe_ablation.py`, 6):**
+  - Every S offset, bias and rotation draw at strength 1 is undone exactly by a recipe inside
+    the bound. With a sign-flipped offset the test fails (checked).
+  - The bound covers the S draws, and w stays at 3 SD.
+  - Step 0 is the base for every arm and both datasets, and outputs stay bounded when the last
+    layer is saturated.
+  - The pixel gyro equals the blur extent in pixels.
+  - C4 rank on synthetic rows: constant is kept and labelled recalibration; the gyro or image
+    arm wins only when its margin holds.
+  - The readings are frozen and disjoint: 23 dev videos, none a calibration video; 40 rank
+    frames from 8 videos; 40 S cases inside S dev and outside the 150 subset.
+  - Full suite: 398 passed, 1 skipped.
+- **MPS smoke (engineering only, weights discarded):** each arm trained on local S train plus
+  the §9E pack frames, which are superseded and never a reading. The V1 reading was pointed at
+  one pack frame; the S check used 1 case.
+  - constant and gyro: 2 steps at 128², about 29 s/step. Image: 3 steps at 256², 40 s/step.
+  - Step-0 asserts held. The bounds printed (0.005; 0.053, 0.050, 0.055; …) as frozen. Outputs
+    moved off the base. Readings ran, and the rank mode ran on the three outputs.
+  - Data preparation is not the bottleneck: an S frame takes 0.4 s and a V1 frame 0.1 s.
+- **Data:** S train is already on Drive (`thesis-data/gbs_train.tar`, from 018). V1 train is
+  §9E's 3 videos from day 0419. The V1 rank frames (8 videos × 5) still need packing from the
+  local subset on the PortableSSD.

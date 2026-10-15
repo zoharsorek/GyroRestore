@@ -112,14 +112,14 @@ def net_inputs(frame):
 
 
 class Geometry:
-    """One V1 frame's fixed recipe inputs (gyro, exposure, K, axis mapping)."""
+    """One frame's fixed recipe inputs (gyro, exposure, K, axis mapping); V1's by default."""
 
     def __init__(self, frame):
-        self.times = torch.tensor(frame["times"], dtype=torch.float64)
-        self.rates = torch.tensor(frame["rates"], dtype=torch.float64)
+        self.times = torch.as_tensor(frame["times"], dtype=torch.float64)
+        self.rates = torch.as_tensor(frame["rates"], dtype=torch.float64)
         self.start, self.end = frame["start"], frame["end"]
-        self.k = torch.tensor(V1_K, dtype=torch.float64)
-        self.align = torch.tensor(V1_CAMERA_FROM_IMU, dtype=torch.float64)
+        self.k = torch.as_tensor(frame.get("k", V1_K), dtype=torch.float64)
+        self.align = torch.as_tensor(frame.get("align", V1_CAMERA_FROM_IMU), dtype=torch.float64)
 
     def window_k(self, top, left):
         k = self.k.clone()

@@ -73,7 +73,7 @@ SHAPE = (720, 1280)
 GYRO_SAMPLES, GYRO_PAD, PX = 32, 0.015, 32.0  # S windows reach 19 ms past the exposure
 CROP, STEPS, BATCH = 256, 250, 4
 S_DRAW_MAX = {"t_d": 0.005, "b": 0.05, "dr": math.radians(1)}  # 016 draw_corruption, strength 1
-WIN, RANK_VIDEOS, PER_VIDEO, S_CHECK = 0.2, 8, 5, 40
+WIN, RANK_VIDEOS, PER_VIDEO, S_CHECK, NO_HARM = 0.2, 8, 5, 40, 0.1
 
 
 def bounds():
@@ -241,10 +241,17 @@ def v1_dev_videos():
     return sorted(v["id"] for v in local if v["id"] not in calibration)
 
 
+def v1_splits():
+    """C4: (8 rank videos, 15 eval videos) from one seeded permutation of the 23, frozen."""
+    order = np.random.default_rng(0).permutation(v1_dev_videos()).tolist()
+    return sorted(order[:RANK_VIDEOS]), sorted(order[RANK_VIDEOS:])
+
+
 def rank_frames():
-    """C4: the 8-video rank split (seeded), 5 seeded frames each from 1-100 (all have 1-100)."""
+    """C4: 5 seeded frames from 1-100 (all have 1-100) per rank video."""
     rng = np.random.default_rng(0)
-    videos = sorted(rng.permutation(v1_dev_videos())[:RANK_VIDEOS].tolist())
+    rng.permutation(23)  # keeps the stream exactly as first frozen (3a3b4d9)
+    videos = v1_splits()[0]
     return [(v, int(i)) for v in videos for i in sorted(rng.choice(range(1, 101), PER_VIDEO,
                                                                     replace=False))]  # fmt: skip
 
@@ -331,6 +338,9 @@ def summarise(rows):
             gains = [r["recipe_psnr"] - r["base"] for r in part]
             delta, ci = cluster_bootstrap([r["video"] for r in part], gains)
             out[name] = {"n": len(part), "delta": delta, "ci": ci}
+    if "s" in out:  # auditor ruling 5: no-harm rule, case bootstrap
+        harm = out["s"]["delta"] <= -NO_HARM and out["s"]["ci"][1] < 0
+        out["s"]["check"] = "FAIL" if harm else "PASS"
     return out
 
 

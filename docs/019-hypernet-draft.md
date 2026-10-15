@@ -693,3 +693,19 @@ These apply after §9E, whatever its reading, and change nothing in §9E itself.
 - **Data:** S train is already on Drive (`thesis-data/gbs_train.tar`, from 018). V1 train is
   §9E's 3 videos from day 0419. The V1 rank frames (8 videos × 5) still need packing from the
   local subset on the PortableSSD.
+
+**Audit (auditor, 15 Oct, on 3a3b4d9): approved, with rulings (frozen):**
+1. **Equal N, crop and batch across arms:** 256² crops and batch 4 for all three arms; the
+   smoke's 128² was engineering only. N is set from an L4 timing of the image arm to about
+   25–30 min. N and the timing log are frozen before the arms launch, and the same N is used
+   for all three.
+2. The ±15 ms gyro window, the fixed 32 px divisor and roll scaled by the half-diagonal: OK.
+3. Excluding sat_mask from the S loss and support: OK.
+4. V1 rank frames: OK. **The 15-video eval set is frozen now** as the complement of the 8 in
+   the same permutation (`v1_splits()`):
+   - rank (8): 0427/VID_20250427_114818, 0427/VID_20250427_121506, 0427/VID_20250427_124352, 0427/VID_20250427_131349, 0427/VID_20250427_153934, 0427/VID_20250427_162118, 0427/VID_20250427_162207, 0427/VID_20250427_162308
+   - eval (15): 0427/VID_20250427_114048, 0427/VID_20250427_114640, 0427/VID_20250427_115141, 0427/VID_20250427_124053, 0427/VID_20250427_124634, 0427/VID_20250427_124727, 0427/VID_20250427_125945, 0427/VID_20250427_154523, 0427/VID_20250427_155404, 0427/VID_20250427_155945, 0427/VID_20250427_161541, 0427/VID_20250427_162023, 0427/VID_20250427_162047, 0427/VID_20250427_162143, 0427/VID_20250427_163126
+5. **S check = a no-harm rule:** FAIL only if mean Δ ≤ −0.1 dB and the CI high < 0 (case
+   bootstrap, 10,000, rng 0); otherwise PASS.
+6. ≈ 5 units on 3 parallel L4s, on the user's go. Each L4 gets its own watcher, backstop and
+   self-release, and data is staged via Drive (no VM idles on uploads).

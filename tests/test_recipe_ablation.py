@@ -22,7 +22,9 @@ from recipe_ablation import (  # noqa: E402
     rank,
     rank_frames,
     s_check_cases,
+    summarise,
     v1_dev_videos,
+    v1_splits,
 )
 
 from gyrorestore import recipe as corruption  # noqa: E402
@@ -118,3 +120,21 @@ def test_readings_are_frozen_and_disjoint():
     subset = set(json.loads(Path("reports/u018-subset150.json").read_text())["ids"])
     dev = set(json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"])
     assert len(cases) == 40 and set(cases) <= dev and not set(cases) & subset
+
+
+def test_rank_and_eval_splits_partition_the_23_dev_videos():
+    rank_videos, eval_videos = v1_splits()
+    assert len(rank_videos) == 8 and len(eval_videos) == 15
+    assert sorted(rank_videos + eval_videos) == v1_dev_videos()
+    assert {v for v, _ in rank_frames()} == set(rank_videos)
+
+
+def test_s_check_fails_only_on_clear_harm():
+    def s_rows(gains):
+        return [{"set": "s", "video": i, "index": i, "base": 30.0, "recipe_psnr": 30.0 + g}
+                for i, g in enumerate(gains)]  # fmt: skip
+
+    assert summarise(s_rows([-0.3 + 0.01 * (i % 3) for i in range(40)]))["s"]["check"] == "FAIL"
+    assert summarise(s_rows([-0.05 + 0.01 * (i % 3) for i in range(40)]))["s"]["check"] == "PASS"
+    noisy = [(-1) ** i * 2.0 - 0.15 for i in range(40)]  # mean -0.15 but CI spans 0
+    assert summarise(s_rows(noisy))["s"]["check"] == "PASS"

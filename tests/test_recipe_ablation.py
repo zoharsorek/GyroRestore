@@ -138,3 +138,10 @@ def test_s_check_fails_only_on_clear_harm():
     assert summarise(s_rows([-0.05 + 0.01 * (i % 3) for i in range(40)]))["s"]["check"] == "PASS"
     noisy = [(-1) ** i * 2.0 - 0.15 for i in range(40)]  # mean -0.15 but CI spans 0
     assert summarise(s_rows(noisy))["s"]["check"] == "PASS"
+
+
+def test_committed_splits_file_matches_the_code():
+    stored = json.loads(Path("reports/v1-dev-splits.json").read_text())
+    rank_videos, eval_videos = v1_splits()
+    assert stored["rank_videos"] == rank_videos and stored["eval_videos"] == eval_videos
+    assert [tuple(x) for x in stored["rank_frames"]] == rank_frames()

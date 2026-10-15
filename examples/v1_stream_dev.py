@@ -6,7 +6,8 @@ PROTOCOL (019 §9F, user go 15 Oct; the splits are frozen at 4d57374):
   Source    rimchang/GyroDVD revision 874aec86..., GyroVD_Syn_train.tar.gz.part-000, the same
             part the local 43-video subset came from (reports/v1-train-subset.json).
   Keep      rank videos (8): meta_info plus every file of the 40 rank frames (rank_frames());
-            eval videos (15): every file. Nothing else is extracted.
+            eval videos (15): every file. Nothing else is extracted. Splits are read from
+            reports/v1-dev-splits.json.
   Verify    every kept file's SHA-256 must equal the subset's recorded SHA-256, every expected
             file must arrive, and the stream stops once all 23 videos have passed.
   Record    reports/v1-dev-pack.json: bytes read, file counts, and the checks.
@@ -22,8 +23,11 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-from recipe_ablation import rank_frames, v1_splits
 from v1_train_subset import PART, REPO, REVISION, Counting, video_of
+
+SPLITS = Path(
+    "reports/v1-dev-splits.json"
+)  # written from recipe_ablation; test_recipe_ablation checks it
 
 
 def wanted(name, rank, eval_videos):
@@ -63,11 +67,11 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("reports/v1-dev-pack.json"))
     args = parser.parse_args()
     demo()
-    rank_videos, eval_videos = v1_splits()
-    rank = {v: set() for v in rank_videos}
-    for video, index in rank_frames():
+    splits = json.loads(SPLITS.read_text())
+    rank = {v: set() for v in splits["rank_videos"]}
+    for video, index in splits["rank_frames"]:
         rank[video].add(index)
-    eval_videos = set(eval_videos)
+    eval_videos = set(splits["eval_videos"])
     recorded = json.loads(Path("reports/v1-train-subset.json").read_text())["file_sha256"]
     want = expected(recorded, rank, eval_videos)
     args.dest.mkdir(parents=True, exist_ok=False)

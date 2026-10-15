@@ -1,0 +1,21 @@
+{
+ "source": {
+  "repo": "rimchang/GyroDVD",
+  "revision": "874aec86a97efea6bfc4346af80ff799b1f23dbf",
+  "file": "GyroVD_Syn_train.tar.gz.part-000"
+ },
+ "compressed_bytes_read": 19995166720,
+ "checks": {
+  "all_23_passed": true,
+  "no_sha_mismatch_or_unrecorded": true,
+  "none_missing": true,
+  "rank_files": 232,
+  "eval_files": 7560
+ },
+ "bad": [],
+ "missing": [],
+ "staged": {
+  "drive": "thesis-data/probe/v1dev.tar",
+  "sha256": "fa2ad3f37b1ea25487d6da043bf698b0e56cbac4f563ad70b4e23cfc93e848e2"
+ }
+}

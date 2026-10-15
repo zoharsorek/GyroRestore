@@ -635,3 +635,15 @@ These apply after §9E, whatever its reading, and change nothing in §9E itself.
   scope (synthetic); S test is untouched. A2 + frozen restorer stays as the descriptive
   reference on the eval frames. Points 1 (A7 restorer always) and 6 (no accelerometer) agreed.
 - **Cost:** 3 × ≈ 1.4 + ≈ 5 + eval ≈ 2.5 ≈ 12 units.
+
+**Auditor ruling on the C2 bounds (15 Oct, on d8b28e8): WIDEN, not clip.**
+- Our claim that widening changes step 0 was wrong. The head's last layer is zero-initialised,
+  so step 0 is exactly the base (A2 on V1, zero on S) whatever the bound. The bound only scales
+  d recipe / d out, which raises the effective lr by ≤ 1.33× for t_d (5 / 3.77 ms) and ≤ 1.7×
+  for b_y (0.05 / 0.029 rad/s). Logged as accepted.
+- **Bound per group = max(3 SD of the V1 spread, the S draw maximum)**, frozen here. S's
+  corruption then stays exactly the distribution A7 was fine-tuned on.
+- A unit test checks that every S corruption draw's offset, bias and rotation is expressible
+  within the bound.
+- Scale (±3 %) and white noise are not expressible in the recipe and stay an irreducible
+  residual on S.

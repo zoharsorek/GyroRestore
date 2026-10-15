@@ -566,3 +566,42 @@ recorded. Overlap checks all pass: every video is in the V1 train datalist, none
 43-video subset or among the like-for-like set's videos, and none is on day 0427. Staged tar
 SHA-256: 5e365a5e…c3ca3dc. Also staged: the A7 end.pt (SHA verified) and the 40-frame held-out
 pack (6cc7796c…).
+
+### 9F. Main-run plan additions (DRAFT, for audit; user, 15 Oct)
+
+These apply after §9E, whatever its reading, and change nothing in §9E itself.
+
+- **Restorer, every arm and every run:** the fine-tuned 018 A7 DRUNet weights (end.pt, SHA
+  c528735f…), loaded inside the 018 restorer (8 unrolled iterations, CG 10) and frozen. The
+  published DRUNet weights are never used in the loop.
+- **Training data = S train + V1 train, mixed.**
+  - V1 train is our only source of blur from real camera translation that comes with sharp
+    targets.
+  - S train is added because S's true recipe is all zero, translation included. A V1-only
+    RecipeNet could invent translation on S; the S frames teach it to predict translation only
+    when the image shows it.
+  - Proposed mix: half of each batch from each set. Each set keeps its own base recipe (V1: A2;
+    S: all zero) and its own noise model.
+  - The loss is unchanged: the restored image vs the sharp one. No recipe labels are used.
+- **Camera input:** RecipeNet also gets the focal length (log f in pixels). R was shot on a
+  different phone (f ≈ 2762 vs ≈ 1357 on V1, ≈ 2139 on S); that transfer is checked only at
+  the final real-set scoring.
+- **Input ablation, three arms with the same data, steps and seed:**
+
+  | Arm | Inputs | What it isolates |
+  |---|---|---|
+  | Constant | none: one learned recipe per dataset | fixed calibration error alone |
+  | Gyro only | gyro samples (+ log f) | what the motion alone predicts |
+  | Image + gyro | blurry image + gyro (+ log f), the §9E design | what the image adds; expected mostly in w, which the gyro does not measure |
+
+  Proposed cost control: all three arms at equal, reduced budget (about §9E size, ≈ 1.4 units
+  each); only the winning arm then goes to the full run (≈ 5 units).
+- **Readings:**
+  - V1 dev eval: the 23 videos, split 8/15 by video, as already planned.
+  - S check: frames held out from S train, chosen and committed before training. The
+    requirement is no PSNR loss vs the zero recipe.
+  - S test, V1 test and the real sets are not touched.
+- **Accelerometer: not used in the method.** Only V1 has it (`meta_info/accel.csv`); S and R
+  are gyro only, so the method could not run on the benchmarks, and it would no longer compare
+  like for like with B6. In any case it gives change in speed, not the speed ÷ depth that w
+  needs. Possible later V1-only diagnostic arm; not planned.

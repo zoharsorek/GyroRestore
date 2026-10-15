@@ -454,7 +454,7 @@ on a 64 × 64 crop of V1 calibration frame 0 at A2.
 - The real A7 `end.pt` is on Drive only. The GPU job reruns this test with it on the VM CPU as
   its first step, and stops on failure.
 
-### 9E. End-to-end mini-probe on V1: spec (DRAFT, for audit; before any code output)
+### 9E. End-to-end mini-probe on V1: spec (SUPERSEDED 15 Oct by §9F C5; never launched)
 
 - **end.pt:** copied from Drive to the Mac once, on a CPU runtime with the user's drivemount. Its
   SHA-256 is committed, and the gradcheck is rerun locally with it. The GPU job then only
@@ -605,3 +605,33 @@ These apply after §9E, whatever its reading, and change nothing in §9E itself.
   are gyro only, so the method could not run on the benchmarks, and it would no longer compare
   like for like with B6. In any case it gives change in speed, not the speed ÷ depth that w
   needs. Possible later V1-only diagnostic arm; not planned.
+
+**Audit (auditor, 15 Oct, on 0e6dd1e): APPROVE WITH CHANGES. §9F as amended:**
+- **C1, no raw focal length.** Raw log f would identify the dataset (1357 / 2139 / 2762), and R's
+  f lies outside both training values. Instead, the gyro features go in **pixel units**:
+  f · ω · exposure, the predicted blur extent. That is physical and transfers to R.
+- **C2, S input = the corrupted gyro.** It goes through the 018 noise path
+  (`recipe.draw_corruption`, 016 kinds; the blur always comes from the clean gyro). So S's true
+  correction is not zero: S gives a real bias, offset and rotation signal, reached implicitly
+  through the restore loss.
+  - **Open point raised by us, for the auditor:** the full-strength 018 draws partly fall outside
+    RecipeNet's ±3 SD output bound. The offset is up to ±5 ms vs the t_d bound of 3.77 ms. The
+    bias is up to ±0.05 rad/s per axis vs a bound of (0.053, 0.029, 0.055). The rotation (≤ 1°)
+    fits within (1.49°, 1.80°, 1.67°). Scale (±3 %) and white noise are not expressible in the
+    recipe at all. Proposal: clip the offset and bias draws to the bound, and keep scale and
+    noise on as an irreducible residual.
+- **C3, S check = S dev cases outside the 150 subset,** seeded and committed before training. No
+  S-train holdout, because A7 was fine-tuned on all of S train.
+- **C4, ranking rule (frozen):**
+  - Rank on the 8-video V1 dev split only, never on the 15.
+  - The more complex arm wins only if it beats the simpler one by ≥ 0.2 dB with a
+    cluster-bootstrap lower bound > 0. Otherwise the simpler arm is kept; the order is
+    constant < gyro only < image + gyro.
+  - If "constant" wins, it is reported as recalibration, not RecipeNet.
+- **C5, §9E superseded.** The reduced image + gyro arm is the probe at the same budget. §9E is
+  archived and not launched; its staged data (3 videos from day 0419, the 40-frame pack, end.pt)
+  and its tests are kept.
+- (a) The 50/50 mix is the default, and the ratio is not tuned on V1 dev. (c) S training is in
+  scope (synthetic); S test is untouched. A2 + frozen restorer stays as the descriptive
+  reference on the eval frames. Points 1 (A7 restorer always) and 6 (no accelerometer) agreed.
+- **Cost:** 3 × ≈ 1.4 + ≈ 5 + eval ≈ 2.5 ≈ 12 units.

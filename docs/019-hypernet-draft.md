@@ -1194,3 +1194,18 @@ R1.**
   - FAIR eval as §10c, cluster bootstrap over 28 segments.
   - A code assert that no eval id or eval seed enters training.
   - Unit tests, an MPS smoke from the pack, and the x13 job pattern.
+
+**§11 (1) result (17 Oct, rule `eeddabe`; local, 20 train draws, 36 s): the DENSE PATH FAILS.
+R1 must train through the eval path.**
+- **Medians:** A (dense_fair vs decode_fair) = 0.0104 and B (clean vs decode_fair) = 0.0102,
+  a ratio of 1.02. The rule needed ≤ 0.2. Per-case A/B has a median of 1.1 (range 0.61–2.87).
+- **Reading:** the decode/dense2px path differs from the dense fair operator by as much as it
+  differs from the clean one. So much of what the FAIR arm loses comes from B6's field
+  format (9 poses, resampled with an unshifted K), not only from the gyro noise and shift.
+  That is still exactly B6's information, so §10c's fairness is unaffected, but it shapes R1:
+  - R1 trains through generate → shift → encode → decode → dense2px, with the fields built in
+    the DataLoader workers. The timing smoke times that path.
+  - **A conversion question is open for the auditor.** A third conversion uses inputs only,
+    as in (a′): fit d from the field, then resample in the shifted frame. It might shrink the
+    path error itself. That would be a new conversion rule, not run.
+(The lint fix after the run is formatting only.)

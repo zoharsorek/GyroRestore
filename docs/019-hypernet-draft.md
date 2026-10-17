@@ -978,3 +978,15 @@ B6 was not B6-fair there either.
   - otherwise "modest", and the §9F S-fair arm becomes the user's choice.
   Also reported: FAIR A7 vs B6-FAIR on the 14 cases.
 - **From now on, S claims against B6 use FAIR numbers only.**
+
+**§10c smoke (17 Oct, local MPS, cases 14 / 97 / 287; about 95 s per case for all arms):**
+- **CLEAN reproduces A7's end rows:** 24.145 / 22.137 / 20.272 vs 24.149 / 22.156 / 20.260
+  (|Δ| ≤ 0.02).
+- **B6-CLEAN reproduces S0(a)'s noisy_gdn_psnr:** 27.584 / 23.703 vs 27.584 / 23.702.
+- Every arm runs end to end. The conversion is fixed as dense2px (fidelity: median rms 0.0111
+  vs 0.0172 for nine; `reports/s-fair-conversion.json`).
+- The smoke's FAIR and B6-FAIR values are recorded in the auditor message only. They are not
+  a reading, and nothing is decided on 3 cases.
+- **Cost:** A7's 150-case dev eval took 27 min per arm on the L4 (`reports/u018-a7`). The full
+  two-arm job is about 75 min, about 2.1 units, which is over the 1.5 cap. A cheaper design
+  goes to the auditor.

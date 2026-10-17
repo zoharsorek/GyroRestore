@@ -1294,3 +1294,37 @@ design.
 - **Test run** (local MPS, the smoke R1 checkpoint, sanity ids 309 and 387):
   "reproduction_check": false, CLEAN and FAIR rows written, no abort; r1_summary on the 2 rows
   → INCOMPLETE.
+
+### 11c. Following B6's approach (user question; auditor ruling, 17 Oct)
+
+**"Follow B6" means the protocol, not the method.** The claim matches what B6 was evaluated on:
+the same S test split, the same input information (the released corrupted field, (a′)) and
+the same metrics. Generic training elements adopted from B6 (crop size, curriculum, LR
+schedule) are each named as adopted from B6.
+
+**Data handicap:** the public release has only 5,500 of B6's 14,600 S training images (gyro
+ships for all 14,600). B6 trained on our 583 dev images, so **every dev comparison with B6
+(the 14 pairs, −3.93) is optimistic for B6**; only S test is a fair head-to-head. This is
+stated wherever a dev B6 number appears.
+
+**Compute:** reported as sample counts, ours vs B6's 300 × 14,600 ≈ 4.4M. Being lighter is
+legitimate for a fine-tuned prior, stated as such. (In units that would be about 900 L4 units
+at 128², about 3,500 at 256².)
+
+**Real-world risk:** training harder on S's synthetic corruption can fit S artefacts. The V1
+no-harm guard and the single end-of-project R scoring are mandatory for every B6-aligned step.
+
+**R1:** option A, as cleared (128², 8k samples). Caveat: R1's robustness reading at 128² is
+assumed to carry over to a 256² / curriculum final model, which is an approximation. 256² is
+tested as R2a.
+
+**Amendment: the final frozen model trains on all 5,500 images, dev included.**
+1. Every design choice is frozen on dev before the final run: architecture, crop, LR schedule,
+   curriculum and the number of samples/steps.
+2. A fixed schedule; the last checkpoint ships. No checkpoint selection, early stopping or
+   tuning.
+3. After that run, dev numbers are training numbers and are never reported as held-out.
+4. The V1 no-harm check runs on the 20 calibration frames on the final model.
+5. One S-test look with the B6-fair field, then R scored once.
+6. The final model and the dev-frozen design are reported together, so the gain from adding
+   dev is visible.

@@ -856,3 +856,14 @@ cannot represent the centre shift; a 2-parameter centre offset is needed.**
   image point c + d; Hu et al. model an offset rotation centre in 3-D, which may differ.
 - **Consequence for §9F on S-fair input:** add (dx, dy) to the recipe, or accept about a 1 px
   residual with out-of-bound dr. That is an amendment for the auditor before any relaunch.
+
+**§10 (a′) rule: is the shift model right? (auditor, 17 Oct; before any output)**
+- **Script:** `examples/shift_model_check.py`; its docstring is the frozen rule.
+- **Data:** 200 seeded S test ids, **inputs only**. The released camera_motion_field and
+  gyro_test.txt are read; no test image or GT is.
+- **Fit per case:** the shift d that makes K⁻¹ T₋d P_k T_d K closest to a rotation. Then the
+  residual angle of the recovered rotations against B6's generator on the clean gyro, compared
+  with the supplement's Eq. 3 noise alone.
+- **Confirmed iff both:**
+  - (i) on each axis ≥ 90 % of the fitted d lie in ±550, with a KS distance to U[±500] ≤ 0.15;
+  - (ii) the median residual is ≤ 2 × the Eq. 3-only median.

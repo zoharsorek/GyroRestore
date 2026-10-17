@@ -989,3 +989,21 @@ but not TopIQ (max 0.324 vs 0.548). The paper's sources were checked on 17 Octob
 - every B0/B6 output PNG and every score row is downloaded to the SSD.
 
 Cap: 1 unit.
+
+**A9 revision (17 October 2026, auditor, after the smoke; before any output on the 20-scene
+sample).**
+- **Smoke** (local CPU; the 3 outputs A8 kept, 001/050/100): topiq_nr and NIQE are identical
+  to 3 decimals in pyiqa 0.1.10, 0.1.13 and 0.1.16. The version axis is dropped, and only
+  0.1.16 is used. srgb-gamma (the rawpy defaults) is added.
+- **Before any B6 run at full resolution:** a model-free test on the blurry inputs.
+  - Scenes: 20 seeded scenes ("a9-res").
+  - Variants: raw8, srgb8 and srgb-gamma, each at full resolution and at 760 × 1000.
+  - Metrics: niqe_matlab and topiq_nr.
+  - Device: a Colab CPU VM.
+- **Go rule** (in `r_gbr_sens.py`): go only if full resolution raises the mean input TopIQ by
+  ≥ 0.10 and keeps the mean input NIQE within 0.30 of its 760 × 1000 value. Otherwise A9 closes
+  with the auditor's wording.
+- **Timing smoke:** scene 001 (not in the sample), raw8 small reproduces A8's B0 exactly
+  (6.564 / 0.110). Full resolution takes about 20 s per score on CPU.
+- The paper has no row for the blurry input (checked), so the comparison is within our own
+  setup.

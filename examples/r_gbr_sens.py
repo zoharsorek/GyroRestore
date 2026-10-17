@@ -26,6 +26,22 @@ its version and the scoring resolution are not stated.
             paper's likely convention; otherwise "unresolved discrepancy" stands. Either way the
             per-factor B6 TopIQ means are reported (what each factor moves).
 
+  A9 revision (17 Oct, after the smoke; auditor): the version axis is dead (topiq_nr and niqe
+  identical to 3 decimals in 0.1.10/0.1.13/0.1.16 on scenes 001/050/100), so scoring uses 0.1.16
+  only. Before any B6 full-resolution run, a model-free resolution test on the BLURRY INPUTS:
+  Inputs    20 scenes, random.Random("a9-res").sample(sorted scenes, 20); variants raw8, srgb8,
+            srgb-gamma (rawpy defaults: camera WB, sRGB, gamma 2.222/4.5, 8-bit, display-ready);
+            each at full resolution (rot90 k=3, crop 4000 x 3040, no resize) and at 760 x 1000.
+  Score     linear variants encoded as B6 saves (clip ** (1/2.2), truncated uint8); srgb-gamma
+            as decoded. niqe_matlab and topiq_nr (KonIQ), pyiqa 0.1.16, on a Colab CPU VM.
+  Go rule   the L4 B6 full-resolution run goes ahead only if, for some variant, full resolution
+            raises the mean input topiq_nr by >= 0.10 over 760 x 1000 AND keeps the mean input
+            niqe_matlab within 0.30 of its 760 x 1000 value. Otherwise A9 closes: "the paper's
+            TopIQ setup is not recoverable from its sources; NIQE reproduces; TopIQ is reported
+            head-to-head only under our fixed setup".
+
+    python examples/r_gbr_sens.py inputs --src DNG_ROOT --out ROWS.jsonl --device cpu
+    python examples/r_gbr_sens.py gorule ROWS.jsonl
     python examples/r_gbr_sens.py stage --src DNG_ROOT --out STAGED          # VM CPU
     python examples/r_gbr_sens.py run --prep PREP --staged STAGED --gdn CKPT --out IMGS
     python examples/r_gbr_sens.py score --images IMGS --tag 0.1.16 --out ROWS.jsonl
@@ -53,18 +69,74 @@ def geometry(rgb):
     return cv2.resize(src=out, dsize=(760, 1000), interpolation=cv2.INTER_LANCZOS4)
 
 
-def decode(path, variant):
-    """HWC float32 in [0, 1] at 760 x 1000 for one variant."""
+def decode(path, variant, full=False):
+    """HWC float32 in [0, 1] at 760 x 1000 (or full 3040 x 4000) for one variant."""
     import rawpy
 
+    size = (
+        (lambda a: np.ascontiguousarray(np.rot90(a, k=3))[0:4000, 0:3040, :]) if full else geometry
+    )
     with rawpy.imread(str(path)) as raw:
+        if variant == "srgb-gamma":
+            return size(raw.postprocess(use_camera_wb=True)).astype(np.float32) / 255
         colour = rawpy.ColorSpace.raw if variant == "raw8" else rawpy.ColorSpace.sRGB
         bps = 16 if variant == "srgb16" else 8
         rgb = raw.postprocess(use_camera_wb=True, output_color=colour, no_auto_scale=False,
                               no_auto_bright=False, gamma=(1, 1), output_bps=bps)  # fmt: skip
     if bps == 8:
-        return geometry(rgb.astype(np.uint8)).astype(np.float32) / 255
-    return np.clip(geometry(rgb.astype(np.float32) / 65535), 0, 1)
+        return size(rgb.astype(np.uint8)).astype(np.float32) / 255
+    return np.clip(size(rgb.astype(np.float32) / 65535), 0, 1)
+
+
+INPUT_VARIANTS, GO = ("raw8", "srgb8", "srgb-gamma"), {"topiq_nr": 0.10, "niqe_matlab": 0.30}
+
+
+def input_scenes(src):
+    import random
+
+    return sorted(random.Random("a9-res").sample(sorted(p.name for p in src.iterdir()
+                                                        if p.name.isdigit()), 20))  # fmt: skip
+
+
+def inputs(args):
+    import pyiqa
+    import torch
+
+    device = torch.device(args.device)
+    metrics = {m: pyiqa.create_metric(m, device=device) for m in ("niqe_matlab", "topiq_nr")}
+    print("INPUTS", pyiqa.__version__, input_scenes(args.src), flush=True)
+    with open(args.out, "w") as out:
+        for scene in input_scenes(args.src):
+            for variant in INPUT_VARIANTS:
+                for res in ("small", "full"):
+                    x = decode(args.src / scene / "blurry.dng", variant, full=res == "full")
+                    if variant != "srgb-gamma":
+                        x = x ** (1 / 2.2)
+                    x = np.floor(np.clip(x, 0, 1) * 255) / 255  # B6's truncated uint8 save
+                    t = torch.from_numpy(x).permute(2, 0, 1)[None].float().to(device)
+                    with torch.no_grad():
+                        row = {m: float(f(t)) for m, f in metrics.items()}
+                    out.write(
+                        json.dumps({"scene": scene, "variant": variant, "res": res} | row) + "\n"
+                    )
+                    out.flush()
+            print("INPUT", scene, flush=True)
+
+
+def gorule(paths):
+    rows = [json.loads(x) for p in paths for x in Path(p).read_text().splitlines()]
+    out = {"scenes": len({r["scene"] for r in rows}), "means": {}, "go": []}
+    for v in INPUT_VARIANTS:
+        m = {res: {k: float(np.mean([r[k] for r in rows if r["variant"] == v and r["res"] == res]))
+                   for k in GO} for res in ("small", "full")}  # fmt: skip
+        out["means"][v] = m
+        if (
+            m["full"]["topiq_nr"] - m["small"]["topiq_nr"] >= GO["topiq_nr"]
+            and abs(m["full"]["niqe_matlab"] - m["small"]["niqe_matlab"]) <= GO["niqe_matlab"]
+        ):
+            out["go"].append(v)
+    out["verdict"] = "GO full-res B6" if out["go"] else "CLOSE A9"
+    return out
 
 
 def stage(args):
@@ -73,11 +145,15 @@ def stage(args):
     args.out.mkdir(parents=True, exist_ok=True)
     for folder in sorted(p for p in args.src.iterdir() if p.name.isdigit()):
         for variant in VARIANTS:
-            np.save(args.out / f"{folder.name}_{variant}.npy", decode(folder / "blurry.dng", variant))
+            np.save(
+                args.out / f"{folder.name}_{variant}.npy", decode(folder / "blurry.dng", variant)
+            )
         mine = np.round(np.load(args.out / f"{folder.name}_raw8.npy") * 255).astype(np.uint8)
         a6 = np.asarray(Image.open(args.prep / f"{folder.name}.png").convert("RGB"))
         if not np.array_equal(mine, a6):
-            print("RAW8_MISMATCH", folder.name, int(np.abs(mine.astype(int) - a6).max()), flush=True)
+            print(
+                "RAW8_MISMATCH", folder.name, int(np.abs(mine.astype(int) - a6).max()), flush=True
+            )
             raise SystemExit(1)
         print("STAGED", folder.name, flush=True)
 
@@ -117,8 +193,8 @@ def score(args):
             metrics[m] = pyiqa.create_metric(m, device=device)
         except Exception as error:  # noqa: BLE001 - recorded, not replaced
             failed[m] = repr(error)[:300]
-    print("METRICS", args.tag, pyiqa.__version__, json.dumps({"loaded": list(metrics),
-                                                            "failed": failed}), flush=True)  # fmt: skip
+    loaded = json.dumps({"loaded": list(metrics), "failed": failed})
+    print("METRICS", args.tag, pyiqa.__version__, loaded, flush=True)
     with open(args.out, "w") as out:
         for path in sorted(args.images.glob("*.png")):
             scene, variant, arm = path.stem.split("_")
@@ -147,7 +223,9 @@ def summarise(paths):
             b6 = out["means"].get(f"{version}/{variant}/b6", {})
             niqe_ok = any(abs(b6[n] - PAPER["niqe"]) <= TOL["niqe"]
                           for n in ("niqe", "niqe_matlab") if n in b6)  # fmt: skip
-            topiq_ok = "topiq_nr" in b6 and abs(b6["topiq_nr"] - PAPER["topiq_nr"]) <= TOL["topiq_nr"]
+            topiq_ok = (
+                "topiq_nr" in b6 and abs(b6["topiq_nr"] - PAPER["topiq_nr"]) <= TOL["topiq_nr"]
+            )
             if gate is None and niqe_ok and topiq_ok:
                 gate = {"variant": variant, "version": version}
     out["gate"] = gate or "unresolved discrepancy"
@@ -165,13 +243,25 @@ def demo():
     assert s["gate"] == {"variant": "srgb8", "version": "0.1.13"}, s["gate"]
     tmp.write_text(json.dumps(rows[0]) + "\n")
     assert summarise([tmp])["gate"] == "unresolved discrepancy"
+    base = [{"scene": "s", "variant": v, "res": r, "topiq_nr": 0.2, "niqe_matlab": 6.6}
+            for v in INPUT_VARIANTS for r in ("small", "full")]  # fmt: skip
+    tmp.write_text("\n".join(json.dumps(r) for r in base) + "\n")
+    assert gorule([tmp])["verdict"] == "CLOSE A9"
+    base[1] |= {"topiq_nr": 0.31, "niqe_matlab": 6.8}  # raw8 full: +0.11 TopIQ, NIQE +0.2
+    tmp.write_text("\n".join(json.dumps(r) for r in base) + "\n")
+    assert gorule([tmp])["go"] == ["raw8"]
+    base[1]["niqe_matlab"] = 7.0  # NIQE drifts 0.4: no go
+    tmp.write_text("\n".join(json.dumps(r) for r in base) + "\n")
+    assert gorule([tmp])["verdict"] == "CLOSE A9"
     a = np.arange(4000 * 3040 * 3 // 3 * 3, dtype=np.float32).reshape(3040, 4000, 3) % 7 / 7
     assert geometry(a).shape == (1000, 760, 3) and geometry(a).dtype == np.float32
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("stage", "run", "score", "summarise", "demo"))
+    parser.add_argument(
+        "mode", choices=("stage", "run", "score", "summarise", "demo", "inputs", "gorule")
+    )
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--src", type=Path)
     parser.add_argument("--prep", type=Path)
@@ -182,10 +272,12 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    if args.mode == "summarise":
-        print(json.dumps(summarise(args.paths), indent=1))
+    if args.mode in ("summarise", "gorule"):
+        print(
+            json.dumps({"summarise": summarise, "gorule": gorule}[args.mode](args.paths), indent=1)
+        )
     else:
-        {"stage": stage, "run": run, "score": score, "demo": demo}[args.mode](
+        {"stage": stage, "run": run, "score": score, "demo": demo, "inputs": inputs}[args.mode](
             *(() if args.mode == "demo" else (args,)))  # fmt: skip
 
 

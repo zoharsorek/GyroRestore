@@ -825,3 +825,16 @@ on part of S dev; the rule's "H ≈ true" fails narrowly on both conditions.**
 - **So our S numbers so far use cleaner motion information than B6 had.** Any S-test claim
   needs H built from a gyro corrupted as B6's field was, or from B6's released field itself.
   This is a new rule before any S-test claim.
+
+**Auditor ruling on fairness (17 Oct): accepted.**
+- **Relabelled:** every existing S number (the S-test 20.97, A7's dev 23.47, "−3.5 dB vs B6")
+  is "clean shipped gyro, more information than B6 had". None is to be used in a claim
+  against B6, and the fair gap is unknown.
+- **The S-fair input** (rule to come, committed before any output):
+  - test: H from B6's released camera_motion_field, by a deterministic conversion;
+  - train/dev: the gyro corrupted with the supplement's Eq. 3 noise plus a ±500 px centre
+    shift, with fixed per-case seeds.
+- **The next GPU eval** (needs the user's go): A7 end.pt on the 150 dev cases, clean vs S-fair
+  gyro. ≥ +1.0 dB (CI low > 0) means H correction is an S lever.
+- **Item 4 (free):** can the recipe absorb the centre shift? `examples/centre_shift_check.py`
+  is the frozen rule, committed before its 40-case run.

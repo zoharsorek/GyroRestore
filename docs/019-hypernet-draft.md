@@ -867,3 +867,20 @@ cannot represent the centre shift; a 2-parameter centre offset is needed.**
 - **Confirmed iff both:**
   - (i) on each axis ≥ 90 % of the fitted d lie in ±550, with a KS distance to U[±500] ≤ 0.15;
   - (ii) the median residual is ≤ 2 × the Eq. 3-only median.
+
+**§10 (a′) result (17 Oct, rule `cf49b4c`; local, 200 S test ids, inputs only, 2 min):
+SHIFT MODEL CONFIRMED.**
+- **(i) The fitted d:** every one lies within ±497 px on both axes (100 % inside ±550). The KS
+  distance to U[±500] is 0.083 for x and 0.043 for y, so the distribution is flat. The
+  quantiles in x run −492 / −209 / +53 / +241 / +496.
+- **(ii) The residual after fitting the shift:** a median of 1.43e-5 rad, against an Eq. 3-only
+  prediction of 1.29e-5 rad (1.1×). With no shift fitted it is 6.65e-4 rad, 46× larger.
+- **Reading:**
+  - The released test field is exactly B6's generator on the shipped gyro, plus Eq. 3 noise,
+    plus a rotation-centre shift about K's principal point + d, with d ~ U[±500] per axis.
+  - It also confirms that gyro_test.txt holds the generator's clean samples, so our earlier
+    S numbers did use more information than B6 had.
+- **The S-fair corruption for train/dev** can therefore use exactly this model. The recipe's
+  centre offset (dx, dy) matches it.
+- (Two run stops before any output: macOS `._*` metadata files on the SSD broke the id
+  listing; fixed by keeping only digit ids.)

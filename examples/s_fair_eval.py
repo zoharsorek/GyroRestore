@@ -47,13 +47,20 @@ from gyrorestore.recipe import centre_shift, supplement_corruption  # noqa: E402
 ROOT, SHAPE, SEED_OFFSET = Path("data/GyroBlur-Synth"), (720, 1280), 1_000_000
 CLEAN_REF, ABORT_TOL = 23.4725, 0.05
 SEEDS, CONVERSION = Path("reports/s-fair-seeds.json"), Path("reports/s-fair-conversion.json")
+SANITY = Path("reports/s-fair-sanity-ids.json")  # design B: CLEAN re-run on these 20 only
 
 
-def stream():
+def stored_clean():
+    """A7's end rows on the 150 (same code, L4); CLEAN for every case in design B."""
+    end = json.loads(Path("reports/u018-a7/report.json").read_text())["evals"][-1]
+    return {r["id"]: (r["psnr"], r["ssim"]) for r in end["rows"]}
+
+
+def stream(root=ROOT):
     starts = [
-        int(x) for x in (ROOT / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()
+        int(x) for x in (root / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()
     ]
-    rows = [r.split() for r in (ROOT / "gyro_train.txt").read_text().splitlines()]
+    rows = [r.split() for r in (root / "gyro_train.txt").read_text().splitlines()]
     return starts, (
         np.array([int(r[0]) for r in rows], np.int64),
         np.array([[float(v) for v in r[1:]] for r in rows]),
@@ -159,8 +166,10 @@ def run(args):
     pairs = b6_pairs(set(subset))
     model = restorer(args.drunet, args.finetuned, device)
     gdn = gyrodeblur.load_network(args.gdn, device=args.device) if args.gdn else None
-    starts, st = stream()
+    starts, st = stream(args.root)
     mats = rsblur.matrices()
+    sanity = set(json.loads(SANITY.read_text())["ids"]) if not args.ids else set(subset)
+    stored = stored_clean()
     done = set()
     if args.out.exists():
         done = {json.loads(x)["id"] for x in args.out.read_text().splitlines()}
@@ -180,9 +189,15 @@ def run(args):
             t_ns, rates = window(case, starts, st)
             vectors, _, d = fair_field(case, t_ns, rates)
             fh, fw = converted(vectors, mode)
-            row = {"id": case, "d": d.tolist()}
+            row = {
+                "id": case,
+                "d": d.tolist(),
+                "stored_clean_psnr": stored[case][0],
+                "stored_clean_ssim": stored[case][1],
+            }
             y = observed.permute(2, 0, 1).float().contiguous().to(device)
-            for arm, (hh, ww) in (("clean", (h, w)), ("fair", (fh, fw))):
+            arms = [("fair", (fh, fw))] + ([("clean", (h, w))] if case in sanity else [])
+            for arm, (hh, ww) in arms:
                 op = MotionBlur(
                     hh.float().to(device), ww.float().to(device), SHAPE, cache_entries=args.cache
                 )
@@ -238,20 +253,28 @@ def reading(delta, ci):
 
 def summary(args):
     rows = [json.loads(x) for x in Path(args.paths[0]).read_text().splitlines()]
-    clean = float(np.mean([r["clean_psnr"] for r in rows]))
-    out = {"cases": len(rows), "clean_mean": clean, "clean_reference": CLEAN_REF}
-    if len(rows) == 150 and abs(clean - CLEAN_REF) > ABORT_TOL:
-        out["verdict"] = "ABORT: CLEAN does not reproduce A7 (no FAIR reading)"
+    check = [r for r in rows if "clean_psnr" in r]
+    drift = float(np.mean([abs(r["clean_psnr"] - r["stored_clean_psnr"]) for r in check]))
+    clean = float(np.mean([r["stored_clean_psnr"] for r in rows]))
+    out = {
+        "cases": len(rows),
+        "sanity_cases": len(check),
+        "sanity_mean_abs_drift": drift,
+        "clean_mean_stored": clean,
+        "clean_reference": CLEAN_REF,
+    }
+    if drift > ABORT_TOL or (len(rows) == 150 and abs(clean - CLEAN_REF) > 1e-3):
+        out["verdict"] = "ABORT: CLEAN does not reproduce A7's stored rows (no FAIR reading)"
         print(json.dumps(out, indent=1))
         return out
-    starts, _ = stream()
+    starts, _ = stream(args.root)
     label, _ = segments(sorted(set(starts)))
     clusters = [label[starts[r["id"] - 1]] for r in rows]
-    delta = [r["clean_psnr"] - r["fair_psnr"] for r in rows]
+    delta = [r["stored_clean_psnr"] - r["fair_psnr"] for r in rows]
     ci = cluster_bootstrap(delta, clusters)
     out |= {
         "fair_mean": float(np.mean([r["fair_psnr"] for r in rows])),
-        "clean_ssim": float(np.mean([r["clean_ssim"] for r in rows])),
+        "clean_ssim": float(np.mean([r["stored_clean_ssim"] for r in rows])),
         "fair_ssim": float(np.mean([r["fair_ssim"] for r in rows])),
         "delta": float(np.mean(delta)),
         "ci95_cluster": ci,
@@ -269,7 +292,7 @@ def summary(args):
                 np.mean([r["fair_psnr"] - r["b6_fair_psnr"] for r in b6])
             ),
             "a7_clean_minus_b6_clean": float(
-                np.mean([r["clean_psnr"] - r["b6_clean_psnr"] for r in b6])
+                np.mean([r["stored_clean_psnr"] - r["b6_clean_psnr"] for r in b6])
             ),
             "b6_clean_minus_b6_fair": float(
                 np.mean([r["b6_clean_psnr"] - r["b6_fair_psnr"] for r in b6])

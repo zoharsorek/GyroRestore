@@ -990,3 +990,30 @@ B6 was not B6-fair there either.
 - **Cost:** A7's 150-case dev eval took 27 min per arm on the L4 (`reports/u018-a7`). The full
   two-arm job is about 75 min, about 2.1 units, which is over the 1.5 cap. A cheaper design
   goes to the auditor.
+
+**§10c launch spec, design B (auditor-approved, 17 Oct; required changes applied):**
+- **Data: a dev150 pack, not gbs_train.tar** (`examples/dev150_pack.py`).
+  - It holds the 150 cases' sharp, avg_blur and sat_mask, plus gyro_train.txt and the
+    starting-point file: 452 files, per-file SHA in `reports/dev150-pack.json`. The 14 B6
+    cases are inside the 150.
+  - It was built on the SSD: 248 MB, PACK_CHECK OK.
+  - For Drive it is rebuilt on a CPU VM from gbs_train.tar on Drive and checked against the
+    same manifest, so no upload from the Mac is needed. The L4 copies only that pack
+    (bounded 300 s) and re-checks the manifest after extraction.
+  - The 3-case MPS smoke was rerun from the pack: equal to the full-tree smoke within 2e-6 dB.
+- **Sanity:** 20 seeded ids in `reports/s-fair-sanity-ids.json`
+  (random.Random("s-fair-sanity")).
+  - CLEAN is re-run on those 20 only; abort if the mean |CLEAN − A7's stored end row|
+    > 0.05 dB. The smoke drift was 0.012.
+  - Pairing with the stored rows assumes identical rsblur noise draws (default_rng(case),
+    Generator(case)). The smoke's ≤ 0.02 dB match supports this.
+  - Δ = stored CLEAN − FAIR over all 150, cluster bootstrap by segment.
+- **Time and cost on the L4** (1.7 units/h; A7 measured at 10.1 s per case per arm):
+  - FAIR on 150 cases: about 25 min;
+  - fair-field CPU work: about 3 min;
+  - CLEAN on 20 cases: about 3.5 min;
+  - B6-CLEAN and B6-FAIR on 14 cases: about 1 min;
+  - env bootstrap: about 8 min; copies, about 248 MB + 65 MB + the 1.5 GB end.pt: about 2 min.
+  - Total about 43 min, **about 1.2 units, cap 1.5**. VM backstop = cap/1.7 h + 15 min =
+    68 min.
+  - The CPU staging VM adds about 0.1 units.

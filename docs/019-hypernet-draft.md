@@ -1017,3 +1017,30 @@ B6 was not B6-fair there either.
   - Total about 43 min, **about 1.2 units, cap 1.5**. VM backstop = cap/1.7 h + 15 min =
     68 min.
   - The CPU staging VM adds about 0.1 units.
+
+**§10c run 1 (17 Oct): INCOMPLETE at 100 of 150 rows; no reading.**
+- **What happened:** the user's Mac entered clamshell sleep at 17:31 (pmset). The CLI client
+  and the local watcher stopped, and Colab ended the "detached" runtime at about 17:46, well
+  before its 18:30 backstop.
+- **Known limit, stated in every future long job's go request:** a detached Colab job dies
+  about 15 min after its controlling client disappears. Keep the Mac awake, with the lid open
+  and on power, until JOB_DONE. `caffeinate -i` does not prevent clamshell sleep on battery.
+- **Saved:** the Drive mirror holds 100 unique rows, a prefix in run order: all 20 sanity ids
+  with CLEAN, then the subset order, including 6 of the 14 B6 pairs. SHA-256 of
+  `rows_sfair-gpu.jsonl`: `4fd1eb2442287417e9a6de5f79e5414da9aeca7a4c4ffed13e7348393bd89fe6`
+  (copy on the SSD at benchmarks/sfair-results/).
+- **Spend:** the L4 ran about 16:50–17:46, about 1.6 units.
+
+**Resume rule (auditor-approved, committed before upload):**
+- **The job:** the same job on that prefix file. It aborts unless the uploaded file matches the
+  SHA above, and run() skips the done ids.
+- **Code:** the only change since b0dff4a is a `--fair-only` flag, used only for the parity
+  step. With the flag off (the main run), behaviour is unchanged.
+- **Cross-VM parity:** before the remaining 50, FAIR is re-run on the first 3 non-sanity
+  prefix ids (14, 97, 151) into parity.jsonl. Abort if any |FAIR_new − FAIR_old| > 0.01 dB.
+  The GPU must be an L4 (nvidia-smi is logged; NOT_L4 aborts).
+- **Reading:** gate() runs on the merged 150 as pre-registered. The rows come from two VMs,
+  and the parity numbers will be recorded here.
+- **Cost:** about 50 × 26 s + about 10 min setup ≈ 32 min. Expected about 0.9 units; hard
+  ceiling about 1.2 (backstop cap 0.6 → 36 min, plus about 0.2 for upload and the 5 min mount
+  window).

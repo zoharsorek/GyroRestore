@@ -198,7 +198,9 @@ def run(args):
                 "stored_clean_ssim": stored[case][1],
             }
             y = observed.permute(2, 0, 1).float().contiguous().to(device)
-            arms = [("fair", (fh, fw))] + ([("clean", (h, w))] if case in sanity else [])
+            arms = [("fair", (fh, fw))]
+            if case in sanity and not args.fair_only:
+                arms.append(("clean", (h, w)))
             for arm, (hh, ww) in arms:
                 op = MotionBlur(
                     hh.float().to(device), ww.float().to(device), SHAPE, cache_entries=args.cache
@@ -210,7 +212,7 @@ def run(args):
                     out, _ = model(y, sigma, op, mask, context=context)
                 m = gyroblur_metrics(out.cpu(), reference)
                 row |= {f"{arm}_psnr": m["psnr_db"], f"{arm}_ssim": m["ssim"]}
-            if gdn is not None and case in pairs:
+            if gdn is not None and case in pairs and not args.fair_only:
                 for arm, field in (
                     ("b6_clean", generate(t_ns, rates, K, SHAPE).vectors),
                     ("b6_fair", vectors),
@@ -223,7 +225,7 @@ def run(args):
             row["seconds"] = time.perf_counter() - tick
             rows.write(json.dumps(row) + "\n")
             rows.flush()
-            if case == last_sanity:
+            if case == last_sanity and not args.fair_only:
                 # sanity cases run first: stop here if CLEAN does not reproduce (auditor fix 1)
                 written = [json.loads(x) for x in args.out.read_text().splitlines()]
                 drift = sanity_drift([r for r in written if "clean_psnr" in r])
@@ -345,7 +347,8 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--cache", type=int, default=0)
     parser.add_argument("--limit", type=int, default=150)
-    parser.add_argument("--ids", type=int, nargs="*", help="smoke only")
+    parser.add_argument("--ids", type=int, nargs="*", help="smoke / resume parity only")
+    parser.add_argument("--fair-only", action="store_true", help="resume parity: FAIR arm only")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     {"seeds": seeds, "fidelity": fidelity, "run": run, "summary": summary}[args.mode](args)

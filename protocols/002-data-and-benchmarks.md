@@ -956,3 +956,36 @@ backstop.
     suggests the paper used a different TopIQ setup.
   - The auditor's optional check of other TopIQ weights (flive, spaq) was not run. Only 3
     of the 99 B6 outputs were kept, and the user rules out compute on the Mac.
+
+## Amendment 9 — 17 October 2026 (Gate R-paper, part 2: what moves B6's TopIQ; before any output)
+
+**Why:** the user asked us to understand how to reproduce the paper's GyroBlur-Real-S numbers
+("we might learn something important"). A8 matched NIQE (raw path, MATLAB NIQE 4.57 vs 4.47)
+but not TopIQ (max 0.324 vs 0.548). The paper's sources were checked on 17 October:
+- Table 1: TopIQ is "trained on KonIQ-10k".
+- The supplement: "we use only raw DNG images … demosaicked … postprocess() of the Python rawpy
+  package".
+- The repo ships no metric code and only the synthetic checkpoint.
+- Not stated anywhere: the metric library, its version, the scoring resolution, or the rawpy
+  colour arguments. Also, `real_data/test.py` discards its own decode, so the authors' real
+  evaluation script is not the released one.
+
+**Rule:** `examples/r_gbr_sens.py`; its docstring is the frozen specification.
+- **Arms:** B6 and B0 only.
+- **Scenes:** all 99.
+- **Factors:** colour/precision (raw8 = A6/A8, srgb8, srgb16) × pyiqa version (0.1.16, 0.1.13,
+  0.1.10).
+- **Metrics:** NIQE (two implementations) and TopIQ KonIQ; the TopIQ flive and spaq variants
+  are recorded for information only.
+- **Gate:** the A8 tolerances (NIQE ±0.30, TopIQ ±0.030), with the order fixed before any
+  output.
+- **Sanity check:** raw8 must equal the A6 prep bit for bit (scene 001 checked locally: equal).
+- **Not in this rule:** full-resolution inference. The released path is 760 × 1000, and B6's
+  field port is fixed at /4. It needs its own amendment if this one leaves TopIQ unexplained.
+
+**Device:** one T4, about 40 min. No Drive mount is needed:
+- the DNGs are fetched from the authors' public folder and SHA-checked against the SSD copy;
+- the A6 metas and prep PNGs are uploaded from the SSD;
+- every B0/B6 output PNG and every score row is downloaded to the SSD.
+
+Cap: 1 unit.

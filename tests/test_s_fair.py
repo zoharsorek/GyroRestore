@@ -66,3 +66,22 @@ def test_readings_and_cluster_bootstrap():
     delta = [1.0] * 10 + [0.0] * 10
     lo, hi = cluster_bootstrap(delta, [0] * 10 + [1] * 10, draws=2000)
     assert lo == 0.0 and hi == 1.0  # two clusters: resampling whole clusters
+
+
+def test_no_reading_on_incomplete_or_unchecked_rows():
+    from s_fair_eval import gate
+
+    sanity = [1, 2]
+
+    def row(i, clean=None):
+        r = {"id": i, "stored_clean_psnr": 23.4725, "fair_psnr": 22.0}
+        return r | ({"clean_psnr": clean} if clean is not None else {})
+
+    three = [row(1, 23.47), row(2, 23.48), row(3)]
+    assert gate(three, sanity, cases=150).startswith("INCOMPLETE")
+    no_sanity = [row(i) for i in range(1, 151)]
+    assert gate(no_sanity, sanity).startswith("INCOMPLETE")  # nan drift must not pass
+    full = [row(1, 23.4725), row(2, 23.4725)] + [row(i) for i in range(3, 151)]
+    assert gate(full, sanity) is None
+    drifted = [row(1, 23.6), row(2, 23.6)] + [row(i) for i in range(3, 151)]
+    assert gate(drifted, sanity).startswith("ABORT")

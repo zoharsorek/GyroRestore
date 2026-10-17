@@ -169,6 +169,8 @@ def run(args):
     starts, st = stream(args.root)
     mats = rsblur.matrices()
     sanity = set(json.loads(SANITY.read_text())["ids"]) if not args.ids else set(subset)
+    subset = [c for c in subset if c in sanity] + [c for c in subset if c not in sanity]
+    last_sanity = [c for c in subset if c in sanity][-1]
     stored = stored_clean()
     done = set()
     if args.out.exists():
@@ -221,6 +223,14 @@ def run(args):
             row["seconds"] = time.perf_counter() - tick
             rows.write(json.dumps(row) + "\n")
             rows.flush()
+            if case == last_sanity:
+                # sanity cases run first: stop here if CLEAN does not reproduce (auditor fix 1)
+                written = [json.loads(x) for x in args.out.read_text().splitlines()]
+                drift = sanity_drift([r for r in written if "clean_psnr" in r])
+                print("SANITY", json.dumps({"cases": len(sanity), "drift": drift}), flush=True)
+                if not drift <= ABORT_TOL:
+                    print("ABORT: CLEAN does not reproduce A7's stored rows", flush=True)
+                    return
             print(
                 "ROW",
                 json.dumps(
@@ -251,20 +261,42 @@ def reading(delta, ci):
     return "modest"
 
 
+def sanity_drift(check):
+    """Mean |CLEAN - stored| over the sanity rows; nan when there are none (never passes)."""
+    if not check:
+        return float("nan")
+    return float(np.mean([abs(r["clean_psnr"] - r["stored_clean_psnr"]) for r in check]))
+
+
+def gate(rows, sanity_ids, cases=150):
+    """None if a reading may be issued, else the verdict (auditor fix 2)."""
+    check = [r for r in rows if "clean_psnr" in r]
+    if len(rows) != cases or len({r["id"] for r in rows}) != cases:
+        return "INCOMPLETE: no reading"
+    if sorted(r["id"] for r in check) != sorted(sanity_ids):
+        return "INCOMPLETE: no reading"
+    drift = sanity_drift(check)
+    clean = float(np.mean([r["stored_clean_psnr"] for r in rows]))
+    if not drift <= ABORT_TOL or abs(clean - CLEAN_REF) > 1e-3:
+        return "ABORT: CLEAN does not reproduce A7's stored rows (no FAIR reading)"
+    return None
+
+
 def summary(args):
     rows = [json.loads(x) for x in Path(args.paths[0]).read_text().splitlines()]
     check = [r for r in rows if "clean_psnr" in r]
-    drift = float(np.mean([abs(r["clean_psnr"] - r["stored_clean_psnr"]) for r in check]))
-    clean = float(np.mean([r["stored_clean_psnr"] for r in rows]))
     out = {
         "cases": len(rows),
         "sanity_cases": len(check),
-        "sanity_mean_abs_drift": drift,
-        "clean_mean_stored": clean,
+        "sanity_mean_abs_drift": sanity_drift(check),
+        "clean_mean_stored": float(np.mean([r["stored_clean_psnr"] for r in rows]))
+        if rows
+        else None,
         "clean_reference": CLEAN_REF,
     }
-    if drift > ABORT_TOL or (len(rows) == 150 and abs(clean - CLEAN_REF) > 1e-3):
-        out["verdict"] = "ABORT: CLEAN does not reproduce A7's stored rows (no FAIR reading)"
+    verdict = gate(rows, json.loads(SANITY.read_text())["ids"])
+    if verdict:
+        out["verdict"] = verdict
         print(json.dumps(out, indent=1))
         return out
     starts, _ = stream(args.root)

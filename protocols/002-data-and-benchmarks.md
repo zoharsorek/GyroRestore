@@ -1026,3 +1026,7 @@ The 20 DNGs were fetched from the authors' public folder, and every SHA equals t
 - **Files:** `reports/gbr-sens/`. Two attempts were lost before this run: a 100 MB upload
   timed out, and the standard CPU VM ran out of memory. Neither produced a scored output
   beyond one row.
+- **Auditor ruling on the closure (17 October 2026):** accepted, and not to be revisited.
+  - Full resolution moves the input NIQE by about −2.3, roughly 7.5× the tolerance. So the
+    4.57 vs 4.47 match is positive evidence that the paper scored NIQE at about 760 × 1000.
+  - TopIQ +0.083 (raw8, the best variant) is below the pre-registered +0.10.

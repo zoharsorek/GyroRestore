@@ -1276,3 +1276,21 @@ losses falling). Worker data 1.18 s per sample; compute 0.87 s per sample; **GPU
   across GPU types).
 - **Resumable on a new L4** if the client sleeps: training resumes from Drive
   probe/r1/ckpt.pt, and eval from probe/r1/rows.jsonl.
+
+**§11b auditor blocker fixed (17 Oct):** §10c's A7-reproduction checks would have fired on R1 by
+design.
+- **(1)** The in-run abort applies only when the evaluated checkpoint's SHA is A7's
+  (`checks_reproduction`).
+- **(2)** `gate()` is split into `complete()` (150 unique rows + exactly the 20 sanity ids) and
+  `a7_reproduces()`. §10c's summary uses both; `r1_summary` uses `complete()` only, then the
+  −0.3 CLEAN guard as a reading.
+- **(3)** The job runs a device check before the R1 eval: A7 FAIR-only on ids 14, 97 and 151
+  must match the stored §10c rows within 0.01 dB (PARITY_FAIL aborts).
+- **(4)** `tests/test_r1_summary.py`:
+  - the abort is A7-only (SHA mocked);
+  - the A7-FAIR baseline is the merged §10c file, SHA cf755519…, checked in code;
+  - synthetic R1 rows with CLEAN +0.2 give a reading and a guard PASS; −0.4 gives a reading
+    and a guard FAIL.
+- **Test run** (local MPS, the smoke R1 checkpoint, sanity ids 309 and 387):
+  "reproduction_check": false, CLEAN and FAIR rows written, no abort; r1_summary on the 2 rows
+  → INCOMPLETE.

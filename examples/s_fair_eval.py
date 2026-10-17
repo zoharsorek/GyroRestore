@@ -174,6 +174,8 @@ def run(args):
     gdn = gyrodeblur.load_network(args.gdn, device=args.device) if args.gdn else None
     starts, st = stream(args.root)
     mats = rsblur.matrices()
+    is_a7 = checks_reproduction(args.finetuned, args.fair_only)
+    print("CHECKPOINT", json.dumps({"reproduction_check": is_a7}), flush=True)
     sanity = set(json.loads(SANITY.read_text())["ids"]) if not args.ids else set(subset)
     subset = [c for c in subset if c in sanity] + [c for c in subset if c not in sanity]
     last_sanity = [c for c in subset if c in sanity][-1]
@@ -231,7 +233,7 @@ def run(args):
             row["seconds"] = time.perf_counter() - tick
             rows.write(json.dumps(row) + "\n")
             rows.flush()
-            if case == last_sanity and not args.fair_only:
+            if case == last_sanity and is_a7:
                 # sanity cases run first: stop here if CLEAN does not reproduce (auditor fix 1)
                 written = [json.loads(x) for x in args.out.read_text().splitlines()]
                 drift = sanity_drift([r for r in written if "clean_psnr" in r])
@@ -276,18 +278,42 @@ def sanity_drift(check):
     return float(np.mean([abs(r["clean_psnr"] - r["stored_clean_psnr"]) for r in check]))
 
 
-def gate(rows, sanity_ids, cases=150):
-    """None if a reading may be issued, else the verdict (auditor fix 2)."""
+def complete(rows, sanity_ids, cases=150):
+    """None if the rows are complete (cases unique ids + exactly the sanity ids with CLEAN)."""
     check = [r for r in rows if "clean_psnr" in r]
     if len(rows) != cases or len({r["id"] for r in rows}) != cases:
         return "INCOMPLETE: no reading"
     if sorted(r["id"] for r in check) != sorted(sanity_ids):
         return "INCOMPLETE: no reading"
-    drift = sanity_drift(check)
+    return None
+
+
+def a7_reproduces(rows):
+    """None if CLEAN reproduces A7's stored rows (only meaningful when the model IS A7)."""
+    drift = sanity_drift([r for r in rows if "clean_psnr" in r])
     clean = float(np.mean([r["stored_clean_psnr"] for r in rows]))
     if not drift <= ABORT_TOL or abs(clean - CLEAN_REF) > 1e-3:
         return "ABORT: CLEAN does not reproduce A7's stored rows (no FAIR reading)"
     return None
+
+
+def gate(rows, sanity_ids, cases=150):
+    """§10c's gate for an A7 run: completeness, then A7 reproduction."""
+    return complete(rows, sanity_ids, cases) or a7_reproduces(rows)
+
+
+A7_SHA = "c528735fdd675d1d29ca44419423fd22ef5adab7ff6c1a4702258091ec40f53b"
+
+
+def checkpoint_sha(path):
+    import hashlib
+
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def checks_reproduction(finetuned, fair_only):
+    """The in-run A7-reproduction abort applies only when the evaluated checkpoint IS A7."""
+    return not fair_only and checkpoint_sha(finetuned) == A7_SHA
 
 
 def summary(args):

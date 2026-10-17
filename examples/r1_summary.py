@@ -22,7 +22,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from s_dev_split import segments  # noqa: E402
-from s_fair_eval import SANITY, cluster_bootstrap, gate, stream  # noqa: E402
+from s_fair_eval import SANITY, cluster_bootstrap, complete, stream  # noqa: E402
+
+A7_FAIR_ROWS = Path("reports/s-fair-eval/rows.jsonl")
+A7_FAIR_SHA = "cf7555199e42b6919cf42041e672f5e8cebe9a2f57443573b6afe4239db0789b"  # §10c merged
 
 
 def r1_reading(delta, ci):
@@ -51,7 +54,7 @@ def v1_no_harm(deltas, draws=10_000):
 
 def summarise(r1_rows, a7_rows, v1_rows, root=Path("data/GyroBlur-Synth")):
     out = {"cases": len(r1_rows)}
-    verdict = gate(r1_rows, json.loads(SANITY.read_text())["ids"])
+    verdict = complete(r1_rows, json.loads(SANITY.read_text())["ids"])  # no A7-reproduction gate
     if verdict:
         return out | {"verdict": verdict}
     a7 = {r["id"]: r for r in a7_rows}
@@ -96,10 +99,18 @@ def demo():
     assert v1_no_harm([-0.3, 0.4, -0.2, 0.3])["check"] == "PASS"
 
 
+def load_a7_fair(path=A7_FAIR_ROWS):
+    import hashlib
+
+    if hashlib.sha256(path.read_bytes()).hexdigest() != A7_FAIR_SHA:
+        raise SystemExit("A7-FAIR baseline is not the §10c merged file")
+    return [json.loads(x) for x in path.read_text().splitlines()]
+
+
 def main():
     demo()
     r1 = [json.loads(x) for x in Path(sys.argv[1]).read_text().splitlines()]
-    a7 = [json.loads(x) for x in Path("reports/s-fair-eval/rows.jsonl").read_text().splitlines()]
+    a7 = load_a7_fair()
     v1 = (
         [json.loads(x) for x in Path(sys.argv[2]).read_text().splitlines()]
         if len(sys.argv) > 2

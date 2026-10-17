@@ -1077,3 +1077,90 @@ LEVER**, under the pre-registered rule (Δ ≥ +1.0 dB and CI low > 0).
     until the user picks.
 - **Spend on §10c:** about 2.7 units (run 1 about 1.6, resume about 1.0, staging and fetches
   about 0.1).
+
+## 11. Next-step proposals after §10c (DRAFT for the auditor, then the user's choice; 17 Oct)
+
+**Where S stands (B6-fair, 14 dev pairs):** A7 sits −3.93 dB below B6. About 0.9–1.1 dB is
+motion-input error that B6 absorbs (B6 loses 0.44 dB to the fair corruption, A7 0.87 on the
+pairs and 1.11 on the 150). About 3 dB is the restorer.
+
+**A fact both proposals rest on:** A7 was fine-tuned with H from the gyro corrupted by 016's
+`draw_corruption` (offset, bias, axis, scale, noise). It never saw the supplement's
+rotation-centre shift, and it was evaluated on the clean gyro. B6 was trained on exactly the
+corruption it is tested on. Part of B6's robustness may therefore be a training-distribution
+effect that the restorer itself can learn, with no recipe network.
+
+**Measured costs used below (L4, 1.7 units/h):**
+- A7 training: 0.44 s per 128² sample on the clean-H path; 15k samples were about 5.1 units,
+  and it plateaued by about 10k.
+- FAIR dev eval: about 26 s per case on the 150, about 1.2 units per checkpoint.
+- Every go request carries a slowest-arm MPS timing smoke and the hard ceiling (cap/1.7 h +
+  15 min + pre-start).
+
+### Proposal R — the restorer (the larger lever, about 3 dB)
+
+**R1. S-fair robustness fine-tune (recommended first; about 3.5 units expected).**
+- **Model:** continue from A7 end.pt (same model, `--arm denoiser`, lr 1e-5, 128² crops, 8
+  iterations, CG 10).
+- **One change:** training H comes from the S gyro corrupted by `supplement_corruption` (Eq. 3
+  noise + d ~ U[±500]²). It is drawn fresh per sample, not from the eval seeds (eval seeds are
+  case + 1e6; training uses a separate stream), and built through the dense path
+  T_d H(g+n) T₋d.
+- **Data:** S train only (4,917 non-dev images); no V1, no real data.
+- **Samples:** 8k (A7 plateaued by about 10k from a cold start; this is a warm start).
+- **Eval:** FAIR on the same 150 with the frozen §10c pipeline. Primary Δ = R1-FAIR − A7-FAIR
+  (22.36), cluster bootstrap by segment. Secondary: R1-CLEAN on the 20 sanity ids (it must not
+  drop more than 0.3 dB vs A7-CLEAN), and R1-FAIR vs B6-FAIR on the 14 pairs.
+- **Readings (pre-registered when the rule is committed):** ≥ +0.5 dB with CI low > 0 is a
+  robustness gain; ≤ +0.2 dB or a CI including 0 means robustness is not trainable at this
+  scale.
+- **Cost:** training 8k × about 0.5 s ≈ 70 min ≈ 2.0 units; FAIR eval about 1.2 units. Total
+  about 3.3–3.5 expected; the hard ceiling is set from the timing smoke (about 4.5).
+- **Why first:** it is the cheapest test of how much of the about 1 dB H gap a restorer can
+  absorb by itself. That number decides whether RecipeNet (Proposal H) is worth about
+  13 units.
+
+**R2. Capacity (after R1; one of the following, chosen by the user, about 6–9 units each):**
+- **R2a. 256² crops.** At 128², a blur of median 67 px (§10 (b)) fills half the crop, so
+  border pixels dominate the loss. This is the most likely cause of the plateau. About 4× the
+  cost per sample: 6k samples ≈ 3 h ≈ 5 units, plus eval 1.2.
+- **R2b. More unrolled stages (8 → 12) and CG 10 → 15.** About 1.6× per sample: 8k samples
+  ≈ 3 units, plus eval.
+- **R2c. The "both" arm:** a learned per-iteration σ_k with the fine-tuned prior. It was never
+  tested (A6/A7 skipped it), and it is cheap at about 2.5 units plus eval. The evidence
+  against it is a 2-case scalar oracle.
+- **R2d. A stronger prior** (Restormer instead of DRUNet; weights are local). This is a larger
+  code change and about 3–5× the compute. It is listed for completeness and not recommended
+  before R2a–c.
+
+### Proposal H — RecipeNet with an S-fair arm (the smaller lever, at most about 1 dB on S)
+
+The §9F ablation as approved (C1–C5), amended for S-fair input:
+- **Recipe:** + (dx, dy), tanh-bounded at ±500 px with a zero-initialised last layer (the
+  §10 item 4 ruling). The gradient check is rerun.
+- **S frames in training:** `supplement_corruption` replaces `draw_corruption` (B6's
+  validated model, §10 (a′)). V1 frames are unchanged (real errors).
+- **Readings:**
+  - **New, S primary:** each arm's FAIR on 40 S dev cases outside the 150, through the §10c
+    pipeline, vs A7-FAIR on the same 40.
+  - **V1 rank:** unchanged (C4).
+- **Real-data guard:** the predicted (dx, dy) on V1 and R must stay within tens of px. If
+  not, (dx, dy) is shipped off for real data and the S-fair result is reported as
+  S-specific.
+- **Cost:**
+  - three arms at equal N, about 1.6 units each including the FAIR-40 eval (about 17 min each);
+  - the winner's full run, about 5;
+  - the final eval, about 2.5 (V1 eval videos plus FAIR-150).
+  - Total about 13–14 units expected; the ceiling is set per launch.
+- **Upper bound on S:** + about 1.1 dB, reached only by a perfect correction. If R1 absorbs
+  part of the robustness gap, H's remaining headroom shrinks by the same amount.
+
+### Recommended order
+
+1. **R1** (about 3.5 units) measures how much robustness the restorer can learn.
+2. **Then the user chooses:**
+   - if R1 closes most of the about 1 dB, skip H on S (keep it for the R/V1 track) and spend
+     on R2;
+   - if not, H plus R2.
+3. **S test** stays sealed until a candidate is frozen. Once one is, there is one look under
+   B6-fair input (the released field), per §10c.

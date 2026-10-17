@@ -53,6 +53,8 @@ def window(case, starts, stream):
 
 def homographies(t, w, k, theta=None):
     """Exposure t[0]..t[-1]; edge rates held 20 ms beyond it so t_d can move (as §9F's window)."""
+    if theta is not None:  # t_d kept inside §9F's ±15 ms window (the padded gyro brackets it)
+        theta = torch.cat([0.015 * torch.tanh(theta[:1] / 0.015), theta[1:]])
     nuisance = None if theta is None else theta[:7]
     translation = None if theta is None else theta[7:]
     tp = torch.cat([t[:1] - 0.02, t, t[-1:] + 0.02])
@@ -89,9 +91,10 @@ def check(t, w, k, d):
     with torch.no_grad():
         fitted = project(homographies(t, w, k, theta), p)
         residual = float((fitted - target).norm(dim=-1).max())
-        inside = bool((theta.abs() <= bounds()).all())
+        value = torch.cat([0.015 * torch.tanh(theta[:1] / 0.015), theta[1:]])
+        inside = bool((value.abs() <= bounds()).all())
     return {"effect_px": effect, "residual_px": residual, "extent_px": extent,
-            "inside_bounds": inside, "theta": theta.detach().tolist()}  # fmt: skip
+            "inside_bounds": inside, "theta": value.tolist()}  # fmt: skip
 
 
 def demo():

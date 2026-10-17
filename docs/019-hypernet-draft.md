@@ -738,3 +738,8 @@ reached the timing step, so N was never set. **The protocol is unchanged.** Laun
    watcher stops the session.
 6. **Data per VM.** gbs_train.tar (9.36 GB, the whole S train: the sampler and the S check
    draw from it), probe_train.tar (§9E's 3 V1 train videos) and v1rank.tar.
+7. **Rank tar from the SSD (17 Oct).** The PortableSSD is back, so the CPU pack step is
+   dropped. `v1rank.tar` (232 files, 187 MB, sha 1e76acea…) was built on the Mac from the
+   local subset: only the rank files `wanted()` selects, every file's SHA equal to
+   `v1-train-subset.json`, with no eval video, and the 8-video count checked. It is uploaded to the VM directly
+   (no Drive copy) and SHA-checked by the job.

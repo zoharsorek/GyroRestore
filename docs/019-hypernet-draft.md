@@ -1209,3 +1209,25 @@ R1 must train through the eval path.**
     as in (a′): fit d from the field, then resample in the shifted frame. It might shrink the
     path error itself. That would be a new conversion rule, not run.
 (The lint fix after the run is formatting only.)
+
+### 11a. Fit-shift conversion check (auditor rule, 17 Oct; committed before any output; R1 on hold)
+
+- **The conversion ("fitshift"):** released field → `decode` → 9 point homographies P. Fit d
+  from P alone, as in (a′) (`shift_model_check.fit_shift`). Unshift (T₋d P T_d), Slerp-resample
+  in the true rotation frame to the 2 px pose count, then re-shift. It uses only the field, so
+  it stays B6's information; no GT or image is used.
+- **Chosen on forward fidelity only:**
+  - (i) the §10c 10-case fidelity protocol (truth T_d H_dense(g+n) T₋d), median rms;
+  - (ii) the §11 (1) A/B on the same 20 train draws, with decode_fair replaced by fitshift.
+- **It WINS iff** median (i) ≤ 0.5 × dense2px's 0.0111 (≤ 0.0056) AND median A/B ≤ 0.5.
+  Otherwise dense2px stays frozen and R1 proceeds on the current eval path.
+- **Unit tests:**
+  - d = 0: fitshift equals the dense2px conversion within tolerance;
+  - round trip: a synthetic shifted field returns T_d · resample(P_clean) · T₋d.
+- **If it wins:** an amendment replaces dense2px everywhere (eval and R1 training). A7 is
+  re-evaluated FAIR on the 150 under it as the new frozen baseline, standalone, about
+  1.2 units, with the user's go and the x13 pattern. Then the R1 decision is re-derived:
+  A7-FAIR-new within 0.3 dB of A7-CLEAN → R2 first.
+- **§10c note:** a large share of the 1.11 dB FAIR loss is the field-format conversion, not
+  only the gyro noise and shift (A/B ≈ 1.0). "H is an S lever" stands; that lever is the
+  H/conversion side, now partly deterministic.

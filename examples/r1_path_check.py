@@ -71,10 +71,11 @@ def main():
             & ops["decode_fair"].mask.numpy()
             & ops["clean"].mask.numpy()
         )
-        rms = lambda a, b: float(np.sqrt(np.mean((out[a] - out[b])[mask] ** 2)))  # noqa: E731
-        rows.append(
-            {"case": case, "A": rms("dense_fair", "decode_fair"), "B": rms("clean", "decode_fair")}
-        )
+        diff_a = out["dense_fair"] - out["decode_fair"]
+        diff_b = out["clean"] - out["decode_fair"]
+        a_rms = float(np.sqrt(np.mean(diff_a[mask] ** 2)))
+        b_rms = float(np.sqrt(np.mean(diff_b[mask] ** 2)))
+        rows.append({"case": case, "A": a_rms, "B": b_rms})
         print("CASE", json.dumps(rows[-1]), flush=True)
     a, b = np.median([r["A"] for r in rows]), np.median([r["B"] for r in rows])
     summary = {

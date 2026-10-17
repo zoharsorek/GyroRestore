@@ -22,7 +22,15 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import u018_pilot  # noqa: E402
-from s_fair_eval import ROOT, SHAPE, SEED_OFFSET, converted, dense_truth, stream, window  # noqa: E402
+from s_fair_eval import (  # noqa: E402
+    ROOT,
+    SEED_OFFSET,
+    SHAPE,
+    converted,
+    dense_truth,
+    stream,
+    window,
+)
 
 from gyrorestore.benchmark import LUMA, K  # noqa: E402
 from gyrorestore.geometry import exposure_homographies, pose_count  # noqa: E402

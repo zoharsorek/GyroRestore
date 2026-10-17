@@ -1231,3 +1231,14 @@ R1 must train through the eval path.**
 - **§10c note:** a large share of the 1.11 dB FAIR loss is the field-format conversion, not
   only the gyro noise and shift (A/B ≈ 1.0). "H is an S lever" stands; that lever is the
   H/conversion side, now partly deterministic.
+
+**§11a result (17 Oct, rule a31addc, code 4823217; local, 66 s): fitshift does NOT win, so
+dense2px stays frozen.**
+- **(i) Fidelity:** median 0.0075 vs 0.0111 for dense2px (the rerun reproduces 0.01107), a 33 %
+  lower error. The rule needed ≤ 0.0056.
+- **(ii) Median A/B:** 0.69 (the rule needed ≤ 0.5).
+- **Reading:** about a third of the conversion error is the Slerp-frame distortion. The rest
+  is the 9-pose field's limit: the motion between released poses is not in B6's input. That
+  part is irreducible for any conversion of the field.
+- **Per the rule:** R1 proceeds on the current eval path (dense2px), trained through generate
+  → shift → encode → decode → dense2px, with fields built in the DataLoader workers.

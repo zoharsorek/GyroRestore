@@ -910,3 +910,22 @@ SHIFT MODEL CONFIRMED.**
   A variant that copies B6's generator counts as S-specific.
 - **Features (reported only):** blur extent, mean rate, rate curvature, saturated fraction,
   start index.
+
+**§10 (b) result (17 Oct, rule `65aabaa`; local, 150 dev cases, 6 min): NOTHING ATTRIBUTED. The
+tail is not a fixable H detail among those tested.**
+- **Median floor ratio (variant / ours), tail / rest:**
+  - B6's generator at 9 poses: 1.14 / 2.63;
+  - generator resampled to 2 px spacing: 1.03 / 1.34;
+  - our H with 2× poses: 1.00 / 1.00;
+  - border-eroded support: 1.04 / 1.03.
+  Our H fits S's blur better than B6's own released generator. Sampling density and borders
+  are not the cause.
+- **No feature tracks the floor** (Spearman |ρ| ≤ 0.03, all p > 0.7): blur extent (median 67
+  vs 66 px), mean rate, rate curvature, saturated fraction (0.048 vs 0.038) and start index.
+- **Reading:** the tail is not explained by motion size, motion shape, saturation, sampling or
+  borders. The remaining candidate is image content: a fixed small misfit costs more rms on
+  textured scenes. That would also confound the auditor's (a) correlation with A7 PSNR,
+  since textured scenes restore worse anyway. This is untested and not pre-registered; it is
+  a descriptive check only if the auditor wants it.
+- **Consequence:** no H change is adopted from (b). The S lever stays the restorer, plus the
+  S-fair input question (c).

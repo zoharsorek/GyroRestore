@@ -929,3 +929,52 @@ tail is not a fixable H detail among those tested.**
   a descriptive check only if the auditor wants it.
 - **Consequence:** no H change is adopted from (b). The S lever stays the restorer, plus the
   S-fair input question (c).
+
+**§10 (b) addendum (auditor):** the image-content check is skipped, since it could not change
+any decision. Image content stays a possible confounder of the auditor's (a) correlation,
+which remains descriptive only.
+
+### 10c. S-fair input rule (auditor-approved with 6 changes, 17 Oct; committed before any output)
+
+**Facts.** Per §10 (a′), the released test field = B6's generator on the shipped gyro + Eq. 3
+noise, then a rotation-centre shift d ~ U[±500]² about the principal point. In S0(a)'s 14
+paired dev cases, B6 got `generate()` on the CLEAN gyro (`s0a_device_parity.gdn_case`), so
+B6 was not B6-fair there either.
+
+**One corruption, one conversion, dev and test alike:**
+- `gyrorestore.recipe.supplement_corruption(11, default_rng(case + 1_000_000))` → (n, d). The
+  noise is drawn first, with the same call (a′) simulated; a test checks it matches (a′)'s
+  draws for the same rng.
+- The seeds are listed in `reports/s-fair-seeds.json` (583 dev + 4,917 train), committed
+  before any output. They are disjoint from rsblur's default_rng(case).
+- **Fair field (dev):** `generate(t, rates + n)` → `centre_shift(·, d)` → `motion_field.encode`
+  → a synthetic released-format field.
+- **Test:** the released camera_motion_field. Never gyro_test.txt as shipped.
+- **Conversion:** both go through the same `motion_field.decode` → poses → MotionBlur. The pose
+  rule (9 released poses vs resampled to 2 px) is fixed by a fidelity test on synthetic
+  fields, never on restoration:
+  - 10 seeded dev cases;
+  - the truth is T_d · H_ours,dense(gyro + n) · T₋d;
+  - the measure is the median forward rms on the case's sharp luma over the common valid
+    mask;
+  - the lower one is chosen. This runs as `s_fair_eval.py fidelity` and is committed before
+    any restoration.
+
+**The eval** (`examples/s_fair_eval.py`; one L4 job, cap 1.5 units, needs the user's go):
+- **Restorer:** 018 A7 end.pt (SHA c528735f…), frozen, on the 150 dev cases, with S0(a)'s
+  noisy inputs (rsblur default_rng(case)).
+- **Arms:**
+  - CLEAN: `dev_case`'s H, the shipped gyro;
+  - FAIR: the fair field, through the chosen conversion;
+  - B6-FAIR: B6 on the 14 S0(a)-paired cases with the fair field. Also B6-CLEAN on the same
+    14, which must reproduce S0(a)'s noisy_gdn_psnr.
+- The dense FAIR arm is skipped: it would add about 50 % to the cost.
+- **Sanity abort:** if the CLEAN mean over the 150 is not 23.4725 ± 0.05 dB (A7's end rows on
+  the subset), stop and report, with no FAIR reading.
+- **Reading** of Δ = CLEAN − FAIR (mean PSNR), with a cluster bootstrap by gyro segment
+  (s_dev_split.segments; 10k, rng 0):
+  - ≥ +1.0 dB with CI low > 0: H is an S lever;
+  - ≤ +0.3 dB, or a CI that includes 0: not a lever;
+  - otherwise "modest", and the §9F S-fair arm becomes the user's choice.
+  Also reported: FAIR A7 vs B6-FAIR on the 14 cases.
+- **From now on, S claims against B6 use FAIR numbers only.**

@@ -51,11 +51,13 @@ def rms(a, mask):
     return float(np.sqrt(np.mean(a[mask] ** 2)))
 
 
-def run(root, limit, output):
+def run(root, limit, output, ids_file=None):
     root = Path(root)
     sharp_dir, blur_dir, sat_dir = (root / f"train/{d}" for d in ("sharp", "avg_blur", "sat_mask"))
     found = sorted(p.stem for p in sharp_dir.glob("*.png") if (blur_dir / p.name).exists())
     ids = [found[i] for i in np.linspace(0, len(found) - 1, min(limit, len(found))).astype(int)]
+    if ids_file:  # 019 §10 step 0: an explicit case list (e.g. the 018 dev subset)
+        ids = json.loads(Path(ids_file).read_text())["ids"]
     starts = [
         int(x) for x in (root / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()
     ]
@@ -113,5 +115,6 @@ if __name__ == "__main__":
     parser.add_argument("--root", default="data/GyroBlur-Synth")
     parser.add_argument("--limit", type=int, default=40)
     parser.add_argument("--output", default="reports/sigma-noisy.json")
+    parser.add_argument("--ids-file", help="JSON with an \"ids\" list; overrides --limit")
     args = parser.parse_args()
-    run(args.root, args.limit, args.output)
+    run(args.root, args.limit, args.output, args.ids_file)

@@ -743,3 +743,36 @@ reached the timing step, so N was never set. **The protocol is unchanged.** Laun
    local subset: only the rank files `wanted()` selects, every file's SHA equal to
    `v1-train-subset.json`, with no eval video, and the 8-video count checked. It is uploaded to the VM directly
    (no Drive copy) and SHA-checked by the job.
+
+## 10. S headroom, step 0: is our analytic H the operator that made S's blur? (rule, 17 Oct; before any output)
+
+**Why (thesis_auditor, 17 Oct):** §9F waits until we know whether the about −3.5 dB S-dev
+gap vs B6 comes from H or from the restorer.
+
+**Facts already fixed:**
+- **The supplement (S3):** S's avg_blur is the sharp image warped with the same gyro samples,
+  averaged in linear space, then RSBlur saturation, RAW, noise and ISP. The gyro errors (noise
+  plus a rotational-centre shift of ±500 px) go only into B6's input field.
+- **The train split ships no camera_motion_field**, so the auditor's oracle comparison (true
+  field vs analytic) cannot run on S dev. On test, the released field fits worse than our H
+  (−12 %, CI [−17.5, −6.9] %, `reports/operator-provenance.json`), as expected of a field with
+  injected errors.
+- **On 40 evenly spaced train cases (none in dev),** our H's model floor rms(H x − y_clean) has
+  a median of 0.0086 against a noise median of 0.0155. Even so, the model floor exceeds the
+  noise floor in 13 of the 40 cases.
+
+**Rule:**
+- **Script:** `examples/sigma_noisy.py --ids-file reports/u018-subset150.json --output
+  reports/s-headroom-step0.json`.
+- **Cases:** the 150 S dev cases of 018 A7.
+- **H:** the existing analytic H, unchanged. Clean train avg_blur, one seeded RSBlur draw per
+  case, luma, H's valid mask minus sat_mask. Local Mac CPU, from the SSD.
+- **H ≈ true on S dev** if both hold:
+  - the median model floor is ≤ 0.5 × the median noise floor;
+  - fewer than 20 % of cases have a model floor above their noise floor.
+- **If so:** step 1 is skipped. The S gap is the restorer, and §9F stays on the R/V1 track.
+- **Otherwise:** an H gap exists on part of S dev. Step 1 then needs an oracle defined first,
+  because no true operator ships for train: for example, a per-case fit of (t_d, b, dr) on
+  y_clean, as in §7. That is a new rule for the auditor, not run on this result.
+- **Reported alongside:** the per-case model share model² / (model² + noise²), the 10 cases with
+  the largest model floor, and the median PSNR(H x, y_clean).

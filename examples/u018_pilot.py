@@ -58,6 +58,7 @@ from recipe_train import PAD, windows  # noqa: E402
 
 from gyrorestore import recipe, rsblur  # noqa: E402
 from gyrorestore.benchmark import K, gyroblur_metrics  # noqa: E402
+from gyrorestore.data import listing
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet  # noqa: E402
 from gyrorestore.geometry import exposure_homographies, pose_count  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
@@ -236,7 +237,7 @@ def full_scale_units(rate, per_case, mask_seconds, samples, dev_cases, units_per
 def code_key():
     """sha256 over the code that determines an untrained evaluation (for the init cache)."""
     here = Path(__file__).resolve()
-    files = sorted((here.parents[1] / "src/gyrorestore").glob("*.py")) + [here]
+    files = sorted(listing((here.parents[1] / "src/gyrorestore").glob("*.py"))) + [here]
     return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
 
 
@@ -414,7 +415,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     dev_ids = sorted(json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"])
     on_disk = sorted(
-        int(p.stem) for p in (args.root / "train/sharp").glob("*.png") if p.stem.isdigit()
+        int(p.stem) for p in listing((args.root / "train/sharp").glob("*.png")) if p.stem.isdigit()
     )
     ids = [i for i in on_disk if i not in set(dev_ids)][: args.train_limit]
     dev_ids = [i for i in dev_ids if i in set(on_disk)]

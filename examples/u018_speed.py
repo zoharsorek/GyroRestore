@@ -30,6 +30,7 @@ from recipe_train import PAD, windows  # noqa: E402
 from u018_pilot import FLOOR, K64, S0A_ROWS, SHAPE, dev_case, noise_context  # noqa: E402
 
 from gyrorestore import rsblur  # noqa: E402
+from gyrorestore.data import listing
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet  # noqa: E402
 from gyrorestore.geometry import exposure_homographies, pose_count  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
@@ -101,7 +102,7 @@ def main():
     ids = [
         i
         for i in sorted(
-            int(p.stem) for p in (root / "train/sharp").glob("*.png") if p.stem.isdigit()
+            int(p.stem) for p in listing((root / "train/sharp").glob("*.png")) if p.stem.isdigit()
         )
         if i not in dev
     ][:SAMPLES]

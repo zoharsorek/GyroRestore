@@ -21,6 +21,8 @@ import random
 from collections import Counter
 from pathlib import Path
 
+from gyrorestore.data import listing
+
 BLOCK, DEV_SHARE, FALLBACK_SHARE, SEED = 12, 0.10, 0.20, 0
 
 
@@ -78,7 +80,7 @@ def main():
     args = parser.parse_args()
     demo()
     lines = (args.root / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()
-    ids = sorted(int(p.stem) for p in (args.root / "train/sharp").glob("[0-9]*.png"))
+    ids = sorted(int(p.stem) for p in listing((args.root / "train/sharp").glob("[0-9]*.png")))
     starts = {i: int(lines[i - 1]) for i in ids}
     groups, largest, fallback, dev, train, dropped = split(ids, starts)
     sizes = sorted(map(len, groups))

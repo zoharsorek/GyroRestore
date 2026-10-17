@@ -64,6 +64,7 @@ from gyrorestore.benchmark import (  # noqa: E402
     gyrodvd_metrics,
     read_gyrodvd_frame,
 )
+from gyrorestore.data import listing
 from gyrorestore.geometry import pose_count  # noqa: E402
 from gyrorestore.pnp import blind_sigma  # noqa: E402
 
@@ -153,7 +154,7 @@ class V1Frames(Frames):
 def s_ids(root):
     """018's training ids: the S train images on disk that are not S dev."""
     dev = set(json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"])
-    return sorted(int(p.stem) for p in (root / "train/sharp").glob("*.png")
+    return sorted(int(p.stem) for p in listing((root / "train/sharp").glob("*.png"))
                   if p.stem.isdigit() and int(p.stem) not in dev)  # fmt: skip
 
 

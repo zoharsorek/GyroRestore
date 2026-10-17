@@ -884,3 +884,17 @@ SHIFT MODEL CONFIRMED.**
   centre offset (dx, dy) matches it.
 - (Two run stops before any output: macOS `._*` metadata files on the SSD broke the id
   listing; fixed by keeping only digit ids.)
+
+**Hidden-file audit (auditor, 17 Oct): no committed result affected; root fix in place.**
+- **The hazard:** macOS writes `._<name>` AppleDouble files beside every file copied to the
+  non-HFS SSD; there are 19,294 in `repo-data`. A plain `"*.png"` listing of `train/sharp`
+  returns 11,000 entries instead of 5,500.
+- **The committed id lists, re-derived from the SSD with `._*` excluded:** all identical. That
+  covers train/sharp (5,500 = `images_on_disk`), the S dev split (583 dev / 4,917 train, all on
+  disk), the 150-case subset (inside dev), the S test ids (640) and the V1 8/15 split.
+- **No committed report or row holds a `._` id.** The two grep hits were code-coverage JSON.
+- **Why earlier results are safe:** until 17 Oct the data sat on the Mac's APFS disk, which had
+  zero `._` files.
+- **Root fix:** `gyrorestore.data.listing()` drops names starting with "."; all 43 listing
+  sites in 30 files go through it. `tests/test_listing.py` plants `._000014.png` and
+  `.DS_Store`. The full suite passes (403 passed, 1 skipped).

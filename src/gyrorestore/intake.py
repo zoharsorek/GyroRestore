@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import tifffile
 
-from gyrorestore.data import ClockMap, read_camera, read_yost
+from gyrorestore.data import ClockMap, listing, read_camera, read_yost
 
 
 def sha256(path: str | Path) -> str:
@@ -168,7 +168,7 @@ def inventory(root: str | Path, *, identity: dict, calibration: Calibration | No
     camera_path, imu_path = root / "camera_timestamps.csv", root / "imu_yost.csv"
     camera, imu = read_camera(camera_path), read_yost(imu_path)
     images = {}
-    for path in sorted(root.iterdir()):
+    for path in sorted(listing(root.iterdir())):
         match = re.fullmatch(r"frame_(\d+)\.tiff?", path.name)
         if match:
             frame_id = int(match[1])

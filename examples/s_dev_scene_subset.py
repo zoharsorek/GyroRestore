@@ -23,6 +23,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from s_dev_split import thumbnail  # noqa: E402
 
+from gyrorestore.data import listing
+
 THRESHOLD = 0.9
 
 
@@ -34,7 +36,7 @@ def main():
     args = parser.parse_args()
     split = json.loads(args.split.read_text())
     dev = split["dev_ids"]
-    ids = sorted(int(p.stem) for p in (args.root / "train/sharp").glob("[0-9]*.png"))
+    ids = sorted(int(p.stem) for p in listing((args.root / "train/sharp").glob("[0-9]*.png")))
     train = sorted(set(ids) - set(dev))
     load = lambda i: thumbnail(args.root / f"train/sharp/{i:06d}.png")  # noqa: E731
     best = (np.stack([load(i) for i in dev]) @ np.stack([load(i) for i in train]).T).max(1)

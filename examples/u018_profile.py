@@ -35,6 +35,7 @@ from recipe_train import PAD, windows  # noqa: E402
 
 from gyrorestore import recipe, rsblur  # noqa: E402
 from gyrorestore.benchmark import K  # noqa: E402
+from gyrorestore.data import listing
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet  # noqa: E402
 from gyrorestore.geometry import exposure_homographies, pose_count  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
@@ -83,7 +84,7 @@ def main():
     args = parser.parse_args()
     device = torch.device("cuda")
     dev = set(json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"])
-    on_disk = sorted(int(p.stem) for p in (args.root / "train/sharp").glob("*.png"))
+    on_disk = sorted(int(p.stem) for p in listing((args.root / "train/sharp").glob("*.png")))
     ids = [i for i in on_disk if i not in dev][:IMAGES]
     times, clean = windows(args.root, ids)
     times = times - times[:, PAD : PAD + 1]

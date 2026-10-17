@@ -34,6 +34,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from gyrorestore.data import listing
+
 WINDOW, DEV_SHARE, SEED, THUMB = 11, 0.10, 0, (64, 36)
 THRESHOLDS = (0.8, 0.9, 0.95)
 
@@ -77,8 +79,9 @@ def demo():
     ids = list(range(1, 7))
     starts = dict(zip(ids, [0, 5, 30, 40, 52, 100]))
     dev, _ = choose_dev(ids, starts, label, count)
-    assert dev and all(label[starts[d]] not in {label[starts[t]] for t in set(ids) - set(dev)}
-                       for d in dev)
+    assert dev and all(
+        label[starts[d]] not in {label[starts[t]] for t in set(ids) - set(dev)} for d in dev
+    )
 
 
 def main():
@@ -90,7 +93,7 @@ def main():
     lines = (args.root / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()
     all_starts = [int(x) for x in lines]
     label, count = segments(all_starts)
-    ids = sorted(int(p.stem) for p in (args.root / "train/sharp").glob("[0-9]*.png"))
+    ids = sorted(int(p.stem) for p in listing((args.root / "train/sharp").glob("[0-9]*.png")))
     starts = {i: all_starts[i - 1] for i in ids}
     dev, taken = choose_dev(ids, starts, label, count)
     dev_set = set(dev)
@@ -108,9 +111,7 @@ def main():
         "train_images": len(train),
         "discarded": 0,
         "label": "motion-disjoint, scene-overlapping",
-        "dev_share_with_train_scene_match": {
-            str(t): float((best > t).mean()) for t in THRESHOLDS
-        },
+        "dev_share_with_train_scene_match": {str(t): float((best > t).mean()) for t in THRESHOLDS},
         "dev_best_similarity_median": float(np.median(best)),
         "dev_ids": dev,
     }

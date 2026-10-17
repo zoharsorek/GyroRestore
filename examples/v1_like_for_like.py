@@ -63,6 +63,7 @@ from gyrorestore.benchmark import (  # noqa: E402
     gyrodvd_metrics,
     read_gyrodvd_frame,
 )
+from gyrorestore.data import listing
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet  # noqa: E402
 from gyrorestore.motion_field import generate  # noqa: E402
 
@@ -153,7 +154,7 @@ def stream(dest):
 
 
 def frames(video_dir, video):
-    indices = sorted(int(p.name[:6]) for p in (video_dir / "blur").glob("*_blur.png"))
+    indices = sorted(int(p.name[:6]) for p in listing((video_dir / "blur").glob("*_blur.png")))
     return sorted(random.Random(f"v1-lfl:{video}").sample(indices[2:-2], FRAMES))
 
 
@@ -178,7 +179,7 @@ def run(args):
     )
     lpips = pyiqa.create_metric("lpips", device=device)
     weights = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-               for p in Path(torch.hub.get_dir()).rglob("*.pth")}  # fmt: skip
+               for p in listing(Path(torch.hub.get_dir()).rglob("*.pth"))}  # fmt: skip
     spec = json.loads((args.run / "v1-like-for-like-set.json").read_text())
     args.out_dir.mkdir(parents=True, exist_ok=True)
     rows_path = args.out_dir / "rows.jsonl"

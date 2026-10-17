@@ -60,8 +60,14 @@ def main():
         "scene_subset_ids": sorted(set(ids) & scene),
     }
     args.out.write_text(json.dumps(report, indent=1) + "\n")
-    print(len(chosen), "segments;", len(ids), "images;", len(report["scene_subset_ids"]),
-          "in the <= 0.9 scene row")
+    print(
+        len(chosen),
+        "segments;",
+        len(ids),
+        "images;",
+        len(report["scene_subset_ids"]),
+        "in the <= 0.9 scene row",
+    )
 
 
 if __name__ == "__main__":

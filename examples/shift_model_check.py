@@ -36,6 +36,7 @@ from scipy.stats import kstest
 
 sys.path.insert(0, str(Path(__file__).parent))
 from gyrorestore.benchmark import K  # noqa: E402
+from gyrorestore.data import listing
 from gyrorestore.motion_field import generate  # noqa: E402
 
 ROOT, SHAPE = Path("data/GyroBlur-Synth"), (720, 1280)
@@ -148,7 +149,9 @@ def main():
     demo()
     k = np.array(K, dtype=np.float64)
     ids = sorted(
-        p.stem for p in (ROOT / "test/camera_motion_field").glob("*.npy") if p.stem.isdigit()
+        p.stem
+        for p in listing((ROOT / "test/camera_motion_field").glob("*.npy"))
+        if p.stem.isdigit()
     )
     cases = sorted(random.Random("shift-model").sample(ids, args.cases))
     starts = [

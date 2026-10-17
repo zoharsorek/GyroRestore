@@ -41,6 +41,7 @@ from skimage.metrics import structural_similarity
 
 from gyrorestore import rsblur
 from gyrorestore.benchmark import LUMA, K
+from gyrorestore.data import listing
 from gyrorestore.drunet import GRAY_CHECKPOINT_SHA256, denoise, load_drunet
 from gyrorestore.geometry import exposure_homographies
 from gyrorestore.metrics import image_metrics
@@ -66,7 +67,7 @@ def verdict(gains, seed=0, half_width=None):
 def run(root, checkpoint, limit, device, output):
     root = Path(root)
     sharp_dir, blur_dir, sat_dir = (root / f"train/{d}" for d in ("sharp", "avg_blur", "sat_mask"))
-    found = sorted(p.stem for p in sharp_dir.glob("*.png") if (blur_dir / p.name).exists())
+    found = sorted(p.stem for p in listing(sharp_dir.glob("*.png")) if (blur_dir / p.name).exists())
     ids = [found[i] for i in np.linspace(0, len(found) - 1, min(limit, len(found))).astype(int)]
     starts = [
         int(x) for x in (root / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()

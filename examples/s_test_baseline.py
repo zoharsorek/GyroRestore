@@ -38,6 +38,7 @@ from PIL import Image
 
 from gyrorestore import operator as operator_module
 from gyrorestore.benchmark import K, score_predictions
+from gyrorestore.data import listing
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, denoise, load_drunet
 from gyrorestore.geometry import exposure_homographies, pose_count
 from gyrorestore.operator import MotionBlur
@@ -77,7 +78,9 @@ def run(args):
     if args.cache_entries is not None:
         operator_module.CACHE_ENTRIES = args.cache_entries
     device = torch.device(args.device)
-    ids = sorted(p.stem for p in (ROOT / "test/avg_blur").glob("*.png") if p.stem.isdigit())
+    ids = sorted(
+        p.stem for p in listing((ROOT / "test/avg_blur").glob("*.png")) if p.stem.isdigit()
+    )
     assert len(ids) == 640, len(ids)
     mine = ids[args.shard :: args.shards]
     starts = [
@@ -124,7 +127,7 @@ def run(args):
 def summarise(folder):
     rows = [
         json.loads(line)
-        for p in sorted(folder.glob("shard*.jsonl"))
+        for p in sorted(listing(folder.glob("shard*.jsonl")))
         for line in p.read_text().splitlines()
     ]
     b6_rows = Path("reports/protocol008-full640-scores.jsonl").read_text().splitlines()

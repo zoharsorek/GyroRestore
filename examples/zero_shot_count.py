@@ -26,6 +26,7 @@ import torch
 from PIL import Image
 
 from gyrorestore.benchmark import LUMA, K
+from gyrorestore.data import listing
 from gyrorestore.geometry import exposure_homographies, pose_count
 from gyrorestore.motion_field import generate
 from gyrorestore.operator import MotionBlur
@@ -34,7 +35,7 @@ from gyrorestore.operator import MotionBlur
 def run(root, limit, output):
     root = Path(root)
     sharp_dir, blur_dir, sat_dir = (root / f"train/{d}" for d in ("sharp", "avg_blur", "sat_mask"))
-    found = sorted(p.stem for p in sharp_dir.glob("*.png") if (blur_dir / p.name).exists())
+    found = sorted(p.stem for p in listing(sharp_dir.glob("*.png")) if (blur_dir / p.name).exists())
     ids = [found[i] for i in np.linspace(0, len(found) - 1, min(limit, len(found))).astype(int)]
     starts = [
         int(x) for x in (root / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()

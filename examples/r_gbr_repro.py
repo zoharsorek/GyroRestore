@@ -47,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from r_gyroblur_real import b6_field, encode  # noqa: E402
 
 from gyrorestore import gyrodeblur  # noqa: E402
+from gyrorestore.data import listing
 
 VARIANTS = ("raw", "png", "png-lin")
 METRICS = ("niqe", "niqe_matlab", "brisque", "brisque_matlab", "topiq_nr")
@@ -69,7 +70,7 @@ def luma_corr(a, b):
 def stage(args):
     """CPU runtime: the png variant (lossless PNG) and the orientation check, per scene."""
     args.staged.mkdir(parents=True, exist_ok=True)
-    for meta_path in sorted(args.prep.glob("*.json")):
+    for meta_path in sorted(listing(args.prep.glob("*.json"))):
         scene = meta_path.stem
         raw = np.asarray(Image.open(args.prep / f"{scene}.png").convert("RGB"))
         source = args.shipped / scene / "blurry.png"
@@ -93,7 +94,7 @@ def run(args):
             failed[m] = repr(error)
     print("METRICS", json.dumps({"loaded": list(metrics), "failed": failed}), flush=True)
     args.out.mkdir(parents=True, exist_ok=True)
-    for meta_path in sorted(args.prep.glob("*.json")):
+    for meta_path in sorted(listing(args.prep.glob("*.json"))):
         scene = meta_path.stem
         meta = json.loads(meta_path.read_text())
         raw = np.asarray(Image.open(args.prep / f"{scene}.png").convert("RGB"))

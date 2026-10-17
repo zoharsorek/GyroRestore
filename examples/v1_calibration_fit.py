@@ -38,6 +38,7 @@ import torch
 import torch.nn.functional as F
 
 from gyrorestore.benchmark import V1_CAMERA_FROM_IMU, V1_K, read_gyrodvd_frame
+from gyrorestore.data import listing
 from gyrorestore.geometry import exposure_homographies, pose_count
 from gyrorestore.operator import MotionBlur
 from gyrorestore.pnp import blind_sigma
@@ -115,7 +116,9 @@ def main():
     picks = []
     for video in chosen:
         folder = args.root / "GyroVD_Syn_train" / video
-        indices = sorted(int(p.name[:6]) for p in (folder / "blur").glob("[0-9]*_blur.png"))
+        indices = sorted(
+            int(p.name[:6]) for p in listing((folder / "blur").glob("[0-9]*_blur.png"))
+        )
         picks.append((video, folder, random.Random(f"v1-a2-cal:{video}").choice(indices[2:-2])))
     frames = [Frame(folder, i, 2, args.device) for _, folder, i in picks]
     identity = pooled(frames)

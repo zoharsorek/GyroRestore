@@ -42,6 +42,7 @@ import torch
 from PIL import Image
 
 from gyrorestore import gyrodeblur
+from gyrorestore.data import listing
 from gyrorestore.geometry import exposure_homographies, pose_count
 from gyrorestore.operator import MotionBlur
 
@@ -56,7 +57,7 @@ def prep(src, data):
     import rawpy
 
     data.mkdir(parents=True, exist_ok=True)
-    for folder in sorted(p for p in src.iterdir() if p.name.isdigit()):
+    for folder in sorted(p for p in listing(src.iterdir()) if p.name.isdigit()):
         raw = rawpy.imread(str(folder / "blurry.dng"))
         rgb = raw.postprocess(use_camera_wb=True, output_color=rawpy.ColorSpace.raw,
                               no_auto_scale=False, no_auto_bright=False, gamma=(1, 1))  # fmt: skip
@@ -76,7 +77,7 @@ def prep(src, data):
         (data / f"{folder.name}.json").write_text(json.dumps(meta) + "\n")
     print(
         "prepared",
-        len(list(data.glob("*.png"))),
+        len(list(listing(data.glob("*.png")))),
         "rawpy",
         rawpy.__version__,
         "cv2",
@@ -167,7 +168,7 @@ def rotations24():
 
 
 def scenes(data):
-    allx = sorted(p.stem for p in data.glob("*.png") if p.stem.isdigit())
+    allx = sorted(p.stem for p in listing(data.glob("*.png")) if p.stem.isdigit())
     cal = sorted(random.Random("gbr-cal").sample(allx, CAL))
     return cal, [s for s in allx if s not in cal]
 

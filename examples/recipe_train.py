@@ -33,6 +33,7 @@ from PIL import Image
 
 from gyrorestore import recipe, rsblur
 from gyrorestore.benchmark import K
+from gyrorestore.data import listing
 
 CROP, PAD, WARMUP = 256, 4, 200
 LEARNING_RATES = (3e-4, 1e-3)
@@ -264,7 +265,7 @@ def main():
         raise SystemExit("training needs the user's go-ahead and 016's pre-run amendment")
     dev = set(json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"])
     on_disk = sorted(
-        int(p.stem) for p in (args.root / "train/sharp").glob("*.png") if p.stem.isdigit()
+        int(p.stem) for p in listing((args.root / "train/sharp").glob("*.png")) if p.stem.isdigit()
     )
     ids = [i for i in on_disk if i not in dev]
     assert ids and not dev & set(ids)

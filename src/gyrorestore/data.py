@@ -121,3 +121,12 @@ def read_camera(path: str | Path) -> list[Exposure]:
     ):
         raise ValueError("camera hardware timestamps must increase")
     return exposures
+
+
+def listing(paths):
+    """Drop hidden entries (macOS `._*` AppleDouble files, .DS_Store) from a glob/iterdir.
+
+    macOS writes `._<name>` beside every file it copies to a non-HFS volume (the data SSD), so
+    "*.png" also matches "._000014.png". Every directory listing in the repo goes through here.
+    """
+    return (p for p in paths if not p.name.startswith("."))

@@ -40,6 +40,7 @@ from gyrorestore.benchmark import (  # noqa: E402
     gyrodvd_metrics,
     read_gyrodvd_frame,
 )
+from gyrorestore.data import listing
 from gyrorestore.geometry import exposure_homographies, pose_count  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma  # noqa: E402
@@ -201,8 +202,8 @@ def crop_loss(net, model, frame, geometry, rng, device, crop, use_checkpoint):
 def frames_of(root):
     """(video dir, 1-based index) for every blurry frame under root/GyroVD_Syn_train."""
     out = []
-    for video in sorted((root / "GyroVD_Syn_train").glob("*/*")):
-        for path in sorted((video / "blur").glob("[0-9]*_blur.png")):
+    for video in sorted(listing((root / "GyroVD_Syn_train").glob("*/*"))):
+        for path in sorted(listing((video / "blur").glob("[0-9]*_blur.png"))):
             out.append((video, int(path.name.split("_")[0])))
     return out
 

@@ -8,6 +8,8 @@ import torch
 from PIL import Image
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 
+from gyrorestore.data import listing
+
 # GyroBlur-Synth geometry and luma: the dataset generator's intrinsics for the 1280x720 crop.
 K = np.array([[2139.03493, 0, 640], [0, 2133.82853, 360], [0, 0, 1]])
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
@@ -154,7 +156,7 @@ def read_gyrodvd_frame(video, index):
     video = Path(video)
 
     def frame(folder, suffix):
-        paths = sorted(p for p in (video / folder).glob(f"{index:06d}_*_{suffix}.png"))
+        paths = sorted(p for p in listing((video / folder).glob(f"{index:06d}_*_{suffix}.png")))
         if len(paths) != 1:
             raise ValueError(f"expected one {folder} frame {index:06d}")
         return paths[0]

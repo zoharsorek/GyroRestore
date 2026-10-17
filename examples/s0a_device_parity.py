@@ -33,6 +33,7 @@ from s0a_matched_gap import CONDITIONS, ROOT, guarded, run_case  # noqa: E402
 from gyrorestore import gyrodeblur, rsblur  # noqa: E402
 from gyrorestore import operator as operator_module  # noqa: E402
 from gyrorestore.benchmark import K, gyroblur_metrics  # noqa: E402
+from gyrorestore.data import listing
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet  # noqa: E402
 from gyrorestore.motion_field import generate  # noqa: E402
 
@@ -41,7 +42,9 @@ TOLERANCE_DB = 0.01
 
 def parity_ids():
     dev = set(json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"])
-    on_disk = sorted(int(p.stem) for p in (ROOT / "train/sharp").glob("*.png") if p.stem.isdigit())
+    on_disk = sorted(
+        int(p.stem) for p in listing((ROOT / "train/sharp").glob("*.png")) if p.stem.isdigit()
+    )
     return sorted(random.Random(3).sample([i for i in on_disk if i not in dev], 3))
 
 

@@ -53,6 +53,7 @@ from gyrorestore.benchmark import (
     gyrodvd_metrics,
     read_gyrodvd_frame,
 )
+from gyrorestore.data import listing
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, denoise, load_drunet
 from gyrorestore.geometry import exposure_homographies, pose_count
 from gyrorestore.operator import MotionBlur
@@ -194,7 +195,7 @@ def srgb_bytes(image):
 def stored_reference(video, index):
     from PIL import Image
 
-    path = next(Path(video, "gt").glob(f"{index:06d}_*_gt.png"))
+    path = next(listing(Path(video, "gt").glob(f"{index:06d}_*_gt.png")))
     return np.asarray(Image.open(path).convert("RGB"))
 
 

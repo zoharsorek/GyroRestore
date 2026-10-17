@@ -30,6 +30,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 from gyrorestore import rsblur  # noqa: E402
+from gyrorestore.data import listing
 from gyrorestore.pnp import blind_sigma  # noqa: E402
 
 ROOT = Path("data/GyroBlur-Synth")
@@ -79,7 +80,7 @@ def main():
                                   torch.Generator().manual_seed(case)).numpy()  # fmt: skip
         groups["dev-float"].append(stats(noisy, sat))
         groups["dev-8bit"].append(stats(np.round(noisy * 255) / 255, sat))
-    for path in sorted((ROOT / "test/avg_blur").glob("[0-9]*.png")):
+    for path in sorted(listing((ROOT / "test/avg_blur").glob("[0-9]*.png"))):
         groups["test"].append(stats(read(path), read(ROOT / f"test/sat_mask/{path.name}")))
     keys = list(groups["test"][0])
     summary = {k: {g: (float(np.median([r[k] for r in rows if r[k] is not None]))

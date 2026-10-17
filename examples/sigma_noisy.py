@@ -31,6 +31,7 @@ from PIL import Image
 
 from gyrorestore import rsblur
 from gyrorestore.benchmark import LUMA, K
+from gyrorestore.data import listing
 from gyrorestore.geometry import exposure_homographies
 from gyrorestore.motion_field import generate
 from gyrorestore.operator import MotionBlur
@@ -54,7 +55,7 @@ def rms(a, mask):
 def run(root, limit, output, ids_file=None):
     root = Path(root)
     sharp_dir, blur_dir, sat_dir = (root / f"train/{d}" for d in ("sharp", "avg_blur", "sat_mask"))
-    found = sorted(p.stem for p in sharp_dir.glob("*.png") if (blur_dir / p.name).exists())
+    found = sorted(p.stem for p in listing(sharp_dir.glob("*.png")) if (blur_dir / p.name).exists())
     ids = [found[i] for i in np.linspace(0, len(found) - 1, min(limit, len(found))).astype(int)]
     if ids_file:  # 019 §10 step 0: an explicit case list (e.g. the 018 dev subset)
         ids = [f"{int(c):06d}" for c in json.loads(Path(ids_file).read_text())["ids"]]
@@ -115,6 +116,6 @@ if __name__ == "__main__":
     parser.add_argument("--root", default="data/GyroBlur-Synth")
     parser.add_argument("--limit", type=int, default=40)
     parser.add_argument("--output", default="reports/sigma-noisy.json")
-    parser.add_argument("--ids-file", help="JSON with an \"ids\" list; overrides --limit")
+    parser.add_argument("--ids-file", help='JSON with an "ids" list; overrides --limit')
     args = parser.parse_args()
     run(args.root, args.limit, args.output, args.ids_file)

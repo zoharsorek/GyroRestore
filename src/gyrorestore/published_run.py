@@ -9,6 +9,7 @@ import torch
 from PIL import Image
 
 from gyrorestore.benchmark import score_predictions
+from gyrorestore.data import listing
 from gyrorestore.gyrodeblur import CHECKPOINT_SHA256, REVISION, load_network, predict
 from gyrorestore.intake import sha256
 
@@ -40,7 +41,7 @@ def run(manifest, checkpoint, output, *, device="cpu", resume=False):
     if resume:
         if json.loads(state_path.read_text()) != binding:
             raise ValueError("resume binding differs from the original run")
-        for index, record in enumerate(sorted(output.glob("case-*.json"))):
+        for index, record in enumerate(sorted(listing(output.glob("case-*.json")))):
             row = json.loads(record.read_text())
             if (
                 index >= len(ids)
@@ -128,12 +129,16 @@ def prepare(root, output, *, expected_count=640):
     root, output = Path(root).resolve(), Path(output).resolve()
     groups = {
         "blur": {
-            p.stem: p for p in (root / "avg_blur").glob("*.png") if not p.name.startswith(".")
+            p.stem: p
+            for p in listing((root / "avg_blur").glob("*.png"))
+            if not p.name.startswith(".")
         },
-        "sharp": {p.stem: p for p in (root / "sharp").glob("*.png") if not p.name.startswith(".")},
+        "sharp": {
+            p.stem: p for p in listing((root / "sharp").glob("*.png")) if not p.name.startswith(".")
+        },
         "field": {
             p.stem: p
-            for p in (root / "camera_motion_field").glob("*.npy")
+            for p in listing((root / "camera_motion_field").glob("*.npy"))
             if not p.name.startswith(".")
         },
     }

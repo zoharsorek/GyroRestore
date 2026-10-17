@@ -55,6 +55,8 @@ from pathlib import Path
 
 import numpy as np
 
+from gyrorestore.data import listing
+
 VARIANTS = ("raw8", "srgb8", "srgb16")
 VERSIONS = ("0.1.16", "0.1.13", "0.1.10")
 METRICS = ("niqe", "niqe_matlab", "topiq_nr", "topiq_nr-flive", "topiq_nr-spaq")
@@ -94,7 +96,7 @@ INPUT_VARIANTS, GO = ("raw8", "srgb8", "srgb-gamma"), {"topiq_nr": 0.10, "niqe_m
 def input_scenes(src):
     import random
 
-    return sorted(random.Random("a9-res").sample(sorted(p.name for p in src.iterdir()
+    return sorted(random.Random("a9-res").sample(sorted(p.name for p in listing(src.iterdir())
                                                         if p.name.isdigit()), 20))  # fmt: skip
 
 
@@ -143,7 +145,7 @@ def stage(args):
     from PIL import Image
 
     args.out.mkdir(parents=True, exist_ok=True)
-    for folder in sorted(p for p in args.src.iterdir() if p.name.isdigit()):
+    for folder in sorted(p for p in listing(args.src.iterdir()) if p.name.isdigit()):
         for variant in VARIANTS:
             np.save(
                 args.out / f"{folder.name}_{variant}.npy", decode(folder / "blurry.dng", variant)
@@ -170,7 +172,7 @@ def run(args):
     device = torch.device(args.device)
     gdn = gyrodeblur.load_network(args.gdn, device=args.device)
     args.out.mkdir(parents=True, exist_ok=True)
-    for meta_path in sorted(args.prep.glob("*.json")):
+    for meta_path in sorted(listing(args.prep.glob("*.json"))):
         scene = meta_path.stem
         field = b6_field(json.loads(meta_path.read_text()), device)
         for variant in VARIANTS:
@@ -196,7 +198,7 @@ def score(args):
     loaded = json.dumps({"loaded": list(metrics), "failed": failed})
     print("METRICS", args.tag, pyiqa.__version__, loaded, flush=True)
     with open(args.out, "w") as out:
-        for path in sorted(args.images.glob("*.png")):
+        for path in sorted(listing(args.images.glob("*.png"))):
             scene, variant, arm = path.stem.split("_")
             rgb = np.asarray(Image.open(path).convert("RGB"))
             t = torch.from_numpy(rgb).permute(2, 0, 1)[None].float().div(255).to(device)

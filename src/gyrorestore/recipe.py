@@ -225,3 +225,31 @@ def grid_times(start: Tensor, end: Tensor) -> tuple[Tensor, Tensor]:
     """The normalised grid t in [-0.2, 1.2] (T) and its absolute times (B x T)."""
     t = torch.linspace(-MARGIN, 1 + MARGIN, GRID, dtype=start.dtype, device=start.device)
     return t, start[:, None] + (end - start)[:, None] * t
+
+
+# 019 §10 (c): B6's own input corruption on S (supplement S2 Eq. 3 plus a rotation-centre shift),
+# validated against the released test fields in 019 §10 (a') (reports/shift-model-check.json).
+EQ3_MEAN = (-0.00005643153, -0.00006369004, 0.00021379517)  # rad/s, Galaxy S22 x, y, z
+EQ3_STD = (0.0008631607, 0.0015023947, 0.0007655643)
+CENTRE_SHIFT_PX = 500.0
+
+
+def supplement_corruption(samples, rng):
+    """(gyro noise samples x 3, centre shift 2) from a numpy Generator, noise drawn first.
+
+    The noise draw is the exact call (a') simulated: rng.normal(EQ3_MEAN, EQ3_STD, (n, 3)).
+    """
+    import numpy as np
+
+    noise = rng.normal(np.array(EQ3_MEAN), np.array(EQ3_STD), (samples, 3))
+    shift = rng.uniform(-CENTRE_SHIFT_PX, CENTRE_SHIFT_PX, 2)
+    return noise, shift
+
+
+def centre_shift(homographies, shift):
+    """Rotation about the principal point + shift: T_d H T_-d for every pose (any direction)."""
+    import numpy as np
+
+    t = np.array([[1, 0, shift[0]], [0, 1, shift[1]], [0, 0, 1.0]])
+    t_inv = np.array([[1, 0, -shift[0]], [0, 1, -shift[1]], [0, 0, 1.0]])
+    return np.stack([t @ h @ t_inv for h in np.asarray(homographies, dtype=np.float64)])

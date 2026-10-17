@@ -1,0 +1,67 @@
+"""019 §10c: B6-fair S input. One corruption (= (a')'s draws), one field codec, the readings."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.stats import kstest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+import shift_model_check as a_prime  # noqa: E402
+from s_fair_eval import cluster_bootstrap, reading  # noqa: E402
+
+from gyrorestore.benchmark import K  # noqa: E402
+from gyrorestore.motion_field import decode, encode, generate  # noqa: E402
+from gyrorestore.recipe import EQ3_MEAN, EQ3_STD, centre_shift, supplement_corruption  # noqa: E402
+
+T = (np.arange(11) * 4_761_905).astype(np.int64)
+W = np.tile([0.4, -0.3, 0.6], (11, 1)) + np.linspace(0, 0.2, 11)[:, None]
+
+
+def test_corruption_statistics_match_the_supplement():
+    rng = np.random.default_rng(0)
+    draws = [supplement_corruption(11, rng) for _ in range(10_000)]
+    noise = np.concatenate([n for n, _ in draws])
+    se = np.array(EQ3_STD) / np.sqrt(len(noise))
+    assert np.all(np.abs(noise.mean(0) - np.array(EQ3_MEAN)) <= 3 * se)
+    assert np.all(np.abs(noise.std(0) / np.array(EQ3_STD) - 1) <= 0.02)
+    shift = np.stack([d for _, d in draws])
+    assert np.abs(shift).max() <= 500
+    for axis in range(2):
+        assert kstest(shift[:, axis], "uniform", args=(-500, 1000)).statistic <= 0.02
+
+
+def test_noise_is_the_draw_a_prime_validated():
+    for case in (14, 97, 2112):
+        mine, _ = supplement_corruption(11, np.random.default_rng(case))
+        theirs = np.random.default_rng(case).normal(a_prime.EQ3_MEAN, a_prime.EQ3_STD, (11, 3))
+        assert np.array_equal(mine, theirs)
+
+
+def test_centre_shift_round_trips_through_a_prime_fit():
+    k = np.array(K, dtype=np.float64)
+    clean = generate(T, W, k, (720, 1280)).point_homographies
+    assert np.allclose(centre_shift(clean, [0, 0]), clean)
+    d = np.array([-420.0, 275.0])
+    assert np.abs(a_prime.fit_shift(centre_shift(clean, d), k) - d).max() < 5
+
+
+def test_field_codec_reproduces_the_generator():
+    field = generate(T, W, np.array(K), (720, 1280))
+    assert np.array_equal(encode(field.point_homographies, (720, 1280)), field.vectors)
+    p = np.array([[x, y, 1.0] for x in (0, 640, 1279) for y in (0, 360, 719)])
+    a, b = (np.einsum("kij,nj->kni", h, p) for h in (field.point_homographies,
+                                                     decode(field.vectors).point_homographies))  # fmt: skip
+    assert np.abs(a[..., :2] / a[..., 2:] - b[..., :2] / b[..., 2:]).max() < 1e-4
+    assert np.allclose(decode(field.vectors).point_homographies,
+                       a_prime.decode(field.vectors))  # fmt: skip
+
+
+def test_readings_and_cluster_bootstrap():
+    assert reading(1.2, [0.4, 2.0]) == "H is an S lever"
+    assert reading(0.2, [0.1, 0.3]) == "not a lever"
+    assert reading(0.6, [-0.1, 1.3]) == "not a lever"
+    assert reading(0.6, [0.2, 1.0]) == "modest"
+    delta = [1.0] * 10 + [0.0] * 10
+    lo, hi = cluster_bootstrap(delta, [0] * 10 + [1] * 10, draws=2000)
+    assert lo == 0.0 and hi == 1.0  # two clusters: resampling whole clusters

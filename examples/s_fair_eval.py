@@ -85,6 +85,12 @@ def converted(vectors, mode):
     poses = field.point_homographies
     if mode == "dense2px":
         poses = resample(poses, field.pose_count(2.0), np.array(K))
+    elif mode == "fitshift":  # §11a: fit d from the field alone, Slerp in the true rotation frame
+        from shift_model_check import fit_shift
+
+        d = fit_shift(poses, np.array(K))
+        unshifted = centre_shift(poses, -d)
+        poses = centre_shift(resample(unshifted, field.pose_count(2.0), np.array(K)), d)
     weights = np.ones(len(poses))
     weights[[0, -1]] = 0.5
     return torch.from_numpy(np.linalg.inv(poses)), torch.from_numpy(weights / weights.sum())

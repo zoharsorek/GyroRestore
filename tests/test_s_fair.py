@@ -85,3 +85,33 @@ def test_no_reading_on_incomplete_or_unchecked_rows():
     assert gate(full, sanity) is None
     drifted = [row(1, 23.6), row(2, 23.6)] + [row(i) for i in range(3, 151)]
     assert gate(drifted, sanity).startswith("ABORT")
+
+
+def test_fitshift_conversion_recovers_the_shifted_operator():
+    from s_fair_eval import converted
+
+    from gyrorestore.motion_field import resample
+
+    k = np.array(K, dtype=np.float64)
+    field = generate(T, W, k, (720, 1280))
+    count = field.pose_count(2.0)
+    # d = 0: fitshift equals the dense2px conversion
+    h0, w0 = converted(field.vectors, "dense2px")
+    h1, w1 = converted(field.vectors, "fitshift")
+    assert h0.shape == h1.shape and np.allclose(w0, w1)
+    p = np.array([[x, y, 1.0] for x in (0, 640, 1279) for y in (0, 360, 719)])
+
+    def px(h):
+        q = np.einsum("kij,nj->kni", np.linalg.inv(h.numpy()), p)
+        return q[..., :2] / q[..., 2:]
+
+    assert np.abs(px(h0) - px(h1)).max() < 0.05
+    # round trip: a shifted field returns T_d resample(P_clean) T_-d
+    d = np.array([350.0, -260.0])
+    shifted = encode(centre_shift(field.point_homographies, d), (720, 1280))
+    count = decode(shifted).pose_count(2.0)  # the conversion counts poses on the field it is given
+    want = centre_shift(resample(field.point_homographies, count, k), d)
+    got = np.linalg.inv(converted(shifted, "fitshift")[0].numpy())
+    q = lambda hs: np.einsum("kij,nj->kni", hs, p)  # noqa: E731
+    a, b = q(want), q(got)
+    assert np.abs(a[..., :2] / a[..., 2:] - b[..., :2] / b[..., 2:]).max() < 0.1

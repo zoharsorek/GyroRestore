@@ -898,3 +898,15 @@ SHIFT MODEL CONFIRMED.**
 - **Root fix:** `gyrorestore.data.listing()` drops names starting with "."; all 43 listing
   sites in 30 files go through it. `tests/test_listing.py` plants `._000014.png` and
   `.DS_Store`. The full suite passes (403 passed, 1 skipped).
+
+**§10 (b) rule: the tail diagnosis (auditor, 17 Oct; before any output).**
+- **Script:** `examples/tail_diagnosis.py`; its docstring is the frozen rule.
+- **Cases:** the 150 dev cases; the tail is step 0's 36 cases with model floor > noise.
+- **H variants tested:**
+  - B6's generator field at its 9 poses, and resampled to 2 px spacing;
+  - our H with twice the poses;
+  - a 16 px border-eroded support (a diagnostic, not an H change).
+- **Attribution rule:** median floor ratio ≤ 0.70 on the tail AND ≤ 1.02 on the other 114.
+  A variant that copies B6's generator counts as S-specific.
+- **Features (reported only):** blur extent, mean rate, rate curvature, saturated fraction,
+  start index.

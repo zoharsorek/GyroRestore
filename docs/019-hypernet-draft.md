@@ -776,3 +776,20 @@ gap vs B6 comes from H or from the restorer.
   y_clean, as in §7. That is a new rule for the auditor, not run on this result.
 - **Reported alongside:** the per-case model share model² / (model² + noise²), the 10 cases with
   the largest model floor, and the median PSNR(H x, y_clean).
+
+**§10 step 0 result (17 Oct, rule `63f81e5`; local CPU, 150 dev cases, about 3 min): an H gap
+on part of S dev; the rule's "H ≈ true" fails narrowly on both conditions.**
+- **Median model floor:** 0.0080 against a median noise floor of 0.0157, a ratio of **0.51**
+  (the rule needed ≤ 0.50).
+- **Model floor above the noise floor:** **36 of 150 cases (24 %)** (the rule needed < 20 %).
+- **Model share of the residual variance:** median 0.21, p90 0.77.
+- **Median PSNR(H x, y_clean) on the support:** 42.0 dB.
+- **The tail:** the 10 worst cases have a model floor of 0.033–0.050, which is 2–3.4 × their
+  noise (003793, 004253, 004629, 002112, 002528, 002698, 003724, 002210, 004713, 002401).
+- **Reading:**
+  - For the median dev case our H matches S's generator to about noise level.
+  - In about a quarter of the cases it does not, and there the forward error dominates.
+- **Per the rule, step 1 is not skipped.** It first needs an oracle defined for train (no true
+  field ships), as a new rule for the auditor.
+- (The id fix in `sigma_noisy.py`: the subset's ids are case numbers, now zero-padded. Found
+  in the 3-case smoke, before the 150-case run.)

@@ -57,7 +57,7 @@ def run(root, limit, output, ids_file=None):
     found = sorted(p.stem for p in sharp_dir.glob("*.png") if (blur_dir / p.name).exists())
     ids = [found[i] for i in np.linspace(0, len(found) - 1, min(limit, len(found))).astype(int)]
     if ids_file:  # 019 §10 step 0: an explicit case list (e.g. the 018 dev subset)
-        ids = json.loads(Path(ids_file).read_text())["ids"]
+        ids = [f"{int(c):06d}" for c in json.loads(Path(ids_file).read_text())["ids"]]
     starts = [
         int(x) for x in (root / "train/GyroBlur-Synth_train_starting_point.txt").read_text().split()
     ]

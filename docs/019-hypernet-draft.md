@@ -793,3 +793,35 @@ on part of S dev; the rule's "H ≈ true" fails narrowly on both conditions.**
   field ships), as a new rule for the auditor.
 - (The id fix in `sigma_noisy.py`: the subset's ids are case numbers, now zero-padded. Found
   in the 3-case smoke, before the 150-case run.)
+
+**§10 (a), computed by the auditor from 4a82dc6 + `reports/u018-a7/report.json` (end rows,
+150/150 joined on id; descriptive, nothing selected on it):**
+- **Correlation with A7's end PSNR:** Spearman ρ(model floor, A7 end PSNR) = −0.24
+  (p = 0.003); ρ(model/noise, PSNR) = −0.21 (p = 0.01).
+- **The 36 cases with model > noise:** 21.90 dB vs 23.97 dB for the other 114, a 2.06 dB gap.
+  A7's gain over init is larger on them (+2.92 vs +2.05).
+- **Upper bound:** fixing H could raise the 150-case mean by at most about +0.5 dB
+  (0.24 × 2.06), partly confounded with blur extent.
+
+**Auditor ruling (17 Oct):**
+- **(b), the L4 oracle: not run.** +1.0 dB on the mean is unreachable.
+- **(c), the tail diagnosis: run,** local and free. A cause is attributed only if fixing it
+  lowers the median model floor on the 36 cases by ≥ 30 % without raising it on the other 114.
+  A fix is adopted only if it is physically valid for real cameras. Matching S's generator is
+  recorded as S-specific.
+- **The S gap of about 3.5 dB is mainly the restorer;** a capacity proposal comes next.
+  §9F stays on the R/V1/GyroVD-Real track.
+
+**Fairness: which gyro feeds H on S (answer to the auditor):**
+- **What we feed:** the S test baseline (`s_test_baseline.py`: gyro_test.txt samples s..s+10)
+  and the A7 dev eval (`u018_pilot.dev_case`: gyro_train.txt) build H from the **raw shipped
+  gyro samples, uncorrupted**.
+- **A7 training** used draw_corruption at strength ≤ 1, but **its dev eval did not**.
+- **Step 0** also used the raw samples. That is right for its question (H vs the generator),
+  not for a B6 comparison.
+- **What B6 gets:** per the supplement, B6's test input is the released camera_motion_field
+  with injected gyro noise (Eq. 3) and a ±500 px rotational-centre shift.
+- The 42 dB median forward match suggests the shipped samples are the generator's own.
+- **So our S numbers so far use cleaner motion information than B6 had.** Any S-test claim
+  needs H built from a gyro corrupted as B6's field was, or from B6's released field itself.
+  This is a new rule before any S-test claim.

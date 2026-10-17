@@ -1164,3 +1164,33 @@ The §9F ablation as approved (C1–C5), amended for S-fair input:
    - if not, H plus R2.
 3. **S test** stays sealed until a candidate is frozen. Once one is, there is one look under
    B6-fair input (the released field), per §10c.
+
+**§11 auditor ruling (17 Oct): R1 first is APPROVED in design, with conditions; H waits for
+R1.**
+- **(1) Training-path check** (free, local, before the timing smoke).
+  - **Draws:** 20 seeded S train draws (random.Random("r1-path"); the training stream is
+    default_rng(case + 2_000_000), disjoint from the eval seeds case + 1e6).
+  - **Measure:** forward rms on the sharp luma over the common valid mask:
+    - A = rms(H_dense_fair − H_decode_fair), the path mismatch;
+    - B = rms(H_clean − H_decode_fair), the corruption R1 must absorb.
+  - **Rule:** train on the dense path iff median A ≤ 0.2 × median B. Otherwise train
+    through the eval path, with the fields built in the DataLoader workers.
+  - **Script:** `examples/r1_path_check.py`.
+- **(2) Readings** of Δ = R1-FAIR − A7-FAIR on the 150:
+  - ≥ +0.5 with CI low > 0: robustness gain;
+  - +0.2 to +0.5 with CI low > 0: partial;
+  - ≤ +0.2 or a CI including 0: not trainable.
+- **How R1 decides H's S arm:** the H headroom on S becomes A7-CLEAN − R1-FAIR on the 150.
+  - ≤ 0.3 dB: no H S arm;
+  - ≥ 0.6 dB: H's S arm stays;
+  - in between: the user's call.
+  - If R1 wins, H is built on R1's restorer.
+- **(3) Guards and spec:**
+  - V1 no-harm on the 20 calibration frames: FAIL iff mean Δ ≤ −0.1 with CI high < 0.
+  - The R1-CLEAN guard (≤ 0.3 dB drop on the 20 sanity ids).
+  - Resumable training: a checkpoint with optimizer, step and RNG every ≤ 10 min to Drive,
+    and a kill-and-resume unit test.
+  - The go request is priced for L4 and A100 on the actual training path.
+  - FAIR eval as §10c, cluster bootstrap over 28 segments.
+  - A code assert that no eval id or eval seed enters training.
+  - Unit tests, an MPS smoke from the pack, and the x13 job pattern.

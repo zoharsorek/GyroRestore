@@ -63,8 +63,12 @@ def decode(vectors, tolerance=0.001):
         target[:, :2] += offsets[:, index]
         u, v = (target @ scale.T)[selected, :2].T
         zero, one = np.zeros_like(a), np.ones_like(a)
-        matrix = np.concatenate((np.stack((a, b, one, zero, zero, zero, -u * a, -u * b), 1),
-                                 np.stack((zero, zero, zero, a, b, one, -v * a, -v * b), 1)))  # fmt: skip
+        matrix = np.concatenate(
+            (
+                np.stack((a, b, one, zero, zero, zero, -u * a, -u * b), 1),
+                np.stack((zero, zero, zero, a, b, one, -v * a, -v * b), 1),
+            )
+        )
         solution = np.linalg.lstsq(matrix, np.concatenate((u, v)), rcond=None)[0]
         pose = np.linalg.inv(scale) @ np.append(solution, 1).reshape(3, 3) @ scale
         projected = source @ pose.T
@@ -117,7 +121,9 @@ def rotations(poses, k, d=(0.0, 0.0)):
 
 def residual(poses_a, d, poses_b, k):
     ra, rb = rotations(poses_a, k, d), rotations(poses_b, k)
-    return float(np.median([angle(a, b) for i, (a, b) in enumerate(zip(ra, rb)) if i != 4]))
+    return float(
+        np.median([angle(a, b) for i, (a, b) in enumerate(zip(ra, rb, strict=True)) if i != 4])
+    )
 
 
 def demo():
@@ -141,10 +147,13 @@ def main():
     args = parser.parse_args()
     demo()
     k = np.array(K, dtype=np.float64)
-    ids = sorted(p.stem for p in (ROOT / "test/camera_motion_field").glob("*.npy"))
+    ids = sorted(
+        p.stem for p in (ROOT / "test/camera_motion_field").glob("*.npy") if p.stem.isdigit()
+    )
     cases = sorted(random.Random("shift-model").sample(ids, args.cases))
-    starts = [int(x) for x in (ROOT / "test/GyroBlur-Synth_test_starting_point.txt")
-              .read_text().split()]  # fmt: skip
+    starts = [
+        int(x) for x in (ROOT / "test/GyroBlur-Synth_test_starting_point.txt").read_text().split()
+    ]
     lines = [r.split() for r in (ROOT / "gyro_test.txt").read_text().splitlines()]
     stream_t = np.array([int(r[0]) for r in lines], np.int64)
     stream_w = np.array([[float(v) for v in r[1:]] for r in lines])
@@ -157,26 +166,39 @@ def main():
         d = fit_shift(released, k)
         rng = np.random.default_rng(int(case))
         noisy = generate(t, w + rng.normal(EQ3_MEAN, EQ3_STD, (11, 3)), k, SHAPE).point_homographies
-        rows.append({"case": case, "d": d.tolist(),
-                     "residual_rad": residual(released, d, clean, k),
-                     "eq3_only_rad": residual(noisy, (0.0, 0.0), clean, k),
-                     "residual_no_shift_rad": residual(released, (0.0, 0.0), clean, k)})  # fmt: skip
+        rows.append(
+            {
+                "case": case,
+                "d": d.tolist(),
+                "residual_rad": residual(released, d, clean, k),
+                "eq3_only_rad": residual(noisy, (0.0, 0.0), clean, k),
+                "residual_no_shift_rad": residual(released, (0.0, 0.0), clean, k),
+            }
+        )
         print("CASE", json.dumps(rows[-1]), flush=True)
     d = np.array([r["d"] for r in rows])
     res, eq3 = (np.array([r[k] for r in rows]) for k in ("residual_rad", "eq3_only_rad"))
     axes = {}
     for i, name in enumerate(("x", "y")):
-        axes[name] = {"inside_550": float((np.abs(d[:, i]) <= 550).mean()),
-                      "ks_uniform_500": float(kstest(d[:, i], "uniform", args=(-500, 1000)).statistic),
-                      "quantiles": np.percentile(d[:, i], [0, 10, 25, 50, 75, 90, 100]).tolist()}  # fmt: skip
+        axes[name] = {
+            "inside_550": float((np.abs(d[:, i]) <= 550).mean()),
+            "ks_uniform_500": float(kstest(d[:, i], "uniform", args=(-500, 1000)).statistic),
+            "quantiles": np.percentile(d[:, i], [0, 10, 25, 50, 75, 90, 100]).tolist(),
+        }
     ok_i = all(a["inside_550"] >= 0.9 and a["ks_uniform_500"] <= 0.15 for a in axes.values())
     ok_ii = float(np.median(res)) <= 2 * float(np.median(eq3))
-    summary = {"cases": len(rows), "d": axes, "median_residual_rad": float(np.median(res)),
-               "median_eq3_only_rad": float(np.median(eq3)),
-               "median_residual_no_shift_rad": float(np.median([r["residual_no_shift_rad"]
-                                                                for r in rows])),
-               "i_pass": ok_i, "ii_pass": ok_ii,
-               "verdict": "shift model confirmed" if ok_i and ok_ii else "shift model NOT confirmed"}  # fmt: skip
+    summary = {
+        "cases": len(rows),
+        "d": axes,
+        "median_residual_rad": float(np.median(res)),
+        "median_eq3_only_rad": float(np.median(eq3)),
+        "median_residual_no_shift_rad": float(
+            np.median([r["residual_no_shift_rad"] for r in rows])
+        ),
+        "i_pass": ok_i,
+        "ii_pass": ok_ii,
+        "verdict": "shift model confirmed" if ok_i and ok_ii else "shift model NOT confirmed",
+    }
     args.out.write_text(json.dumps({"summary": summary, "rows": rows}, indent=1) + "\n")
     print(json.dumps(summary, indent=1))
 

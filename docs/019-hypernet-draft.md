@@ -1044,3 +1044,36 @@ B6 was not B6-fair there either.
 - **Cost:** about 50 × 26 s + about 10 min setup ≈ 32 min. Expected about 0.9 units; hard
   ceiling about 1.2 (backstop cap 0.6 → 36 min, plus about 0.2 for upload and the 5 min mount
   window).
+
+**§10c RESULT (17 Oct; verified by the auditor, who recomputed it independently): H IS AN S
+LEVER**, under the pre-registered rule (Δ ≥ +1.0 dB and CI low > 0).
+- **Provenance:** the rows come from two L4 VMs: run 1 gave the 100-row prefix (SHA 4fd1eb24…),
+  the resume gave the other 50. Cross-VM parity on ids 14 / 97 / 151 differed by −8.6e-5,
+  −2.0e-5 and +6.6e-5 dB. Gates: L4, PREFIX_OK, TESTS_OK, RUN_EXIT 0. Files are in
+  `reports/s-fair-eval/`.
+- **Sanity:** the 20 CLEAN re-runs drift 0.0002 dB from A7's stored rows. CLEAN (stored) is
+  23.4725.
+- **A7 on 150 S dev cases:**
+  - PSNR: CLEAN 23.47 → FAIR **22.36**, so **Δ = +1.11 dB**. FAIR is worse on 149 of 150 cases.
+  - CI: cluster bootstrap over **28** gyro segments [+0.895, +1.327]; case bootstrap
+    [0.95, 1.28].
+  - SSIM: 0.682 → 0.626.
+  - **The magnitude is about 0.9–1.3 dB.** The frozen rule passes, but the CI low is below
+    1.0, so this is not "≥ 1 dB for certain". (Earlier I wrote 30 segments; the code finds 28.)
+- **B6 on the 14 S0(a) pairs:**
+  - B6-CLEAN reproduces S0(a) (≤ 0.0007 dB).
+  - B6 loses only 0.44 dB to the fair corruption; A7 loses about 0.87 dB on the same pairs.
+  - **The B6-fair gap is A7-FAIR − B6-FAIR = −3.93 dB.** From now on every S claim against B6
+    uses this, not the old −3.49 (clean vs clean).
+- **The ceiling split:** a perfect H correction returns A7 to CLEAN, which is A7-CLEAN −
+  B6-FAIR ≈ −3.49 + 0.44 = −3.05 dB on the pairs. So H correction recovers at most about
+  0.9–1.1 of the about 3.9 dB fair gap, and **about 3 dB remains a restorer gap.** B6 is also
+  far more robust to gyro error than A7.
+- **Consequences:**
+  - §9F gains an S-fair arm with (dx, dy) as the smaller lever. FAIR-path restorer work costs
+    about 28 s per case, against 10 s on the clean path.
+  - Restorer capacity is the larger lever.
+  - Neither alone closes the gap to B6. Both proposals go to the user with costs; no GPU
+    until the user picks.
+- **Spend on §10c:** about 2.7 units (run 1 about 1.6, resume about 1.0, staging and fetches
+  about 0.1).

@@ -1,0 +1,24 @@
+{
+ "cases": 150,
+ "sanity_cases": 20,
+ "sanity_mean_abs_drift": 0.00019914913521699163,
+ "clean_mean_stored": 23.472541260348535,
+ "clean_reference": 23.4725,
+ "fair_mean": 22.362168087747772,
+ "clean_ssim": 0.6815609401598679,
+ "fair_ssim": 0.6257267713073967,
+ "delta": 1.110373172600763,
+ "ci95_cluster": [
+  0.8948114312383018,
+  1.3273645621352044
+ ],
+ "clusters": 28,
+ "reading": "H is an S lever",
+ "b6": {
+  "pairs": 14,
+  "b6_clean_minus_s0a_max_abs": 0.00068935435314188,
+  "a7_fair_minus_b6_fair": -3.9279774659208693,
+  "a7_clean_minus_b6_clean": -3.4902650607525345,
+  "b6_clean_minus_b6_fair": 0.43640472206100406
+ }
+}

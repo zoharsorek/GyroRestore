@@ -50,11 +50,12 @@ def test_field_codec_reproduces_the_generator():
     field = generate(T, W, np.array(K), (720, 1280))
     assert np.array_equal(encode(field.point_homographies, (720, 1280)), field.vectors)
     p = np.array([[x, y, 1.0] for x in (0, 640, 1279) for y in (0, 360, 719)])
-    a, b = (np.einsum("kij,nj->kni", h, p) for h in (field.point_homographies,
-                                                     decode(field.vectors).point_homographies))  # fmt: skip
+    a, b = (
+        np.einsum("kij,nj->kni", h, p)
+        for h in (field.point_homographies, decode(field.vectors).point_homographies)
+    )
     assert np.abs(a[..., :2] / a[..., 2:] - b[..., :2] / b[..., 2:]).max() < 1e-4
-    assert np.allclose(decode(field.vectors).point_homographies,
-                       a_prime.decode(field.vectors))  # fmt: skip
+    assert np.allclose(decode(field.vectors).point_homographies, a_prime.decode(field.vectors))
 
 
 def test_readings_and_cluster_bootstrap():

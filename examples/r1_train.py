@@ -45,7 +45,7 @@ from gyrorestore import rsblur  # noqa: E402
 from gyrorestore.benchmark import K  # noqa: E402
 from gyrorestore.data import listing  # noqa: E402
 from gyrorestore.motion_field import encode, generate  # noqa: E402
-from gyrorestore.operator import MotionBlur  # noqa: E402
+from gyrorestore.operator import MotionBlur, valid_mask  # noqa: E402
 from gyrorestore.pnp import blind_sigma  # noqa: E402
 from gyrorestore.recipe import centre_shift, supplement_corruption  # noqa: E402
 
@@ -94,7 +94,7 @@ class FairSamples(torch.utils.data.Dataset):
         poses = centre_shift(generate(t_ns, rates + n, K, SHAPE).point_homographies, d)
         h_full, w = converted(encode(poses, SHAPE), "dense2px")
         light = sat.numpy().max(-1) > 0
-        frame = MotionBlur(h_full.float(), w.float(), SHAPE, cache_entries=0).mask.numpy()
+        frame = valid_mask(h_full.float(), w.float(), SHAPE).numpy()  # == MotionBlur(...).mask
         sigma = blind_sigma(full.numpy(), frame & ~light)
         context, fallback, _ = u.noise_context(full.numpy(), max(sigma, u.FLOOR))
         for redraw in range(u.REDRAWS + 1):

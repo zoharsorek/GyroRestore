@@ -90,3 +90,19 @@ def test_kill_and_resume_reproduces_the_uninterrupted_run(tmp_path):
     wa = torch.load(tmp_path / "straight/r1_end.pt")
     wb = torch.load(tmp_path / "killed/r1_end.pt")
     assert all(torch.allclose(wa[k], wb[k], atol=1e-7) for k in wa)
+
+
+def test_valid_mask_is_bit_identical_to_the_operator_mask():
+    from s_fair_eval import SHAPE, converted
+
+    from gyrorestore.motion_field import encode, generate
+    from gyrorestore.operator import MotionBlur, valid_mask
+    from gyrorestore.recipe import centre_shift
+
+    t = (np.arange(11) * 4_761_905).astype(np.int64)
+    w = np.tile([0.4, -0.3, 0.6], (11, 1)) + np.linspace(0, 0.2, 11)[:, None]
+    for d in ([0.0, 0.0], [420.0, -310.0], [-499.0, 499.0]):
+        poses = centre_shift(generate(t, w, K, SHAPE).point_homographies, np.array(d))
+        h, wt = converted(encode(poses, SHAPE), "dense2px")
+        want = MotionBlur(h.float(), wt.float(), SHAPE, cache_entries=0).mask
+        assert torch.equal(valid_mask(h.float(), wt.float(), SHAPE), want)

@@ -1328,3 +1328,15 @@ tested as R2a.
 5. One S-test look with the B6-fair field, then R scored once.
 6. The final model and the dev-frozen design are reported together, so the gain from adding
    dev is visible.
+
+### §11d R1 run log (18 Oct 2026)
+
+- Steps 0–299 ran with multithreaded BLAS in 10 workers (OpenBLAS oversubscription, ~1.5 s/sample, GPU ~0%).
+  Killed and resumed at step 299 with one BLAS/OpenMP thread per process (`resume.sh`); the resume reproduced
+  (step-300 loss 0.0124243 vs 0.0124248). Steps 300–1000: 5,600 samples in 1.99 h (1.28 s/sample).
+- Remaining bottleneck (profiled on the VM): the full-frame MotionBlur mask, 7.1 of ~9.5 s per worker sample.
+  `operator.valid_mask` computes the same mask without the warps: bit-identical (test, incl. shifts up to
+  ±499 px), 6.2× faster on the Mac. Committed for later runs; **not** used in R1 (no mid-run change made).
+- Training completed all 8,000 samples; `r1_end.pt` is on Drive (probe/r1). The VM backstop (01:15) fired
+  during the eval: 49 of 170 rows written, mirrored to probe/r1/rows_r1.jsonl. No reading is taken yet;
+  the eval finishes on a fresh L4 resuming from those rows (same scripts, eval tail only).

@@ -186,3 +186,27 @@ class _Linear(torch.autograd.Function):
         operator = ctx.operator
         result = operator._forward(grad) if ctx.transpose else operator._adjoint(grad)
         return result, None, None
+
+
+def valid_mask(homographies: Tensor, weights: Tensor, shape: tuple[int, int]) -> Tensor:
+    """MotionBlur(homographies, weights, shape).mask without building the stencils (same ops).
+
+    The validity test of `_stencil` alone, evaluated identically (same dtype, same arithmetic), so
+    the result is bit-for-bit the operator's mask at a fraction of the cost (019 §11 R1 workers).
+    """
+    h, w = shape
+    y, x = torch.meshgrid(
+        torch.arange(h, device=weights.device),
+        torch.arange(w, device=weights.device),
+        indexing="ij",
+    )
+    pixels = torch.stack((x, y, torch.ones_like(x))).reshape(3, -1).to(weights)
+    mask = torch.ones(h * w, dtype=torch.bool, device=weights.device)
+    for pose, weight in zip(homographies, weights, strict=True):
+        if weight > 0:
+            points = pose @ pixels
+            front = points[2] > 1e-8
+            denominator = torch.where(front, points[2], torch.ones_like(points[2]))
+            u, v = points[0] / denominator, points[1] / denominator
+            mask &= front & (u >= 0) & (u <= w - 1) & (v >= 0) & (v <= h - 1)
+    return mask.reshape(shape)

@@ -838,3 +838,21 @@ on part of S dev; the rule's "H ≈ true" fails narrowly on both conditions.**
   gyro. ≥ +1.0 dB (CI low > 0) means H correction is an S lever.
 - **Item 4 (free):** can the recipe absorb the centre shift? `examples/centre_shift_check.py`
   is the frozen rule, committed before its 40-case run.
+
+**Item 4 result (17 Oct, `centre_shift_check.py`; local, 40 dev cases, 15 s): the bounded recipe
+cannot represent the centre shift; a 2-parameter centre offset is needed.**
+- **The shift's own effect:** median 5.3 px (p90 7.3) of reprojection change, against a blur
+  extent with a median of 41 px.
+- **Unbounded recipe fit:** residual median 1.0 px (p90 1.8), so about 78 % is absorbed. But
+  only 1 of 40 fits lies inside the §9F bounds. The fit leans on axis rotations dr of
+  about 6–7° (82–85 % out of bound) and on wz (55 %), so it mimics the shift rather than
+  representing it.
+- **Reading:**
+  - Roll × shift is an image translation that w could take.
+  - Yaw/pitch × shift changes the field's spatial structure, which the recipe can only
+    imitate with large, non-physical dr.
+  - A centre offset (dx, dy) represents the modelled shift exactly by construction.
+- **Caveat:** B6's shift implementation is unreleased. This models it as rotation about the
+  image point c + d; Hu et al. model an offset rotation centre in 3-D, which may differ.
+- **Consequence for §9F on S-fair input:** add (dx, dy) to the recipe, or accept about a 1 px
+  residual with out-of-bound dr. That is an amendment for the auditor before any relaunch.

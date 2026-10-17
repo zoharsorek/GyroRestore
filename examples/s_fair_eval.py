@@ -154,6 +154,8 @@ def run(args):
     device = torch.device(args.device)
     mode = json.loads(CONVERSION.read_text())["chosen"]
     subset = json.loads(Path("reports/u018-subset150.json").read_text())["ids"][: args.limit]
+    if args.ids:  # smoke only: explicit cases from the subset
+        subset = [c for c in args.ids if c in subset]
     pairs = b6_pairs(set(subset))
     model = restorer(args.drunet, args.finetuned, device)
     gdn = gyrodeblur.load_network(args.gdn, device=args.device) if args.gdn else None
@@ -288,6 +290,7 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--cache", type=int, default=0)
     parser.add_argument("--limit", type=int, default=150)
+    parser.add_argument("--ids", type=int, nargs="*", help="smoke only")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     {"seeds": seeds, "fidelity": fidelity, "run": run, "summary": summary}[args.mode](args)

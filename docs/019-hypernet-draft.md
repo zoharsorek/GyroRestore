@@ -1242,3 +1242,37 @@ dense2px stays frozen.**
   part is irreducible for any conversion of the field.
 - **Per the rule:** R1 proceeds on the current eval path (dense2px), trained through generate
   → shift → encode → decode → dense2px, with fields built in the DataLoader workers.
+
+### 11b. R1 build (17 Oct; for the auditor's clearance, then the user's go)
+
+**Code:**
+- `examples/r1_train.py` (FairSamples on the eval path; A7 start; resumable checkpoints).
+- `examples/r1_summary.py` (readings, gate, guards, H decision).
+- `v1_transfer_ceiling.py --baseline` (V1 no-harm R1 vs A7).
+- Tests: `tests/test_r1_train.py`.
+  - The crop conjugation equals a shifted principal point.
+  - Training ids exclude every dev id (4,917).
+  - **Kill-and-resume:** a 16-sample CPU run killed at 8 and resumed equals the uninterrupted
+    run (losses and weights within 1e-7). PASS.
+- **Eval-leak guard:** an assert in `train_ids` (no dev id). Training seeds are tuples
+  (2_000_000, epoch, index) and never the eval integers case + 1e6.
+
+**MPS smoke** (64 samples, 80 train images, 4 workers): it runs end to end (checkpoint, R1_DONE,
+losses falling). Worker data 1.18 s per sample; compute 0.87 s per sample; **GPU idle
+(data-wait) fraction 7.7 %**, mostly start-up.
+
+**Cost** (L4 1.7 units/h; MPS→L4 ≈ 2.6× from the §10c smoke vs run):
+- setup: about 13 min (gbs_train.tar copy about 2, which took 105 s on the CPU VM; bootstrap
+  about 8; tests about 1);
+- training: 8,000 × 0.44–0.5 s ≈ 59–67 min (A7's measured 0.44 on the L4; 10 workers keep the
+  GPU fed);
+- FAIR eval: 150 × 26 s ≈ 65 min, plus CLEAN on 20 ≈ 3.5 min, B6 about 1 min;
+- V1 no-harm: about 4 min.
+- **L4:** expected about 150 min ≈ **4.3 units**. Cap 4.6 → backstop 177 min; **hard ceiling
+  about 5.2** (including the pre-start window).
+- **A100** (about 5.9 units/h): about 75 min ≈ 7.3 units; hard ceiling about 9. Also not
+  recommended because the A7-FAIR baseline rows are from an L4. A cross-GPU-type comparison
+  would need A7-FAIR re-run on the A100 too (auditor rule: never split a pre-registered run
+  across GPU types).
+- **Resumable on a new L4** if the client sleeps: training resumes from Drive
+  probe/r1/ckpt.pt, and eval from probe/r1/rows.jsonl.

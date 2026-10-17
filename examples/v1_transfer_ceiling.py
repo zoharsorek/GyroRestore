@@ -62,9 +62,15 @@ def a2_frame(root, pick, device):
     base = torch.zeros(7, dtype=torch.float64)
     base[0] = T_D
     frame.poses = gate_g.pose_count(
-        frame.times, frame.rates, frame.k, frame.start, frame.end, frame.shape,
-        camera_from_imu=frame.align, nuisance=base,
-    )  # fmt: skip
+        frame.times,
+        frame.rates,
+        frame.k,
+        frame.start,
+        frame.end,
+        frame.shape,
+        camera_from_imu=frame.align,
+        nuisance=base,
+    )
     frame.mask = frame.operator(base, None).mask  # as v1_residual_attribution's fit frame
     return frame, base
 
@@ -93,8 +99,14 @@ def run_unrolled(model, frame, op):
 def run_dpir(drunet, frame, op):
     support = op.mask.cpu().numpy()
     sigma = max(blind_sigma(frame.y_np, support), FLOOR)
-    result = restore_pnp(frame.y, op.forward, op.adjoint, lambda x, s: denoise(drunet, x, s),
-                         noise_sigma=sigma, mask=op.mask[None].expand(3, -1, -1))  # fmt: skip
+    result = restore_pnp(
+        frame.y,
+        op.forward,
+        op.adjoint,
+        lambda x, s: denoise(drunet, x, s),
+        noise_sigma=sigma,
+        mask=op.mask[None].expand(3, -1, -1),
+    )
     return result.image, sigma, sum(not r.converged for r in result.solves)
 
 
@@ -132,8 +144,7 @@ def summarise(part, rows):
     if failed:  # 019 §7 guard: a fit that ended worse than A2 counts as no gain, not a loss
         guarded = bootstrap([0.0 if n in failed else g for n, g in enumerate(gains)])
         out["failed_fits"] = failed
-        out["guarded"] = {"delta": guarded[0], "ci": guarded[1],
-                          "reading": reading(part, *guarded)}  # fmt: skip
+        out["guarded"] = {"delta": guarded[0], "ci": guarded[1], "reading": reading(part, *guarded)}
     return out
 
 
@@ -142,6 +153,12 @@ def main():
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--drunet", required=True)
     parser.add_argument("--finetuned", type=Path, help="018 A7 end.pt (transfer part)")
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=None,
+        help="019 §11 R1: compare --finetuned against this checkpoint, not frozen",
+    )
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--cache-entries", type=int, default=None)
@@ -156,8 +173,10 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
     models = {}
     if "transfer" in args.parts:
-        models = {"frozen": unrolled(args.drunet, None, device),
-                  "finetuned": unrolled(args.drunet, args.finetuned, device)}  # fmt: skip
+        models = {
+            "frozen": unrolled(args.drunet, args.baseline, device),
+            "finetuned": unrolled(args.drunet, args.finetuned, device),
+        }
     dru = load_drunet(
         args.drunet, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device
     )
@@ -179,8 +198,11 @@ def main():
                     row[arm] = score(out, reference) | {"sigma": sigma, "nonconverged": bad}
             else:
                 nuisance, w, losses = fit(frame, FITS["both"])
-                row["fit"] = {"nuisance": nuisance.tolist(), "w": w.tolist(),
-                              "floor_ratio": losses[-1] / losses[0]}  # fmt: skip
+                row["fit"] = {
+                    "nuisance": nuisance.tolist(),
+                    "w": w.tolist(),
+                    "floor_ratio": losses[-1] / losses[0],
+                }
                 for arm, arm_op in (("a2", op), ("oracle", frame.operator(nuisance, w))):
                     out, sigma, bad = run_dpir(dru, frame, arm_op)
                     row[arm] = score(out, reference) | {"sigma": sigma, "nonconverged": bad}

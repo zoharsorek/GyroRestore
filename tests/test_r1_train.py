@@ -1,0 +1,92 @@
+"""019 §11 R1: crop operator conjugation, no eval leakage, and kill-and-resume reproducibility."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "examples"))
+from r1_train import crop_homographies  # noqa: E402
+
+from gyrorestore.benchmark import K  # noqa: E402
+
+DRUNET = Path(os.environ.get("R1_DRUNET", Path.home() / "thesis/weights/drunet_color.pth"))
+A7 = os.environ.get("R1_A7")
+DATA = ROOT / "data/GyroBlur-Synth/train/sharp"
+
+
+def test_crop_conjugation_equals_a_shifted_principal_point():
+    k = torch.tensor(K, dtype=torch.float64)
+    angle = torch.tensor(0.01)
+    r = torch.tensor(
+        [
+            [torch.cos(angle), -torch.sin(angle), 0.0],
+            [torch.sin(angle), torch.cos(angle), 0.0],
+            [0.0, 0.0, 1.0],
+        ],
+        dtype=torch.float64,
+    )
+    r = r @ torch.tensor([[1.0, 0, 0.004], [0, 1, -0.003], [-0.004, 0.003, 1]], dtype=torch.float64)
+    h = (k @ r @ torch.linalg.inv(k))[None]
+    shifted = k.clone()
+    shifted[0, 2] -= 300
+    shifted[1, 2] -= 200
+    want = shifted @ r @ torch.linalg.inv(shifted)
+    assert torch.allclose(crop_homographies(h, 300, 200)[0], want, atol=1e-9)
+
+
+@pytest.mark.skipif(not DATA.exists(), reason="S train data not mounted")
+def test_training_ids_exclude_every_dev_id():
+    from r1_train import train_ids
+
+    dev = set(json.loads((ROOT / "reports/s-dev-split.json").read_text())["dev_ids"])
+    ids = train_ids(ROOT / "data/GyroBlur-Synth")
+    assert len(ids) == 4917 and not dev & set(ids)
+
+
+@pytest.mark.skipif(not (A7 and DRUNET.exists() and DATA.exists()), reason="needs A7, DRUNet, data")
+def test_kill_and_resume_reproduces_the_uninterrupted_run(tmp_path):
+    def run(out, *extra):
+        cmd = [
+            sys.executable,
+            str(ROOT / "examples/r1_train.py"),
+            "--drunet",
+            str(DRUNET),
+            "--a7",
+            A7,
+            "--out",
+            str(out),
+            "--device",
+            "cpu",
+            "--workers",
+            "0",
+            "--samples",
+            "16",
+            "--crop",
+            "64",
+            "--iterations",
+            "1",
+            "--cg-steps",
+            "2",
+            "--train-limit",
+            "3",
+            *extra,
+        ]
+        subprocess.run(cmd, check=True, cwd=ROOT, capture_output=True)
+
+    run(tmp_path / "straight")
+    run(tmp_path / "killed", "--stop-after", "8")
+    run(tmp_path / "killed")  # resumes from its own checkpoint
+    a = torch.load(tmp_path / "straight/ckpt.pt", weights_only=False)
+    b = torch.load(tmp_path / "killed/ckpt.pt", weights_only=False)
+    assert a["state"]["step"] == b["state"]["step"] == 2
+    assert np.allclose(a["state"]["losses"], b["state"]["losses"], rtol=0, atol=1e-7)
+    wa = torch.load(tmp_path / "straight/r1_end.pt")
+    wb = torch.load(tmp_path / "killed/r1_end.pt")
+    assert all(torch.allclose(wa[k], wb[k], atol=1e-7) for k in wa)

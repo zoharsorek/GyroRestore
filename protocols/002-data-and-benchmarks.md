@@ -1007,3 +1007,22 @@ sample).**
   (6.564 / 0.110). Full resolution takes about 20 s per score on CPU.
 - The paper has no row for the blurry input (checked), so the comparison is within our own
   setup.
+
+**A9 result (17 October 2026, rule `5cb6498`): CLOSE.** Colab CPU VM, high memory, about 50 min.
+The 20 DNGs were fetched from the authors' public folder, and every SHA equals the SSD copy.
+- **Mean input scores, 20 scenes** (NIQE-matlab / TopIQ-KonIQ, 760 × 1000 → full):
+  - raw8: 6.73 / 0.182 → 4.46 / 0.265 (TopIQ +0.083, NIQE −2.27);
+  - srgb8: 6.77 / 0.178 → 4.45 / 0.237 (+0.059, −2.31);
+  - srgb-gamma: 6.77 / 0.176 → 4.51 / 0.227 (+0.051, −2.26).
+- **Go rule:** no variant passes. Every TopIQ rise is below 0.10, and every NIQE shift is about
+  7.5× the 0.30 tolerance. So no B6 full-resolution run.
+- **Reading:**
+  - Full resolution is not the paper's setup. It would move B6's NIQE far from the 4.47 that
+    we reproduce at 760 × 1000.
+  - pyiqa version (smoke) and colour do not move TopIQ either.
+- **Statement for the thesis:** "the paper's TopIQ setup is not recoverable from its sources;
+  NIQE reproduces (raw path, MATLAB NIQE, 4.57 vs 4.47); TopIQ is reported head-to-head only
+  under our fixed setup".
+- **Files:** `reports/gbr-sens/`. Two attempts were lost before this run: a 100 MB upload
+  timed out, and the standard CPU VM ran out of memory. Neither produced a scored output
+  beyond one row.

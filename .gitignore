@@ -32,4 +32,4 @@ runs/
 *.npz
 
 # Public benchmark release fetched locally; never committed.
-/data/
+/data

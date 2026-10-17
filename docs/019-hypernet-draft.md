@@ -1013,7 +1013,7 @@ B6 was not B6-fair there either.
   - fair-field CPU work: about 3 min;
   - CLEAN on 20 cases: about 3.5 min;
   - B6-CLEAN and B6-FAIR on 14 cases: about 1 min;
-  - env bootstrap: about 8 min; copies, about 248 MB + 65 MB + the 1.5 GB end.pt: about 2 min.
+  - env bootstrap: about 8 min; copies, about 248 MB + 65 MB + the 131 MB end.pt: about 2 min.
   - Total about 43 min, **about 1.2 units, cap 1.5**. VM backstop = cap/1.7 h + 15 min =
     68 min.
   - The CPU staging VM adds about 0.1 units.

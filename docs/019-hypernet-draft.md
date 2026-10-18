@@ -1344,5 +1344,5 @@ tested as R2a.
   job with the training line replaced by copying probe/r1/r1_end.pt (its SHA printed as R1_END_SHA); A7 parity
   gate kept; eval resumes from probe/r1/rows_r1.jsonl. Cap 2.6 (backstop 107 min); expected ~2.2, ceiling ~3.2.
 - Eval finish ran on r1e-1057 (11:03–12:22): tests OK, A7 parity ≤ 3.2e-5 dB, R1_END_SHA 99ee1335…, EVAL_RESUME 51
-  (dropped 0), RUN_DONE / EVAL_EXIT 0 / V1_EXIT 0 / JOB_DONE. Summary as printed by the job: reports/r1/summary.json.
+  (dropped 0), RUN_DONE / EVAL_EXIT 0 / V1_EXIT 0 / JOB_DONE. Summary as printed by the job: reports/r1/summary.json; rows (150) and V1 transfer rows (20) fetched from Drive, summary recomputed locally = identical; first 51 rows = the resumed prefix (byte-identical). Logs on the SSD (benchmarks/r1-results).
   **UNVERIFIED — not a reading until thesis_auditor checks rows, V1 rows and the training log.**

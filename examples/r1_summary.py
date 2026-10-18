@@ -93,10 +93,42 @@ def demo():
     assert r1_reading(0.6, [0.1, 1.0]) == "robustness gain"
     assert r1_reading(0.3, [0.05, 0.6]) == "partial"
     assert r1_reading(0.3, [-0.1, 0.6]) == "not trainable at this scale"
+    assert r2a_reading(0.6, [0.1, 1.0]) == "capacity gain"
+    assert r2a_reading(0.1, [0.01, 0.2]) == "no gain from crop size at this scale"
     assert h_decision(0.2) == "no H S arm" and h_decision(0.7) == "H S arm stays"
     assert h_decision(0.45) == "user's call"
     assert v1_no_harm([-0.3, -0.2, -0.25, -0.15])["check"] == "FAIL"
     assert v1_no_harm([-0.3, 0.4, -0.2, 0.3])["check"] == "PASS"
+
+
+R1_ROWS, R1_ROWS_SHA = (
+    Path("reports/r1/rows.jsonl"),
+    "d553966efb0badb88f621a5fe8220ae666a6cbbdee89c16578f9c53d565925a2",
+)
+
+
+def r2a_reading(delta, ci):
+    """§12.1: R2a vs R1-FAIR, R1's scale; a null reads "not at this scale"."""
+    if delta >= 0.5 and ci[0] > 0:
+        return "capacity gain"
+    if delta >= 0.2 and ci[0] > 0:
+        return "partial"
+    return "no gain from crop size at this scale"
+
+
+def vs_r1(rows, root=Path("data/GyroBlur-Synth")):
+    import hashlib
+
+    if hashlib.sha256(R1_ROWS.read_bytes()).hexdigest() != R1_ROWS_SHA:
+        raise SystemExit("R1-FAIR baseline is not the audited §11d file")
+    r1 = {r["id"]: r["fair_psnr"] for r in map(json.loads, R1_ROWS.read_text().splitlines())}
+    starts, _ = stream(root)
+    label, _ = segments(sorted(set(starts)))
+    delta = [r["fair_psnr"] - r1[r["id"]] for r in rows]
+    ci = cluster_bootstrap(delta, [label[starts[r["id"] - 1]] for r in rows])
+    mean = float(np.mean(delta))
+    return {"r1_fair": float(np.mean(list(r1.values()))), "delta": mean, "ci95_cluster": ci,
+            "reading": r2a_reading(mean, ci)}  # fmt: skip
 
 
 def load_a7_fair(path=A7_FAIR_ROWS):
@@ -116,8 +148,15 @@ def main():
         if len(sys.argv) > 2
         else []
     )
-    root = Path(sys.argv[3]) if len(sys.argv) > 3 else Path("data/GyroBlur-Synth")
-    print(json.dumps(summarise(r1, a7, v1, root), indent=1))
+    root = (
+        Path(sys.argv[3])
+        if len(sys.argv) > 3 and sys.argv[3] != "--vs-r1"
+        else Path("data/GyroBlur-Synth")
+    )
+    out = summarise(r1, a7, v1, root)
+    if "--vs-r1" in sys.argv and "verdict" not in out:  # §12.1 R2a primary
+        out["vs_r1"] = vs_r1(r1, root)
+    print(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

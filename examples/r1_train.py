@@ -157,6 +157,11 @@ def main():
     parser.add_argument("--a7", "--start", dest="a7", required=True, help="A7 or R1 end.pt")
     parser.add_argument("--tag", type=int, default=TRAIN_TAG, help="seed stream (R1 2e6, R2a 3e6)")
     parser.add_argument("--end-name", default="r1_end.pt")
+    parser.add_argument("--gate", action="store_true", help="§12 folded smoke gate (R2a)")
+    parser.add_argument("--gate-mark", type=int, default=25, help="window starts at this step")
+    parser.add_argument("--gate-span", type=int, default=50, help="window length in steps")
+    parser.add_argument("--gate-idle", type=float, default=0.15)
+    parser.add_argument("--budget-hours", type=float, default=3.0)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--persist", type=Path, default=None)
     parser.add_argument("--device", default="cuda")
@@ -224,7 +229,12 @@ def main():
 
     last_ckpt, wall, accum, batch_loss = time.perf_counter(), time.perf_counter(), 0, 0.0
     compute0 = state["compute"]  # wall_idle: GPU-idle share of this process's wall-clock
-    while state["done"] < args.samples:
+
+    def target():  # §12 (b): N_FIXED from the gate, else --samples
+        return state.get("n_fixed", args.samples)
+
+    gate_mark = None
+    while state["done"] < target():
         order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(state["epoch"]))
         order = order.tolist()[state["pos"] :]
         dataset = FairSamples(args.root, ids, starts, st, state["epoch"], args.crop, args.tag)
@@ -284,6 +294,24 @@ def main():
                         ),
                         flush=True,
                     )
+                if args.gate and "n_fixed" not in state:
+                    # §12 (a)/(b): pace and idle over gate-span steps from wall-clock, then fix N
+                    if gate_mark is None and state["step"] >= args.gate_mark:
+                        gate_mark = (state["step"], time.perf_counter(), state["compute"])
+                    elif gate_mark and state["step"] - gate_mark[0] >= args.gate_span:
+                        span = time.perf_counter() - gate_mark[1]
+                        idle = 1 - (state["compute"] - gate_mark[2]) / span
+                        pace = span / (u.BATCH * (state["step"] - gate_mark[0]))
+                        gate = {"step": state["step"], "s_per_sample": pace, "idle": idle}
+                        if idle > args.gate_idle:
+                            save_checkpoint()
+                            print("GATE_IDLE_FAIL", json.dumps(gate), flush=True)
+                            raise SystemExit(3)
+                        n = min(args.samples, int(args.budget_hours * 3600 / pace))
+                        state["n_fixed"] = max(n, state["done"])
+                        print("N_FIXED", json.dumps(gate | {"n": state["n_fixed"]}), flush=True)
+                        save_checkpoint()
+                        last_ckpt = time.perf_counter()
                 if time.perf_counter() - last_ckpt >= args.ckpt_minutes * 60:
                     save_checkpoint()
                     last_ckpt = time.perf_counter()
@@ -295,7 +323,7 @@ def main():
                 torch.cuda.synchronize()
             state["compute"] += time.perf_counter() - compute_start
             wait = time.perf_counter()
-            if state["done"] >= args.samples:
+            if state["done"] >= target():
                 break
         else:
             state["epoch"], state["pos"] = state["epoch"] + 1, 0

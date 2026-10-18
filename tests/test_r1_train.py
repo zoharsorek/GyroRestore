@@ -121,3 +121,21 @@ def test_seed_tag_gives_a_disjoint_stream_and_r1_default_is_unchanged():
     assert r1.tag == 2_000_000  # R1's stream, as run
     a, b = r1[0], r1_train.FairSamples(root, ids, starts, st, 0, 128, 3_000_000)[0]
     assert not torch.equal(a["h"], b["h"])
+
+
+@pytest.mark.skipif(not (A7 and DRUNET.exists() and DATA.exists()), reason="needs A7, DRUNet, data")
+@pytest.mark.parametrize("idle, budget", [(-1.0, 1.0), (1.0, 1e-9)])
+def test_gate_stops_on_idle_or_fixes_n(tmp_path, idle, budget):
+    cmd = [sys.executable, "examples/r1_train.py", "--drunet", str(DRUNET), "--start", A7,
+           "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--samples", "40",
+           "--crop", "64", "--iterations", "1", "--cg-steps", "2", "--train-limit", "6",
+           "--gate", "--gate-mark", "1", "--gate-span", "1", "--gate-idle", str(idle),
+           "--budget-hours", str(budget)]  # fmt: skip
+    run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    saved = torch.load(tmp_path / "ckpt.pt", weights_only=False)["state"]
+    if idle < 0:  # every pace fails the gate: checkpoint at step 2, exit 3, no end weights
+        assert run.returncode == 3 and "GATE_IDLE_FAIL" in run.stdout
+        assert saved["step"] == 2 and not (tmp_path / "r1_end.pt").exists()
+    else:  # a tiny budget fixes N to what is already done: training ends at step 2
+        assert run.returncode == 0 and "N_FIXED" in run.stdout
+        assert saved["n_fixed"] == saved["done"] == 16

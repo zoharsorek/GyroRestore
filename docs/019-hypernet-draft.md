@@ -1501,3 +1501,7 @@ tested as R2a.
   - GPU-worthy iff mean(fitshift − dense2px) ≥ +0.2 dB on the 8 AND (i) shows no unexplained
     mismatch. Otherwise record "fitshift is not a free gain with this restorer", and H's (dx, dy)
     reverts to a learned head on the dense2px base.
+- **R2a build (user go, 18 Oct):** `r1_train.py --gate` implements (a)/(b): the window runs from the first
+  step ≥ 25 over 50 steps; exit code 3 means GATE_IDLE_FAIL; N_FIXED is stored in the checkpoint, so a
+  resume keeps it. Tested both ways (7 passed). `r1_summary.py --vs-r1` adds the §12.1 primary vs the
+  audited R1 rows (SHA d553966e…); self-check R1 vs R1 = 0.

@@ -1346,3 +1346,22 @@ tested as R2a.
 - Eval finish ran on r1e-1057 (11:03–12:22): tests OK, A7 parity ≤ 3.2e-5 dB, R1_END_SHA 99ee1335…, EVAL_RESUME 51
   (dropped 0), RUN_DONE / EVAL_EXIT 0 / V1_EXIT 0 / JOB_DONE. Summary as printed by the job: reports/r1/summary.json; rows (150) and V1 transfer rows (20) fetched from Drive, summary recomputed locally = identical; first 51 rows = the resumed prefix (byte-identical). Logs on the SSD (benchmarks/r1-results).
   **UNVERIFIED — not a reading until thesis_auditor checks rows, V1 rows and the training log.**
+- **Auditor verdict (thesis_auditor, 18 Oct): CONFIRMED.** Readings recorded as computed:
+  - Δ R1−A7 FAIR = +0.035 dB, cluster CI [−0.014, +0.093], 57% of cases improved → **not trainable at this
+    scale** (8k samples, lr 1e-5, 128² crops, warm start from A7; a larger lr or more samples was not tested).
+  - CLEAN guard +0.005 → PASS. H headroom A7-CLEAN − R1-FAIR = 1.076 ≥ 0.6 → **H S arm stays**.
+  - R1-FAIR − B6-FAIR on the 14 pairs = −3.88 dB. B6-FAIR is identical to §10c (max diff 0.0).
+  - V1 no-harm: R1 − A7 = +0.334, CI [0.16, 0.51], 17/20 frames improved → PASS. The +0.33 is an observed,
+    **not pre-registered** gain on dev-used calibration frames; it is not a claim.
+- Provenance: unlike §10c, no SHA of the 51-row prefix was committed before the resume. The A7 parity on both
+  VMs (≤ 1.0e-4 and ≤ 3.2e-5 dB) and the identical code tar make tampering implausible, but this is not a
+  cryptographic check. r1_end.pt is the file session r1-2133 persisted to Drive; that session did not log
+  its SHA. The eval VM logged 99ee1335….
+- Cost lesson: R1_DONE data_seconds_mean 13.3 s per sample per worker; gpu_idle 0.52 even after the BLAS fix.
+  The fair training path is CPU-bound. Before any further training on it: precompute the fair
+  fields/operators once off-GPU (seeded exactly as the stream would be), store them on Drive, and have
+  training read them. Add a test that precomputed and on-the-fly samples are identical for a few indices.
+- R1 total spend ≈ 9.2 units: r1-2133 L4 21:33–01:15 (≈ 6.3); failed L4 attempt (SSD disconnect, ≈ 0.3);
+  r1e-1057 L4 10:57–12:22 (≈ 2.4); CPU fetch VM (≈ 0.2).
+- Next, per the auditor: precompute infrastructure, then R2a (256²) re-costed with it, then H. Which
+  restorer H builds on is decided on dev S-FAIR plus the V1 guard, pre-registered in the H spec.

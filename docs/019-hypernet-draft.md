@@ -1586,3 +1586,12 @@ tested as R2a.
   resumable checkpoint is on Drive probe/r2a (≤ 10 min old at the loss). It resumes on the user's go;
   N_FIXED is in the checkpoint if step 75 was passed, otherwise the gate re-measures.
 - Spend so far ≈ 1.4 units (18:18–19:07), plus ≈ 0.4 for the two missed mount windows.
+- **Unshift replication, result (local MPS, A7, 20 new cases): PASS.**
+  - Δ(unshift − dense2px) = +2.13, −0.11, +0.11, +0.90, +0.06, +0.17, +0.64, +0.03, +0.39, +0.02, −0.12,
+    +0.87, +0.08, −0.15, +2.32, +0.35, +1.29, +0.14, +1.53, +0.30.
+  - **Mean +0.55 dB, case-bootstrap 95% CI low +0.25, 17/20 positive.** Unshift is a deterministic H
+    correction: input-only, with a physical prior B6 could also use.
+  - The secondary gate applied to all 20 (every r ≤ 2.9e-6), so it is uninformative.
+  - Unshift's forward fidelity was worse than dense2px's on 6/20 cases; 3 of those also restored worse.
+  - **Consequences (pre-registered):** a 150-case GPU eval of A7 + unshift (≈ 2 units, the user's go)
+    sets the method's FAIR baseline; H drops its (dx, dy) head and must beat it. R2a is unaffected.

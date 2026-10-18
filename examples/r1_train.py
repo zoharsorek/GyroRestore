@@ -276,6 +276,7 @@ def main():
                                 "loss": state["losses"][-1],
                                 "data_wait_s": data_wait,
                                 "hours": (time.perf_counter() - wall) / 3600,
+                                "compute_s": state["compute"] - compute0,
                                 "wall_idle": 1
                                 - (state["compute"] - compute0)
                                 / max(1e-9, time.perf_counter() - wall),

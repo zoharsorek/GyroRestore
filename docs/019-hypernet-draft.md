@@ -1540,3 +1540,16 @@ tested as R2a.
   - H's (dx, dy) head is dropped;
   - A7 + unshift on the 150 (≈ 2 units) becomes the A7-FAIR-method baseline that H must beat;
   - R2a's comparison (dense2px vs dense2px) is unaffected.
+- **Unshift test, result (local MPS, A7, 9 cases):**
+  - (i) Median forward rms vs the TRUE clean operator: dense2px 0.0098, fitshift 0.0208, unshift
+    0.0084. Fitshift is worse than dense2px on 9/9, which supports the hypothesis.
+  - The earlier fitshift Δ correlates with |d| at r = −0.81.
+  - (ii) Δ(unshift − dense2px) by case: 14 +1.62, 309 +0.58, 2210 −0.72, 2698 −0.09, 2937 +1.04,
+    3075 +0.03, 4716 +2.50, 4972 −0.18, 5321 +1.90. **Mean +0.74 dB, 6/9 positive.**
+  - Headroom captured: 54% of mean(stored CLEAN − dense2px) on these cases.
+  - **Reading per the rule (≥ +0.2 AND ≥ 7/9): NOT MET (6/9).** Unshift is not recorded as a
+    deterministic H correction. The large mean is driven by large-|d| cases (4716, 5321, 14, 2937);
+    the losses fall on smaller |d|, and where unshift's forward fidelity is worse than dense2px's
+    (2210, 2698, 3075, 4972).
+  - Any threshold or gated variant would be post hoc. It needs a new pre-registered rule on new
+    cases (auditor).

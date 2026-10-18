@@ -1505,3 +1505,12 @@ tested as R2a.
   step ≥ 25 over 50 steps; exit code 3 means GATE_IDLE_FAIL; N_FIXED is stored in the checkpoint, so a
   resume keeps it. Tested both ways (7 passed). `r1_summary.py --vs-r1` adds the §12.1 primary vs the
   audited R1 rows (SHA d553966e…); self-check R1 vs R1 = 0.
+- **Fitshift restore check, result (local MPS, A7):**
+  - (i) Case 14: forward rms fitshift 0.0039 vs dense2px 0.0180; d fit (58.14, −485.22) vs true
+    (58.13, −485.21).
+  - (ii) The 8 cases [309, 2210, 2698, 2937, 3075, 4716, 4972, 5321]: Δ fitshift − dense2px =
+    −0.42, −0.87, −0.46, −1.50, −0.58, −2.37, −0.10, −1.94; mean **−1.03 dB**, all 8 negative.
+  - **Reading: FAIL.** Fitshift is not a free gain with this restorer, and H's (dx, dy) reverts to a
+    learned head on the dense2px base.
+  - The unexplained mismatch stays open for the auditor: a more accurate operator restores worse.
+    Candidates are support/sigma, or A7 adapted to dense2px-like operators.

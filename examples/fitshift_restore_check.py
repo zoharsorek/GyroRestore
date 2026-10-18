@@ -20,7 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fitshift_check import operators, rms_table  # noqa: E402
-from s_fair_eval import SEED_OFFSET, converted, fair_field, stream, window  # noqa: E402
+from s_fair_eval import SEED_OFFSET, fair_field, stream, window  # noqa: E402
 from shift_model_check import fit_shift  # noqa: E402
 
 from gyrorestore.benchmark import K  # noqa: E402

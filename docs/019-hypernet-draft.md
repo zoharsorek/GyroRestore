@@ -1518,3 +1518,25 @@ tested as R2a.
   eval plus V1 (≈ 1.3 h, as measured on r1e), a time-limited N then still ends inside the quoted ceiling:
   cap 7.65, backstop 4.75 h, ceiling ≈ 8.4 units. Same formula otherwise: N = min(4,000,
   floor(2.75 × 3600 / s_per_sample)).
+
+**§12 unshift test (auditor hypothesis, 18 Oct; pre-registered before any output).**
+- **Hypothesis:** the §10c/§11a fidelity target was the corrupted, shifted operator, but y was blurred
+  by the clean trajectory about the principal point. Fitshift re-shifts, so it reproduces the wrong
+  operator more faithfully.
+- **"unshift" conversion:** fit d from the field (inputs only, (a′)), remove it, resample, and do not
+  re-shift. It uses only B6's released input plus a physical prior (pure rotation about the
+  principal point), which B6 could use too, so it is a legitimate method component.
+- **Test** (`examples/unshift_check.py`, A7, MPS, the 8 cases of the fitshift check + case 14):
+  - (i) Forward rms vs the TRUE operator H_dense(g), clean with no shift, for dense2px, fitshift and
+    unshift.
+  - (ii) Restoration unshift vs dense2px, FAIR PSNR.
+  - Also the correlation of the earlier fitshift Δ with |d|.
+- **Reading:**
+  - unshift is a deterministic H correction iff mean Δ(unshift − dense2px) ≥ +0.2 dB with ≥ 7/9
+    positive. If so, also report the fraction of the headroom captured: mean(unshift − dense2px) /
+    mean(stored CLEAN − dense2px) on these cases.
+  - Only if unshift does not help: fitshift with dense2px's support/sigma held fixed.
+- **If it wins:**
+  - H's (dx, dy) head is dropped;
+  - A7 + unshift on the 150 (≈ 2 units) becomes the A7-FAIR-method baseline that H must beat;
+  - R2a's comparison (dense2px vs dense2px) is unaffected.

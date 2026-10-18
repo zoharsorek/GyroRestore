@@ -115,3 +115,7 @@ def test_fitshift_conversion_recovers_the_shifted_operator():
     q = lambda hs: np.einsum("kij,nj->kni", hs, p)  # noqa: E731
     a, b = q(want), q(got)
     assert np.abs(a[..., :2] / a[..., 2:] - b[..., :2] / b[..., 2:]).max() < 0.1
+    # §12 unshift: the same shifted field returns the CLEAN resample(P_clean), no re-shift
+    want = resample(field.point_homographies, count, k)
+    a, b = q(want), q(np.linalg.inv(converted(shifted, "unshift")[0].numpy()))
+    assert np.abs(a[..., :2] / a[..., 2:] - b[..., :2] / b[..., 2:]).max() < 0.1

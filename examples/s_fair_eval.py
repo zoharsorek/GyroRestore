@@ -91,6 +91,11 @@ def converted(vectors, mode):
         d = fit_shift(poses, np.array(K))
         unshifted = centre_shift(poses, -d)
         poses = centre_shift(resample(unshifted, field.pose_count(2.0), np.array(K)), d)
+    elif mode == "unshift":  # §12 auditor: fit d from the field, remove it, no re-shift (≈ clean)
+        from shift_model_check import fit_shift
+
+        d = fit_shift(poses, np.array(K))
+        poses = resample(centre_shift(poses, -d), field.pose_count(2.0), np.array(K))
     weights = np.ones(len(poses))
     weights[[0, -1]] = 0.5
     return torch.from_numpy(np.linalg.inv(poses)), torch.from_numpy(weights / weights.sum())
@@ -382,7 +387,7 @@ def main():
     parser.add_argument("--ids", type=int, nargs="*", help="smoke / resume parity only")
     parser.add_argument("--fair-only", action="store_true", help="resume parity: FAIR arm only")
     parser.add_argument(
-        "--conversion", choices=("dense2px", "fitshift"), help="§12.2: fitshift-only arm"
+        "--conversion", choices=("dense2px", "fitshift", "unshift"), help="§12.2: fitshift-only arm"
     )
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()

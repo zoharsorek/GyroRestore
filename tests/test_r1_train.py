@@ -12,6 +12,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples"))
+import r1_train  # noqa: E402
 from r1_train import crop_homographies  # noqa: E402
 
 from gyrorestore.benchmark import K  # noqa: E402
@@ -106,3 +107,17 @@ def test_valid_mask_is_bit_identical_to_the_operator_mask():
         h, wt = converted(encode(poses, SHAPE), "dense2px")
         want = MotionBlur(h.float(), wt.float(), SHAPE, cache_entries=0).mask
         assert torch.equal(valid_mask(h.float(), wt.float(), SHAPE), want)
+
+
+def test_seed_tag_gives_a_disjoint_stream_and_r1_default_is_unchanged():
+    from s_fair_eval import stream
+
+    root = ROOT / "data/GyroBlur-Synth"
+    if not (root / "train/sharp").exists():
+        pytest.skip("S train not available")
+    ids = r1_train.train_ids(root)[:1]
+    starts, st = stream(root)
+    r1 = r1_train.FairSamples(root, ids, starts, st, 0, 128)
+    assert r1.tag == 2_000_000  # R1's stream, as run
+    a, b = r1[0], r1_train.FairSamples(root, ids, starts, st, 0, 128, 3_000_000)[0]
+    assert not torch.equal(a["h"], b["h"])

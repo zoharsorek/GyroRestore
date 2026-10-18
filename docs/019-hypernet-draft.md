@@ -1472,3 +1472,14 @@ tested as R2a.
     ≈ 2 units) as an extra arm inside R2a's eval job, so no extra VM starts.
     - Code: `s_fair_eval run` gains `--conversion fitshift`, with tests.
     - Δ = R1-fitshift − R1-FAIR gives the free part of the H headroom before H is costed.
+
+**§12 build (18 Oct, for the R2a smoke):**
+- **Code:**
+  - `r1_train.py` gains `--start` (accepts the A7 or R1 SHA), `--tag` (seed stream, R2a 3_000_000)
+    and `--end-name`. The STEP lines now carry wall_idle (1 − compute / wall-clock).
+  - `s_fair_eval.py run` gains `--conversion {dense2px, fitshift}`.
+- **Tests:** a new test checks that the tag changes the stream and that R1's default is unchanged.
+  16 passed, kill-and-resume included.
+- **MPS smoke, 256² from A7:** 16 samples, data 0.90 s per sample, ran fine.
+- **fitshift eval smoke** (A7, case 14, MPS): runs. FAIR 20.46 vs dense2px 22.36. One case, an
+  engineering check only, not a reading: |d| ≈ 489 px on this case.

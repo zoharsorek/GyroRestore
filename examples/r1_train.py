@@ -49,8 +49,9 @@ from gyrorestore.operator import MotionBlur, valid_mask  # noqa: E402
 from gyrorestore.pnp import blind_sigma  # noqa: E402
 from gyrorestore.recipe import centre_shift, supplement_corruption  # noqa: E402
 
-TRAIN_TAG = 2_000_000
+TRAIN_TAG = 2_000_000  # R1; R2a uses --tag 3_000_000 (§12.1)
 A7_SHA = "c528735fdd675d1d29ca44419423fd22ef5adab7ff6c1a4702258091ec40f53b"
+R1_SHA = "99ee1335e7d41561e3b858ae3393e6a0d191875080ae4ed5286b0b14fb196118"
 
 
 def translate(dx, dy):
@@ -65,8 +66,8 @@ def crop_homographies(h_full, left, top):
 
 
 class FairSamples(torch.utils.data.Dataset):
-    def __init__(self, root, ids, starts, st, epoch, crop):
-        self.root, self.ids, self.starts, self.st = root, ids, starts, st
+    def __init__(self, root, ids, starts, st, epoch, crop, tag=TRAIN_TAG):
+        self.root, self.ids, self.starts, self.st, self.tag = root, ids, starts, st, tag
         self.epoch, self.crop, self.mats = epoch, crop, rsblur.matrices()
 
     def __len__(self):
@@ -75,7 +76,7 @@ class FairSamples(torch.utils.data.Dataset):
     def __getitem__(self, index):
         tick = time.perf_counter()
         case, crop = self.ids[index], self.crop
-        rng = np.random.default_rng((TRAIN_TAG, self.epoch, index))
+        rng = np.random.default_rng((self.tag, self.epoch, index))
 
         def read(kind):
             with Image.open(self.root / f"train/{kind}/{case:06d}.png") as image:
@@ -131,8 +132,8 @@ def train_ids(root):
 
 
 def load_a7(drunet, a7, device):
-    if hashlib.sha256(Path(a7).read_bytes()).hexdigest() != A7_SHA:
-        raise SystemExit("not the A7 end checkpoint")
+    if hashlib.sha256(Path(a7).read_bytes()).hexdigest() not in (A7_SHA, R1_SHA):
+        raise SystemExit("not the A7 or R1 end checkpoint")
     model, optimizer = u.build_model(drunet, "denoiser", 8, 10, torch.device("cpu"))
     model.load_state_dict(torch.load(a7, map_location="cpu"))
     model = model.to(device).train()
@@ -153,7 +154,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("data/GyroBlur-Synth"))
     parser.add_argument("--drunet", required=True)
-    parser.add_argument("--a7", required=True)
+    parser.add_argument("--a7", "--start", dest="a7", required=True, help="A7 or R1 end.pt")
+    parser.add_argument("--tag", type=int, default=TRAIN_TAG, help="seed stream (R1 2e6, R2a 3e6)")
+    parser.add_argument("--end-name", default="r1_end.pt")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--persist", type=Path, default=None)
     parser.add_argument("--device", default="cuda")
@@ -220,10 +223,11 @@ def main():
         )
 
     last_ckpt, wall, accum, batch_loss = time.perf_counter(), time.perf_counter(), 0, 0.0
+    compute0 = state["compute"]  # wall_idle: GPU-idle share of this process's wall-clock
     while state["done"] < args.samples:
         order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(state["epoch"]))
         order = order.tolist()[state["pos"] :]
-        dataset = FairSamples(args.root, ids, starts, st, state["epoch"], args.crop)
+        dataset = FairSamples(args.root, ids, starts, st, state["epoch"], args.crop, args.tag)
         loader = torch.utils.data.DataLoader(
             torch.utils.data.Subset(dataset, order),
             batch_size=1,
@@ -272,6 +276,9 @@ def main():
                                 "loss": state["losses"][-1],
                                 "data_wait_s": data_wait,
                                 "hours": (time.perf_counter() - wall) / 3600,
+                                "wall_idle": 1
+                                - (state["compute"] - compute0)
+                                / max(1e-9, time.perf_counter() - wall),
                             }
                         ),
                         flush=True,
@@ -292,9 +299,9 @@ def main():
         else:
             state["epoch"], state["pos"] = state["epoch"] + 1, 0
     save_checkpoint()
-    torch.save(model.state_dict(), args.out / "r1_end.pt")
+    torch.save(model.state_dict(), args.out / args.end_name)
     if args.persist is not None:
-        shutil.copy(args.out / "r1_end.pt", args.persist / "r1_end.pt")
+        shutil.copy(args.out / args.end_name, args.persist / args.end_name)
     print(
         "R1_DONE",
         json.dumps(

@@ -165,7 +165,7 @@ def b6_pairs(subset):
 
 def run(args):
     device = torch.device(args.device)
-    mode = json.loads(CONVERSION.read_text())["chosen"]
+    mode = args.conversion or json.loads(CONVERSION.read_text())["chosen"]  # §12.2 fitshift arm
     subset = json.loads(Path("reports/u018-subset150.json").read_text())["ids"][: args.limit]
     if args.ids:  # smoke only: explicit cases from the subset
         subset = [c for c in args.ids if c in subset]
@@ -381,6 +381,9 @@ def main():
     parser.add_argument("--limit", type=int, default=150)
     parser.add_argument("--ids", type=int, nargs="*", help="smoke / resume parity only")
     parser.add_argument("--fair-only", action="store_true", help="resume parity: FAIR arm only")
+    parser.add_argument(
+        "--conversion", choices=("dense2px", "fitshift"), help="§12.2: fitshift-only arm"
+    )
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     {"seeds": seeds, "fidelity": fidelity, "run": run, "summary": summary}[args.mode](args)

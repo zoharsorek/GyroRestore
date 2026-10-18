@@ -1439,3 +1439,36 @@ tested as R2a.
     corruption draw) is ≈ 0.4 s (§9F smoke), so the sample-path fix matters less here. The per-arm
     N is set from an L4 timing of the image arm, as §9F ruled.
   - The ceiling is quoted per launch.
+
+**§12 audit (thesis_auditor, 18 Oct, on cf3b58e): rulings (frozen).**
+- **12.0: P1 approved, with the L4 smoke as the hard gate.**
+  - The smoke runs ≥ 50 steps after warm-up. It reports s/sample and the nvidia-smi utilisation,
+    sampled every ≤ 5 s over ≥ 60 s.
+  - gpu_idle_fraction comes from wall-clock, not data_wait.
+  - If idle is > 0.15, P2 is built before the go, with no further smoke.
+  - **The 2.4 s reconciled:** it is the sum of the per-stage profile without the mask (read 0.07,
+    rsblur 0.39, generate 0.40, encode 0.64, decode+resample 0.58, sigma/context 0.37). That profile
+    was measured on the r1-2133 L4 VM's CPU on 17 Oct, one sample in one process while R1 trained.
+    With the mask (7.11) the profile summed to 9.6 s, against the 13.3 s logged by 10 loaded workers
+    (×1.4 contention). So loaded workers project to ≈ 3.4 s, ≈ 0.34 s/sample with 10 workers. This
+    is a projection, not a measurement: the smoke decides.
+- **12.1: R2a approved as specified (from R1 end.pt).**
+  - N comes from the smoke's timing only, fixed before any training outcome. The readings use R1's
+    scale vs R1-FAIR (22.397).
+  - A null R2a reads "not at this scale" (≈ 500 steps at lr 1e-5) and does not close the crop
+    hypothesis.
+  - The go request states R1's history (quoted 4.3, cost ≈ 9.2). Any extension beyond the ceiling
+    is a new user decision, with the incremental cost stated.
+- **12.2: the H restorer rule is approved. The S-fair input is now specified:**
+  - Input: field → decode → P_k → unshift R_k = K⁻¹ T_d P_k T_−d K. The recipe acts on the rotation
+    trajectory: b as a linear-in-time drift, t_d by Slerp reparametrisation, dr by axis conjugation,
+    w unchanged. Then dense2px. V1 and R keep the gyro path.
+  - The base d = fit_shift(field) (inputs only, §11a). RecipeNet predicts only a residual Δd,
+    zero-init and tanh-bounded at ±50 px. §11a froze dense2px as the eval representation of B6's
+    information, not as a constraint on the method.
+  - **New no-learning arm, "fitshift base only",** on the same S dev cases. Pre-registered: learned
+    H must beat fitshift-only by ≥ 0.2 dB with CI low > 0.
+  - **Option offered with R2a's go:** run the fitshift-only arm on R1 (150 FAIR, ≈ 28 s/case,
+    ≈ 2 units) as an extra arm inside R2a's eval job, so no extra VM starts.
+    - Code: `s_fair_eval run` gains `--conversion fitshift`, with tests.
+    - Δ = R1-fitshift − R1-FAIR gives the free part of the H headroom before H is costed.

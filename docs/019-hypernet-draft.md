@@ -1483,3 +1483,21 @@ tested as R2a.
 - **MPS smoke, 256² from A7:** 16 samples, data 0.90 s per sample, ran fine.
 - **fitshift eval smoke** (A7, case 14, MPS): runs. FAIR 20.46 vs dense2px 22.36. One case, an
   engineering check only, not a reading: |d| ≈ 489 px on this case.
+
+**§12 auditor recommendations (18 Oct), pre-registered before any output:**
+- **R2a smoke folded into the main run.** It needs the user's go on the full ceiling.
+  - (a) Gate at step 75: idle = 1 − Δcompute_s / Δwall between STEP 25 and STEP 75, plus nvidia-smi
+    every 2 s over 120 s. If idle > 0.15: checkpoint, then GATE_IDLE_FAIL and JOB_DONE (self-release);
+    P2 is built locally and training resumes from the checkpoint.
+  - (b) N = min(4,000, floor((3 h × 3600 − 0) / s_per_sample)), from the step-75 pace only, logged as
+    N_FIXED before step 76. The training budget is 3 h; eval and setup are outside it.
+  - (c) Spend: ≈ 0.6 units if the gate stops the run; ceiling ≈ 8.5 if it runs through.
+- **Fitshift arm dropped from R2a; free local check first** (`examples/fitshift_restore_check.py`, MPS,
+  A7):
+  - (i) Case 14: forward rms vs truth for dense2px and fitshift, plus fitted d vs true d. Fitshift
+    worse there → fit failure; better but restores worse → mismatch.
+  - (ii) Restoration fitshift vs dense2px, both rerun on MPS, on 8 cases from
+    random.Random("fitshift-restore") over subset150 minus 14.
+  - GPU-worthy iff mean(fitshift − dense2px) ≥ +0.2 dB on the 8 AND (i) shows no unexplained
+    mismatch. Otherwise record "fitshift is not a free gain with this restorer", and H's (dx, dy)
+    reverts to a learned head on the dense2px base.

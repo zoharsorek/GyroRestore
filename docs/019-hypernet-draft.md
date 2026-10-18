@@ -1514,3 +1514,7 @@ tested as R2a.
     learned head on the dense2px base.
   - The unexplained mismatch stays open for the auditor: a more accurate operator restores worse.
     Candidates are support/sigma, or A7 adapted to dense2px-like operators.
+- **Amendment to (b), before launch:** the training budget is 2.75 h, not 3 h. With setup (≈ 0.3 h) and
+  eval plus V1 (≈ 1.3 h, as measured on r1e), a time-limited N then still ends inside the quoted ceiling:
+  cap 7.65, backstop 4.75 h, ceiling ≈ 8.4 units. Same formula otherwise: N = min(4,000,
+  floor(2.75 × 3600 / s_per_sample)).

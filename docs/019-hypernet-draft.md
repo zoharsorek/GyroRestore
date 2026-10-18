@@ -1553,3 +1553,27 @@ tested as R2a.
     (2210, 2698, 3075, 4972).
   - Any threshold or gated variant would be post hoc. It needs a new pre-registered rule on new
     cases (auditor).
+
+**§12 unshift replication (auditor rule, 18 Oct; committed before any output on these cases).**
+- **Cases (committed):** 20 ids from random.Random("unshift-replication").sample(subset150 minus the 9),
+  sorted: 151, 417, 938, 1260, 1271, 1385, 1467, 1864, 2081, 2085, 2206, 2396, 2409, 3658, 4275, 4613,
+  5123, 5168, 5270, 5355. A7, MPS, the same conversion code as 3627983.
+- **PRIMARY (ungated):** unshift is a deterministic correction iff mean Δ(unshift − dense2px) ≥ +0.2 dB
+  AND the case-bootstrap 95% CI low > 0 (10k, rng 0).
+  - **The criterion changed before seeing the new data:** the 7/9 count was a small-n stand-in, and at
+    n = 20 a CI is the proper criterion.
+- **SECONDARY (gated, descriptive only; cannot be adopted from this test):**
+  - The gate applies unshift iff the shift-fit residual r = rms(rotation_defect(d_fit)) ≤ t, else
+    dense2px. The residual is input-only.
+  - t was fixed now from the 9 dev cases as the best separator of positive from negative Δ:
+    t = 2.9e-6, the geometric midpoint of 1.63e-6 (5321, +) and 5.24e-6 (2698, −). That is 7/9
+    correct.
+  - **Caveat, stated before output:** the residual does not separate the 9 cleanly. 2210 has r = 4.3e-8
+    and Δ −0.72; 4716 and 5321 have r ≈ 1e-6 and Δ ≈ +2. The gate is weak a priori.
+- **Logged per case:** forward rms of dense2px, fitshift and unshift vs the true clean operator, the
+  fitted d, the true |d| and r.
+- **Consequences:**
+  - PASS: a 150-case GPU eval of A7 + unshift (≈ 2 units, the user's go) sets the method's FAIR
+    baseline; H drops its (dx, dy) head and must beat that baseline.
+  - FAIL: closed as "unshift helps on large shifts inconsistently; not adopted"; H's learned (dx, dy)
+    on dense2px stands.

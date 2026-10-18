@@ -1,12 +1,16 @@
 """019 §10c: B6-fair S input. One corruption (= (a')'s draws), one field codec, the readings."""
 
+import json
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.stats import kstest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "examples"))
 import shift_model_check as a_prime  # noqa: E402
 from s_fair_eval import cluster_bootstrap, reading  # noqa: E402
 
@@ -119,3 +123,36 @@ def test_fitshift_conversion_recovers_the_shifted_operator():
     want = resample(field.point_homographies, count, k)
     a, b = q(want), q(np.linalg.inv(converted(shifted, "unshift")[0].numpy()))
     assert np.abs(a[..., :2] / a[..., 2:] - b[..., :2] / b[..., 2:]).max() < 0.1
+
+
+@pytest.mark.skipif(
+    not (
+        os.environ.get("R1_A7")
+        and os.environ.get("R1_DRUNET")
+        and (ROOT / "data/GyroBlur-Synth/train/sharp").exists()
+    ),
+    reason="needs A7, DRUNet, data",
+)
+def test_unshift_mode_reproduces_the_replication_rows(tmp_path):
+    """§12: the named conversion reproduces two committed replication rows (MPS/CUDA tolerance)."""
+    import subprocess
+
+    import torch
+
+    device = "cuda" if torch.cuda.is_available() else "mps"
+    out = tmp_path / "rows.jsonl"
+    cmd = [sys.executable, "examples/s_fair_eval.py", "run", "--device", device, "--fair-only",
+           "--conversion", "unshift", "--finetuned", os.environ["R1_A7"], "--drunet",
+           os.environ["R1_DRUNET"], "--out", str(out), "--ids", "417", "1271",
+           "--root", str(ROOT / "data/GyroBlur-Synth")]  # fmt: skip
+    subprocess.run(cmd, check=True, cwd=ROOT, capture_output=True)
+    ref = {
+        r["id"]: r["fair_psnr"]
+        for r in map(
+            json.loads,
+            (ROOT / "reports/unshift-replication/unshift.jsonl").read_text().splitlines(),
+        )
+    }
+    got = {r["id"]: r["fair_psnr"] for r in map(json.loads, out.read_text().splitlines())}
+    assert got.keys() == {417, 1271}
+    assert all(abs(got[i] - ref[i]) < 0.02 for i in got)

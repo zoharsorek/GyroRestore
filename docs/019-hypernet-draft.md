@@ -1595,3 +1595,19 @@ tested as R2a.
   - Unshift's forward fidelity was worse than dense2px's on 6/20 cases; 3 of those also restored worse.
   - **Consequences (pre-registered):** a 150-case GPU eval of A7 + unshift (≈ 2 units, the user's go)
     sets the method's FAIR baseline; H drops its (dx, dy) head and must beat it. R2a is unaffected.
+
+**§12 unshift arm folded into the R2a resume (auditor rule, 18 Oct; committed before the resume):**
+- **One arm, chosen in code** (`examples/unshift_arm.py choose`, logged as UNSHIFT_BASE with the deciding
+  numbers): R2a iff its summary is complete, vs_r1 Δ ≥ +0.2 with CI low > 0, and V1 no-harm PASS;
+  otherwise A7. That arm runs `s_fair_eval --fair-only --conversion unshift` on the 150.
+- **The arm's own gate:** exactly the 150 subset ids, unique (no CLEAN rows in this arm). Its own rows file
+  (probe/r2a/rows_unshift.jsonl, mirrored) has a prefix SHA logged at resume.
+- **Arm summary:** unshift FAIR mean and Δ vs the same restorer's dense2px rows, with cluster bootstrap.
+  This becomes the method's FAIR baseline for H.
+- **Test:** the unshift mode reproduces 2 committed replication rows (417, 1271) within 0.02 dB (MPS
+  pass). The replication rows are committed in reports/unshift-replication/.
+- **Resume cost (new go):**
+  - remaining training ≤ 3,150 samples × 1.2 s ≈ 1.05 h; setup ≈ 0.35 h; R2a eval + V1 ≈ 1.45 h;
+    unshift arm ≈ 1.2 h.
+  - **Expected ≈ 4.1 h ≈ 7.0 units. Cap 7.4: backstop 4.6 h, ceiling ≈ 8.1.**
+  - R2a total including the ≈ 1.8 already spent: ≈ 8.8 expected, ≤ 9.9.

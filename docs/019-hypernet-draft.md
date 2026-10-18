@@ -1365,3 +1365,77 @@ tested as R2a.
   r1e-1057 L4 10:57–12:22 (≈ 2.4); CPU fetch VM (≈ 0.2).
 - Next, per the auditor: precompute infrastructure, then R2a (256²) re-costed with it, then H. Which
   restorer H builds on is decided on dev S-FAIR plus the V1 guard, pre-registered in the H spec.
+
+## 12. Next proposals after R1 (DRAFT for the auditor, then the user's choice; 18 Oct)
+
+**Order (auditor, after R1):** sample-path fix → R2a → H. The user picks.
+
+### 12.0 Sample-path cost: measured, with two options
+
+- **R1 on the VM:** a worker took 13.3 s per sample, of which 7.1 s was the full-frame MotionBlur mask
+  (profiled). With 10 workers that is ≈ 1.3 s per sample against 0.65 s of GPU compute (R1_DONE:
+  5,174 s / 8,000), so the L4 idled 52% of the time.
+- **With `valid_mask` (d15373e, bit-identical, tested):** the Mac now takes 0.55 s per sample on one
+  thread, the same at 128² and 256² (6 samples each, today). The VM profile without the mask is
+  ≈ 2.4 s per worker sample, so 10 workers give ≈ 0.25 s per sample. That is below the GPU compute
+  at 128² (0.65 s) and far below it at 256².
+- **Option P1 (proposed, lazier):** no precompute. Keep `valid_mask`; the L4 timing smoke that every
+  go needs anyway logs gpu_idle_fraction. If it is > 0.15, P2 is built before the go.
+- **Option P2 (the auditor's rule as given):** precompute the geometry once on the Mac. Per (epoch,
+  index): the converted h_full and w, the crop position after redraws, sigma, context, the rsblur
+  draw and its generator seed. That is ≈ 3 KB per sample, ≈ 30 MB for two epochs, and ≈ 10 min on
+  10 cores. Workers then only read, re-synthesise the noise (seeded) and crop. A test checks that 5
+  indices are identical to the on-the-fly sample. The fields are fresh per sample either way.
+
+### 12.1 Proposal R2a: 256² crops (the restorer, the larger lever)
+
+- **Model:** continue from **R1 end.pt** (99ee1335…), with the same recipe as R1 (DRUNet only,
+  lr 1e-5, 8 iterations, CG 10, batch 8 by accumulation, 200-step warm-up, clip 1.0, fair path).
+  The one change is the crop, 128² → 256².
+  - Why R1 rather than A7: R1 ≈ A7 on S-FAIR, and it already holds 8k fair samples. The comparison
+    then isolates the crop.
+- **Data:** the 4,917 non-dev S train images. The seeds are (3_000_000, epoch, index), disjoint from
+  R1's 2_000_000 and from the eval seeds.
+- **Samples:** 4,000 (= 16k samples at 128² in pixels, more than A7's 15k). The final count is set
+  by the L4 smoke so that training fits in ≈ 3 h.
+- **Eval:** the §10c FAIR pipeline on the 150. Primary Δ = R2a-FAIR − R1-FAIR (22.397), with the
+  cluster bootstrap over 28 segments. Also reported: vs A7-FAIR, R2a-CLEAN on the 20 sanity ids, and
+  vs B6-FAIR on the 14 pairs.
+- **Readings (pre-registered on commit, same scale as R1):**
+  - ≥ +0.5 dB with CI low > 0: capacity gain;
+  - +0.2 to +0.5 with CI low > 0: partial;
+  - otherwise: no gain from crop size at this scale.
+  - Guards as for R1: CLEAN ≥ −0.3 vs A7-CLEAN; V1 no-harm vs A7 (FAIL iff mean ≤ −0.1 and
+    CI high < 0).
+- **Cost (L4, 1.7 units/h):**
+  - Training at 256²: the GPU compute is unmeasured. From the 0.65 s at 128², 4× the pixels gives
+    ≈ 1.6–2.6 s per sample, so 4k samples take 1.8–2.9 h ≈ 3.1–4.9 units.
+  - Eval (150 FAIR + V1 + setup), as measured on r1e: ≈ 2.2.
+  - **Expected ≈ 5.3–7.1. Hard ceiling ≈ 8.5** (cap 7.3: 4.3 h backstop + 15 min + pre-start).
+  - The L4 timing smoke (≈ 0.3) comes first, and N and the cap are committed from it before the go.
+    No A100: smokes stay on T4/L4, so A100 pace cannot be measured beforehand.
+- **Run protocol:** as R1, plus the lessons:
+  - BLAS pinned in the job environment;
+  - nvidia-smi utilisation sampled over 60 s at the first step-25 line;
+  - the backstop set from the smoke;
+  - the eval tail and rows mirrored, with a prefix SHA logged at any resume (the R1 provenance gap).
+
+### 12.2 Proposal H: RecipeNet with an S-fair arm (the smaller lever, ≈ 1.08 dB headroom)
+
+- **As §11 Proposal H / §9F (C1–C5)**, with (dx, dy) tanh-bounded at ±500 px and S frames corrupted
+  by `supplement_corruption`.
+- **Which restorer is frozen inside H (pre-registered here):** the candidates are A7, R1 and R2a.
+  A later candidate replaces an earlier one only if its S-FAIR on the 150 is ≥ +0.2 dB higher with
+  cluster CI low > 0, and its V1 no-harm passes. Otherwise the earlier one stays (A7 < R1 < R2a).
+  By this rule R1 does not replace A7 (Δ +0.035).
+- **Open spec point for the auditor:** on B6-fair S the input is the released field (9 poses), not
+  gyro samples. The recipe acts on gyro, so the S-fair arm needs a defined way to apply it to the
+  decoded poses. The proposal is that RecipeNet's S input is the decoded pose trajectory (its
+  rotation increments as pseudo-gyro), and that b, dr and dx, dy act on those poses. To be frozen
+  before the build.
+- **Cost:** unchanged from §11, ≈ 13–14 units expected: 3 arms × ≈ 1.6 (including FAIR-40), the
+  winner's full run ≈ 5, and the final eval ≈ 2.5.
+  - H's GPU step is the recipe → generate → restore; the per-sample CPU part (read, rsblur,
+    corruption draw) is ≈ 0.4 s (§9F smoke), so the sample-path fix matters less here. The per-arm
+    N is set from an L4 timing of the image arm, as §9F ruled.
+  - The ceiling is quoted per launch.

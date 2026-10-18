@@ -1577,3 +1577,12 @@ tested as R2a.
     baseline; H drops its (dx, dy) head and must beat that baseline.
   - FAIL: closed as "unshift helps on large shifts inconsistently; not adopted"; H's learned (dx, dy)
     on dense2px stands.
+
+**§12.1 R2a run log (18 Oct):**
+- L4 r2a-1818 was mounted at 18:22. Tests and A7 parity passed (≤ 1.6e-4 dB).
+- At step 50: pace ≈ 1.2 s/sample; wall_idle 0.015 at step 50; nvidia-smi from step 25: mean 95%, p50 99%,
+  93% of samples ≥ 70%. The gate would pass, and N would be min(4,000, 2.75 h / 1.2 s) = 4,000.
+- The Mac slept (lid), and the session was lost at ≈ 19:05 (the watcher saw VM_UNRESPONSIVE). The
+  resumable checkpoint is on Drive probe/r2a (≤ 10 min old at the loss). It resumes on the user's go;
+  N_FIXED is in the checkpoint if step 75 was passed, otherwise the gate re-measures.
+- Spend so far ≈ 1.4 units (18:18–19:07), plus ≈ 0.4 for the two missed mount windows.

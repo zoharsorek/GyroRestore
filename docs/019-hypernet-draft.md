@@ -1340,3 +1340,6 @@ tested as R2a.
 - Training completed all 8,000 samples; `r1_end.pt` is on Drive (probe/r1). The VM backstop (01:15) fired
   during the eval: 49 of 170 rows written, mirrored to probe/r1/rows_r1.jsonl. No reading is taken yet;
   the eval finishes on a fresh L4 resuming from those rows (same scripts, eval tail only).
+- Eval-only finish (user go, 18 Oct 07:27): fresh L4, same repo tar (bf98e61, sha 233d4627…) as rows 1–49, same
+  job with the training line replaced by copying probe/r1/r1_end.pt (its SHA printed as R1_END_SHA); A7 parity
+  gate kept; eval resumes from probe/r1/rows_r1.jsonl. Cap 2.6 (backstop 107 min); expected ~2.2, ceiling ~3.2.

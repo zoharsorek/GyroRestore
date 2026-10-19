@@ -1771,3 +1771,17 @@ tested as R2a.
   - **Still an upper bound:** the bounded oracle uses the clean (GT) trajectory, so it bounds an input-only
     H from above.
   - **Output:** reports/s-oracle-recipe-bounded.json (`--bounded`).
+- **Bounded oracle, result (§9F frozen bounds; R2a dbd45f1d…; same 20 cases):**
+  reports/s-oracle-recipe-bounded.json.
+  - Δ(oracle − unshift) per case: +0.18, +0.13, +0.14, +0.13, +0.36, +0.19, +0.11, +0.70, +0.09, +0.21,
+    +0.04, +1.28, +0.28, +0.12, +0.04, +2.12, +1.04, +0.28, +0.72, +1.49.
+  - **Mean +0.48 dB, case-bootstrap CI low +0.26, 20/20 positive → meets the rule (≥ +0.3, CI low > 0):
+    H's S arm is worth proposing.** This is an upper bound for an input-only H: the oracle uses the clean
+    trajectory.
+  - Fidelity medians: forward rms unshift 0.0065 → bounded oracle 0.0036 (unbounded 0.0020); geometric
+    rms 0.56 → 0.31 px (unbounded 0.12).
+  - **At-bound shares:** t 0.00; b (0.05, 0.00, 0.00); **dr (1.00, 0.90, 0.85).**
+  - **Finding for a later bound decision:** b and t_d are not bound-limited, but dr sits at its §9F bound
+    (≈ 1.5–1.8°) in 85–100% of cases. On S, the bounded gain comes mostly through dr and wants more
+    range than §9F allows. The unbounded fit used 9–60°, which absorbs per-sample noise. This does not
+    change the reading.

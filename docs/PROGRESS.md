@@ -184,6 +184,23 @@ Each row gives the rule commit (committed before the run) → the result commit,
 | The version_0 manual frame filter | keeps low angular acceleration (rms dω/dt median 1.8 vs 45.8 rad/s²; 7.7 rad/s² reproduces 145/159). Descriptive only; never an evaluation subset | computed in session; not a committed report |
 | Earlier smoke runs | capture 120113 DPIR smoke passed; capture 123513 intake snapshot | `reports/capture120113-smoke.json`, `reports/capture123513-intake-snapshot.json` |
 
+### 4.x 019 S-fair track (dev 150; B6-fair input; details in docs/019-hypernet-draft.md §10c–§13)
+
+**Label:** every S number below used the dataset's **oracle sat_mask** in the data term. B6 does not
+get it. An input-derived mask (y ≥ 0.98, 7×7) costs −0.51 dB [−0.77, −0.26] on R2a+unshift (420e6a9),
+so the honest method baseline is ≈ 22.8 dB, ≈ −3.5 dB vs B6 on the 14 pairs, pending the measured
+baseline arm in §13.
+
+| Model (oracle sat_mask) | FAIR PSNR (150) | vs B6-FAIR (14 pairs) | Commit |
+|---|---|---|---|
+| 018 A7 (DRUNet fine-tuned) | 22.36 | −3.93 | §10c |
+| R1 (S-fair robustness fine-tune) | 22.40 | −3.88 | e60bfa4 |
+| R2a (256² crops, from R1) | 22.75 | −3.44 | 6b0cfc5 |
+| R2a + unshift (deterministic centre-shift removal) | 23.33 | −2.98 | 6b0cfc5 |
+
+H's S arm is closed: the remaining motion error is per-case gyro noise (LOO constant recipe +0.02;
+6b8da7c).
+
 ## 5. Negative results worth reporting
 
 - Learned per-stage penalties do not beat one shared scalar or DPIR (§4.1).

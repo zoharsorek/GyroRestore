@@ -1751,3 +1751,23 @@ tested as R2a.
       could not express.
     - So this ceiling overstates what H can reach. A rerun with dr clamped to the §9F bound (and b and
       t_d to theirs) would give H's actual ceiling; it is free and local.
+- **Recorded: the unbounded result above (+0.64) is "unbounded oracle: not a ceiling for H".**
+- **Bounded rerun (auditor-approved amendment, pre-registered before any bounded output).**
+  - **Bounds exactly as frozen for §9F** (the auditor's "WIDEN, not clip" ruling on d8b28e8; implemented in
+    `examples/recipe_ablation.py` `bounds()` at 3a3b4d9; printed in the §9F smoke): t_d 0.005 s;
+    b (0.0529, 0.0500, 0.0552) rad/s; dr (0.0261, 0.0314, 0.0292) rad (1.49°, 1.80°, 1.67°). They are not
+    re-chosen for S.
+  - **Unit mapping into this script's parametrisation:** per case, with T = the window's exposure
+    (t_ns[-1] − t_ns[0], ≈ 47.6 ms):
+    - t ∈ ±0.005 / T (exposure fractions);
+    - b_k ∈ ± b_k^bound × T (rad over the exposure);
+    - dr_k ∈ ± dr_k^bound (rad).
+    - Axes are camera axes, as in the recipe.
+  - **Same cases, restorer and base:** the same 20 cases, R2a (dbd45f1d…), and the unshift base.
+  - **Same rule:** ≥ +0.3 dB with case-bootstrap CI low > 0 → H's S arm is worth proposing.
+  - **Reported:** per parameter, the share of cases at the bound (|p| ≥ 0.999 × bound). If b or t_d sits at
+    its bound in most cases, that is recorded as a finding for a later bound decision; it does not change
+    the reading.
+  - **Still an upper bound:** the bounded oracle uses the clean (GT) trajectory, so it bounds an input-only
+    H from above.
+  - **Output:** reports/s-oracle-recipe-bounded.json (`--bounded`).

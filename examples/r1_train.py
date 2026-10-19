@@ -39,7 +39,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import u018_pilot as u  # noqa: E402
-from s_fair_eval import SHAPE, converted, stream, window  # noqa: E402
+from s_fair_eval import SHAPE, converted, light_y, stream, window  # noqa: E402
 
 from gyrorestore import rsblur  # noqa: E402
 from gyrorestore.benchmark import K  # noqa: E402
@@ -67,13 +67,29 @@ def crop_homographies(h_full, left, top):
 
 
 class FairSamples(torch.utils.data.Dataset):
-    def __init__(self, root, ids, starts, st, epoch, crop, tag=TRAIN_TAG, conversion="dense2px"):
+    def __init__(
+        self,
+        root,
+        ids,
+        starts,
+        st,
+        epoch,
+        crop,
+        tag=TRAIN_TAG,
+        conversion="dense2px",
+        light="oracle",
+    ):
         self.root, self.ids, self.starts, self.st, self.tag = root, ids, starts, st, tag
         self.conversion = conversion  # §13: the method's operator (unshift)
+        self.light = light  # §13: "y" = light_y on the FULL observed frame, then cropped
         self.epoch, self.crop, self.mats = epoch, crop, rsblur.matrices()
 
     def __len__(self):
         return len(self.ids)
+
+    def saturation(self, full, sat):
+        """Full-frame saturation mask; the eval path calls the same light_y (no crop truncation)."""
+        return light_y(full) if self.light == "y" else sat.numpy().max(-1) > 0
 
     def __getitem__(self, index):
         tick = time.perf_counter()
@@ -96,7 +112,7 @@ class FairSamples(torch.utils.data.Dataset):
         n, d = supplement_corruption(11, rng)
         poses = centre_shift(generate(t_ns, rates + n, K, SHAPE).point_homographies, d)
         h_full, w = converted(encode(poses, SHAPE), self.conversion)
-        light = sat.numpy().max(-1) > 0
+        light = self.saturation(full, sat)
         frame = valid_mask(h_full.float(), w.float(), SHAPE).numpy()  # == MotionBlur(...).mask
         sigma = blind_sigma(full.numpy(), frame & ~light)
         context, fallback, _ = u.noise_context(full.numpy(), max(sigma, u.FLOOR))
@@ -162,6 +178,9 @@ def main():
     parser.add_argument("--end-name", default="r1_end.pt")
     parser.add_argument("--head", action="store_true", help="§13 arm B: + refinement head")
     parser.add_argument("--conversion", default="dense2px", choices=("dense2px", "unshift"))
+    parser.add_argument(
+        "--light", default="oracle", choices=("oracle", "y"), help="§13: y = light_y"
+    )
     parser.add_argument("--gate", action="store_true", help="§12 folded smoke gate (R2a)")
     parser.add_argument("--gate-mark", type=int, default=25, help="window starts at this step")
     parser.add_argument("--gate-span", type=int, default=50, help="window length in steps")
@@ -243,7 +262,15 @@ def main():
         order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(state["epoch"]))
         order = order.tolist()[state["pos"] :]
         dataset = FairSamples(
-            args.root, ids, starts, st, state["epoch"], args.crop, args.tag, args.conversion
+            args.root,
+            ids,
+            starts,
+            st,
+            state["epoch"],
+            args.crop,
+            args.tag,
+            args.conversion,
+            args.light,
         )
         loader = torch.utils.data.DataLoader(
             torch.utils.data.Subset(dataset, order),

@@ -139,3 +139,16 @@ def test_gate_stops_on_idle_or_fixes_n(tmp_path, idle, budget):
     else:  # a tiny budget fixes N to what is already done: training ends at step 2
         assert run.returncode == 0 and "N_FIXED" in run.stdout
         assert saved["n_fixed"] == saved["done"] == 16
+
+
+def test_training_light_is_full_frame_light_y_then_cropped():
+    """§13: full-frame light, then cropped, equals the eval mask's crop (no truncation)."""
+    from s_fair_eval import light_y
+
+    full = torch.zeros(64, 64, 3)
+    full[30, 33, 0] = 0.99  # saturated 1 px left of the crop (columns 34+)
+    ds = r1_train.FairSamples(None, [], None, None, 0, 32, light="y")
+    window = (slice(16, 48), slice(34, 66))
+    got = ds.saturation(full, None)[window]
+    assert np.array_equal(got, light_y(full)[window]) and got[14, :2].any()
+    assert not light_y(full[window])[14, :2].any()  # computing on the crop would truncate

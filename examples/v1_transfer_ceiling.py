@@ -81,9 +81,11 @@ def score(image, reference):
 
 def unrolled(drunet, finetuned, device):
     """The 018 model at its A7 configuration; with `finetuned`, the A7 end state."""
-    model, _ = u018_pilot.build_model(drunet, "denoiser", 8, 10, device)
-    if finetuned is not None:
-        model.load_state_dict(torch.load(finetuned, map_location=device))
+    state = torch.load(finetuned, map_location=device) if finetuned is not None else None
+    head = state is not None and any(k.startswith("head.") for k in state)  # 019 §13 arm B
+    model, _ = u018_pilot.build_model(drunet, "denoiser", 8, 10, device, head=head)
+    if state is not None:
+        model.load_state_dict(state)
     return model.eval()
 
 

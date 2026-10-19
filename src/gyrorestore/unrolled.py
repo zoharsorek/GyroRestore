@@ -36,6 +36,7 @@ class Unrolled(nn.Module):
         bound: float | None = None,
         amp: bool = False,
         rtol: float = 1e-5,
+        head: nn.Module | None = None,
     ):
         super().__init__()
         if iterations < 2 or cg_steps < 1:
@@ -43,6 +44,7 @@ class Unrolled(nn.Module):
         if bound is not None and bound <= 1:
             raise ValueError("bound must exceed 1")
         self.prior, self.iterations, self.cg_steps = prior, iterations, cg_steps
+        self.head = head  # 019 §13 refinement head; None keeps the 018 model and its state dict
         self.floor, self.bound, self.amp, self.rtol = floor, bound, amp, rtol
         self.register_buffer("lo", torch.full((features,), -math.inf))
         self.register_buffer("hi", torch.full((features,), math.inf))
@@ -96,4 +98,8 @@ class Unrolled(nn.Module):
             )  # fmt: skip
             converged.append(solve.converged)
             z = self.denoise(solve.image, sigma[k])
+        if self.head is not None:
+            with torch.autocast("cuda", torch.bfloat16, enabled=self.amp and y.is_cuda):
+                refined = self.head(z, y, op.forward(z) - y, mask[:1])
+            z = refined.to(y.dtype)
         return z, converged

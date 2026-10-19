@@ -161,9 +161,11 @@ def unroll(model, y, sigma_y, op, mask, context, use_checkpoint):
 
 
 def restorer(drunet, finetuned, device):
-    model, _ = u018_pilot.build_model(drunet, "denoiser", 8, 10, torch.device("cpu"))
-    if finetuned:
-        model.load_state_dict(torch.load(finetuned, map_location="cpu"))
+    state = torch.load(finetuned, map_location="cpu") if finetuned else None
+    head = state is not None and any(k.startswith("head.") for k in state)  # 019 §13
+    model, _ = u018_pilot.build_model(drunet, "denoiser", 8, 10, torch.device("cpu"), head=head)
+    if state is not None:
+        model.load_state_dict(state)
     return model.eval().requires_grad_(False).to(device)
 
 

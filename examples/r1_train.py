@@ -52,6 +52,7 @@ from gyrorestore.recipe import centre_shift, supplement_corruption  # noqa: E402
 TRAIN_TAG = 2_000_000  # R1; R2a uses --tag 3_000_000 (§12.1)
 A7_SHA = "c528735fdd675d1d29ca44419423fd22ef5adab7ff6c1a4702258091ec40f53b"
 R1_SHA = "99ee1335e7d41561e3b858ae3393e6a0d191875080ae4ed5286b0b14fb196118"
+R2A_SHA = "dbd45f1d56198b5dd31741a92c8928bae44c1df0fceada02582515bdd20bce8e"
 
 
 def translate(dx, dy):
@@ -66,8 +67,9 @@ def crop_homographies(h_full, left, top):
 
 
 class FairSamples(torch.utils.data.Dataset):
-    def __init__(self, root, ids, starts, st, epoch, crop, tag=TRAIN_TAG):
+    def __init__(self, root, ids, starts, st, epoch, crop, tag=TRAIN_TAG, conversion="dense2px"):
         self.root, self.ids, self.starts, self.st, self.tag = root, ids, starts, st, tag
+        self.conversion = conversion  # §13: the method's operator (unshift)
         self.epoch, self.crop, self.mats = epoch, crop, rsblur.matrices()
 
     def __len__(self):
@@ -93,7 +95,7 @@ class FairSamples(torch.utils.data.Dataset):
         t_ns, rates = window(case, self.starts, self.st)
         n, d = supplement_corruption(11, rng)
         poses = centre_shift(generate(t_ns, rates + n, K, SHAPE).point_homographies, d)
-        h_full, w = converted(encode(poses, SHAPE), "dense2px")
+        h_full, w = converted(encode(poses, SHAPE), self.conversion)
         light = sat.numpy().max(-1) > 0
         frame = valid_mask(h_full.float(), w.float(), SHAPE).numpy()  # == MotionBlur(...).mask
         sigma = blind_sigma(full.numpy(), frame & ~light)
@@ -131,16 +133,17 @@ def train_ids(root):
     return ids
 
 
-def load_a7(drunet, a7, device):
-    if hashlib.sha256(Path(a7).read_bytes()).hexdigest() not in (A7_SHA, R1_SHA):
-        raise SystemExit("not the A7 or R1 end checkpoint")
-    model, optimizer = u.build_model(drunet, "denoiser", 8, 10, torch.device("cpu"))
-    model.load_state_dict(torch.load(a7, map_location="cpu"))
+def load_a7(drunet, a7, device, head=False):
+    if hashlib.sha256(Path(a7).read_bytes()).hexdigest() not in (A7_SHA, R1_SHA, R2A_SHA):
+        raise SystemExit("not the A7, R1 or R2a end checkpoint")
+    model, optimizer = u.build_model(drunet, "denoiser", 8, 10, torch.device("cpu"), head=head)
+    missing, unexpected = model.load_state_dict(torch.load(a7, map_location="cpu"), strict=False)
+    assert not unexpected and all(k.startswith("head.") for k in missing), (missing, unexpected)
     model = model.to(device).train()
-    optimizer = torch.optim.Adam(
-        [{"params": list(model.prior.parameters()), "lr": u.LR_PRIOR, "base": u.LR_PRIOR}]
-    )
-    return model, optimizer
+    groups = [{"params": list(model.prior.parameters()), "lr": u.LR_PRIOR, "base": u.LR_PRIOR}]
+    if head:
+        groups.append({"params": list(model.head.parameters()), "lr": u.LR_HEAD, "base": u.LR_HEAD})
+    return model, torch.optim.Adam(groups)
 
 
 def checkpoint_path(args):
@@ -157,6 +160,8 @@ def main():
     parser.add_argument("--a7", "--start", dest="a7", required=True, help="A7 or R1 end.pt")
     parser.add_argument("--tag", type=int, default=TRAIN_TAG, help="seed stream (R1 2e6, R2a 3e6)")
     parser.add_argument("--end-name", default="r1_end.pt")
+    parser.add_argument("--head", action="store_true", help="§13 arm B: + refinement head")
+    parser.add_argument("--conversion", default="dense2px", choices=("dense2px", "unshift"))
     parser.add_argument("--gate", action="store_true", help="§12 folded smoke gate (R2a)")
     parser.add_argument("--gate-mark", type=int, default=25, help="window starts at this step")
     parser.add_argument("--gate-span", type=int, default=50, help="window length in steps")
@@ -178,7 +183,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     ids = train_ids(args.root)[: args.train_limit]
     starts, st = stream(args.root)
-    model, optimizer = load_a7(args.drunet, args.a7, device)
+    model, optimizer = load_a7(args.drunet, args.a7, device, args.head)
     model.iterations, model.cg_steps = args.iterations, args.cg_steps
     state = {
         "step": 0,
@@ -237,7 +242,9 @@ def main():
     while state["done"] < target():
         order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(state["epoch"]))
         order = order.tolist()[state["pos"] :]
-        dataset = FairSamples(args.root, ids, starts, st, state["epoch"], args.crop, args.tag)
+        dataset = FairSamples(
+            args.root, ids, starts, st, state["epoch"], args.crop, args.tag, args.conversion
+        )
         loader = torch.utils.data.DataLoader(
             torch.utils.data.Subset(dataset, order),
             batch_size=1,

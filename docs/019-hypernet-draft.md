@@ -1717,3 +1717,24 @@ tested as R2a.
 - **Amendment (before any output): the restorer is R2a end.pt** (dbd45f1d…, ~/thesis/weights/r2a_end.pt,
   fetched from Drive by the coordinator), as intended. The A7 substitution above is withdrawn, and the
   restorer's SHA is logged in the summary.
+- **§13 build (19 Oct):**
+  - `gyrorestore/refine.py` RefineHead: 10-channel input [x, y, Hx − y, mask], 8 residual blocks of
+    width 64 (≈ 0.6 M params), zero-init last conv. `Unrolled(head=…)` applies it after the 8
+    iterations; with head=None the state dict is unchanged.
+  - `r1_train.py`: `--head` (head lr 1e-4, LR_HEAD) and `--conversion unshift`; it starts from R2a
+    (SHA added), with head keys the only ones allowed missing.
+  - The eval loader builds the head when the checkpoint has head.* keys.
+  - Tests: the head is the identity at init and receives gradient; Unrolled+head equals the backbone
+    exactly at init; 25 passed.
+- **MPS timing** (R2a start, 256², unshift, 24 samples): compute A 120.6 s vs B 122.8 s → **head
+  overhead ≈ 2%**. Data ≈ 0.9 s per sample per worker on unshift, as on dense2px.
+- **Local weights:** A7, R1 and R2a end checkpoints now live in ~/thesis/weights (SHA-checked). The
+  scratchpad copy of A7 was deleted by macOS /tmp cleanup.
+- **Pricing (L4 1.7 units/h; pace 1.2 s/sample from R2a; head +2%), per VM:**
+  - setup 0.35 h + training + eval (unshift FAIR 150 with CLEAN-sanity and B6 pairs ≈ 1.3 h) + V1 0.35 h.
+  - At **8k samples** (1,000 steps, 2.7 h): ≈ 4.7 h ≈ 8.0 units per arm; ceiling per VM ≈ 9.1 (cap 8.4,
+    backstop 5.2 h).
+    - **2 arms in parallel: ≈ 16 expected, ceiling ≈ 18.2.**
+    - **Continuation only: ≈ 8.0, ceiling ≈ 9.1.**
+  - At **4k samples** (1.35 h): ≈ 5.7 per arm; 2 arms ≈ 11.4 (ceiling ≈ 13); continuation only ≈ 5.7
+    (ceiling ≈ 6.5).

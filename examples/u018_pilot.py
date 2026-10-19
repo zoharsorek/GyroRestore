@@ -63,6 +63,7 @@ from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet  # noqa: E40
 from gyrorestore.geometry import exposure_homographies, pose_count  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma  # noqa: E402
+from gyrorestore.refine import RefineHead  # noqa: E402
 from gyrorestore.unrolled import Unrolled  # noqa: E402
 
 FLOOR, SHAPE, CROP = 7.65 / 255, (720, 1280), 128
@@ -70,6 +71,7 @@ SAMPLES, BATCH, WARMUP = 30_000, 8, 200
 REDRAWS = 20  # crop redraws when the motion leaves a crop entirely (counted in coverage)
 LEAN_SAMPLES = 15_000  # lean pilot (auditor audit 12 Oct): every dev pass on the 150 subset
 LR_PRIOR, LR_MLP, CLIP = 1e-5, 1e-3, 1.0
+LR_HEAD = 1e-4  # 019 §13 refinement head
 BINS = ((0, 0.15), (0.15, 0.4), (0.4, 1.01))
 TEST_P90, TEST_MAX = 13.9 / 255, 22.63 / 255
 UNITS_PER_HOUR = 1.7  # L4: `colab usage` measured 1.54/h on every run, + 10 % (auditor)
@@ -345,7 +347,7 @@ def collate(items):
 ARMS = ("both", "sigma", "denoiser")  # 018 A2: which parts train (sigma = MLP, denoiser = DRUNet)
 
 
-def build_model(drunet, arm, iterations, cg_steps, device):
+def build_model(drunet, arm, iterations, cg_steps, device, head=False):
     prior = load_drunet(drunet, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3)
     model = Unrolled(
         prior,
@@ -355,6 +357,7 @@ def build_model(drunet, arm, iterations, cg_steps, device):
         floor=FLOOR,
         bound=2.0,
         amp=True,
+        head=RefineHead() if head else None,
     ).to(device)
     model.prior.requires_grad_(arm in ("both", "denoiser"))
     model.mlp.requires_grad_(arm in ("both", "sigma"))  # denoiser arm: MLP stays identity
@@ -363,6 +366,7 @@ def build_model(drunet, arm, iterations, cg_steps, device):
         for module, lr, on in (
             (model.prior, LR_PRIOR, arm != "sigma"),
             (model.mlp, LR_MLP, arm != "denoiser"),
+            (model.head, LR_HEAD, head),
         )
         if on
     ]

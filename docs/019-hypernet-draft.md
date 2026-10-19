@@ -1687,3 +1687,30 @@ tested as R2a.
   - (c) a further V1 drop is a stop signal for S-only training.
 - §13 wording fixed: per-iteration σ was never *trained* (see the σ history above); it stays a low-prior
   later add-on.
+
+**§12 S oracle-recipe ceiling for H (auditor rule, 19 Oct; pre-registered before any output on these cases).**
+- **Question:** how much of the ≈ 0.70 dB upper bound (R2a CLEAN − R2a+unshift) can a low-dimensional
+  recipe actually reach on S, given an oracle fit to the clean trajectory?
+- **Cases:** 20 subset150 ids, random.Random("s-oracle-recipe").sample(subset150 minus the 9 unshift-check
+  and the 20 replication cases, 20), sorted: 331, 375, 677, 978, 1061, 1095, 1404, 2027, 2401, 2643, 2878,
+  2991, 2992, 3177, 3793, 4105, 4291, 4789, 5276, 5372.
+- **Restorer: A7 end.pt (c528735f…), not R2a. This is a deviation, for the auditor.** R2a's weights are
+  only on Drive. The ceiling is a property of the operator correction, measured as a paired Δ with the
+  same restorer in both arms; R2a's own value would need a GPU or Drive fetch.
+- **Operator path:** the unshift conversion (fit d from the field, remove it, Slerp to the 2 px pose
+  count), giving the dense rotation trajectory R_k = K⁻¹ P_k K.
+- **Recipe (7 params), in small-angle rotation-vector space** v_k = rotvec(R_k), with s_k = k/(n−1):
+  - t_d: v(s) → v(s + t), linear inter/extrapolation (t in exposure fractions);
+  - b: v += b · (s − 0.5) (rad over the exposure);
+  - dr: v → D v, where D = exp([dr]×) (axis conjugation).
+- **Oracle fit:** scipy least_squares on the pixel displacement of a 9 × 9 image grid, over all poses, vs
+  the TRUE clean trajectory, resampled to the same pose count. The true trajectory is
+  exposure_homographies(clean g), with no noise and no shift. The geometric objective is ≈ 1000× cheaper
+  than an image objective and targets the same thing.
+- **Logged per case:** forward rms on sharp luma vs the true clean operator over the common valid mask,
+  for unshift and oracle; the fitted params; and the geometric residual before and after.
+- **Restoration:** both arms through the same A7 restorer, on MPS. The path is s_fair_eval's FAIR path:
+  dev_case input, support = op.mask ∧ ¬sat, sigma/context over it.
+- **Reading:** H's S arm is worth proposing only if mean(oracle − unshift) ≥ +0.3 dB with a
+  case-bootstrap 95% CI low > 0 (10k, rng 0). The oracle uses clean gyro, so this is a ceiling, not a
+  method.

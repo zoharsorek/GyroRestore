@@ -1611,3 +1611,8 @@ tested as R2a.
     unshift arm ≈ 1.2 h.
   - **Expected ≈ 4.1 h ≈ 7.0 units. Cap 7.4: backstop 4.6 h, ceiling ≈ 8.1.**
   - R2a total including the ≈ 1.8 already spent: ≈ 8.8 expected, ≤ 9.9.
+- **R2a resume (user go, 19 Oct):** L4 r2a-1039 was mounted at 10:43, but the launcher's 90 s bound on
+  `start.py` expired, so the job did not start and the L4 idled until 11:31 (≈ 1.4 units lost). The job
+  was started by hand at 11:31; the backstop now ends at ≈ 16:07, and the watcher was restarted with
+  its deadline after the backstop. go.sh now allows 300 s and stops the VM unless `start.py` prints
+  "launched". Revised: expected ≈ 8.4, ceiling ≈ 9.5 (was 7.0 / 8.1).

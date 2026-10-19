@@ -1785,3 +1785,28 @@ tested as R2a.
     (≈ 1.5–1.8°) in 85–100% of cases. On S, the bounded gain comes mostly through dr and wants more
     range than §9F allows. The unbounded fit used 9–60°, which absorbs per-sample noise. This does not
     change the reading.
+
+**§12 bounded-oracle consistency + leave-one-out constant recipe (auditor-approved; pre-registered before
+any output).**
+- **Inputs:** the same 20 cases, R2a (dbd45f1d…), the unshift base, and the bounded per-case fits in
+  reports/s-oracle-recipe-bounded.json (params p = (t, b_xyz, dr_xyz) in that script's space). t and b are
+  per-exposure units; T ≈ 47.6 ms on all 20, so averaging in that space is well defined.
+- **1. Consistency (descriptive), for dr and b separately:**
+  - per axis, the share of cases with the majority sign;
+  - the mean resultant length of the per-case unit vectors (≈ 1: one direction; ≈ 0: random).
+- **2. DECISIVE leave-one-out constant recipe:**
+  - For each case, apply the mean bounded p of the OTHER 19 cases to that case's unshift trajectory and
+    restore with R2a.
+  - Δ(LOO − unshift) per case. The unshift PSNR is taken from the bounded run's rows (the same code,
+    device and restorer; the unshift arm does not depend on the fit).
+  - Mean, and case-bootstrap 95% CI (10k, rng 0).
+  - **Reading:**
+    - ≥ +0.3 dB with CI low > 0 → **systematic**: a deterministic correction, likely a convention mismatch
+      to find and fix at source; it needs re-verification on new cases;
+    - < +0.1 or a CI including 0 → **per-case noise absorption**: H's S arm is NOT proposed, and the S
+      ceiling is recorded as not reachable by a recipe;
+    - otherwise → **the user's call**.
+- **3. If systematic:** report the global (all-20 mean) dr in degrees with its axis, and b. Say whether it
+  matches a known convention: a sign flip, small axis mixing such as A2's diag(1, −1, −1) on V1, or K/focal
+  or time-base issues.
+- **Script and output:** `examples/s_oracle_loo.py` → reports/s-oracle-loo.json.

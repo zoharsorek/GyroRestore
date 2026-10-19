@@ -156,3 +156,13 @@ def test_unshift_mode_reproduces_the_replication_rows(tmp_path):
     got = {r["id"]: r["fair_psnr"] for r in map(json.loads, out.read_text().splitlines())}
     assert got.keys() == {417, 1271}
     assert all(abs(got[i] - ref[i]) < 0.02 for i in got)
+
+
+def test_light_y_is_input_derived_and_dilated():
+    import torch
+    from s_fair_eval import light_y
+
+    y = torch.zeros(20, 20, 3)
+    y[10, 10, 1] = 0.99
+    m = light_y(y)
+    assert m[10, 10] and m[7, 13] and not m[6, 10] and m.sum() == 49

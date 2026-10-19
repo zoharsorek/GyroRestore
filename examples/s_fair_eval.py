@@ -72,6 +72,15 @@ def window(case, starts, st):
     return st[0][s : s + 11], st[1][s : s + 11]
 
 
+def light_y(observed, radius=3):
+    """§13 gate: input-derived saturation, y >= 0.98 in any channel, dilated by `radius` px
+    (fixed before any output; never the dataset's sat_mask)."""
+    from scipy.ndimage import binary_dilation
+
+    sat = (observed.numpy() >= 0.98).any(-1)
+    return binary_dilation(sat, structure=np.ones((2 * radius + 1, 2 * radius + 1), bool))
+
+
 def fair_field(case, t_ns, rates):
     """(released-format vectors, n, d) for one case, from its committed seed."""
     n, d = supplement_corruption(11, np.random.default_rng(case + SEED_OFFSET))
@@ -201,6 +210,8 @@ def run(args):
             observed, reference, light, h, w = u018_pilot.dev_case(
                 args.root, case, starts, st, mats
             )
+            if args.light == "y":  # §13 gate: no oracle sat_mask
+                light = light_y(observed)
             t_ns, rates = window(case, starts, st)
             vectors, _, d = fair_field(case, t_ns, rates)
             fh, fw = converted(vectors, mode)
@@ -386,6 +397,7 @@ def main():
     parser.add_argument("--limit", type=int, default=150)
     parser.add_argument("--ids", type=int, nargs="*", help="smoke / resume parity only")
     parser.add_argument("--fair-only", action="store_true", help="resume parity: FAIR arm only")
+    parser.add_argument("--light", default="oracle", choices=("oracle", "y"), help="§13 sat gate")
     parser.add_argument(
         "--conversion", choices=("dense2px", "fitshift", "unshift"), help="§12.2: fitshift-only arm"
     )

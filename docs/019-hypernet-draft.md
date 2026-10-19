@@ -1939,3 +1939,19 @@ head.
 **Flag, for the real-data track (not this test):** the restorer's data-term support excludes S's
 oracle sat_mask (benchmark-provided). Real images have none, so the real-data path needs a y-derived
 saturation mask too.
+- **§13 approved in design (thesis_auditor, 19 Oct, on 1044d2f), with a BLOCKING sat_mask check:**
+  - **Rule (pre-registered before any output):** every S-FAIR number so far restricts the data term
+    (and sigma) to valid & ~sat_mask, the dataset's saturation map, which B6 does not get.
+  - **Check:** on 20 cases random.Random("sat-check") over subset150 = [97, 309, 417, 572, 718, 978,
+    1061, 2112, 2695, 2770, 3075, 3225, 4275, 4291, 4629, 5005, 5128, 5151, 5372, 5485], R2a + unshift
+    (--fair-only, MPS), light_y vs the oracle.
+    - light_y = (y ≥ 0.98 in any channel) dilated by a fixed 3 px square (7×7); `s_fair_eval --light y`.
+    - Report Δ(y − oracle) mean and case-bootstrap CI (10k, rng 0).
+  - **|Δ| ≤ 0.1 dB with CI inside ±0.2:** launch §13 on the current path, label every S number "oracle
+    sat_mask" until the switch, and evaluate (and if needed train) the final candidate with light_y
+    before any S-test look.
+  - **Larger:** switch §13's training and eval for both arms to light_y now, plus an
+    R2a+unshift+light_y baseline (≈ 2 units), and re-cost.
+  - light_y also becomes the real-track saturation mask.
+  - **Notes:** a null B − A reads "not at this scale". SimpleGate replaces GELU in the NAF blocks; the
+    user's OK is needed in the go request.

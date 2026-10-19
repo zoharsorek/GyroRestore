@@ -1890,3 +1890,5 @@ motion_field → H → restorer → thin refinement head.
 
 **Cautions:** R1 circularity (H and the R1 reference share the calibration; calibration videos stay
 out of R1); real sets are scored once, at the end.
+- **Head activation (user, 19 Oct):** GELU instead of ReLU in the residual blocks. The zero-init identity
+  at step 0 is unchanged (tests pass).

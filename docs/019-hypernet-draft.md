@@ -1714,3 +1714,6 @@ tested as R2a.
 - **Reading:** H's S arm is worth proposing only if mean(oracle − unshift) ≥ +0.3 dB with a
   case-bootstrap 95% CI low > 0 (10k, rng 0). The oracle uses clean gyro, so this is a ceiling, not a
   method.
+- **Amendment (before any output): the restorer is R2a end.pt** (dbd45f1d…, ~/thesis/weights/r2a_end.pt,
+  fetched from Drive by the coordinator), as intended. The A7 substitution above is withdrawn, and the
+  restorer's SHA is logged in the summary.

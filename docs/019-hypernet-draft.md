@@ -1630,3 +1630,25 @@ tested as R2a.
   - Verified independently at 14:5x on the VM: the running process has `--conversion unshift
     --finetuned /content/r2a/r2a_end.pt`, and that file's SHA is dbd45f1d….
   - Fix for later jobs: print the line to stderr or tee it, outside the capture.
+
+## 13. Architecture direction (user question; auditor view, 19 Oct; DRAFT, pricing pending R2a verification)
+
+- **First test:** a post-refinement head, run as a 2-arm job on two L4s in parallel.
+  - A = R2a continued; B = R2a + head, with a zero-init last layer, so step 0 = R2a exactly.
+  - Both arms train the backbone jointly, with the same seeds, data, N and backbone lr; the head has its
+    own lr.
+  - Both arms train and evaluate on the unshift path.
+- **Readings:**
+  - each arm vs R2a+unshift on R1's scale;
+  - the head is adopted iff B − A ≥ +0.3 dB with cluster CI low > 0 AND V1 no-harm PASS for B;
+  - B's V1 is also reported against A's.
+  - N comes from the budget formula, fixed before training.
+- **Alternative:** continuation only (arm A alone), at about half the cost.
+- **Kept for later:** per-iteration σ_k / data weight, as a cheap add-on. A stronger prior is used only if
+  both the head and the continuation stall. The pre-stage is dropped.
+- **H's S arm is PAUSED (rule pre-registered now):** let R = mean CLEAN − mean (best restorer + unshift)
+  FAIR on the 150.
+  - R ≥ 0.6 dB: reopen;
+  - R ≤ 0.3: closed;
+  - otherwise: the user's call.
+  - H's real-data track stays alive (V1 oracle ceiling +1.36 dB) and gets its own proposal later.

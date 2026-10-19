@@ -2036,3 +2036,8 @@ saturation mask too.
   - Readings are computed locally with `examples/s13_summary.py` (28c5dd9) from the fetched rows.
   - **Cost:** A ≈ 4.6 h ≈ 7.8 units (cap 7.9, backstop 4.9 h); B ≈ 3.35 h ≈ 5.7 (cap 6.0, backstop
     3.8 h). **Expected ≈ 13.5, ceiling ≈ 15.3.**
+- **Auditor on b85e5f5: no blockers.** Added a descriptive CLEAN Δ per arm vs the in-job baseline's
+  CLEAN on the 20 sanity ids (s13_summary; it does not change the readings).
+- **Open restorer-side lever (later, its own proposal):** a saturation-aware forward model
+  y = clip(Hx) (Whyte et al.), so saturated streaks are modelled instead of masked. It is physics, needs
+  no oracle, and transfers to real cameras; light_y still costs ≈ 0.6 dB vs the oracle.

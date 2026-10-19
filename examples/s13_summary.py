@@ -54,6 +54,10 @@ def summarise(a, b, base, v1a, v1b, r1v1, root):
         mean, ci = compare(rows, base, label, starts)
         out[name] = {"fair": float(np.mean([r["fair_psnr"] for r in rows])), "delta": mean,
                      "ci95_cluster": ci, "reading": r2a_reading(mean, ci)}  # fmt: skip
+    base_clean = {r["id"]: r["clean_psnr"] for r in base if "clean_psnr" in r}
+    for name, rows in (("A", a), ("B", b)):  # descriptive (auditor): FAIR gains bought with CLEAN?
+        clean = [r["clean_psnr"] - base_clean[r["id"]] for r in rows if "clean_psnr" in r]
+        out[name]["clean_vs_base_mean"] = float(np.mean(clean))
     head, ci = compare(b, a, label, starts)
     r1 = {frame(r): r["finetuned"]["psnr_db"] for r in r1v1}
     v1 = {}

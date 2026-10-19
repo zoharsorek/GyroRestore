@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""019 §12: consistency of the bounded oracle fits and the leave-one-out constant recipe (rule 443de39).
+"""019 §12: bounded oracle consistency and the leave-one-out constant recipe (rule 443de39).
 
 uv run python examples/s_oracle_loo.py --finetuned R2A_END --drunet DRUNET --device mps
 """

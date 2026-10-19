@@ -1892,3 +1892,50 @@ motion_field → H → restorer → thin refinement head.
 out of R1); real sets are scored once, at the end.
 - **Head activation (user, 19 Oct):** GELU instead of ReLU in the residual blocks. The zero-init identity
   at step 0 is unchanged (tests pass).
+
+### §13 plan v2: two-arm head test (DRAFT for the auditor; user go to plan, 19 Oct)
+
+**Head (literature_reviewer design, built):** a NAFNet U-Net with 3 down-samplings (widths 32/64/128,
+bottleneck 256 with 2 NAFBlocks + 1 residual FFT block), ≈ 2.2 M params.
+- **Inputs (14 ch, input-derived only):** x_K, y, Hᵀ(Hx_K − y), Hx_K − y, the operator valid mask
+  (op.mask, NOT the support that excludes the oracle sat_mask), and a saturation indicator
+  (y ≥ 0.98 in any channel, spread along the blur by Hᵀ).
+- Last conv zero-init → step 0 = R2a exactly.
+- Tests: identity at init, gradient to the zero layer, Unrolled+head = backbone at init, global
+  reach (a 1-px change in y moves the output 58 px away); suite 31 passed.
+- **MPS timing** (R2a start, 256², unshift, 24 samples, back to back): A 76.7 s vs B 74.9 s compute
+  → head overhead within noise.
+
+**Arms (two L4s in parallel, independent VMs, watchers and backstops):** A = R2a continued, B = R2a +
+head.
+- Identical otherwise: start R2a (dbd45f1d…), seeds (5_000_000, epoch, index), 256² crops,
+  `--conversion unshift`, N = 4,000 fixed now (1.2 s/sample measured on R2a).
+- Backbone lr 1e-5; head lr 1e-4; 200-step warm-up; clip 1.0; batch 8.
+- MSE loss, no FFT/perceptual term (literature_reviewer: GDN/GyroDVD use pixel losses only).
+- The idle gate stays: > 0.15 → GATE_IDLE_FAIL.
+
+**Eval per arm:**
+- `s_fair_eval run --conversion unshift` on the 150 (CLEAN on the 20 sanity ids, B6 on the 14 pairs);
+- V1 transfer on the 20 calibration frames with `--baseline` R2a.
+- V1 vs R1 and A-vs-B on V1 are computed offline from the committed R1 transfer rows (same frames).
+- Rows are mirrored, with a prefix SHA logged at resume.
+
+**Readings (pre-registered on commit):**
+- Each arm vs R2a+unshift (reports/r2a/rows_unshift.jsonl, SHA-checked), cluster bootstrap, R1's
+  scale.
+- **Head adopted iff B − A ≥ +0.3 dB with cluster CI low > 0 AND B's V1 no-harm vs R2a PASS** (FAIL iff
+  mean ≤ −0.1 and CI high < 0).
+- **V1 stop signal:** if either arm's V1 vs R2a FAILs, S-only training stops; the next step is a real-
+  transfer fix, not more S training.
+- Also reported: V1 vs R1; the CLEAN guard; vs B6 on the 14 pairs.
+- **B's transfer diagnostics (local, free, after the run):** ‖head correction‖ on dev vs V1 frames, and
+  the high-frequency energy ratio (output / x_K) on V1 frames. Descriptive.
+
+**Cost:** per VM: setup 0.35 h + training 1.33 h + eval 1.3 h + V1 0.35 h ≈ 3.35 h ≈ 5.7 units.
+- Two VMs: **≈ 11.4 expected.**
+- Cap 6.0 per VM (backstop 3.8 h) → ceiling ≈ 6.8 per VM, **≈ 13.6 total**.
+- Continuation only: ≈ 5.7 / 6.8.
+
+**Flag, for the real-data track (not this test):** the restorer's data-term support excludes S's
+oracle sat_mask (benchmark-provided). Real images have none, so the real-data path needs a y-derived
+saturation mask too.

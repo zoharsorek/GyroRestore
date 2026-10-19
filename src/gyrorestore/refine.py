@@ -1,37 +1,112 @@
-"""019 §13: post-refinement head after the unrolled solver.
+"""019 §13: post-refinement head after the unrolled solver (literature_reviewer design, 19 Oct).
 
-out = x + f([x, y, H x - y, mask]); the last conv is zero-initialised, so the head starts as the
-identity and the model at step 0 equals its backbone exactly. The data residual H x - y shows the
-head where the operator (and so the solve) is wrong.
+A small NAFNet U-Net (Chen et al., ECCV 2022; 3 down-samplings, widths 32/64/128, bottleneck 256,
+≈ 2.2 M params) with one residual FFT block at the bottleneck (Mao et al., AAAI 2023) for a global
+receptive field. Inputs, all derived from the inputs only:
+x (the solver output), y, the data-term gradient H^T(Hx - y) in latent coordinates, the residual
+Hx - y, the operator's valid mask and a saturation indicator from y (never the oracle sat_mask).
+out = x + f(...); the last conv is zero-initialised, so step 0 equals the backbone exactly.
 """
 
 import torch
 from torch import Tensor, nn
 
+CHANNELS = 14  # x, y, H^T(Hx - y), Hx - y (3 each), valid mask, saturation indicator
+SATURATED = 0.98
 
-class Block(nn.Module):
+
+class LayerNorm2d(nn.GroupNorm):
+    def __init__(self, width: int):
+        super().__init__(1, width)
+
+
+class SimpleGate(nn.Module):
+    def forward(self, x: Tensor) -> Tensor:
+        a, b = x.chunk(2, dim=1)
+        return a * b
+
+
+class NAFBlock(nn.Module):
     def __init__(self, width: int):
         super().__init__()
-        self.body = nn.Sequential(
-            nn.Conv2d(width, width, 3, padding=1), nn.GELU(), nn.Conv2d(width, width, 3, padding=1)
+        self.mix = nn.Sequential(
+            LayerNorm2d(width),
+            nn.Conv2d(width, 2 * width, 1),
+            nn.Conv2d(2 * width, 2 * width, 3, padding=1, groups=2 * width),
+            SimpleGate(),
+        )
+        self.attention = nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Conv2d(width, width, 1))
+        self.project = nn.Conv2d(width, width, 1)
+        self.ffn = nn.Sequential(
+            LayerNorm2d(width),
+            nn.Conv2d(width, 2 * width, 1),
+            SimpleGate(),
+            nn.Conv2d(width, width, 1),
+        )
+        self.beta = nn.Parameter(torch.zeros(1, width, 1, 1))
+        self.gamma = nn.Parameter(torch.zeros(1, width, 1, 1))
+
+    def forward(self, x: Tensor) -> Tensor:
+        h = self.mix(x)
+        x = x + self.beta * self.project(h * self.attention(h))
+        return x + self.gamma * self.ffn(x)
+
+
+class FFTBlock(nn.Module):
+    """Residual FFT-ReLU block: a 1x1 conv pair on the real/imaginary spectrum (global reach)."""
+
+    def __init__(self, width: int):
+        super().__init__()
+        self.spectral = nn.Sequential(
+            nn.Conv2d(2 * width, 2 * width, 1), nn.ReLU(), nn.Conv2d(2 * width, 2 * width, 1)
         )
 
     def forward(self, x: Tensor) -> Tensor:
-        return x + self.body(x)
+        h, w = x.shape[-2:]
+        src = x.to(self.spectral[0].weight.dtype)  # FFT outside bf16 autocast
+        with torch.autocast(x.device.type, enabled=False):
+            f = torch.fft.rfft2(src, norm="ortho")
+            f = self.spectral(torch.cat([f.real, f.imag], 1))
+            real, imag = f.chunk(2, dim=1)
+            out = torch.fft.irfft2(torch.complex(real, imag), s=(h, w), norm="ortho")
+        return x + out.to(x.dtype)
 
 
 class RefineHead(nn.Module):
-    def __init__(self, width: int = 64, blocks: int = 8):
+    def __init__(
+        self, width: int = 32, encoder=(1, 1, 2, 2), decoder=(1, 1, 1, 1), middle: int = 2
+    ):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Conv2d(10, width, 3, padding=1),
-            *[Block(width) for _ in range(blocks)],
-            nn.Conv2d(width, 3, 3, padding=1),
-        )
-        nn.init.zeros_(self.net[-1].weight)
-        nn.init.zeros_(self.net[-1].bias)
+        self.intro = nn.Conv2d(CHANNELS, width, 3, padding=1)
+        self.down, self.encoders, self.ups, self.decoders = (nn.ModuleList() for _ in range(4))
+        for n in encoder:
+            self.encoders.append(nn.Sequential(*[NAFBlock(width) for _ in range(n)]))
+            self.down.append(nn.Conv2d(width, 2 * width, 2, stride=2))
+            width *= 2
+        self.middle = nn.Sequential(*[NAFBlock(width) for _ in range(middle)], FFTBlock(width))
+        for n in decoder:
+            self.ups.append(nn.Sequential(nn.Conv2d(width, 2 * width, 1), nn.PixelShuffle(2)))
+            width //= 2
+            self.decoders.append(nn.Sequential(*[NAFBlock(width) for _ in range(n)]))
+        self.outro = nn.Conv2d(width, 3, 3, padding=1)
+        nn.init.zeros_(self.outro.weight)
+        nn.init.zeros_(self.outro.bias)
+        self.multiple = 2 ** len(encoder)
 
-    def forward(self, x: Tensor, y: Tensor, residual: Tensor, mask: Tensor) -> Tensor:
-        """C x H x W tensors (mask: 1 x H x W); returns the refined C x H x W image."""
-        inputs = torch.cat([x, y, residual, mask.to(x.dtype)])[None]
-        return x + self.net(inputs)[0]
+    def forward(self, x: Tensor, y: Tensor, op, valid: Tensor) -> Tensor:
+        """C x H x W x and y (H, W divisible by 8); op: the MotionBlur; valid: H x W bool."""
+        residual = op.forward(x) - y
+        saturated = (y >= SATURATED).any(0, keepdim=True).to(x.dtype)
+        spread = (op.adjoint(saturated.expand(3, -1, -1))[:1] > 0).to(x.dtype)  # along the blur
+        inputs = torch.cat([x, y, op.adjoint(residual), residual, valid[None].to(x.dtype), spread])[
+            None
+        ]
+        h, skips = self.intro(inputs), []
+        for encoder, down in zip(self.encoders, self.down, strict=True):
+            h = encoder(h)
+            skips.append(h)
+            h = down(h)
+        h = self.middle(h)
+        for up, decoder, skip in zip(self.ups, self.decoders, reversed(skips), strict=True):
+            h = decoder(up(h) + skip)
+        return x + self.outro(h)[0]

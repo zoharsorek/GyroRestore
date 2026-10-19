@@ -100,6 +100,6 @@ class Unrolled(nn.Module):
             z = self.denoise(solve.image, sigma[k])
         if self.head is not None:
             with torch.autocast("cuda", torch.bfloat16, enabled=self.amp and y.is_cuda):
-                refined = self.head(z, y, op.forward(z) - y, mask[:1])
+                refined = self.head(z, y, op, op.mask)  # valid operator mask, no sat_mask
             z = refined.to(y.dtype)
         return z, converged

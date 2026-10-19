@@ -1810,3 +1810,14 @@ any output).**
   matches a known convention: a sign flip, small axis mixing such as A2's diag(1, −1, −1) on V1, or K/focal
   or time-base issues.
 - **Script and output:** `examples/s_oracle_loo.py` → reports/s-oracle-loo.json.
+- **Consistency + LOO, result (R2a dbd45f1d…, same 20 cases):** reports/s-oracle-loo.json.
+  - **Consistency:** the bounded dr is not one direction. Majority-sign share per axis is (0.65, 0.65,
+    0.60), and the mean resultant length is 0.26. For b: (0.65, 0.70, 0.50), resultant 0.31.
+  - **LOO constant recipe, Δ(LOO − unshift) per case:** +0.00, −0.01, +0.00, +0.06, −0.17, −0.06, +0.03,
+    +0.17, +0.03, −0.01, −0.03, +0.21, −0.12, +0.07, −0.10, +0.35, −0.38, +0.16, +0.21, +0.02.
+  - **Mean +0.023 dB, 95% CI [−0.045, +0.090], 12/20 positive → reading: per-case noise absorption.**
+  - Consequences: **H's S arm is NOT proposed.** The bounded S oracle ceiling (+0.48) is recorded as not
+    reachable by a recipe: it absorbs per-case Eq. 3 noise, not a systematic error.
+  - The global mean dr is 0.69° (axis (−0.65, 0.73, −0.23)), with b ≈ (−4.2e-4, −0.9e-4, 0.8e-4) rad over
+    the exposure and t ≈ 1e-4. These are small and inconsistent, so no convention mismatch is indicated.
+  - H's real-data track is unaffected.

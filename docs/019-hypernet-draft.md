@@ -2024,3 +2024,15 @@ saturation mask too.
   - Wider masks (more recall vs sat_mask) restore worse: excluding more pixels from the data term
     costs more than it gains. The oracle's edge is information about where saturation occurred, not
     mask size.
+- **§13 final build (19 Oct), for the go:**
+  - Saturation: **light_y kept** (the detector confirmation was worse, 1e90730).
+  - Training uses `--light y` on the full observed frame, then crops (test: the crop equals the
+    eval-mask crop; computing on the crop would truncate).
+  - The eval uses `--light y --conversion unshift`; the V1 loader builds the head for arm B. MPS smokes
+    pass: training (B, light_y) and eval of a head checkpoint at full resolution.
+  - **Job (one script, ARM = A|B, two L4s):** R2a start, seeds 5e6, 256², unshift, light_y, N = 4,000,
+    gate. Eval: 150 + CLEAN sanity + B6 pairs, then V1 vs R2a. Arm A also runs the baseline R2a +
+    unshift + light_y.
+  - Readings are computed locally with `examples/s13_summary.py` (28c5dd9) from the fetched rows.
+  - **Cost:** A ≈ 4.6 h ≈ 7.8 units (cap 7.9, backstop 4.9 h); B ≈ 3.35 h ≈ 5.7 (cap 6.0, backstop
+    3.8 h). **Expected ≈ 13.5, ceiling ≈ 15.3.**

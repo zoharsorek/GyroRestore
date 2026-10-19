@@ -1841,3 +1841,52 @@ any output).**
 8. For S, what remains is restorer-side only (§13).
    - Goal check: −2.98 dB vs B6 on the 14 dev pairs (optimistic for B6, which trained on them).
    - The V1 stop signal is live.
+
+## 14. Target pipeline (user, 19 Oct; auditor view; DRAFT)
+
+**The user's pipeline:** gyro samples + camera timestamps/exposure → hypernetwork → H recipe per image →
+motion_field → H → restorer → thin refinement head.
+
+**Adopted as a two-level recipe (auditor agrees):**
+1. **Session/device constants** (time offset, clock drift, IMU→camera axis rotation incl.
+   permutation/sign, focal length) come from a deterministic **self-calibration**, not from a
+   per-image network.
+   - **Criterion: inter-frame registration.** Frame-to-frame rotation from feature matches vs the
+     integrated gyro; the offset comes from cross-correlating the rotation rates.
+   - **Never a blind restoration/blur-consistency score:** 015 A3/A4 showed those argmins are biased,
+     and pooling does not remove bias. Never an NR metric or R outputs either.
+   - **Needs video:** V1, GyroVD-Real and the drone. GyroBlur-Real uses metadata or B6's documented
+     convention.
+2. **Per-image network** only for parameters that are per-image AND observable (candidates: gyro
+   bias b, translation w). It is built only after a free V1 learnability test passes.
+3. Restorer + refinement head (§13).
+
+**Evidence for the split:**
+- S LOO +0.02 (per-image non-systematic error is unlearnable);
+- unshift worked as a deterministic correction;
+- drone errors (tens of ms; an external mount) are far outside 016's bounded ranges.
+
+**Drone 120113 timing facts (description only):**
+- 681 frames, 5 fps, 190 ms exposures.
+- The camera's "normalized" starts are anchored on frame 0's host arrival (lag 15–35 ms).
+- Yost IMU at ≈ 2 kHz; host stamps 96% batched, delays up to ≈ 0.9 s; the sensor clock is clean.
+- Drift vs host: 98 ppm (camera) and 185 ppm (IMU), ≈ 19 ms over 137 s.
+
+**Order:**
+1. §13 (the user's pick).
+2. Free, local, in parallel:
+   - (a) **V1 learnability test** from the existing per-frame "both" fits: (i) per-video constant LOO
+     for b/w; (ii) whether per-frame w is predictable from inputs (gyro magnitude, accelerometer).
+   - (b) **Registration self-calibration validated on V1 vs A2.** Pre-registered: axes exact, t_d
+     within ±2 ms, DPIR floor3 restoration within 0.1 dB of A2 on the 20 calibration frames.
+3. Then per 002 G3:
+   - GyroVD-Real per device on a seeded calibration subset (user OK; pre-registered; calibration
+     videos excluded from R1);
+   - GyroBlur-Real via metadata or B6's convention;
+   - the drone only with the user's explicit OK. That counts as calibration in G3's sense, on a
+     subset disjoint from spot-check frames; the drone stays qualitative.
+4. Per-image network last, only for parameters that passed; GPU only here. Its training ranges match
+   the residual error AFTER calibration.
+
+**Cautions:** R1 circularity (H and the R1 reference share the calibration; calibration videos stay
+out of R1); real sets are scored once, at the end.

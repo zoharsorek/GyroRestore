@@ -1957,3 +1957,12 @@ saturation mask too.
     user's OK is needed in the go request.
 - **User OK (19 Oct):** (1) SimpleGate replaces GELU in the NAF blocks; the FFT block keeps the paper's
   ReLU. (2) A null B − A reads "not at this scale" and does not close the head question.
+- **sat_mask check, result (local MPS, R2a + unshift, 20 cases):** Δ(light_y − oracle) = −0.32, −1.37,
+  +0.01, −0.42, −0.11, −0.25, −1.89, −0.15, −0.15, −0.22, −1.91, −0.59, −0.16, −0.09, −0.04, −0.81, −0.86,
+  −0.89, −0.00, +0.06.
+  - **Mean −0.51 dB, CI [−0.77, −0.26] → LARGER than the ±0.1 band.**
+  - **Per the rule:** §13 switches training AND eval of both arms to light_y, with an R2a+unshift+light_y
+    baseline eval (≈ 2 units) as the per-arm reference; re-costed.
+  - **All S numbers so far are labelled "oracle sat_mask"**; the honest method baseline is ≈ 0.5 dB lower.
+  - light_y was fixed before output (≥ 0.98, 3 px) and is not tuned on these results. A better
+    input-derived saturation definition would need its own pre-registered rule on new cases.

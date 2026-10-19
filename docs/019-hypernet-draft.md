@@ -1966,3 +1966,29 @@ saturation mask too.
   - **All S numbers so far are labelled "oracle sat_mask"**; the honest method baseline is ≈ 0.5 dB lower.
   - light_y was fixed before output (≥ 0.98, 3 px) and is not tuned on these results. A better
     input-derived saturation definition would need its own pre-registered rule on new cases.
+
+**§13 saturation detector rule (thesis_auditor ruling, 19 Oct; committed before any output).**
+- **Function:** `gyrorestore.saturation.light(y, op, threshold, dilation, spread)`, computed on the
+  FULL frame.
+  - base = (y ≥ threshold) in any channel.
+  - If spread: base | (H(Hᵀ base)[0] > 0.1), with op = the method's FAIR operator (unshift
+    conversion, MotionBlur on the full frame) and a fixed level of 0.1.
+  - Then, if dilation, a 7×7 square binary dilation.
+- **Candidates (8):** threshold {0.95, 0.98} × dilation {none, 7×7} × spread {no, yes}. (0.98, 7×7, no)
+  is the current light_y.
+- **Selection** (no restoration): 40 S TRAIN ids, random.Random("sat-detector").sample(non-dev train
+  ids, 40) = [66, 96, 113, 159, 168, 371, 934, 1032, 1082, 1087, 1334, 1356, 1368, 1461, 1462, 1595,
+  1790, 1805, 1905, 2008, 2108, 2380, 2441, 2550, 2595, 2672, 2700, 2932, 3076, 3272, 3644, 4252,
+  4618, 4717, 4984, 5031, 5070, 5093, 5356, 5386].
+  - y = u018_pilot.dev_case's noisy frame; oracle = its sat_mask.
+  - Pooled pixel recall and IoU vs the oracle (summed intersections / sums over the 40 frames).
+  - **Choose max IoU subject to recall ≥ 0.8; if none reaches 0.8, max recall.** On the train split,
+    sat_mask is a legitimate label; it is an oracle only at test time.
+- **Confirmation (one look):** 20 NEW dev cases, random.Random("sat-confirm").sample(subset150 minus the
+  sat-check 20, 20) = [151, 1136, 1337, 1650, 1679, 1829, 2014, 2409, 2796, 2937, 3065, 3084, 3475,
+  3793, 4080, 4156, 4850, 5200, 5216, 5276].
+  - R2a (dbd45f1d…) + unshift, FAIR PSNR with three masks: chosen, light_y, oracle. Support =
+    op.mask & ~light, with sigma/context on it, as in s_fair_eval.
+  - Report Δ(chosen − light_y) and Δ(chosen − oracle), mean and case-bootstrap CI (10k, rng 0), as is.
+  - **Adopt the chosen detector unless Δ(chosen − light_y) has CI high < 0 (then keep light_y).**
+  - No learned detector.

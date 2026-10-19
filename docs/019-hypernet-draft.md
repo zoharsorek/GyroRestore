@@ -1652,3 +1652,17 @@ tested as R2a.
   - R ≤ 0.3: closed;
   - otherwise: the user's call.
   - H's real-data track stays alive (V1 oracle ceiling +1.36 dB) and gets its own proposal later.
+- **R2a results fetched from Drive** (CPU fetch VM): reports/r2a/ holds rows (150), rows_unshift (150),
+  transfer rows (20) and both summaries. Both summaries recomputed locally = identical; rows.jsonl =
+  Drive mirror. **UNVERIFIED until the audit.**
+  - Unshift arm (base R2a): unshift FAIR 23.331 vs R2a dense2px 22.747, Δ +0.584, cluster CI
+    [+0.328, +0.829], 113/150 positive.
+  - R2a+unshift − B6-FAIR on the 14 pairs: −2.98 dB PSNR, −0.078 SSIM.
+  - **H reopening number, for the auditor:** R as written, with A7's stored CLEAN on the 150 (23.473),
+    is 0.14 → closed. Against R2a's own CLEAN (measured only on the 20 sanity ids: 23.05 vs
+    R2a+unshift 22.35 on the same ids) it is ≈ 0.70 → reopen. The rule did not say which CLEAN; the
+    auditor rules.
+- Per-iteration σ history, corrected for §13: 018 never trained it. A5's σ and "both" arms were
+  planned; "both" stopped at 1k samples on a config default; A6 (σ alone) was cancelled by Amendment 7
+  after its 2-case oracle smoke (a scalar oracle σ added ≈ 0 dB at CG 10). A per-iteration schedule and
+  data weights remain untested, with a low prior.

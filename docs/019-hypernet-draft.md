@@ -1738,3 +1738,16 @@ tested as R2a.
     - **Continuation only: ≈ 8.0, ceiling ≈ 9.1.**
   - At **4k samples** (1.35 h): ≈ 5.7 per arm; 2 arms ≈ 11.4 (ceiling ≈ 13); continuation only ≈ 5.7
     (ceiling ≈ 6.5).
+- **S oracle-recipe ceiling, result (local MPS, R2a dbd45f1d…, 20 cases):** reports/s-oracle-recipe.json.
+  - Δ(oracle − unshift) per case: +0.25, +0.16, +0.21, +0.13, +0.39, +0.36, +0.44, +0.71, +0.22, +0.25,
+    +0.04, +1.54, +0.62, +0.35, +0.13, +2.12, +1.16, +0.27, +1.36, +2.13.
+  - **Mean +0.64 dB, case-bootstrap CI low +0.38, 20/20 positive → meets the rule (≥ +0.3, CI low > 0).**
+  - Fidelity vs the true clean operator, median forward rms: unshift 0.0065 → oracle 0.0020. Geometric
+    rms 0.56 → 0.12 px.
+  - **Material caveat, for the auditor before any H proposal:** the fit was unbounded, and the fitted
+    axis conjugation dr is 9–60° (median ≈ 19°). That is far outside §9F's dr bounds (≈ 1.5–1.8°). |t|
+    stays ≤ 0.02 exposure and |b| ≤ 0.019 rad.
+    - The large dr rotates the small trajectory to absorb per-sample noise, which H's bounded recipe
+      could not express.
+    - So this ceiling overstates what H can reach. A rerun with dr clamped to the §9F bound (and b and
+      t_d to theirs) would give H's actual ceiling; it is free and local.

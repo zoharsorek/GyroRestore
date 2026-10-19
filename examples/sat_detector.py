@@ -93,8 +93,8 @@ def confirm(args):
         observed, reference, oracle, op = case(c, starts, st, mats, device)
         y = observed.permute(2, 0, 1).float().contiguous().to(device)
         row = {"id": c}
-        for arm, sat in (("chosen", light(observed, op, *k)), ("light_y", light(observed, op, *LIGHT_Y)),
-                         ("oracle", oracle)):  # fmt: skip
+        masks = {"chosen": light(observed, op, *k), "light_y": light(observed, op, *LIGHT_Y)}
+        for arm, sat in (masks | {"oracle": oracle}).items():
             support = op.mask.cpu().numpy() & ~sat
             sigma, context = noise(observed.numpy(), support)
             mask = torch.from_numpy(support).to(device)[None].expand(3, -1, -1)

@@ -1644,7 +1644,7 @@ tested as R2a.
   - B's V1 is also reported against A's.
   - N comes from the budget formula, fixed before training.
 - **Alternative:** continuation only (arm A alone), at about half the cost.
-- **Kept for later:** per-iteration σ_k / data weight, as a cheap add-on. A stronger prior is used only if
+- **Kept for later:** per-iteration σ_k / data weight (never trained in 018; a 2-case scalar oracle gave ≈ 0), as a low-prior add-on. A stronger prior is used only if
   both the head and the continuation stall. The pre-stage is dropped.
 - **H's S arm is PAUSED (rule pre-registered now):** let R = mean CLEAN − mean (best restorer + unshift)
   FAIR on the 150.
@@ -1666,3 +1666,24 @@ tested as R2a.
   planned; "both" stopped at 1k samples on a config default; A6 (σ alone) was cancelled by Amendment 7
   after its 2-case oracle smoke (a scalar oracle σ added ≈ 0 dB at CG 10). A per-iteration schedule and
   data weights remain untested, with a low prior.
+- **Auditor verification (thesis_auditor, 19 Oct, on e76dd82): CONFIRMED.**
+  - **R2a:** FAIR 22.747; vs R1 +0.350, cluster CI [0.278, 0.436] → **partial**. vs A7 +0.385.
+    CLEAN guard +0.563 PASS. V1 vs A7 +0.093 [−0.074, 0.256] → no-harm PASS. R2a replaces R1 (§12.2).
+  - **Unshift on R2a:** 23.331, Δ +0.584, CI [0.328, 0.829], 113/150 → **the method's FAIR baseline**.
+    vs B6-FAIR on the 14 pairs: −2.983 PSNR, −0.078 SSIM.
+  - The UNSHIFT_BASE log line was lost; the base was verified from the process args and SHA (6032a3f).
+- **H reopening ruling:** CLEAN means the best restorer's CLEAN (R2a's).
+  - **R ≈ 0.70 [0.48, 0.93] (n = 20 sanity ids) → reopen by point estimate.** A 150-case proxy
+    (A7 CLEAN + 0.563 − R2a+unshift) also gives ≈ 0.70. No 1.2-unit R2a-CLEAN run.
+  - R is only an UPPER bound: a low-dimensional recipe cannot undo per-sample Eq. 3 noise.
+  - **Before any H proposal:** a free S oracle-recipe ceiling. On ~20 seeded S dev cases (MPS, R2a,
+    unshift operator), fit (b, t_d, dr) by Adam to the CLEAN operator, then restore. H's S arm is worth
+    proposing only if the oracle gain over R2a+unshift is ≥ +0.3 dB with CI low > 0.
+- **WARNING for the real-data goal (descriptive):** on the 20 V1 frames, R2a vs R1 = −0.241 dB,
+  CI [−0.36, −0.12], 5/20 improved. The 256² continuation gave back ≈ 70% of R1's V1 gain. The guard
+  passed only because it is anchored to A7. **From now on:**
+  - (a) V1 no-harm is pre-registered against the CURRENT base (R2a);
+  - (b) V1 vs R1 is reported too;
+  - (c) a further V1 drop is a stop signal for S-only training.
+- §13 wording fixed: per-iteration σ was never *trained* (see the σ history above); it stays a low-prior
+  later add-on.

@@ -1955,3 +1955,5 @@ saturation mask too.
   - light_y also becomes the real-track saturation mask.
   - **Notes:** a null B − A reads "not at this scale". SimpleGate replaces GELU in the NAF blocks; the
     user's OK is needed in the go request.
+- **User OK (19 Oct):** (1) SimpleGate replaces GELU in the NAF blocks; the FFT block keeps the paper's
+  ReLU. (2) A null B − A reads "not at this scale" and does not close the head question.

@@ -2010,3 +2010,17 @@ saturation mask too.
   - Every candidate misses ≥ 44% of the oracle pixels. sat_mask marks more than the observed clipping
     and streaks show; that gap is not recoverable by these input rules. Spread raises recall in every
     column.
+- **Saturation detector, confirmation result** (R2a dbd45f1d… + unshift, MPS, 20 new dev cases):
+  - Δ(chosen − light_y) = **−0.19 dB, CI [−0.36, −0.03]**, 7/20 positive.
+  - Δ(chosen − oracle) = −0.82 dB, CI [−1.16, −0.49].
+  - On these cases, light_y − oracle = −0.63 dB, in line with the sat-check's −0.51.
+  - Per case, chosen−light_y / chosen−oracle: 151 −0.02/−0.11, 1136 −0.86/−2.02, 1337 −0.10/−0.27,
+    1650 −0.20/−0.42, 1679 0.00/−0.08, 1829 0.00/−0.05, 2014 −0.14/−1.30, 2409 −0.02/−0.40,
+    2796 −0.03/−0.40, 2937 +0.45/−1.48, 3065 +0.14/−1.15, 3084 0.00/−1.02, 3475 0.00/−0.07,
+    3793 −0.14/−0.19, 4080 −0.69/−0.90, 4156 −0.28/−1.51, 4850 +0.09/−0.25, 5200 −1.24/−2.69,
+    5216 −0.05/−0.06, 5276 −0.68/−1.98.
+  - **Decision per the rule: CI high < 0, so KEEP light_y** (0.98, 7×7, no spread) for §13 training and
+    eval and for the real track.
+  - Wider masks (more recall vs sat_mask) restore worse: excluding more pixels from the data term
+    costs more than it gains. The oracle's edge is information about where saturation occurred, not
+    mask size.

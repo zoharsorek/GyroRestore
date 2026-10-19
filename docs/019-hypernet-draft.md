@@ -1616,3 +1616,17 @@ tested as R2a.
   was started by hand at 11:31; the backstop now ends at ≈ 16:07, and the watcher was restarted with
   its deadline after the backstop. go.sh now allows 300 s and stops the VM unless `start.py` prints
   "launched". Revised: expected ≈ 8.4, ceiling ≈ 9.5 (was 7.0 / 8.1).
+- **R2a eval (r2a-1039): job summary, UNVERIFIED until the audit.**
+  - Training: R1_DONE 4,000 samples / 500 steps, gpu_idle 0.005; R2A_END_SHA dbd45f1d…. Resumed at
+    step 138; N_FIXED 4,000 came from the checkpoint.
+  - Eval: EVAL_EXIT 0, V1_EXIT 0. R2a-FAIR 22.747; vs R1 +0.350, cluster CI [+0.278, +0.436] →
+    "partial". vs A7 +0.385. CLEAN guard +0.563 PASS. V1 no-harm +0.093 (CI high 0.259) PASS. H headroom
+    0.726 → H S arm stays. R2a − B6 FAIR on the 14 pairs −3.44.
+  - (The summary's top-level keys still say "r1_*"; they refer to the evaluated model, R2a.)
+- **Logging slip (mine):** the UNSHIFT_BASE line was captured by `$(… | tail -1)` in job.sh, so it is
+  missing from job.log.
+  - The choice is deterministic from summary.json: vs_r1 Δ 0.350 ≥ 0.2, CI low 0.278 > 0, V1 PASS →
+    R2a.
+  - Verified independently at 14:5x on the VM: the running process has `--conversion unshift
+    --finetuned /content/r2a/r2a_end.pt`, and that file's SHA is dbd45f1d….
+  - Fix for later jobs: print the line to stderr or tee it, outside the capture.

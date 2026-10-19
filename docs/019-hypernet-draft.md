@@ -1992,3 +1992,21 @@ saturation mask too.
   - Report Δ(chosen − light_y) and Δ(chosen − oracle), mean and case-bootstrap CI (10k, rng 0), as is.
   - **Adopt the chosen detector unless Δ(chosen − light_y) has CI high < 0 (then keep light_y).**
   - No learned detector.
+- **Saturation detector, selection result (40 S train ids; pooled recall / IoU vs sat_mask):**
+
+  | threshold | dilation | spread | recall | IoU |
+  |---|---|---|---|---|
+  | 0.95 | none | no | 0.304 | 0.294 |
+  | 0.95 | none | yes | 0.463 | 0.387 |
+  | 0.95 | 7×7 | no | 0.491 | 0.301 |
+  | 0.95 | 7×7 | yes | 0.557 | 0.312 |
+  | 0.98 | none | no | 0.280 | 0.275 |
+  | 0.98 | none | yes | 0.443 | 0.394 |
+  | 0.98 | 7×7 | no (light_y) | 0.472 | 0.327 |
+  | 0.98 | 7×7 | yes | 0.536 | 0.339 |
+
+  - No candidate reaches recall 0.8, so by the rule's fallback (max recall) **the chosen detector is
+    (0.95, 7×7, spread)**: recall 0.557, IoU 0.312.
+  - Every candidate misses ≥ 44% of the oracle pixels. sat_mask marks more than the observed clipping
+    and streaks show; that gap is not recoverable by these input rules. Spread raises recall in every
+    column.

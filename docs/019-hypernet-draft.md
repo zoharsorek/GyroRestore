@@ -1821,3 +1821,23 @@ any output).**
   - The global mean dr is 0.69° (axis (−0.65, 0.73, −0.23)), with b ≈ (−4.2e-4, −0.9e-4, 0.8e-4) rad over
     the exposure and t ≈ 1e-4. These are small and inconsistent, so no convention mismatch is indicated.
   - H's real-data track is unaffected.
+
+**§12 closure: H's S arm (auditor CONFIRMED, 19 Oct, on df5031b).**
+1. Clean − fair headroom on S ≈ 1.1 dB (A7, §10c).
+2. Deterministic **unshift** recovers **+0.58 dB** on R2a (CI [0.33, 0.83], 113/150) and is adopted into
+   the method. It uses only B6's input plus the pure-rotation prior.
+3. What remains is per-case gyro noise:
+   - the bounded oracle recipe reaches +0.48 dB only with the GT trajectory (dr at its bound in 85–100%
+     of cases);
+   - the leave-one-out constant recipe gives +0.023 dB, CI [−0.045, +0.090], 12/20;
+   - fitted directions are inconsistent (dr resultant length 0.26).
+4. So no input-only low-dimensional recipe reaches it on S. **H's S arm is closed;** the ≈ 13 units stay
+   off S.
+5. No convention mismatch with B6's generator is indicated: the global dr is 0.69°, with no flip, axis
+   mixing, K or time-base signature.
+6. Deviation (accepted): the LOO compared against the unshift PSNRs from the bounded run's rows (same
+   code, device, restorer).
+7. The H real-data track (V1 ceiling +1.36 dB, mostly w and b) remains open and separate.
+8. For S, what remains is restorer-side only (§13).
+   - Goal check: −2.98 dB vs B6 on the 14 dev pairs (optimistic for B6, which trained on them).
+   - The V1 stop signal is live.

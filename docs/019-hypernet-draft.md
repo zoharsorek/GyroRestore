@@ -2439,3 +2439,14 @@ the frozen backbone + refiner. Advantages:
     training.
   - **Final model:** a fixed schedule frozen on dev, the last checkpoint ships, the V1 guard, then ONE
     look at the sealed S and sealed R, with B6 re-run on the same cases.
+- **User decisions on §17 (20 Oct 2026):**
+  1. **S monitoring = option A:** periodic monitoring on the DEV 150; all 640 S-test images stay sealed
+     for one final look (paper-comparable).
+  2. **GyroBlur-Real monitor APPROVED.** This is the user's dated amendment to the 2026-10-12 rule ("real
+     sets scored once at the end; select on synthetic dev only").
+     - The 99 scenes split into 10 calibration (excluded), 20 monitor (seeded "gbr-monitor",
+       reclassified as dev permanently, visible during training, with the reblur residual next to
+       NIQE/TopIQ) and 69 sealed (the claim, scored once vs B6 on the same scenes).
+     - The R mechanism (B6's field via the A6 port) carries the auditor's conditions (codec test at
+       760×1000/K-4, the unshift gate |d| ≤ 20 px on the calibration scenes, light_y domain test),
+       all pre-registered before any R output.

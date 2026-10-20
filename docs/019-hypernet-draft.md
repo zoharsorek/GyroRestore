@@ -2211,3 +2211,7 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
     computed crops, budget 2.6 h; head training after warm-up over 200 steps, budget 2.6 h (stops at the
     epoch boundary with last.ckpt; resume exact, tested).
   - nvidia-smi is sampled 120 s once training logs PACE.
+- **§15 CLEARED by thesis_auditor (20 Oct, on 58f7dff / tar adc17330).** A non-blocking note:
+  head_cache uses Path.glob, not gyrorestore.data.listing; align it on the next touch (05bf69b rule).
+  After the run, before any reading, send the auditor: the rows, PAIRING_OK, both PACE/UTIL lines and
+  the held-out curves.

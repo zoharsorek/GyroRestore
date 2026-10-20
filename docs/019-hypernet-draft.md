@@ -2570,3 +2570,11 @@ the frozen backbone + refiner. Advantages:
   - Rows: reports/s16-smoke/{monitor,val_curve,tags}.jsonl and baseline.json (no PNGs).
   - **The §16 job tar must be re-cleared:** the code changes since 6ea8cb0 are the runner, callbacks,
     head_cache, the loss and r_eval.
+- **Smoke train-loss drift explained (auditor condition before the re-clear): no bug.**
+  - The logged epoch means are NaN: the 3 empty-support NaN steps occurred before fix 714a4dd.
+  - Epoch means rebuilt from the finite logged steps (≈ 9 logged batches per epoch, i.e. 144 of 4,000
+    crops; per-epoch std ≈ 0.4 dB): −24.62, −25.00, −25.21, −23.64, … , −24.02, −24.00. That is noisy
+    with no clear trend; the −26.2 → −23.5 came from single-step values.
+  - **Exact check:** over ALL 3,761 train crops, without augmentation, the final refiner has loss −24.369
+    vs identity (x_K) −24.308. The refiner fits the training set better than identity (+0.06 dB), so the
+    drift was batch sampling noise.

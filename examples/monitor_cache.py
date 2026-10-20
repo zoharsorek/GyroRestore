@@ -25,8 +25,8 @@ from gyrorestore import rsblur  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
 
 
-def s_items(model, device, root, limit):
-    ids = json.loads(Path("reports/u018-subset150.json").read_text())["ids"][:limit]
+def s_items(model, device, root, limit, ids=None):
+    ids = (ids or json.loads(Path("reports/u018-subset150.json").read_text())["ids"])[:limit]
     starts, st = stream(root)
     mats = rsblur.matrices()
     for case in ids:
@@ -42,6 +42,15 @@ def s_items(model, device, root, limit):
             x_k, _ = model(y, sigma, op, mask, context=context)
         yield {"case": case, "x_k": x_k.half().cpu(), "x": reference,
                "support": torch.from_numpy(support)}  # fmt: skip
+
+
+def smoke_dev(n):
+    """§16 smoke (auditor): n seeded dev ids OUTSIDE subset150, which stays clean for §16."""
+    import random
+
+    dev = json.loads(Path("reports/s-dev-split.json").read_text())["dev_ids"]
+    used = set(json.loads(Path("reports/u018-subset150.json").read_text())["ids"])
+    return sorted(random.Random("s16-smoke-dev").sample(sorted(set(dev) - used), n))
 
 
 def r_items(model, device, data, limit):
@@ -65,10 +74,12 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("data/GyroBlur-Synth"))
     parser.add_argument("--data", type=Path, default=r_eval.DATA)
     parser.add_argument("--limit", type=int, default=None, help="smoke only")
+    parser.add_argument("--smoke-dev", type=int, help="§16 smoke: N dev ids outside subset150")
     args = parser.parse_args()
     device = torch.device(args.device)
     model = restorer(args.drunet, args.finetuned, device)
-    items = (s_items(model, device, args.root, args.limit) if args.set == "s"
+    ids = smoke_dev(args.smoke_dev) if args.smoke_dev else None
+    items = (s_items(model, device, args.root, args.limit, ids) if args.set == "s"
              else r_items(model, device, args.data, args.limit))  # fmt: skip
     out = []
     for item in items:

@@ -186,3 +186,54 @@ def test_n_fixed_formula():
     assert (
         n_fixed(0.3, 3.3) == 30_000 and n_fixed(0.6, 3.3) == 19_800 and n_fixed(0.5, 3.3) == 23_760
     )
+
+
+def test_phase1_path_unchanged_vs_cleared_commit(tmp_path, monkeypatch):
+    """§16 smoke (auditor): with no `monitor` key the runner equals the cleared 6ea8cb0 runner:
+    identical per-step losses, val curve and final weights (no extra callback, no RNG change)."""
+    import importlib.util
+    import subprocess
+
+    import refiner_run
+
+    from gyrorestore.training import refiner as module
+
+    source = subprocess.run(["git", "show", "6ea8cb0:examples/refiner_run.py"], cwd=ROOT,
+                            capture_output=True, text=True, check=True).stdout  # fmt: skip
+    old_path = ROOT / "examples" / "_refiner_run_6ea8cb0.py"
+    old_path.write_text(source)
+    try:
+        spec = importlib.util.spec_from_file_location("refiner_run_old", old_path)
+        old = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(old)
+    finally:
+        old_path.unlink()
+    step = module.RefinerLightningModule.training_step
+    out = {}
+    for name, runner in (("old", old), ("new", refiner_run)):
+        losses = []
+
+        def record(self, batch, i, losses=losses):
+            value = step(self, batch, i)
+            losses.append(float(value))
+            return value
+
+        monkeypatch.setattr(module.RefinerLightningModule, "training_step", record)
+        shards(tmp_path / name / "c")
+        runner.run(tiny_config(tmp_path / name, max_steps=10))
+        weights = torch.load(tmp_path / name / "out/refiner.pt")
+        curve = (tmp_path / name / "out/val_curve.jsonl").read_text()
+        out[name] = (losses, weights, curve)
+    assert out["old"][0] == out["new"][0] and len(out["new"][0]) == 10
+    assert all(torch.equal(out["old"][1][k], out["new"][1][k]) for k in out["old"][1])
+    assert out["old"][2] == out["new"][2]
+
+
+def test_require_prefix_rejects_paths_off_the_ssd(tmp_path):
+    import refiner_run
+
+    shards(tmp_path / "c")
+    cfg = tiny_config(tmp_path)
+    cfg.require_prefix = "/Volumes/PortableSSD"
+    with pytest.raises(AssertionError):
+        refiner_run.run(cfg)

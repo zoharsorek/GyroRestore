@@ -24,7 +24,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from head_cache import backbone  # noqa: E402
 
 from gyrorestore.training.base import import_cls  # noqa: E402
-from gyrorestore.training.callbacks import PaceGate, ValCurve, phase2_trigger  # noqa: E402
+from gyrorestore.training.callbacks import (  # noqa: E402
+    MonitorEval,
+    PaceGate,
+    ValCurve,
+    phase2_trigger,
+)
 from gyrorestore.training.data import EpochSampler, RefinerCache  # noqa: E402
 
 
@@ -59,18 +64,27 @@ def run(cfg):
     L.seed_everything(0, workers=True)
     t, out = cfg.training, Path(cfg.export.out)
     ckpt_dir = Path(cfg.data.persist or out)
+    prefix = cfg.get("require_prefix")  # §16 smoke: every cache and output on the SSD
+    paths = [cfg.data.cache, out, ckpt_dir] + ([cfg.monitor.s_cache, cfg.monitor.r_cache]
+                                               if cfg.get("monitor") else [])  # fmt: skip
+    assert not prefix or all(str(p).startswith(prefix) for p in paths if p), (prefix, paths)
     holder = {}  # the train sampler's epoch = completed steps // steps per epoch (exact resume)
     train, val = loaders(cfg, lambda: holder["trainer"].global_step // len(train))
+    max_steps = t.epochs * len(train) if t.get("epochs") else t.max_steps  # smoke: by epochs
     module = import_cls(cfg.lightning_module)(cfg)
     gate = PaceGate(t.pace_start, t.pace_window, t.budget_hours)
+    extra = []  # §17 MonitorEval only when configured (off in refiner_phase1: not instantiated)
+    if cfg.get("monitor") and cfg.monitor.every_n_epochs > 0:
+        m = cfg.monitor
+        extra = [MonitorEval(m.s_cache or None, m.r_cache or None, m.every_n_epochs)]
     trainer = L.Trainer(
-        max_steps=t.max_steps, max_epochs=t.stop_epochs or -1, gradient_clip_val=t.grad_clip,
+        max_steps=max_steps, max_epochs=t.stop_epochs or -1, gradient_clip_val=t.grad_clip,
         accelerator=t.accelerator,
         log_every_n_steps=25,  # validation once per epoch: mid-epoch checks break exact resume
         precision="bf16-mixed" if torch.cuda.is_available() else "32-true",
         default_root_dir=out, enable_progress_bar=False, num_sanity_val_steps=0,
         callbacks=[
-            gate, ValCurve(ckpt_dir / "val_curve.jsonl"),
+            gate, ValCurve(ckpt_dir / "val_curve.jsonl"), *extra,
             L.pytorch.callbacks.ModelCheckpoint(  # runs last: last.ckpt at the stop epoch
                 dirpath=ckpt_dir, save_last=True, save_top_k=1, every_n_epochs=1,
                 save_on_train_epoch_end=True,

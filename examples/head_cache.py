@@ -19,6 +19,7 @@ Tags: PACE / GATE_PACE_FAIL (exit 3), SHARD, CACHE_DONE, RESTORED, PAIRING_OK / 
 import argparse
 import hashlib
 import json
+import random
 import subprocess
 import sys
 import time
@@ -58,8 +59,10 @@ def restore(model, item, device):
     return out
 
 
-def crops(root, n, tag=TAG, crop=CROP):
+def crops(root, n, tag=TAG, crop=CROP, subset=None):
     ids = train_ids(root)
+    if subset:  # §16 smoke: a seeded fraction of the train images, e.g. (0.2, "s16-smoke")
+        ids = sorted(random.Random(subset[1]).sample(ids, round(subset[0] * len(ids))))
     order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(tag)).tolist()
     starts, st = stream(root)
     data = FairSamples(root, ids, starts, st, 0, crop, tag, "unshift", "y")
@@ -204,6 +207,7 @@ def main(argv=None):
     parser.add_argument("--mode", choices=("head", "refiner"), default="head", help="§16: refiner")
     parser.add_argument("--tag", type=int)
     parser.add_argument("--crop", type=int)
+    parser.add_argument("--subset", nargs=2, metavar=("FRACTION", "SEED"), help="§16 smoke")
     args = parser.parse_args(argv)
     if args.verify_pairing:
         return 0 if verify_pairing(*args.verify_pairing) else 1
@@ -216,7 +220,8 @@ def main(argv=None):
     model = backbone(args.backbone, args.weights, args.drunet, device)
     refiner = args.mode == "refiner"
     tag = args.tag or (8_000_000 if refiner else TAG)
-    data, cases = crops(args.root, args.crops, tag, args.crop or (256 if refiner else CROP))
+    subset = (float(args.subset[0]), args.subset[1]) if args.subset else None
+    data, cases = crops(args.root, args.crops, tag, args.crop or (256 if refiner else CROP), subset)
     return run(args, data, cases, model, device)
 
 

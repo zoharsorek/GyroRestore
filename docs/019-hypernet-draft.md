@@ -2064,3 +2064,20 @@ saturation mask too.
     this). Per the pre-registration: "not at this scale" (≈ 500 steps from zero-init).
   - **No V1 stop signal from A.** B's V1 is needed only for the stop-signal formality and as
     descriptive data.
+- **Auditor verification of §13 (20 Oct): CONFIRMED** (recomputed from the rows).
+  - **Reading renamed:** arm A is **"continued training on the method path"**, not "capacity". Its +0.61
+    conflates (1) training on the method's own path (unshift + light_y; R2a trained on dense2px + the
+    oracle mask) with (2) more 256² steps. The CLEAN +0.88 is consistent with a large path-matching
+    share.
+  - V1 for A vs R2a +0.130 [−0.076, 0.286], 16/20 → PASS. A vs R1 −0.111 [−0.29, +0.05]: R2a's
+    erosion is partly recovered and no longer significant.
+  - Head: B − A −0.010 [−0.021, +0.001] → not adopted, "not at this scale".
+  - **B's V1:** run locally on MPS for B only (its R2a baseline in the same run, so it is
+    device-consistent); A's L4 rows stand. A B FAIL would be a finding about the head, not a halt,
+    because the stop signal concerns the adopted path (A passes).
+  - B's VM was lost twice to Colab-side preemption (no Mac sleep); resumability carried the run.
+  - **Where S stands:** the honest method (A + unshift + light_y) = **23.23 dB on S dev, −3.01 vs B6**
+    on the 14 pairs (optimistic for B6).
+  - **Next, ranked by dB per unit:** (i) further continuation on the method path with a pre-registered
+    V1 stop; (ii) the saturation-aware forward model y = clip(Hx); (iii) the real-data track (free V1
+    tests first).

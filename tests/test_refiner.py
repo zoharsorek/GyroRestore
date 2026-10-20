@@ -237,3 +237,17 @@ def test_require_prefix_rejects_paths_off_the_ssd(tmp_path):
     cfg.require_prefix = "/Volumes/PortableSSD"
     with pytest.raises(AssertionError):
         refiner_run.run(cfg)
+
+
+def test_psnr_loss_ignores_empty_mask_crops():
+    """§16 smoke bug: a crop with an empty support made the batch loss NaN."""
+    from gyrorestore.training.refiner import MaskedPSNRLoss
+
+    pred, target = torch.rand(2, 3, 8, 8), torch.rand(2, 3, 8, 8)
+    mask = torch.zeros(2, 8, 8, dtype=torch.bool)
+    mask[0] = True
+    loss = MaskedPSNRLoss()(pred, target, mask)
+    assert torch.isfinite(loss) and torch.allclose(
+        loss, MaskedPSNRLoss()(pred[:1], target[:1], mask[:1])
+    )
+    assert MaskedPSNRLoss()(pred, target, torch.zeros_like(mask)) == 0

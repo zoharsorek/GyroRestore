@@ -14,7 +14,11 @@ class MaskedPSNRLoss(nn.Module):
 
     def forward(self, pred: Tensor, target: Tensor, mask: Tensor) -> Tensor:
         se = (pred - target).square().sum(1)  # N x H x W, summed over colour
-        mse = torch.stack([e[m].mean() / 3 for e, m in zip(se, mask, strict=True)])
+        # crops with an empty mask (e.g. all saturated) have no loss: they were NaN (§16 smoke)
+        keep = [(e, m) for e, m in zip(se, mask, strict=True) if m.any()]
+        if not keep:
+            return pred.sum() * 0
+        mse = torch.stack([e[m].mean() / 3 for e, m in keep])
         return (10 * torch.log10(mse + 1e-10)).mean()
 
 

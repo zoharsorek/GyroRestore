@@ -2373,3 +2373,47 @@ at 256², tag 8e6. Held-out 5% by case id, monitor only.
     pre-registered). The Mac must be awake ≈ 9 h.
   - **Go: one L4, ceiling ≈ 15.6 units;** the expected cost is set by N_FIXED; phase 2 (≈ +15) is a
     separate go.
+
+## 17. Periodic evaluation on S-test and GyroBlur-Real (user, 20 Oct; DRAFT for the auditor)
+
+**User request:** evaluate every few epochs and at the end of training on S-test and the real set R,
+psistar-style (PeriodicTestCallback). Training data for the final model = the released 5,500.
+
+**The problem:** repeated visible test scores invite selection (stopping, checkpoint and design
+choices), and the test number then stops being held-out.
+
+**Proposal: split each test set into a MONITOR part (visible, periodic) and a SEALED part (scored once,
+after the freeze).**
+- **S-test (640):** monitor = 64 images (random.Random("s-test-monitor"), seeded, committed); sealed =
+  the other 576.
+  - The final S claim is on the 576, with B6 re-run on the same 576 (our B6 reproduction is exact:
+    27.2759 on 640).
+  - Monitor numbers are visible during training but are never the claim.
+- **GyroBlur-Real (99 scenes, one image each):** the 10 calibration scenes stay excluded; monitor = 20
+  seeded scenes ("gbr-monitor"); sealed = the remaining 69.
+  - Metrics: NIQE (MATLAB-style, the A8-reproduced convention) and TopIQ head-to-head vs B6 on the
+    same scenes.
+
+**The mechanism for GyroBlur-Real (new):** our method on R gets **exactly B6's input**: the camera
+motion field from the A6 port of B6's real_data/test.py (`r_gyroblur_real.b6_field`: B6's axes, K and
+11-sample window). It is then converted by our field path (decode → unshift → H, as on S-fair), then
+the frozen backbone + refiner. Advantages:
+- no new device calibration is needed (a fair, like-for-like input);
+- the existing A6 "forward floor with B6's output as the sharp proxy" calibration is NOT used.
+- The saturation mask is light_y; the image prep and scoring are A6/A8's (encode as B6 saves).
+- The self-calibrated real track (§14) can later replace the field input with our own calibrated H.
+
+**Cost-efficient periodic eval:** the backbone is frozen, so x_K on the monitor sets is cached ONCE.
+- S 64 × ≈ 26 s ≈ 28 min; R 20 × ≈ 20 s ≈ 7 min; ≈ 0.6 h ≈ 1 unit, once.
+- Each periodic eval then runs only the refiner + metrics (≈ 1–2 min).
+- A psistar-style `PeriodicTestCallback(every_n_epochs)` logs `monitor_s/psnr`, `monitor_s/ssim`,
+  `monitor_r/niqe`, `monitor_r/topiq`.
+- At the end of training: the monitor sets, then (only for the frozen final candidate, once) the
+  sealed sets.
+
+**Rules:**
+- The last checkpoint ships; monitor scores are never used for selection or early stopping.
+- The sealed sets are touched once per frozen candidate, logged in PROGRESS.
+- §16 (the design decision on the 4,917 non-dev images) is unchanged and can launch now. The monitor
+  callback applies from the final 5,500-image training (and can be added to §16 as monitor-only if the
+  auditor agrees).

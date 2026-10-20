@@ -2345,3 +2345,16 @@ at 256², tag 8e6. Held-out 5% by case id, monitor only.
     - cache 24 crops from s13A: 1.42 s/crop, 0.66 MB/crop (20k ≈ 13 GB);
     - 6 training steps at batch 16: 1.65 s/step;
     - merged.pt evaluates via `s_fair_eval --conversion unshift --light y` (case 14 runs).
+- **§16 job and re-cost (20 Oct):**
+  - **Job (one L4):** setup, tests and the A7 parity check. Then `head_cache --mode refiner` (20k crops at
+    256², tag 8e6, frozen s13A, gate budget 3.3 h). Then `refiner_run` phase-1 config (bf16 on CUDA,
+    gate budget 3.8 h, UTIL sampling, PHASE2 trigger printed). Then merged.pt is persisted, followed by
+    the eval (unshift + light_y, 150 + CLEAN sanity + B6 pairs) and V1 vs s13A.
+  - **Measured on MPS (the build smoke):** cache 1.42 s/crop at 256²; train 1.65 s/step at batch 16
+    (fp32). At the MPS→L4 ratio ≈ 2.6, that is ≈ 0.55 s/crop and ≈ 0.63 s/step in fp32 on L4. bf16
+    should be faster, but that is not measured.
+  - **Re-cost:** cache ≈ 3.0 h; train ≈ 3.3–5.3 h (bf16–fp32); eval + V1 ≈ 1.65 h; setup 0.35 h →
+    **≈ 8.3–10.3 h ≈ 14–17.5 units expected.**
+    - The earlier ≈ 12.3 understated the train step (0.27 s assumed).
+    - **Cap 14.9 (backstop ≈ 9.0 h), ceiling ≈ 15.6.** The pace gates (3.3 h cache, 3.8 h train)
+      stop the run if the fp32-like pace holds. The checkpoint is kept, so it can resume under a new go.

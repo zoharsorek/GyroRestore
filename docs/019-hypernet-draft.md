@@ -2218,3 +2218,18 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
 - **§13 B's V1 (local MPS; B and its R2a baseline in the same run):** B vs R2a −0.010 (bootstrap CI
   high ≈ +0.15) → no-harm PASS (not a FAIL, so no finding against the head). Rows:
   reports/s13/B/transfer.rows.mps.jsonl. The device is MPS (the A rows are L4).
+
+## 16. Target module (user, 20 Oct; DRAFT, design decisions)
+
+- **The user's module:** RecipeNet (all non-intrinsic recipe coefficients) → H → FROZEN backbone
+  (unrolled restorer + DRUNet) → thin refinement CNN stack. One LightningModule in psistar style.
+- **Literature (literature_reviewer):**
+  - realistic gain from a 2–8 M refiner after a strong solver is ≈ +0.5–1.5 dB;
+  - closing ≈ 3 dB likely needs GDN-scale capacity;
+  - GDN image-only already reaches 24.90 on S, so a strong refiner can bypass the solver;
+  - the budget must be ≥ 150k steps.
+- **User decision: the refiner takes ONLY the restorer output x_K** (no y, and none of the
+  y-derived channels Hx − y, Hᵀ(Hx − y) or the saturation map), so it cannot bypass the backbone.
+  - Proposed and open: keep the non-learned CG data-consistency step between the cascade stages and
+    after the last stage. It uses y only through the solver's own physics step, with no learned
+    parameters, which preserves physics anchoring without giving the network access to y.

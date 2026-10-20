@@ -2215,3 +2215,6 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
   head_cache uses Path.glob, not gyrorestore.data.listing; align it on the next touch (05bf69b rule).
   After the run, before any reading, send the auditor: the rows, PAIRING_OK, both PACE/UTIL lines and
   the held-out curves.
+- **§13 B's V1 (local MPS; B and its R2a baseline in the same run):** B vs R2a −0.010 (bootstrap CI
+  high ≈ +0.15) → no-harm PASS (not a FAIL, so no finding against the head). Rows:
+  reports/s13/B/transfer.rows.mps.jsonl. The device is MPS (the A rows are L4).

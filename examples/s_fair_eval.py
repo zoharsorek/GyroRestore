@@ -88,23 +88,25 @@ def fair_field(case, t_ns, rates):
     return encode(poses, SHAPE), n, d
 
 
-def converted(vectors, mode):
-    """decode -> sampling homographies + trapezoid weights (the test path, same code)."""
+def converted(vectors, mode, k=None):
+    """decode -> sampling homographies + trapezoid weights (the test path, same code).
+    `k`: the field's intrinsics (default S's K; §17 R passes K_S22 / 4)."""
+    k = np.array(K) if k is None else np.asarray(k, dtype=np.float64)
     field = decode(vectors)
     poses = field.point_homographies
     if mode == "dense2px":
-        poses = resample(poses, field.pose_count(2.0), np.array(K))
+        poses = resample(poses, field.pose_count(2.0), k)
     elif mode == "fitshift":  # §11a: fit d from the field alone, Slerp in the true rotation frame
         from shift_model_check import fit_shift
 
-        d = fit_shift(poses, np.array(K))
+        d = fit_shift(poses, k)
         unshifted = centre_shift(poses, -d)
-        poses = centre_shift(resample(unshifted, field.pose_count(2.0), np.array(K)), d)
+        poses = centre_shift(resample(unshifted, field.pose_count(2.0), k), d)
     elif mode == "unshift":  # §12 auditor: fit d from the field, remove it, no re-shift (≈ clean)
         from shift_model_check import fit_shift
 
-        d = fit_shift(poses, np.array(K))
-        poses = resample(centre_shift(poses, -d), field.pose_count(2.0), np.array(K))
+        d = fit_shift(poses, k)
+        poses = resample(centre_shift(poses, -d), field.pose_count(2.0), k)
     weights = np.ones(len(poses))
     weights[[0, -1]] = 0.5
     return torch.from_numpy(np.linalg.inv(poses)), torch.from_numpy(weights / weights.sum())

@@ -2417,3 +2417,25 @@ the frozen backbone + refiner. Advantages:
 - §16 (the design decision on the 4,917 non-dev images) is unchanged and can launch now. The monitor
   callback applies from the final 5,500-image training (and can be added to §16 as monitor-only if the
   auditor agrees).
+- **§17 auditor verdict (20 Oct):**
+  - **(a) S monitor.** Acceptable only if the 64 monitor cases are RECLASSIFIED AS DEV permanently,
+    with the claim on the sealed 576 + B6 re-run on the same 576 (640 only as a reproduction note).
+    - Honesty: visible curves DO influence design; the sealed split protects the claim, not a
+      no-selection rule.
+    - **Auditor's recommendation:** monitor S on the DEV 150 instead (zero test cost; all 640 stay
+      sealed and paper-comparable). Carving S-test only if the user wants test-distribution
+      visibility (the user's choice).
+  - **(a) R monitor.** Acceptable: 20 monitor scenes reclassified as dev, the claim on the sealed 69, the
+    10 calibration scenes excluded.
+    - This amends the user's 2026-10-12 rule ("real sets scored once at the end"); to be recorded as
+      the user's dated decision.
+    - Also monitor the reblur residual ‖H x̂ − y‖ on the 20, since NIQE/TopIQ are gameable.
+  - **(b) R input = B6's field: YES.** Pre-registered and free before any R output:
+    1. a codec round-trip test at R's geometry (760×1000, K/4);
+    2. an **unshift gate on R**: fitted |d| on the 10 calibration scenes. Use unshift iff the median
+       |d| ≤ 20 px, else dense2px.
+    3. light_y in the same intensity domain as training, tested.
+  - **(c) §16 stays as cleared** (no monitor callback). Monitoring applies from the final 5,500
+    training.
+  - **Final model:** a fixed schedule frozen on dev, the last checkpoint ships, the V1 guard, then ONE
+    look at the sealed S and sealed R, with B6 re-run on the same cases.

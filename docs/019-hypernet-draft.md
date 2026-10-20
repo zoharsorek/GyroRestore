@@ -2233,3 +2233,6 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
   - Proposed and open: keep the non-learned CG data-consistency step between the cascade stages and
     after the last stage. It uses y only through the solver's own physics step, with no learned
     parameters, which preserves physics anchoring without giving the network access to y.
+- **User decision (20 Oct): NO data-consistency step.** The refiner is a minimal addition: one network on
+  x_K only, out = x_K + f(x_K) (zero-init). It is not another solver iteration and has no cascade with
+  physics steps. The aim is that this minimal addition makes the whole pipeline beat the baseline.

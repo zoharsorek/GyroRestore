@@ -6,6 +6,7 @@ from pathlib import Path
 
 import lightning as L
 import numpy as np
+import torch
 from scipy import stats
 
 
@@ -67,3 +68,63 @@ def phase2_trigger(points: list[tuple[int, float]], tail: float = 0.2, gain: flo
     rise = fit.slope * (s[-1] - s[0])
     trigger = bool(rise >= gain and low > 0)
     return {"trigger": trigger, "points": len(window), "rise_db": float(rise), "slope_ci_low": low}
+
+
+class MonitorEval(L.Callback):
+    """019 §17 monitor (psistar PeriodicTestCallback style): every `every_n_epochs`, the refiner
+    on cached frozen-backbone outputs of S dev150 (psnr/ssim, paper convention) and of the 20
+    GyroBlur-Real monitor scenes (niqe_matlab/topiq_nr if pyiqa is installed, and the reblur
+    rms ||H x - y|| on support). Monitor only: never used for selection or stopping."""
+
+    def __init__(self, s_cache: Path | None, r_cache: Path | None, every_n_epochs: int = 1):
+        self.s = torch.load(s_cache, weights_only=False) if s_cache else []
+        self.r = torch.load(r_cache, weights_only=False) if r_cache else []
+        self.every = every_n_epochs
+        self.iqa = None
+
+    def on_validation_epoch_end(self, trainer, pl_module):
+        if trainer.sanity_checking or self.every <= 0 or (trainer.current_epoch + 1) % self.every:
+            return
+        from gyrorestore.benchmark import gyroblur_metrics
+        from gyrorestore.operator import MotionBlur
+
+        model, device, was = pl_module.model, pl_module.device, pl_module.training
+        model.eval()
+        out = {}
+        with torch.no_grad():
+            if self.s:
+                rows = [gyroblur_metrics(model(c["x_k"].float().to(device)[None])[0].float().cpu(),
+                                         c["x"]) for c in self.s]  # fmt: skip
+                out |= {"monitor_s/psnr": np.mean([r["psnr_db"] for r in rows]),
+                        "monitor_s/ssim": np.mean([r["ssim"] for r in rows])}  # fmt: skip
+            if self.r:
+                scores = {"reblur": [], **{m: [] for m in self.metrics(device)}}
+                for c in self.r:
+                    x = model(c["x_k"].float().to(device)[None])[0].float().clamp(0, 1)
+                    op = MotionBlur(c["h"].to(device), c["w"].to(device), tuple(x.shape[-2:]))
+                    y, m = c["y"].to(device), c["support"].to(device)[None].expand(3, -1, -1)
+                    scores["reblur"].append(float(((op.forward(x) - y) * m).square().sum()
+                                                  .div(m.sum()).sqrt()))  # fmt: skip
+                    t = ((x ** (1 / 2.2)) * 255).to(torch.uint8).float().div(255)[None]  # B6's save
+                    for name, f in self.metrics(device).items():
+                        scores[name].append(float(f(t)))
+                out |= {f"monitor_r/{k}": float(np.mean(v)) for k, v in scores.items()}
+        model.train(was)
+        for k, v in out.items():
+            pl_module.log(k, float(v))
+        print(
+            "MONITOR",
+            json.dumps({"step": trainer.global_step} | {k: float(v) for k, v in out.items()}),
+            flush=True,
+        )
+
+    def metrics(self, device):
+        if self.iqa is None:
+            try:
+                import pyiqa
+
+                names = (("niqe", "niqe_matlab"), ("topiq", "topiq_nr"))
+                self.iqa = {n: pyiqa.create_metric(m, device=device) for n, m in names}
+            except ImportError:
+                self.iqa = {}  # NR metrics need pyiqa (installed on the VM)
+        return self.iqa

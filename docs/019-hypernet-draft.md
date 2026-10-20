@@ -2468,3 +2468,32 @@ the frozen backbone + refiner. Advantages:
 - **§17 R unshift gate, result (inputs only, the 10 calibration scenes):** fitted |d| max 0.09 px,
   **median 0.007 px ≤ 20 → mode "unshift"** (on R it is effectively a no-op: B6's real field carries
   no centre shift). Report: reports/gbr-unshift-gate.json.
+- **§17 build (20 Oct, local; no GPU):**
+  - `examples/r_eval.py`: GyroBlur-Real via B6's own field (A6 port), decoded at 1000×760 with
+    K_R = K_S22/4 through `s_fair_eval.converted(..., k=K_R)` (new `k` argument; S default unchanged,
+    S tests pass).
+    - Restore: frozen backbone (+ refiner if the checkpoint has refiner.*); support = valid &
+      ~light_y; S's sigma/context.
+    - Scores: niqe_matlab + topiq_nr (pyiqa, if installed) and the reblur rms on support; B6 on the
+      same scenes.
+    - `run` refuses the sealed scenes.
+  - `MonitorEval` callback (training/callbacks.py, psistar PeriodicTestCallback style):
+    - every_n_epochs, on cached frozen-backbone outputs;
+    - logs monitor_s/psnr and monitor_s/ssim (paper convention) on dev150, and monitor_r/{niqe,
+      topiq, reblur} on the 20 monitor scenes;
+    - not wired into §16.
+  - `examples/monitor_cache.py s|r` builds the caches.
+  - **Tests:**
+    - test_r_eval: codec round-trip at 1000×760/K_R; the B6 field → operator path; R input =
+      PNG/255 linear like S; splits 10/20/69; gate rule;
+    - test_monitor: tiny caches under fast_dev_run;
+    - 29 passed with the related suites.
+  - **Domain finding:** R raw prep and S PNGs are both linear /255, so the domains match.
+  - **pyiqa is not installed locally**, so NR metrics run on the VM (A8 used pyiqa 0.1.16,
+    pip-installed in the job). Locally only the reblur rms is computed.
+  - **MPS smoke, CALIBRATION scenes only** (s13A, no refiner, mode unshift): 10/10 rows, ≈ 40
+    s/scene. Reblur rms mean ours 0.0312 vs B6 0.0234 (B6 re-blurs closer to y under B6's own field
+    H). Engineering only, not a reading; rows in reports/gbr-cal-smoke.jsonl.
+  - **Monitor cache cost:** ≈ 10.4 MB per S item (150 → ≈ 1.55 GB) and ≈ 14.4 MB per R item (20 →
+    ≈ 0.29 GB). Build ≈ 40–50 s/item on MPS → ≈ 0.75 h on L4 (≈ 1.3 units, once per backbone). A
+    MonitorEval pass on the real smoke caches runs (case 14: 24.58 dB with a zero-init refiner).

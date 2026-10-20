@@ -177,3 +177,12 @@ def test_crash_after_an_epoch_resumes_exactly(tmp_path, monkeypatch):
     a = torch.load(tmp_path / "straight/out/refiner.pt")
     b = torch.load(tmp_path / "crashed/out/refiner.pt")
     assert all(torch.equal(a[k], b[k]) for k in a)
+
+
+def test_n_fixed_formula():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+    from refiner_run import n_fixed
+
+    assert (
+        n_fixed(0.3, 3.3) == 30_000 and n_fixed(0.6, 3.3) == 19_800 and n_fixed(0.5, 3.3) == 23_760
+    )

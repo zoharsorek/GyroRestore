@@ -2358,3 +2358,18 @@ at 256², tag 8e6. Held-out 5% by case id, monitor only.
     - The earlier ≈ 12.3 understated the train step (0.27 s assumed).
     - **Cap 14.9 (backstop ≈ 9.0 h), ceiling ≈ 15.6.** The pace gates (3.3 h cache, 3.8 h train)
       stop the run if the fp32-like pace holds. The checkpoint is kept, so it can resume under a new go.
+- **§16 cleared by thesis_auditor, with an amendment (committed before launch):**
+  - **N_FIXED comes from a measured pace.** At job start, before the cache, a ≈ 2-min bf16 train-step
+    micro-benchmark runs on the L4 (`refiner_run --bench-budget-h 3.3`: batch 16 × 256², the real
+    refiner and loss, random data), with UTIL logged.
+  - N_FIXED = min(30,000, floor(3.3 h × 3600 / s_per_step)). The train budget of 3.3 h is fixed now, so
+    setup + cache (≤ 3.3) + train + eval/V1 (1.65) fit the cap.
+  - N_FIXED is persisted (probe/s16/n_fixed.txt), reused on resume, and the cosine schedule uses it as
+    max_steps.
+  - If N_FIXED < 20,000: GATE_N_LOW, then JOB_DONE before the cache (≈ 0.5 units); the user decides.
+  - Null wording: "null at 20k crops / N_FIXED steps".
+  - head_train.py (§15) is marked DO NOT LAUNCH.
+  - Notes: an epoch is 1,250 steps, so the PHASE2 slope rests on ≈ 5 val points (weak, but
+    pre-registered). The Mac must be awake ≈ 9 h.
+  - **Go: one L4, ceiling ≈ 15.6 units;** the expected cost is set by N_FIXED; phase 2 (≈ +15) is a
+    separate go.

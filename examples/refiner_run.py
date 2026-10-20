@@ -99,14 +99,54 @@ def run(cfg):
     return module, trainer
 
 
+def bench(cfg, steps=60, warm=10):
+    """§16 auditor: train-step pace on real-shaped random batches (bf16 on CUDA)."""
+    import time
+
+    module = import_cls(cfg.lightning_module)(cfg)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model, loss = module.model.to(device), module.loss_fns["psnr"]
+    opt = torch.optim.AdamW(model.parameters(), cfg.training.optim.lr)
+    shape = (cfg.training.batch, 3, 256, 256)
+    mask = torch.ones(shape[0], 256, 256, dtype=torch.bool, device=device)
+    batch = {"x_k": torch.rand(shape, device=device), "x": torch.rand(shape, device=device),
+             "support": mask}  # fmt: skip
+    for i in range(steps + warm):
+        if i == warm:
+            torch.cuda.synchronize() if device.type == "cuda" else None
+            tick = time.perf_counter()
+        with torch.autocast(device.type, torch.bfloat16, enabled=device.type == "cuda"):
+            value = loss(model(batch["x_k"]).float(), batch["x"], batch["support"])
+        opt.zero_grad(set_to_none=True)
+        value.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.training.grad_clip)
+        opt.step()
+    torch.cuda.synchronize() if device.type == "cuda" else None
+    pace = (time.perf_counter() - tick) / steps
+    print(
+        "BENCH", json.dumps({"s_per_step": pace, "steps": steps, "device": device.type}), flush=True
+    )
+    return pace
+
+
+def n_fixed(pace, budget_h, cap=30_000):
+    """§16 auditor: N_FIXED = min(30k, floor(budget * 3600 / pace))."""
+    return min(cap, int(budget_h * 3600 / pace))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True, help="module path exposing get_config()")
     parser.add_argument("--set", nargs="*", default=[], help="overrides, a.b=value")
+    parser.add_argument("--bench-budget-h", type=float, help="§16: only bench; print N_FIXED")
     args = parser.parse_args(argv)
     cfg = importlib.import_module(args.config).get_config()
     for assignment in args.set:
         override(cfg, assignment)
+    if args.bench_budget_h is not None:
+        n = n_fixed(bench(cfg), args.bench_budget_h)
+        print("N_FIXED", n, flush=True)
+        return n
     return run(cfg)
 
 

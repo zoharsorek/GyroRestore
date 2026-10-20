@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""019 §15 stage 2: train the refinement head on a FROZEN backbone's cached outputs (Lightning).
+"""DO NOT LAUNCH: resume bugs fixed only in refiner_run (§16).
+
+019 §15 stage 2: train the refinement head on a FROZEN backbone's cached outputs (Lightning).
 
 Data: head_cache shards (common_NNNN.pt + xk_ARM_NNNN.pt). 5% of crops, by case id
 (case % 20 == 0), are a train-split validation set, monitored only. Each crop gets one of 8

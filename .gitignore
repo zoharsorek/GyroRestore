@@ -33,3 +33,6 @@ runs/
 
 # Public benchmark release fetched locally; never committed.
 /data
+
+# Repo holds code only; figures stay local.
+*.png

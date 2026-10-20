@@ -31,6 +31,7 @@ def test_monitor_eval_logs_s_and_r(tmp_path):
     cfg = tiny_config(tmp_path)
     train, val = refiner_run.loaders(cfg)
     monitor = MonitorEval(tmp_path / "s.pt", tmp_path / "r.pt", every_n_epochs=1)
+    monitor.iqa, monitor.iqa_device = {}, torch.device("cpu")  # NR metrics need real-size images
     trainer = L.Trainer(fast_dev_run=1, accelerator="cpu", logger=False, enable_checkpointing=False,
                         enable_progress_bar=False, callbacks=[monitor])  # fmt: skip
     trainer.fit(RefinerLightningModule(cfg), train, val)

@@ -83,6 +83,8 @@ def run(cfg):
         log_every_n_steps=25,  # validation once per epoch: mid-epoch checks break exact resume
         precision="bf16-mixed" if torch.cuda.is_available() else "32-true",
         default_root_dir=out, enable_progress_bar=False, num_sanity_val_steps=0,
+        # explicit TensorBoard next to the checkpoints (SSD / Drive); a logger draws no RNG
+        logger=L.pytorch.loggers.TensorBoardLogger(save_dir=ckpt_dir, name="tb"),
         callbacks=[
             gate, ValCurve(ckpt_dir / "val_curve.jsonl"), *extra,
             L.pytorch.callbacks.ModelCheckpoint(  # runs last: last.ckpt at the stop epoch

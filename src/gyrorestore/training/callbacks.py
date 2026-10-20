@@ -29,6 +29,9 @@ class PaceGate(L.Callback):
             pace = {"stage": "train", "step": step, "s_per_step": s_step,
                     "projected_h": s_step * total / 3600, "budget_h": self.budget}  # fmt: skip
             print("PACE", json.dumps(pace), flush=True)
+            if trainer.logger:
+                trainer.logger.log_metrics({f"pace/{k}": v for k, v in pace.items()
+                                            if isinstance(v, float)}, step)  # fmt: skip
             self.mark = (-1, 0.0)  # measured once
             if pace["projected_h"] > self.budget:
                 print("GATE_PACE_FAIL", json.dumps(pace), flush=True)
@@ -107,7 +110,7 @@ class MonitorEval(L.Callback):
                                                   .div(m.sum()).sqrt()))  # fmt: skip
                     t = ((x ** (1 / 2.2)) * 255).to(torch.uint8).float().div(255)[None]  # B6's save
                     for name, f in self.metrics(device).items():
-                        scores[name].append(float(f(t)))
+                        scores[name].append(float(f(t.to(self.iqa_device))))
                 out |= {f"monitor_r/{k}": float(np.mean(v)) for k, v in scores.items()}
         model.train(was)
         for k, v in out.items():
@@ -120,11 +123,13 @@ class MonitorEval(L.Callback):
 
     def metrics(self, device):
         if self.iqa is None:
+            # NIQE-MATLAB runs in float64, which MPS lacks: NR metrics on CPU unless CUDA
+            self.iqa_device = device if device.type == "cuda" else torch.device("cpu")
             try:
                 import pyiqa
 
                 names = (("niqe", "niqe_matlab"), ("topiq", "topiq_nr"))
-                self.iqa = {n: pyiqa.create_metric(m, device=device) for n, m in names}
+                self.iqa = {n: pyiqa.create_metric(m, device=self.iqa_device) for n, m in names}
             except ImportError:
                 self.iqa = {}  # NR metrics need pyiqa (installed on the VM)
         return self.iqa

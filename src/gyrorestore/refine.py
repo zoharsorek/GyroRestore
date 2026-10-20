@@ -93,18 +93,18 @@ class RefineHead(nn.Module):
         nn.init.zeros_(self.outro.bias)
         self.multiple = 2 ** len(encoder)
 
-    def forward(self, x: Tensor, y: Tensor, op, valid: Tensor) -> Tensor:
-        """C x H x W x and y (H, W divisible by 8); op: the MotionBlur; valid: H x W bool."""
+    def features(self, x: Tensor, y: Tensor, op, valid: Tensor) -> Tensor:
+        """The 14 input channels for C x H x W x and y; op: the MotionBlur; valid: H x W bool."""
         residual = op.forward(x) - y
         saturated = (y >= SATURATED).any(0, keepdim=True).to(x.dtype)
         spread = (op.adjoint(saturated.expand(3, -1, -1))[:1] > 0).to(x.dtype)  # along the blur
-        inputs = torch.cat([x, y, op.adjoint(residual), residual, valid[None].to(x.dtype), spread])[
-            None
-        ]
-        size = inputs.shape[-2:]  # pad to the U-Net's multiple (V1 frames are not), crop back after
+        return torch.cat([x, y, op.adjoint(residual), residual, valid[None].to(x.dtype), spread])
+
+    def correction(self, inputs: Tensor) -> Tensor:
+        """N x 14 x H x W features -> N x 3 x H x W correction (any H, W: padded, cropped back)."""
+        size = inputs.shape[-2:]
         pad = [0, -size[1] % self.multiple, 0, -size[0] % self.multiple]
-        inputs = torch.nn.functional.pad(inputs, pad, mode="replicate")
-        h, skips = self.intro(inputs), []
+        h, skips = self.intro(torch.nn.functional.pad(inputs, pad, mode="replicate")), []
         for encoder, down in zip(self.encoders, self.down, strict=True):
             h = encoder(h)
             skips.append(h)
@@ -112,4 +112,8 @@ class RefineHead(nn.Module):
         h = self.middle(h)
         for up, decoder, skip in zip(self.ups, self.decoders, reversed(skips), strict=True):
             h = decoder(up(h) + skip)
-        return x + self.outro(h)[0, :, : size[0], : size[1]]
+        return self.outro(h)[..., : size[0], : size[1]]
+
+    def forward(self, x: Tensor, y: Tensor, op, valid: Tensor) -> Tensor:
+        """C x H x W x and y; op: the MotionBlur; valid: H x W bool -> the refined image."""
+        return x + self.correction(self.features(x, y, op, valid)[None])[0]

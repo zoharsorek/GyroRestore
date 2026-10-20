@@ -11,6 +11,7 @@ requires-python = ">=3.11,<3.14"
 license = "LicenseRef-Proprietary"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES/*.txt"]
 dependencies = [
+    "lightning>=2.5,<2.7",
     "numpy==2.4.1",
     "pywavelets>=1.9.0",
     "scikit-image==0.25.2",

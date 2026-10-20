@@ -2497,3 +2497,20 @@ the frozen backbone + refiner. Advantages:
   - **Monitor cache cost:** ≈ 10.4 MB per S item (150 → ≈ 1.55 GB) and ≈ 14.4 MB per R item (20 →
     ≈ 0.29 GB). Build ≈ 40–50 s/item on MPS → ≈ 0.75 h on L4 (≈ 1.3 units, once per backbone). A
     MonitorEval pass on the real smoke caches runs (case 14: 24.58 dB with a zero-init refiner).
+- **§17 mechanism CLEARED (thesis_auditor). §16 job edits (auditor-approved, committed before launch;
+  jobs/s16/):**
+  - **(2) pyiqa self-test** (`r_eval selftest`): B6's NIQE-MATLAB/TopIQ on calibration scenes 003 and 009
+    vs A8's stored raw_b6 values (003: 4.538 / 0.3187; 009: 4.032 / 0.3354), tolerance ±0.05 / ±0.005.
+    On fail: PYIQA_SELFTEST_FAIL, and the R metrics run with --no-nr (the reblur residual still runs).
+    It gates only the R eval, not training.
+  - **(3) ONE descriptive end-of-run eval on the 20 R monitor scenes:** A vs A+refiner, each with B6 on
+    the same scenes; NIQE, TopIQ, reblur rms; no adoption weight.
+    - The VM gets a pack with only the calibration + monitor scenes (gbr30.tar, sha e91f3cf4…, 60
+      files, built from the SSD; asserted to contain no sealed scene).
+    - B6's R outputs are recomputed (A8 kept only scenes 001/050/100, none of them calibration/monitor);
+      the B6 forward is ≈ 0.1 s/scene.
+  - **Budget:** the train budget is trimmed from 3.3 to 3.05 h (bench → N_FIXED), so the +≈ 15 min R20
+    eval fits the cap of 14.9 (ceiling ≈ 15.6).
+  - **Reblur lead (calibration smoke):** ours 0.0312 vs B6 0.0234. Both are computed on the SAME support
+    (valid & ~light_y) with the same clamp(0, 1), so the difference is real. Recorded as a lead
+    (over-regularisation or the σ floor on real noise); calibration scenes only.

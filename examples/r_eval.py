@@ -80,18 +80,43 @@ def reblur_rms(op, x, y, mask):
     return float(((op.forward(x) - y) * mask).square().sum().div(mask.sum()).sqrt())
 
 
+def nr_metrics(device):
+    try:
+        import pyiqa
+
+        return {m: pyiqa.create_metric(m, device=device) for m in ("niqe_matlab", "topiq_nr")}
+    except ImportError:
+        return {}  # local Mac: NR metrics run on the VM (pyiqa there)
+
+
+def selftest(args, scenes=("003", "009")):
+    """§17 auditor gate: B6's NIQE-MATLAB / TopIQ on 2 calibration scenes vs A8's stored raw_b6."""
+    from gyrorestore import gyrodeblur
+
+    device = torch.device(args.device)
+    a8 = {r["scene"]: r["raw_b6"] for r in map(json.loads, open("reports/gbr-repro/rows.jsonl"))}
+    metrics, gdn = nr_metrics(device), gyrodeblur.load_network(args.gdn, device=args.device)
+    ok = bool(metrics)
+    for scene in scenes:
+        meta, y = load(args.data, scene, device)
+        image = gyrodeblur.predict(gdn, y, b6_field(meta, device))
+        t = torch.from_numpy(encode(image)).permute(2, 0, 1)[None].float().div(255).to(device)
+        with torch.no_grad():
+            got = {m: float(f(t)) for m, f in metrics.items()}
+        tol = {"niqe_matlab": 0.05, "topiq_nr": 0.005}
+        ok &= all(abs(got[m] - a8[scene][m]) <= tol[m] for m in got) and len(got) == 2
+        print("SELFTEST", scene, json.dumps({"got": got, "a8": {m: a8[scene][m] for m in tol}}))
+    print("PYIQA_SELFTEST_OK" if ok else "PYIQA_SELFTEST_FAIL", flush=True)
+    return ok
+
+
 def run(args):
     splits = json.loads(SPLITS.read_text())
     assert args.scenes in ("calibration", "monitor"), "the sealed scenes are scored once, later"
     mode = json.loads(GATE.read_text())["mode"]
     device = torch.device(args.device)
     model = restorer(args.drunet, args.finetuned, device)
-    try:
-        import pyiqa
-
-        metrics = {m: pyiqa.create_metric(m, device=device) for m in ("niqe_matlab", "topiq_nr")}
-    except ImportError:
-        metrics = {}  # local Mac: NR metrics run on the VM (pyiqa there)
+    metrics = nr_metrics(device) if not args.no_nr else {}
     gdn = None
     if args.gdn:
         from gyrorestore import gyrodeblur
@@ -118,7 +143,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("gate", "run"))
+    parser.add_argument("mode", choices=("gate", "run", "selftest"))
     parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--scenes", default="calibration")
     parser.add_argument("--finetuned")
@@ -126,7 +151,10 @@ def main():
     parser.add_argument("--gdn")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--no-nr", action="store_true", help="skip NIQE/TopIQ (selftest failed)")
     args = parser.parse_args()
+    if args.mode == "selftest":
+        raise SystemExit(0 if selftest(args) else 1)
     gate(args.data) if args.mode == "gate" else run(args)
 
 

@@ -2531,3 +2531,21 @@ the frozen backbone + refiner. Advantages:
   proves §16's path is unchanged (identical step losses and final weights vs the cleared commit, with
   no RNG change). The job tar is rebuilt and re-cleared before §16 launches.
 - All smoke caches go on /Volumes/PortableSSD (asserted at startup), not the Mac disk.
+- **§16 local smoke build (engineering smoke; bug-fix-only), 20 Oct:**
+  - eb1c762: MonitorEval behind `cfg.monitor` (absent in refiner_phase1, so not instantiated);
+    `require_prefix` SSD assert; epochs-based max_steps; `head_cache --subset 0.2 s16-smoke`;
+    `monitor_cache --smoke-dev 50` (seeded dev ids outside subset150); the refiner_smoke config.
+    **Test: the phase-1 runner path equals the cleared 6ea8cb0 runner** (identical per-step losses, val
+    curve and final weights).
+  - a43d97d: explicit TensorBoardLogger (save_dir = persist/out, "tb"; a logger draws no RNG, and the
+    unchanged-path test still passes) + PACE scalars; tensorboard added to the lock.
+    - **Bug fixed:** MonitorEval's NR metrics run on CPU unless CUDA (NIQE-MATLAB is float64, which
+      MPS lacks).
+  - 635d79c added BRISQUE, reverted by 53ca957 (user: real metrics = NIQE + TopIQ only, as GDN
+    reports; monitor_r/reblur kept as the fidelity guard).
+  - pyiqa 0.1.16 was installed ad hoc (not in the lock); torch 2.10.0 / torchvision 0.25.0 are unchanged
+    before and after.
+  - **Local self-test (CPU) PYIQA_SELFTEST_OK:** 003 NIQE 4.542 vs A8 4.538, TopIQ 0.31876 vs 0.31873;
+    009 NIQE 4.021 vs 4.032, TopIQ 0.33501 vs 0.33544.
+  - **The §16 job tar was rebuilt and must be re-cleared by the auditor** (scratchpad x19, git archive
+    HEAD); the diff vs 6ea8cb0 is in the runner, callbacks and r_eval.

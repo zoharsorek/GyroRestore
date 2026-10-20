@@ -2138,3 +2138,23 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
 - **Both arms ≈ 22 units.** H-A alone ≈ 10.
 - Runs are sequential, one L4 at a time: parallel L4s were preempted in §13.
 - Open for the auditor: Drive space for ≈ 28 GB of cache shards; fewer crops/epochs to cut cost.
+- **§15 auditor review (20 Oct): APPROVED in design, with changes:**
+  - (1) The frozen-A reading is the deployable comparison; V1 no-harm vs A, plus V1 vs R1.
+  - (2) H-P at full size.
+    - **Paired crops:** both arms use the same 6k crops, draws and seeds; only x_K differs.
+    - Two parallel L4s. (Our counterpoint for the user: in §13 the second parallel L4 was preempted
+      twice, so it is the user's call.)
+  - (3) A null is pre-registered as "null at 6k cached crops / 22.5k steps", not a closure.
+    - Overfit check: the held-out train-split curve. If val rises over the last third while train
+      falls → "overfit-limited"; the last checkpoint still ships.
+    - Closure-grade lever = more crops (fresh draws); 12k crops for H-A is offered as an option
+      (+≈ 2 h cache).
+  - (4) Check Drive's free space with `df` first. Cache dtypes: fp16 y/x_K, uint8 sharp. Shards are
+    written VM-locally and copied to Drive with a bounded copy as each completes.
+  - (5) Before the go:
+    - Lightning pinned in uv.lock, with the kill/resume test re-run under Lightning and its
+      granularity stated;
+    - a test that cache x_K == eval x_K on 2 crops;
+    - a dihedral restore test;
+    - per-VM cost and ceiling, with the overrun history and the H-A-only option;
+    - H-P's baseline eval on H-P's VM.

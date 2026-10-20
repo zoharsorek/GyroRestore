@@ -6,7 +6,9 @@ Crops: r1_train.FairSamples on the method path (unshift, light_y), 384^2, seeds
 train ids; the same crops for every backbone (paired arms). Shards of `--shard` crops:
   common_NNNN.pt   case, y (fp16), x (uint8), support (bool), h, w (float32), sigma, context
   xk_ARM_NNNN.pt   x_k (fp16), the backbone's output (eval mode, no grad, the training forward)
-Written locally, then each finished shard is copied to --persist with a bounded copy; resumable.
+Each shard is written via .tmp + rename + a <name>.sha256 sidecar, then copied the same way to the
+per-arm --persist dir (bounded, size-checked). A shard is done only if its SHA matches the sidecar.
+Tags: PACE / GATE_PACE_FAIL (exit 3), SHARD, CACHE_DONE, RESTORED, PAIRING_OK / PAIRING_FAIL.
 
     python examples/head_cache.py --backbone a --weights s13A.pt --drunet DRUNET --crops 6000 \
         --out DIR [--persist DRIVE_DIR]
@@ -14,8 +16,10 @@ Written locally, then each finished shard is copied to --persist with a bounded 
 
 import argparse
 import hashlib
+import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import torch
@@ -60,67 +64,142 @@ def crops(root, n):
     return torch.utils.data.Subset(data, order), [ids[i] for i in order]
 
 
-def persist(path, target, seconds=600):
-    if target is None:
-        return
-    target.mkdir(parents=True, exist_ok=True)
-    if not (target / path.name).exists():
-        try:  # bounded: a hung Drive copy must not stall the cache (the shard stays local)
-            subprocess.run(["cp", str(path), str(target / path.name)], timeout=seconds, check=False)
-        except subprocess.TimeoutExpired:
-            print("PERSIST_TIMEOUT", path.name, flush=True)
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--backbone", choices=("a", "p"), required=True)
-    parser.add_argument("--weights")
-    parser.add_argument("--drunet", required=True)
-    parser.add_argument("--root", type=Path, default=Path("data/GyroBlur-Synth"))
-    parser.add_argument("--crops", type=int, default=6000)
-    parser.add_argument("--shard", type=int, default=250)
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--persist", type=Path)
-    parser.add_argument("--device", default="cuda")
-    parser.add_argument("--workers", type=int, default=10)
-    args = parser.parse_args()
-    device = torch.device(args.device)
-    args.out.mkdir(parents=True, exist_ok=True)
-    model = backbone(args.backbone, args.weights, args.drunet, device)
-    data, cases = crops(args.root, args.crops)
+def valid(path):
+    """A shard counts only if it exists AND matches its <name>.sha256 sidecar (written last)."""
+    path, side = Path(path), Path(f"{path}.sha256")
+    return path.exists() and side.exists() and side.read_text().strip() == sha(path)
+
+
+def write(rows, path):
+    """torch.save to .tmp, rename, then the sidecar: a crash leaves no valid-looking shard."""
+    torch.save(rows, f"{path}.tmp")
+    Path(f"{path}.tmp").replace(path)
+    Path(f"{path}.sha256").write_text(sha(path))
+
+
+def copy(src, dst, seconds=600):
+    """Bounded copy to dst.tmp, size check, rename, sidecar. False (dst left invalid) on failure."""
+    tmp = Path(f"{dst}.tmp")
+    try:  # a hung Drive copy must not stall the run
+        subprocess.run(["cp", str(src), str(tmp)], timeout=seconds, check=False)
+    except subprocess.TimeoutExpired:
+        print("PERSIST_TIMEOUT", Path(src).name, flush=True)
+        return False
+    if not tmp.exists() or tmp.stat().st_size != Path(src).stat().st_size:
+        return False
+    tmp.replace(dst)
+    Path(f"{dst}.sha256").write_text(Path(f"{src}.sha256").read_text())
+    return valid(dst)
+
+
+def persist(path, target):
+    if target is not None and not valid(target / path.name):
+        target.mkdir(parents=True, exist_ok=True)
+        copy(path, target / path.name)
+
+
+def restore_shards(persist_dir, out):
+    """Copy every valid persisted shard into the local cache (SHA-verified); corrupt or missing
+    shards are not copied, so the cache run regenerates them. Returns the names restored."""
+    out.mkdir(parents=True, exist_ok=True)
+    restored = []
+    for path in sorted(Path(persist_dir).glob("*.pt")):
+        if valid(path) and (valid(out / path.name) or copy(path, out / path.name)):
+            restored.append(path.name)
+    print("RESTORED", len(restored), flush=True)
+    return restored
+
+
+def verify_pairing(dir_a, dir_p):
+    """The common_* shards of the two arms are the same crops: identical names and SHAs."""
+
+    def side(folder):
+        return {f.name: f.read_text().strip() for f in Path(folder).glob("common_*.pt.sha256")}
+
+    a, p = side(dir_a), side(dir_p)
+    ok = bool(a) and a == p
+    print(
+        "PAIRING_OK" if ok else "PAIRING_FAIL", json.dumps({"a": len(a), "p": len(p)}), flush=True
+    )
+    return ok
+
+
+def run(args, data, cases, model, device):
+    """The cache loop. Exit code 3 after the pace gate fails (finished shards are persisted)."""
+    common, xk, index, shard, computed, tick = [], [], 0, 0, 0, None
     loader = torch.utils.data.DataLoader(
         data, batch_size=1, num_workers=args.workers, collate_fn=u.collate,
         worker_init_fn=u._one_thread if args.workers else None,
     )  # fmt: skip
-    common, xk, index, shard = [], [], 0, 0
-
-    def done(name):
-        return (args.out / name).exists() or (args.persist and (args.persist / name).exists())
-
     for position, (item,) in enumerate(loader):
         if index >= args.crops:
             break
         if item is None:  # the motion left every crop position: skipped, as in training
             continue
-        name = f"xk_{args.backbone}_{shard:04d}.pt"
-        if not done(name):  # resumable: finished shards are skipped (data stays in step)
+        names = (f"common_{shard:04d}.pt", f"xk_{args.backbone}_{shard:04d}.pt")
+        if not all(valid(args.out / n) for n in names):  # finished shards are skipped
             common.append({
                 "case": cases[position], "y": item["y"].half(),
                 "x": (item["x"] * 255).round().to(torch.uint8), "support": item["support"],
                 "h": item["h"], "w": item["w"], "sigma": item["sigma"], "context": item["context"],
             })  # fmt: skip
+            tick = tick or time.perf_counter()
             xk.append(restore(model, item, device).cpu().half())
+            computed += 1
+            if computed == args.pace_after:
+                s_crop = (time.perf_counter() - tick) / computed
+                pace = {
+                    "stage": "cache", "crops_measured": computed, "s_per_crop": s_crop,
+                    "projected_h": s_crop * args.crops / 3600, "budget_h": args.budget_hours,
+                }  # fmt: skip
+                print("PACE", json.dumps(pace), flush=True)
+                if pace["projected_h"] > args.budget_hours:
+                    print("GATE_PACE_FAIL", json.dumps(pace), flush=True)
+                    return 3
         index += 1
         if index % args.shard == 0 or index == args.crops:
-            for stem, rows in ((f"common_{shard:04d}.pt", common), (name, xk)):
-                if rows and not done(stem):
-                    torch.save(rows, args.out / stem)
-                if (args.out / stem).exists():
-                    persist(args.out / stem, args.persist)
+            for name, rows in zip(names, (common, xk), strict=True):
+                if rows and not valid(args.out / name):
+                    write(rows, args.out / name)
+                persist(args.out / name, args.persist)
             print("SHARD", shard, index, flush=True)
             common, xk, shard = [], [], shard + 1
     print("CACHE_DONE", index, flush=True)
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--backbone", choices=("a", "p"))
+    parser.add_argument("--weights")
+    parser.add_argument("--drunet")
+    parser.add_argument("--root", type=Path, default=Path("data/GyroBlur-Synth"))
+    parser.add_argument("--crops", type=int, default=6000)
+    parser.add_argument("--shard", type=int, default=250)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--persist", type=Path, help="per-arm Drive dir, e.g. probe/s15/cache/a")
+    parser.add_argument("--device", default="cuda")
+    parser.add_argument("--workers", type=int, default=10)
+    parser.add_argument("--budget-hours", type=float, default=float("inf"))
+    parser.add_argument("--pace-after", type=int, default=100)
+    parser.add_argument("--restore", action="store_true", help="only copy valid persisted shards")
+    parser.add_argument("--verify-pairing", nargs=2, type=Path, metavar=("DIR_A", "DIR_P"))
+    args = parser.parse_args(argv)
+    if args.verify_pairing:
+        return 0 if verify_pairing(*args.verify_pairing) else 1
+    if args.persist:
+        restore_shards(args.persist, args.out)
+    if args.restore:
+        return 0
+    device = torch.device(args.device)
+    model = backbone(args.backbone, args.weights, args.drunet, device)
+    data, cases = crops(args.root, args.crops)
+    return run(args, data, cases, model, device)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

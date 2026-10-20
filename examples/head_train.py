@@ -9,14 +9,17 @@ from RefineHead.features.
 Loss: PSNR loss (mean over crops of 10 log10 MSE on the support). AdamW 5e-4, wd 0, 1k-step linear
 warm-up, cosine to 1e-7, grad clip 1.0, batch 8. The LAST checkpoint ships; no selection on val.
 Resume granularity: epoch boundary (last.ckpt each epoch; an epoch is minutes on an L4).
+Tags: PACE / GATE_PACE_FAIL (exit 3 after the epoch's last.ckpt), HEAD_DONE.
 
     python examples/head_train.py --cache DIR --arm a|p --drunet DRUNET [--weights s13A.pt] \
         --out DIR [--persist DRIVE_DIR] --epochs 30
 """
 
 import argparse
+import json
 import math
 import sys
+import time
 from pathlib import Path
 
 import lightning as L
@@ -148,6 +151,34 @@ class HeadModule(L.LightningModule):
         return {"optimizer": opt, "lr_scheduler": {"scheduler": sched, "interval": "step"}}
 
 
+class PaceGate(L.Callback):
+    """s/step over `window` steps from the first step >= `start` (in this process); projected
+    full-run hours > budget -> GATE_PACE_FAIL, stop at the next epoch boundary (last.ckpt is
+    saved there, so a resume is exact), exit 3. Always prints PACE."""
+
+    def __init__(self, start, window, budget_hours):
+        self.start, self.window, self.budget = start, window, budget_hours
+        self.mark, self.failed = None, False
+
+    def on_train_batch_end(self, trainer, *_):
+        step = trainer.global_step
+        if self.mark is None and step >= self.start:
+            self.mark = (step, time.perf_counter())
+        elif self.mark and self.mark[0] >= 0 and step - self.mark[0] >= self.window:
+            s_step = (time.perf_counter() - self.mark[1]) / (step - self.mark[0])
+            total = trainer.estimated_stepping_batches
+            pace = {"stage": "train", "step": step, "s_per_step": s_step,
+                    "projected_h": s_step * total / 3600, "budget_h": self.budget}  # fmt: skip
+            print("PACE", json.dumps(pace), flush=True)
+            self.mark = (-1, 0.0)  # measured once
+            if pace["projected_h"] > self.budget:
+                print("GATE_PACE_FAIL", json.dumps(pace), flush=True)
+                self.failed = True
+
+    def on_train_epoch_end(self, trainer, *_):
+        trainer.should_stop = trainer.should_stop or self.failed
+
+
 def loaders(cache, arm, batch, workers):
     train, val = Cache(cache, arm, False, True), Cache(cache, arm, True, False)
     make = lambda d, s: torch.utils.data.DataLoader(  # noqa: E731
@@ -170,16 +201,21 @@ def main(argv=None):
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--stop-epochs", type=int, help="tests: simulate a kill at this epoch")
+    parser.add_argument("--budget-hours", type=float, default=float("inf"))
+    parser.add_argument("--pace-start", type=int, default=1000, help="after warm-up")
+    parser.add_argument("--pace-window", type=int, default=200)
     args = parser.parse_args(argv)
     L.seed_everything(0, workers=True)
     train, val = loaders(args.cache, args.arm, args.batch, args.workers)
     module = HeadModule(args.epochs * len(train))
     ckpt_dir = args.persist or args.out
+    gate = PaceGate(args.pace_start, args.pace_window, args.budget_hours)
     trainer = L.Trainer(
         max_epochs=args.stop_epochs or args.epochs, accelerator=args.device, gradient_clip_val=1.0,
         precision="bf16-mixed" if torch.cuda.is_available() and args.device != "cpu" else "32-true",
         default_root_dir=args.out, log_every_n_steps=25, enable_progress_bar=False,
         callbacks=[
+            gate,  # Lightning runs ModelCheckpoint last, so last.ckpt is saved at the stop epoch
             L.pytorch.callbacks.ModelCheckpoint(
                 dirpath=ckpt_dir, save_last=True, save_top_k=0, every_n_epochs=1,
                 save_on_train_epoch_end=True,
@@ -188,6 +224,8 @@ def main(argv=None):
     )  # fmt: skip
     last = ckpt_dir / "last.ckpt"
     trainer.fit(module, train, val, ckpt_path=last if last.exists() else None)
+    if gate.failed:
+        raise SystemExit(3)
     head = {k: v.cpu() for k, v in module.head.state_dict().items()}
     merged = backbone(args.arm, args.weights, args.drunet, torch.device("cpu")).state_dict()
     merged |= {f"head.{k}": v for k, v in head.items()}
@@ -199,4 +237,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    main()  # exit 3 via SystemExit on GATE_PACE_FAIL

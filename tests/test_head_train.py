@@ -93,3 +93,76 @@ def test_kill_at_epoch_boundary_and_resume_matches(tmp_path):
     assert any(k.startswith("head.") for k in merged) and any(
         k.startswith("prior.") for k in merged
     )
+
+
+def fake_crops(n=6):
+    h, w = poses()
+    torch.manual_seed(1)
+    items = []
+    for _ in range(n):
+        x = torch.rand(3, N, N)
+        op = MotionBlur(h.float(), w.float(), (N, N))
+        items.append({"y": op.forward(x), "x": x, "support": op.mask, "h": h.float(),
+                      "w": w.float(), "sigma": 0.02, "context": torch.zeros(3)})  # fmt: skip
+    return items, list(range(1, n + 1))
+
+
+def cache_args(tmp_path, **kw):
+    from types import SimpleNamespace
+
+    base = {"crops": 6, "shard": 3, "out": tmp_path / "local", "persist": tmp_path / "drive",
+            "workers": 0, "backbone": "p", "pace_after": 2,
+            "budget_hours": float("inf")}  # fmt: skip
+    return SimpleNamespace(**(base | kw))
+
+
+def tiny_model():
+    return Unrolled(Identity3(), iterations=2, cg_steps=3, features=3).float().eval()
+
+
+def test_truncated_persisted_shard_is_detected_and_regenerated(tmp_path):
+    items, cases = fake_crops()
+    args = cache_args(tmp_path)
+    args.out.mkdir(parents=True)
+    assert head_cache.run(args, items, cases, tiny_model(), torch.device("cpu")) == 0
+    good = (args.persist / "common_0000.pt").read_bytes()
+    (args.persist / "common_0000.pt").write_bytes(good[: len(good) // 2])  # truncated on "Drive"
+    for f in args.out.iterdir():  # a fresh VM: nothing local
+        f.unlink()
+    assert "common_0000.pt" not in head_cache.restore_shards(args.persist, args.out)
+    assert head_cache.valid(args.out / "xk_p_0000.pt")  # the intact shards come back
+    head_cache.run(args, items, cases, tiny_model(), torch.device("cpu"))
+    assert head_cache.valid(args.persist / "common_0000.pt")
+    assert len(torch.load(args.persist / "common_0000.pt")) == 3
+
+
+def test_pairing_check(tmp_path):
+    items, cases = fake_crops()
+    for arm in ("a", "p"):
+        args = cache_args(tmp_path, backbone=arm, out=tmp_path / f"l{arm}", persist=tmp_path / arm)
+        args.out.mkdir(parents=True)
+        head_cache.run(args, items, cases, tiny_model(), torch.device("cpu"))
+    assert head_cache.verify_pairing(tmp_path / "a", tmp_path / "p")
+    (tmp_path / "p/common_0001.pt.sha256").write_text("0" * 64)
+    assert not head_cache.verify_pairing(tmp_path / "a", tmp_path / "p")
+
+
+@pytest.mark.parametrize("budget, code", [(1e-12, 3), (1e6, 0)])
+def test_cache_pace_gate(tmp_path, budget, code):
+    items, cases = fake_crops()
+    args = cache_args(tmp_path, budget_hours=budget)
+    args.out.mkdir(parents=True)
+    assert head_cache.run(args, items, cases, tiny_model(), torch.device("cpu")) == code
+
+
+@pytest.mark.skipif(not DRUNET.exists(), reason="needs DRUNet weights for the merged export")
+def test_train_pace_gate_stops_at_epoch_boundary_and_resumes(tmp_path):
+    synthetic_cache(tmp_path)
+    common = ["--cache", str(tmp_path), "--arm", "p", "--drunet", str(DRUNET), "--epochs", "2",
+              "--batch", "4", "--workers", "0", "--device", "cpu", "--pace-start", "1",
+              "--pace-window", "1", "--out", str(tmp_path / "run")]  # fmt: skip
+    with pytest.raises(SystemExit) as stop:
+        head_train.main([*common, "--budget-hours", "1e-12"])
+    assert stop.value.code == 3 and (tmp_path / "run/last.ckpt").exists()
+    _, trainer = head_train.main([*common, "--budget-hours", "1e6"])  # resumes and finishes
+    assert trainer.current_epoch == 2 and (tmp_path / "run/merged_p.pt").exists()

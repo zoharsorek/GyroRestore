@@ -2158,3 +2158,32 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
     - a dihedral restore test;
     - per-VM cost and ceiling, with the overrun history and the H-A-only option;
     - H-P's baseline eval on H-P's VM.
+- **§15 build (20 Oct, local):**
+  - **Code:**
+    - `lightning==2.6.6` pinned in uv.lock; it is in bootstrap's `uv export` (lightning,
+      pytorch-lightning, torchmetrics), and torch is still swapped to cu128 after.
+    - `examples/head_cache.py`: paired crops, shared `common_NNNN.pt` + per-arm `xk_ARM_NNNN.pt`, the
+      frozen backbone a (SHA f2f71cfb…) or p (pretrained, MLP identity), the training forward, a bounded
+      persist copy, resumable.
+    - `examples/head_train.py`: the LightningModule. Dihedral augmentation moves images, masks AND poses
+      (H' = T H T⁻¹), chosen from (epoch, crop); per-epoch seeded sampler; PSNR loss on support; AdamW
+      5e-4, 1k warm-up, cosine to 1e-7; clip 1.0; last.ckpt each epoch; exports head_ARM.pt +
+      merged_ARM.pt.
+    - `RefineHead` is split into `features` + batched `correction`; `forward` is unchanged.
+  - **Tests:** tests/test_head_train.py 10 passed; refine/unrolled 21 passed in total.
+    - For all 8 dihedral transforms: the operator on transformed poses/images equals the transformed
+      operator (atol 1e-9), the masks are equal, and an unrolled restore of the augmented crop equals
+      the transformed restore (identity prior, atol 1e-6).
+    - The cache calls the training forward.
+    - Kill at an epoch boundary and resume (confirmed by trainer.ckpt_path = last.ckpt) gives head
+      weights equal to the straight run (atol 1e-6).
+  - **Resume granularity:** epoch boundary (≈ 750 steps; minutes on an L4).
+  - **MPS smoke (backbone p, 8 crops at 384²):**
+    - cache: CACHE_DONE 8; the rerun skips finished shards; 32 s including start-up.
+    - On 2 crops, x_k(cache) vs a direct eval-style call: max |Δ| 3.6e-3, from fp16 storage of y and
+      x_k.
+    - **Shard size:** 1.48 MB common + 0.89 MB x_k per crop, so per 250 crops 370 + 221 MB. 6k crops ≈
+      8.9 GB common (shared) + 5.3 GB per arm.
+    - Head training: 2 epochs, 4 steps, 8 s.
+    - `s_fair_eval --conversion unshift --light y` loads merged_p.pt (case 14 FAIR 22.03 after 4 smoke
+      steps).

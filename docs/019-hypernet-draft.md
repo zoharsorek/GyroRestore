@@ -2187,3 +2187,18 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
     - Head training: 2 epochs, 4 steps, 8 s.
     - `s_fair_eval --conversion unshift --light y` loads merged_p.pt (case 14 FAIR 22.03 after 4 smoke
       steps).
+- **§15 job and cost (20 Oct, for the go):**
+  - **Job:** one script, ARM = a|p. Cache: 6k paired crops (shared shards in probe/s15/cache;
+    persisted shards are restored to local disk on resume). Then Lightning head training (30 epochs,
+    the last ckpt ships; head_ARM.pt and merged_ARM.pt persisted). Then the eval (unshift + light_y,
+    150 + CLEAN sanity + B6 pairs) and V1 vs the arm's backbone (A: s13A; P: the pretrained "frozen"
+    arm). Arm p also evaluates P alone (its baseline). Parity check and tests first.
+  - Drive has 196 GB free (df on a CPU mount); the cache needs ≈ 19.5 GB.
+  - **Cost (L4 1.7/h):**
+    - **H-A VM** ≈ 5.95 h ≈ **10.1** expected (setup 0.4 + cache 2.0 + train 1.9 + eval 1.3 +
+      V1 0.35); cap 10.6, backstop 6.5 h, **ceiling ≈ 11.4**.
+    - **H-P VM** + baseline eval ≈ 7.25 h ≈ **12.3**; cap 12.9, backstop 7.85 h, **ceiling ≈ 13.6**.
+    - **Both ≈ 22.4 / 25.0. H-A only ≈ 10.1 / 11.4.**
+    - The head step on L4 (≈ 0.3 s) is extrapolated from MPS, not measured.
+  - **Overrun history:** R1 quoted 4.3, cost ≈ 9.2. R2a ≈ 8.4 + 1.4 lost to a launch failure. §13
+    quoted 13.5, cost ≈ 15.5 (two Colab preemptions of the parallel VM).

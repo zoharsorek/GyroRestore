@@ -128,11 +128,7 @@ class MonitorEval(L.Callback):
             try:
                 import pyiqa
 
-                names = (
-                    ("niqe", "niqe_matlab"),
-                    ("brisque", "brisque_matlab"),
-                    ("topiq", "topiq_nr"),
-                )
+                names = (("niqe", "niqe_matlab"), ("topiq", "topiq_nr"))
                 self.iqa = {n: pyiqa.create_metric(m, device=self.iqa_device) for n, m in names}
             except ImportError:
                 self.iqa = {}  # NR metrics need pyiqa (installed on the VM)

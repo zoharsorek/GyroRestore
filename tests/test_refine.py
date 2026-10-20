@@ -46,3 +46,12 @@ def test_receptive_field_is_global():
     y2[:, 2, 2] += 1.0
     b = head(x, y2, op, op.mask)
     assert (a - b)[:, 60:, 60:].abs().max() > 0  # 58 px away still reacts
+
+
+def test_head_handles_sizes_not_divisible_by_the_unet():
+    """V1 frames are not multiples of 8 at every level: pad, then crop back (019 §13 V1 crash)."""
+    head = RefineHead(width=8, encoder=(1, 1, 1), decoder=(1, 1, 1), middle=1).double()
+    torch.nn.init.normal_(head.outro.weight, std=0.1)
+    op = shift_operator((36, 44))
+    x, y = torch.rand(3, 36, 44, dtype=torch.float64), torch.rand(3, 36, 44, dtype=torch.float64)
+    assert head(x, y, op, op.mask).shape == x.shape

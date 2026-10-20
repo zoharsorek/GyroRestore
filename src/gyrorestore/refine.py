@@ -101,6 +101,9 @@ class RefineHead(nn.Module):
         inputs = torch.cat([x, y, op.adjoint(residual), residual, valid[None].to(x.dtype), spread])[
             None
         ]
+        size = inputs.shape[-2:]  # pad to the U-Net's multiple (V1 frames are not), crop back after
+        pad = [0, -size[1] % self.multiple, 0, -size[0] % self.multiple]
+        inputs = torch.nn.functional.pad(inputs, pad, mode="replicate")
         h, skips = self.intro(inputs), []
         for encoder, down in zip(self.encoders, self.down, strict=True):
             h = encoder(h)
@@ -109,4 +112,4 @@ class RefineHead(nn.Module):
         h = self.middle(h)
         for up, decoder, skip in zip(self.ups, self.decoders, reversed(skips), strict=True):
             h = decoder(up(h) + skip)
-        return x + self.outro(h)[0]
+        return x + self.outro(h)[0, :, : size[0], : size[1]]

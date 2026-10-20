@@ -2041,3 +2041,13 @@ saturation mask too.
 - **Open restorer-side lever (later, its own proposal):** a saturation-aware forward model
   y = clip(Hx) (Whyte et al.), so saturated streaks are modelled instead of masked. It is physics, needs
   no oracle, and transfers to real cameras; light_y still costs ≈ 0.6 dB vs the oracle.
+- **§13 run log (20 Oct):**
+  - **Arm A** (L4 s13a-0921) completed: gate idle 0.003, 1.18 s/sample; END_SHA f2f71cfb…; EVAL, V1 and
+    BASE all exit 0. Rows committed (b08a313).
+  - **Arm B:** the session was lost twice by Colab with no Mac sleep (12:27 and 13:12, the second during
+    setup). Third VM s13b-1404: EVAL_RESUME 150 rows (prefix_sha b62dbf33…) → EVAL_EXIT 0. END_SHA
+    a4d187cd….
+  - **B's V1 CRASHED (V1_EXIT 1):** V1 frames are not divisible at every U-Net level (134 vs 135). Fix:
+    the head pads inputs to its multiple (replicate) and crops back, with a regression test. S frames
+    (720×1280) and 256² crops need no padding, so B's training and S eval are unaffected exactly.
+  - B's V1 rows are still missing; proposal below.

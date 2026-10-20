@@ -2314,3 +2314,7 @@ at 256², tag 8e6. Held-out 5% by case id, monitor only.
     cost.
   - (c7) Cost ≈ 12.3 expected, ceiling ≈ 14, single L4, ~7 h awake; phase 2 ≈ +15 under a separate go;
     the overrun history is stated.
+- **Learnable σ in the backbone (user question, 20 Oct): skipped for now (user OK).** Reasons: the
+  018 scalar-oracle σ gave ≈ 0 dB (2 cases); the fine-tuned DRUNet absorbs noise-level mismatch; it
+  would break the x_K cache and the frozen-backbone attribution. If revisited, it is a separate σ-only
+  step on frozen A before caching, with its own pre-registered rule.

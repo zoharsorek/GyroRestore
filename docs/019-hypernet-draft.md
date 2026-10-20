@@ -2318,3 +2318,30 @@ at 256², tag 8e6. Held-out 5% by case id, monitor only.
   018 scalar-oracle σ gave ≈ 0 dB (2 cases); the fine-tuned DRUNet absorbs noise-level mismatch; it
   would break the x_K cache and the frozen-backbone attribution. If revisited, it is a separate σ-only
   step on frozen A before caching, with its own pre-registered rule.
+- **§16 build (20 Oct, 7348832):**
+  - **Refiner** (`gyrorestore.refine.Refiner`): an x_K-only NAF U-Net (width 32, encoder (2,2,4), middle
+    4, decoder (1,1,1); no FFT block), ≈ 2.93 M params, out = x + f(x), zero-init.
+    - `Unrolled(refiner=…)` applies it after the iterations.
+    - The eval loaders rebuild it from the "refiner.*" keys (`Refiner.from_state`, no side config).
+    - RecipeNet is deferred (auditor).
+  - **Training package** `gyrorestore.training`: `BaseLightningModule` (cls-string builders,
+    WarmupCosine with total = max_steps), `RefinerLightningModule(config)`, `MaskedPSNRLoss`,
+    `RefinerCache` (image-only dihedral on x_k, x and support), `EpochSampler`, `PaceGate`, `ValCurve`,
+    `phase2_trigger`; config `configs/refiner_phase1.py` (ml_collections 1.1.0); runner
+    `examples/refiner_run.py`.
+  - Cache: `head_cache.py --mode refiner` (256², tag 8e6, ref_*.pt: x_k fp16, x uint8, support;
+    shard integrity, persist, pace gate reused).
+  - **Resume:** validation once per epoch, and the checkpoint keeps an epoch-end file (save_top_k=1)
+    plus last.ckpt. The train sampler's epoch = completed steps // steps per epoch, because Lightning
+    2.6's set_epoch skips an epoch on resume. A crash after an epoch resumes **bit-for-bit** (test).
+    - The same two Lightning issues exist in §15's head_train (save_top_k=0 writes no epoch-end
+      ckpt; set_epoch skip). §15 is superseded and unchanged.
+  - **Tests:** tests/test_refiner.py, 9 passed: identity, x-only signature, from_state rebuild,
+    Unrolled + refiner == backbone, the dihedral triplet, fast_dev_run, clean-stop resume, crash
+    resume (exact), pace gate exit 3, phase-2 trigger, eval loader. With refine, unrolled,
+    head_train, recipe_e2e, v1_transfer_ceiling and u018: 76 passed. The loss mask is FairSamples'
+    support (full-frame light_y, then cropped; §13 test).
+  - **MPS smoke (engineering only):**
+    - cache 24 crops from s13A: 1.42 s/crop, 0.66 MB/crop (20k ≈ 13 GB);
+    - 6 training steps at batch 16: 1.65 s/step;
+    - merged.pt evaluates via `s_fair_eval --conversion unshift --light y` (case 14 runs).

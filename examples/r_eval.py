@@ -84,7 +84,10 @@ def nr_metrics(device):
     try:
         import pyiqa
 
-        return {m: pyiqa.create_metric(m, device=device) for m in ("niqe_matlab", "topiq_nr")}
+        return {
+            m: pyiqa.create_metric(m, device=device)
+            for m in ("niqe_matlab", "brisque_matlab", "topiq_nr")
+        }
     except ImportError:
         return {}  # local Mac: NR metrics run on the VM (pyiqa there)
 
@@ -103,8 +106,8 @@ def selftest(args, scenes=("003", "009")):
         t = torch.from_numpy(encode(image)).permute(2, 0, 1)[None].float().div(255).to(device)
         with torch.no_grad():
             got = {m: float(f(t)) for m, f in metrics.items()}
-        tol = {"niqe_matlab": 0.05, "topiq_nr": 0.005}
-        ok &= all(abs(got[m] - a8[scene][m]) <= tol[m] for m in got) and len(got) == 2
+        tol = {"niqe_matlab": 0.05, "brisque_matlab": 0.5, "topiq_nr": 0.005}
+        ok &= all(abs(got[m] - a8[scene][m]) <= tol[m] for m in got) and len(got) == 3
         print("SELFTEST", scene, json.dumps({"got": got, "a8": {m: a8[scene][m] for m in tol}}))
     print("PYIQA_SELFTEST_OK" if ok else "PYIQA_SELFTEST_FAIL", flush=True)
     return ok

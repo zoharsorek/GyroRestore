@@ -2081,3 +2081,60 @@ saturation mask too.
   - **Next, ranked by dB per unit:** (i) further continuation on the method path with a pre-registered
     V1 stop; (ii) the saturation-aware forward model y = clip(Hx); (iii) the real-data track (free V1
     tests first).
+
+## 15. Refinement head, real training (user, 20 Oct; DRAFT for the auditor)
+
+**Why:** §13 trained the head for ≈ 500 steps jointly with the backbone. That is smoke scale, and its
+null ("not at this scale") says nothing about a properly trained head. The user asks for a real
+training run: a Lightning module, epochs, an LR schedule, with the restorer FROZEN. The user also asks
+for an arm on top of the original pretrained DRUNet (no fine-tuning).
+
+**Arms (each a frozen backbone + a head trained from zero-init; same head, data recipe and schedule):**
+- **H-A:** backbone = §13 arm A (s13A.pt, f2f71cfb…, the adopted restorer). Reference = A's committed
+  §13 rows (same eval path), so no re-eval of A.
+- **H-P:** backbone = pretrained DRUNet in the same unrolled solver (MLP at identity, 8 iterations,
+  CG 10; the 018 init model). It needs its own baseline eval on the method path (unshift + light_y):
+  that arm has never been scored there.
+
+**Stage 1, cache (GPU, per backbone):**
+- N_c fixed 384² crops of the 4,917 non-dev S train images, seeds (7_000_000 + arm, epoch, index), the
+  method path (unshift, light_y), produced by r1_train.FairSamples.
+- Restorer forward only (no grad) → x_K.
+- Stored per crop: y (fp16), x_K (fp16), x_sharp (uint8), the valid and light bits, and (h, w) poses.
+  ≈ 2.3 MB per crop.
+- Residual channels Hx − y and Hᵀ(Hx − y) are recomputed on the GPU each step from (h, w), so
+  augmentation stays exact.
+- Shards are persisted to Drive (resumable).
+- 5% of crops (by image id, disjoint) are held out as a TRAIN-split validation set for monitoring
+  only.
+
+**Stage 2, head training (new Lightning dependency, user-approved):**
+- `examples/head_train.py` with a LightningModule.
+- Augmentation: random dihedral (flips/rot90) applied to the images AND the poses (H' = T H T⁻¹; unit
+  test: the operator on transformed images == the transformed operator).
+- Loss: PSNR loss (NAFNet/GDN) on support pixels. AdamW, peak lr 5e-4, 1k-step linear warm-up, cosine
+  to 1e-7, weight decay 0, batch 8, grad clip 1.0.
+- E epochs fixed in the rule; the **last checkpoint ships** (no selection on val, val is logged only).
+- Checkpoints to Drive every ≤ 10 min; Lightning resume.
+
+**Stage 3, eval (pre-registered):** `s_fair_eval --conversion unshift --light y` on the 150 (CLEAN
+sanity 20, B6 pairs 14), plus V1 vs the arm's own backbone.
+
+**Readings:**
+- **H-A:** head adopted iff (A+head) − A ≥ +0.3 dB with cluster CI low > 0 AND V1 no-harm vs A.
+- **H-P:** (P+head) − P, same scale; descriptive comparison with A (fine-tuning vs head).
+- A null after a full schedule reads "head adds nothing on a frozen restorer" for that backbone.
+
+**MPS timing (R2a weights as the stand-in, same arch):**
+- cache forward at 384² ≈ 3.1 s/crop;
+- head step (batch 8, 384², fwd+bwd) 0.77 s.
+- At the measured MPS→L4 ratio ≈ 2.6 (training): ≈ 1.2 s/crop cache and ≈ 0.3 s/step on L4.
+- An L4 timing check is folded into each job (gate as before).
+
+**Sizing (proposal, for the auditor):** N_c = 6,000 crops per backbone (≈ 14 GB; cache ≈ 2.0 h); E = 30
+epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
+- Per arm: setup 0.35 + cache 2.0 + train 1.9 + eval 1.65 ≈ 5.9 h ≈ 10 units.
+- H-P also needs its baseline eval (+1.3 h ≈ 2.2).
+- **Both arms ≈ 22 units.** H-A alone ≈ 10.
+- Runs are sequential, one L4 at a time: parallel L4s were preempted in §13.
+- Open for the auditor: Drive space for ≈ 28 GB of cache shards; fewer crops/epochs to cut cost.

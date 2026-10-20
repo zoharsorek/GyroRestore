@@ -2465,3 +2465,6 @@ the frozen backbone + refiner. Advantages:
     - Outputs are encoded as B6 saves them ((clip ** (1/2.2)) × 255).
   - **Metrics:** pyiqa niqe_matlab (A8's reproduced convention) + topiq_nr, plus the reblur rms
     ‖H x̂ − y‖ on support.
+- **§17 R unshift gate, result (inputs only, the 10 calibration scenes):** fitted |d| max 0.09 px,
+  **median 0.007 px ≤ 20 → mode "unshift"** (on R it is effectively a no-op: B6's real field carries
+  no centre shift). Report: reports/gbr-unshift-gate.json.

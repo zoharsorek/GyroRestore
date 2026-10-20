@@ -2291,3 +2291,26 @@ at 256², tag 8e6. Held-out 5% by case id, monitor only.
 - setup 0.35 h.
 - **Expected ≈ 7.2 h ≈ 12.3 units; ceiling ≈ 14** (cap 13, pace gates per stage).
 - Phase 2 (+120k steps ≈ 9 h ≈ 15 units) is a separate go.
+- **§15 status (for the auditor):** §15 was NEVER launched. Its spend is 0 GPU units (only the CPU fetch VM
+  for the Drive df and the s13 weights). No cache shards exist. Its code (head_cache shard integrity,
+  pairing, pace gates; head_train Lightning) is reused by §16. "Superseded" hides no spend.
+- **§16 auditor review (20 Oct): APPROVED in design, with conditions:**
+  - (a) 256² crops are accepted. **Decision: the residual FFT block is dropped** from the refiner, so
+    the global spectral train/test size mismatch is gone and no full-frame monitor is needed. The NAF
+    U-Net's reach comes from 3 downsamplings.
+  - (b) **Stage J is deferred**: not built until the real track (self-calibration) reaches it. The
+    module leaves the RecipeNet slot at identity.
+  - (c1) **Phase-2 trigger (pre-registered):** the held-out crop PSNR over the last 20% of phase-1 steps
+    improves by ≥ 0.05 dB with a regression-slope CI low > 0. Otherwise there is no phase 2. The
+    user's go is required either way.
+  - (c2) The loss mask = the light_y support from the same code path as the eval (crop-equals-full
+    test reused).
+  - (c3) Image-only dihedral on (x_K, sharp, mask), tested as a consistent triplet.
+  - (c4) Adoption, null wording and the overfit label as in §15.
+  - (c5) **Real-data risk:** an image-only S-trained refiner can hallucinate texture or inflate NR
+    metrics on real images. V1 no-harm vs A is mandatory (also reported vs R1). Before R is ever
+    scored: a pre-registered V1 fidelity check that the refiner does not increase ‖H·x̂ − y‖.
+  - (c6) Reuse §15's shard integrity, per-arm persist and pace gates, plus UTIL; the gates decide the
+    cost.
+  - (c7) Cost ≈ 12.3 expected, ceiling ≈ 14, single L4, ~7 h awake; phase 2 ≈ +15 under a separate go;
+    the overrun history is stated.

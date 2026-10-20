@@ -2051,3 +2051,16 @@ saturation mask too.
     the head pads inputs to its multiple (replicate) and crops back, with a regression test. S frames
     (720×1280) and 256² crops need no padding, so B's training and S eval are unaffected exactly.
   - B's V1 rows are still missing; proposal below.
+- **§13 S readings (all three row sets complete; computed with s13_summary's functions; B's V1
+  pending; UNVERIFIED until the audit):**
+  - **Honest baseline** R2a + unshift + light_y: FAIR **22.616** (vs B6 on the 14 pairs −3.59 PSNR,
+    −0.092 SSIM). That confirms the ≈ −0.5…−0.7 dB oracle-mask correction.
+  - **Arm A** (R2a continued on the method path): FAIR **23.226**, vs baseline **+0.610**, CI
+    [0.498, 0.721] → **capacity gain**. CLEAN vs baseline +0.884. vs B6 −3.01 PSNR, −0.079 SSIM.
+    **V1 vs R2a +0.130** (CI high 0.286, 16/20) → PASS; vs R1 −0.111.
+  - **Arm B** (+ head): FAIR 23.216, vs baseline +0.600, CI [0.489, 0.712]. CLEAN vs baseline +0.877.
+    vs B6 −3.02.
+  - **B − A = −0.010, CI [−0.021, +0.001] → head NOT adopted** (needs ≥ +0.3; B's V1 cannot change
+    this). Per the pre-registration: "not at this scale" (≈ 500 steps from zero-init).
+  - **No V1 stop signal from A.** B's V1 is needed only for the stop-signal formality and as
+    descriptive data.

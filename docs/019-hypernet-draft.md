@@ -2202,3 +2202,12 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
     - The head step on L4 (≈ 0.3 s) is extrapolated from MPS, not measured.
   - **Overrun history:** R1 quoted 4.3, cost ≈ 9.2. R2a ≈ 8.4 + 1.4 lost to a launch failure. §13
     quoted 13.5, cost ≈ 15.5 (two Colab preemptions of the parallel VM).
+- **§15 fixes for the auditor's findings (35949bf):**
+  - Shards: tmp → size check → rename → SHA sidecar; restore copies only SHA-valid shards, so a truncated
+    shard is regenerated (tested).
+  - Per-arm persist dirs probe/s15/cache/{a,p}; `--verify-pairing` proves the common shards are identical
+    (PAIRING_OK/FAIL), run post hoc on the fetched sidecars.
+  - Pace gates (PACE lines logged; GATE_PACE_FAIL → exit 3, progress persisted): cache after 100
+    computed crops, budget 2.6 h; head training after warm-up over 200 steps, budget 2.6 h (stops at the
+    epoch boundary with last.ckpt; resume exact, tested).
+  - nvidia-smi is sampled 120 s once training logs PACE.

@@ -9,6 +9,8 @@ train ids; the same crops for every backbone (paired arms). Shards of `--shard` 
 Each shard is written via .tmp + rename + a <name>.sha256 sidecar, then copied the same way to the
 per-arm --persist dir (bounded, size-checked). A shard is done only if its SHA matches the sidecar.
 Tags: PACE / GATE_PACE_FAIL (exit 3), SHARD, CACHE_DONE, RESTORED, PAIRING_OK / PAIRING_FAIL.
+§16 `--mode refiner` (the x_K-only refiner): 256² crops, tag 8_000_000, one shard kind
+  ref_NNNN.pt      case, x_k (fp16), x (uint8), support (bool: the training loss mask)
 
     python examples/head_cache.py --backbone a --weights s13A.pt --drunet DRUNET --crops 6000 \
         --out DIR [--persist DRIVE_DIR]
@@ -56,11 +58,11 @@ def restore(model, item, device):
     return out
 
 
-def crops(root, n):
+def crops(root, n, tag=TAG, crop=CROP):
     ids = train_ids(root)
-    order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(TAG)).tolist()
+    order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(tag)).tolist()
     starts, st = stream(root)
-    data = FairSamples(root, ids, starts, st, 0, CROP, TAG, "unshift", "y")
+    data = FairSamples(root, ids, starts, st, 0, crop, tag, "unshift", "y")
     return torch.utils.data.Subset(data, order), [ids[i] for i in order]
 
 
@@ -140,15 +142,26 @@ def run(args, data, cases, model, device):
             break
         if item is None:  # the motion left every crop position: skipped, as in training
             continue
-        names = (f"common_{shard:04d}.pt", f"xk_{args.backbone}_{shard:04d}.pt")
+        refiner = getattr(args, "mode", "head") == "refiner"
+        names = (
+            (f"ref_{shard:04d}.pt",)
+            if refiner
+            else (f"common_{shard:04d}.pt", f"xk_{args.backbone}_{shard:04d}.pt")
+        )
         if not all(valid(args.out / n) for n in names):  # finished shards are skipped
-            common.append({
-                "case": cases[position], "y": item["y"].half(),
-                "x": (item["x"] * 255).round().to(torch.uint8), "support": item["support"],
-                "h": item["h"], "w": item["w"], "sigma": item["sigma"], "context": item["context"],
-            })  # fmt: skip
+            x = (item["x"] * 255).round().to(torch.uint8)
             tick = tick or time.perf_counter()
-            xk.append(restore(model, item, device).cpu().half())
+            x_k = restore(model, item, device).cpu().half()
+            if refiner:  # §16: only what the x_K-only refiner and its loss need
+                common.append({"case": cases[position], "x_k": x_k, "x": x,
+                               "support": item["support"]})  # fmt: skip
+            else:
+                common.append({
+                    "case": cases[position], "y": item["y"].half(), "x": x,
+                    "support": item["support"], "h": item["h"], "w": item["w"],
+                    "sigma": item["sigma"], "context": item["context"],
+                })  # fmt: skip
+                xk.append(x_k)
             computed += 1
             if computed == args.pace_after:
                 s_crop = (time.perf_counter() - tick) / computed
@@ -162,7 +175,7 @@ def run(args, data, cases, model, device):
                     return 3
         index += 1
         if index % args.shard == 0 or index == args.crops:
-            for name, rows in zip(names, (common, xk), strict=True):
+            for name, rows in zip(names, (common, xk)[: len(names)], strict=True):
                 if rows and not valid(args.out / name):
                     write(rows, args.out / name)
                 persist(args.out / name, args.persist)
@@ -188,6 +201,9 @@ def main(argv=None):
     parser.add_argument("--pace-after", type=int, default=100)
     parser.add_argument("--restore", action="store_true", help="only copy valid persisted shards")
     parser.add_argument("--verify-pairing", nargs=2, type=Path, metavar=("DIR_A", "DIR_P"))
+    parser.add_argument("--mode", choices=("head", "refiner"), default="head", help="§16: refiner")
+    parser.add_argument("--tag", type=int)
+    parser.add_argument("--crop", type=int)
     args = parser.parse_args(argv)
     if args.verify_pairing:
         return 0 if verify_pairing(*args.verify_pairing) else 1
@@ -195,9 +211,12 @@ def main(argv=None):
         restore_shards(args.persist, args.out)
     if args.restore:
         return 0
+    args.out.mkdir(parents=True, exist_ok=True)  # also without --persist (local smoke)
     device = torch.device(args.device)
     model = backbone(args.backbone, args.weights, args.drunet, device)
-    data, cases = crops(args.root, args.crops)
+    refiner = args.mode == "refiner"
+    tag = args.tag or (8_000_000 if refiner else TAG)
+    data, cases = crops(args.root, args.crops, tag, args.crop or (256 if refiner else CROP))
     return run(args, data, cases, model, device)
 
 

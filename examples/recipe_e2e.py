@@ -44,6 +44,7 @@ from gyrorestore.data import listing
 from gyrorestore.geometry import exposure_homographies, pose_count  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma  # noqa: E402
+from gyrorestore.refine import Refiner  # noqa: E402
 from gyrorestore.solver import conjugate_gradient  # noqa: E402
 
 T_D = 0.005
@@ -163,7 +164,10 @@ def unroll(model, y, sigma_y, op, mask, context, use_checkpoint):
 def restorer(drunet, finetuned, device):
     state = torch.load(finetuned, map_location="cpu") if finetuned else None
     head = state is not None and any(k.startswith("head.") for k in state)  # 019 §13
-    model, _ = u018_pilot.build_model(drunet, "denoiser", 8, 10, torch.device("cpu"), head=head)
+    refiner = Refiner.from_state(state) if state and "refiner.intro.weight" in state else None
+    model, _ = u018_pilot.build_model(
+        drunet, "denoiser", 8, 10, torch.device("cpu"), head=head, refiner=refiner
+    )
     if state is not None:
         model.load_state_dict(state)
     return model.eval().requires_grad_(False).to(device)

@@ -347,7 +347,7 @@ def collate(items):
 ARMS = ("both", "sigma", "denoiser")  # 018 A2: which parts train (sigma = MLP, denoiser = DRUNet)
 
 
-def build_model(drunet, arm, iterations, cg_steps, device, head=False):
+def build_model(drunet, arm, iterations, cg_steps, device, head=False, refiner=None):
     prior = load_drunet(drunet, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3)
     model = Unrolled(
         prior,
@@ -358,6 +358,7 @@ def build_model(drunet, arm, iterations, cg_steps, device, head=False):
         bound=2.0,
         amp=True,
         head=RefineHead() if head else None,
+        refiner=refiner,
     ).to(device)
     model.prior.requires_grad_(arm in ("both", "denoiser"))
     model.mlp.requires_grad_(arm in ("both", "sigma"))  # denoiser arm: MLP stays identity

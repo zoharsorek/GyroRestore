@@ -51,6 +51,7 @@ from v1_residual_attribution import FITS, fit  # noqa: E402
 from gyrorestore.benchmark import gyrodvd_metrics  # noqa: E402
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, denoise, load_drunet  # noqa: E402
 from gyrorestore.pnp import blind_sigma, restore_pnp  # noqa: E402
+from gyrorestore.refine import Refiner  # noqa: E402
 
 T_D = 0.005
 FLOOR = 7.65 / 255
@@ -83,7 +84,10 @@ def unrolled(drunet, finetuned, device):
     """The 018 model at its A7 configuration; with `finetuned`, the A7 end state."""
     state = torch.load(finetuned, map_location=device) if finetuned is not None else None
     head = state is not None and any(k.startswith("head.") for k in state)  # 019 §13 arm B
-    model, _ = u018_pilot.build_model(drunet, "denoiser", 8, 10, device, head=head)
+    refiner = (
+        Refiner.from_state(state) if state and "refiner.intro.weight" in state else None
+    )  # §16
+    model, _ = u018_pilot.build_model(drunet, "denoiser", 8, 10, device, head=head, refiner=refiner)
     if state is not None:
         model.load_state_dict(state)
     return model.eval()

@@ -16,10 +16,8 @@ Tags: PACE / GATE_PACE_FAIL (exit 3 after the epoch's last.ckpt), HEAD_DONE.
 """
 
 import argparse
-import json
 import math
 import sys
-import time
 from pathlib import Path
 
 import lightning as L
@@ -30,26 +28,10 @@ from head_cache import backbone  # noqa: E402
 
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.refine import RefineHead  # noqa: E402
+from gyrorestore.training.callbacks import PaceGate  # noqa: E402
+from gyrorestore.training.data import EpochSampler, dihedral  # noqa: E402
 
 PEAK, FLOOR, WARMUP = 5e-4, 1e-7, 1000
-
-
-def dihedral(k, n):
-    """Transform k in 0..7 on an n x n crop: an image function and the pixel map T (x' = T x)."""
-    t, fx, fy = k & 1, (k >> 1) & 1, (k >> 2) & 1
-    swap = torch.tensor([[0.0, 1, 0], [1, 0, 0], [0, 0, 1]], dtype=torch.float64)
-    flip_x = torch.tensor([[-1.0, 0, n - 1], [0, 1, 0], [0, 0, 1]], dtype=torch.float64)
-    flip_y = torch.tensor([[1.0, 0, 0], [0, -1, n - 1], [0, 0, 1]], dtype=torch.float64)
-    T = torch.eye(3, dtype=torch.float64)
-    for on, m in ((t, swap), (fx, flip_x), (fy, flip_y)):
-        T = m @ T if on else T
-
-    def image(a):  # ... x H x W, the same order as T
-        a = a.transpose(-1, -2) if t else a
-        a = a.flip(-1) if fx else a
-        return a.flip(-2) if fy else a
-
-    return image, T
 
 
 def transform(item, k):
@@ -85,24 +67,6 @@ class Cache(torch.utils.data.Dataset):
             g = torch.Generator().manual_seed(epoch * 1_000_003 + crop)
             item = transform(item, int(torch.randint(8, (1,), generator=g)))
         return item
-
-
-class EpochSampler(torch.utils.data.Sampler):
-    """One fixed permutation per epoch (seeded by the epoch): a resumed run replays the order."""
-
-    def __init__(self, n, shuffle):
-        self.n, self.shuffle, self.epoch = n, shuffle, 0
-
-    def set_epoch(self, epoch):
-        self.epoch = epoch
-
-    def __len__(self):
-        return self.n
-
-    def __iter__(self):
-        order = torch.randperm(self.n, generator=torch.Generator().manual_seed(self.epoch))
-        order = order if self.shuffle else torch.arange(self.n)
-        return iter((self.epoch * self.n + order).tolist())
 
 
 def collate(items):
@@ -149,34 +113,6 @@ class HeadModule(L.LightningModule):
 
         sched = torch.optim.lr_scheduler.LambdaLR(opt, factor)
         return {"optimizer": opt, "lr_scheduler": {"scheduler": sched, "interval": "step"}}
-
-
-class PaceGate(L.Callback):
-    """s/step over `window` steps from the first step >= `start` (in this process); projected
-    full-run hours > budget -> GATE_PACE_FAIL, stop at the next epoch boundary (last.ckpt is
-    saved there, so a resume is exact), exit 3. Always prints PACE."""
-
-    def __init__(self, start, window, budget_hours):
-        self.start, self.window, self.budget = start, window, budget_hours
-        self.mark, self.failed = None, False
-
-    def on_train_batch_end(self, trainer, *_):
-        step = trainer.global_step
-        if self.mark is None and step >= self.start:
-            self.mark = (step, time.perf_counter())
-        elif self.mark and self.mark[0] >= 0 and step - self.mark[0] >= self.window:
-            s_step = (time.perf_counter() - self.mark[1]) / (step - self.mark[0])
-            total = trainer.estimated_stepping_batches
-            pace = {"stage": "train", "step": step, "s_per_step": s_step,
-                    "projected_h": s_step * total / 3600, "budget_h": self.budget}  # fmt: skip
-            print("PACE", json.dumps(pace), flush=True)
-            self.mark = (-1, 0.0)  # measured once
-            if pace["projected_h"] > self.budget:
-                print("GATE_PACE_FAIL", json.dumps(pace), flush=True)
-                self.failed = True
-
-    def on_train_epoch_end(self, trainer, *_):
-        trainer.should_stop = trainer.should_stop or self.failed
 
 
 def loaders(cache, arm, batch, workers):

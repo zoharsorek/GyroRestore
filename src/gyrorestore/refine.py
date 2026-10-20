@@ -117,3 +117,71 @@ class RefineHead(nn.Module):
     def forward(self, x: Tensor, y: Tensor, op, valid: Tensor) -> Tensor:
         """C x H x W x and y; op: the MotionBlur; valid: H x W bool -> the refined image."""
         return x + self.correction(self.features(x, y, op, valid)[None])[0]
+
+
+class Refiner(nn.Module):
+    """019 §16: the minimal x_K-only refiner, out = x + f(x). A NAFNet U-Net (3 down-samplings, no
+    FFT block, so 256² training and full-frame eval see the same operator); it never sees y or any
+    y-derived channel, so it cannot bypass the solver. Zero-init last conv: step 0 = the backbone.
+    (RecipeNet, the other §16 module, is deferred to the real track by the auditor.)"""
+
+    def __init__(self, width: int = 32, encoder=(2, 2, 4), decoder=(1, 1, 1), middle: int = 4):
+        super().__init__()
+        self.intro = nn.Conv2d(3, width, 3, padding=1)
+        self.down, self.encoders, self.ups, self.decoders = (nn.ModuleList() for _ in range(4))
+        for n in encoder:
+            self.encoders.append(nn.Sequential(*[NAFBlock(width) for _ in range(n)]))
+            self.down.append(nn.Conv2d(width, 2 * width, 2, stride=2))
+            width *= 2
+        self.middle = nn.Sequential(*[NAFBlock(width) for _ in range(middle)])
+        for n in decoder:
+            self.ups.append(nn.Sequential(nn.Conv2d(width, 2 * width, 1), nn.PixelShuffle(2)))
+            width //= 2
+            self.decoders.append(nn.Sequential(*[NAFBlock(width) for _ in range(n)]))
+        self.outro = nn.Conv2d(width, 3, 3, padding=1)
+        nn.init.zeros_(self.outro.weight)
+        nn.init.zeros_(self.outro.bias)
+        self.multiple = 2 ** len(encoder)
+
+    def forward(self, x: Tensor) -> Tensor:
+        """C x H x W or N x C x H x W (any H, W: replicate-padded, cropped back) -> refined x."""
+        single = x.ndim == 3
+        h = x[None] if single else x
+        size = h.shape[-2:]
+        pad = [0, -size[1] % self.multiple, 0, -size[0] % self.multiple]
+        f, skips = self.intro(torch.nn.functional.pad(h, pad, mode="replicate")), []
+        for encoder, down in zip(self.encoders, self.down, strict=True):
+            f = encoder(f)
+            skips.append(f)
+            f = down(f)
+        f = self.middle(f)
+        for up, decoder, skip in zip(self.ups, self.decoders, reversed(skips), strict=True):
+            f = decoder(up(f) + skip)
+        out = h + self.outro(f)[..., : size[0], : size[1]]
+        return out[0] if single else out
+
+    @classmethod
+    def from_state(cls, state: dict, prefix: str = "refiner.") -> "Refiner":
+        """Rebuild the architecture from a state dict's keys (width from the intro conv, block
+        counts from the indices), so checkpoints need no side config."""
+
+        def blocks(part):
+            ids = {
+                tuple(k[len(prefix + part) :].split(".")[:2])
+                for k in state
+                if k.startswith(prefix + part)
+            }
+            n = max(int(a) for a, _ in ids) + 1
+            return tuple(len({b for a, b in ids if int(a) == i}) for i in range(n))
+
+        middle = {
+            k[len(prefix + "middle.") :].split(".")[0]
+            for k in state
+            if k.startswith(prefix + "middle.")
+        }
+        return cls(
+            width=state[prefix + "intro.weight"].shape[0],
+            encoder=blocks("encoders."),
+            decoder=blocks("decoders."),
+            middle=len(middle),
+        )

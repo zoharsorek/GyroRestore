@@ -2450,3 +2450,18 @@ the frozen backbone + refiner. Advantages:
      - The R mechanism (B6's field via the A6 port) carries the auditor's conditions (codec test at
        760×1000/K-4, the unshift gate |d| ≤ 20 px on the calibration scenes, light_y domain test),
        all pre-registered before any R output.
+- **§17 R pre-registration (fork build, 20 Oct; committed before any R output of our method):**
+  - **Splits** (reports/gbr-splits.json): calibration = the existing 10 (Random("gbr-cal"): 003 009
+    037 044 056 060 062 078 096 099); monitor = 20 from Random("gbr-monitor") over the other 89:
+    002 005 014 024 027 028 030 033 035 050 053 063 068 069 074 075 082 089 094 098; sealed = the
+    remaining 69. No output of our method is produced on the sealed 69 before the final freeze.
+  - **Unshift gate on R (inputs only):** fit_shift on the decoded B6-field poses with R's K (K_S22/4) on
+    the 10 calibration scenes. Conversion "unshift" iff the median |d| ≤ 20 px, else "dense2px".
+  - **Intensity domain:**
+    - R's y is the A6/A8 "raw" prep (rawpy gamma (1,1), camera WB, /255): LINEAR RGB.
+    - S's PNGs are linear RGB (rsblur/benchmark convention, no display gamma), loaded /255 in dev_case.
+    - Same domain, so R feeds the restorer y = PNG/255 with no gamma, and light_y (≥ 0.98) applies in
+      the linear domain as in training.
+    - Outputs are encoded as B6 saves them ((clip ** (1/2.2)) × 255).
+  - **Metrics:** pyiqa niqe_matlab (A8's reproduced convention) + topiq_nr, plus the reblur rms
+    ‖H x̂ − y‖ on support.

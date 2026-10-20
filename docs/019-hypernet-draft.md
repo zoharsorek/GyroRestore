@@ -2514,3 +2514,20 @@ the frozen backbone + refiner. Advantages:
   - **Reblur lead (calibration smoke):** ours 0.0312 vs B6 0.0234. Both are computed on the SAME support
     (valid & ~light_y) with the same clamp(0, 1), so the difference is real. Recorded as a lead
     (over-regularisation or the σ floor on real noise); calibration scenes only.
+
+### §16 local smoke (user, 20 Oct; auditor-approved with conditions)
+- 20% of train = 983 of 4,917 non-dev images (Random("s16-smoke")), ≈ 4,000 cached 256² crops, tag 9e6,
+  frozen s13A, the method path. Same refiner, loss and schedule; 20 epochs ≈ 5,000 steps; MPS.
+- Periodic eval every 5 epochs (5/10/15/20), via MonitorEval:
+  - **S monitor = 50 seeded dev ids OUTSIDE subset150** (Random("s16-smoke-dev")), NOT dev150. dev150
+    stays clean for §16's adoption reading.
+  - the GyroBlur-Real 20 monitor scenes (dev under §17; reblur rms, + NIQE/TopIQ if pyiqa installs
+    ad hoc, version logged);
+  - held-out train crops.
+  - The calibration scenes are only for the pyiqa self-test.
+- **Record: engineering smoke; the allowed consequence is bug fixes only. Any design change it prompts
+  needs a new rule and a fresh look, not a quiet edit.**
+- MonitorEval sits behind a config key, off in refiner_phase1 and not instantiated when off. A test
+  proves §16's path is unchanged (identical step losses and final weights vs the cleared commit, with
+  no RNG change). The job tar is rebuilt and re-cleared before §16 launches.
+- All smoke caches go on /Volumes/PortableSSD (asserted at startup), not the Mac disk.

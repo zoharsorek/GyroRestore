@@ -1,0 +1,5 @@
+PACE {"stage": "cache", "crops_measured": 100, "s_per_crop": 1.3894423804199323, "projected_h": 1.5438248671332582, "budget_h": Infinity}
+CACHE_DONE 4000
+PACE {"stage": "train", "step": 1200, "s_per_step": 1.6525908097950741, "projected_h": 2.1575491127880135, "budget_h": Infinity}
+PHASE2 {"trigger": false, "points": 5, "rise_db": 0.014214324951171876, "slope_ci_low": 3.885368112564681e-06}
+REFINER_DONE 4700

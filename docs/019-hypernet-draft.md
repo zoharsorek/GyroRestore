@@ -2549,3 +2549,24 @@ the frozen backbone + refiner. Advantages:
     009 NIQE 4.021 vs 4.032, TopIQ 0.33501 vs 0.33544.
   - **The §16 job tar was rebuilt and must be re-cleared by the auditor** (scratchpad x19, git archive
     HEAD); the diff vs 6ea8cb0 is in the runner, callbacks and r_eval.
+- **§16 local smoke result: engineering smoke; bug-fix-only (no adoption weight; dev150 untouched).**
+  - **Run:** MPS, 983 train images (20%), 4,000 crops at 256², 20 epochs = 4,700 steps at batch 16,
+    1.65 s/step; cache 1.39 s/crop. Monitors: S = 50 dev ids outside subset150, R = the 20 monitor
+    scenes.
+  - **Held-out train crops:** val PSNR 25.46 (epoch 1) → 25.57 (epoch 20); val/gain over x_K +0.04 →
+    +0.15 dB. PHASE2 trigger false (rise 0.014 dB over the last 20%).
+  - **S50 monitor (refiner vs A on the same 50):** PSNR epoch 5/10/15/20 = 23.885 / 23.926 / 23.943 /
+    23.940 vs A 23.891 (≈ +0.05 at the end); SSIM 0.6876 → 0.6894 vs A 0.6870.
+  - **R20 monitor (NIQE ↓ / TopIQ ↑ / reblur ↓):** the refiner at epoch 20 is 4.819 / 0.2384 / 0.0329;
+    A 5.122 / 0.2374 / 0.0344; B6 4.635 / 0.3339 / 0.0224 (B6's output reblurred through our H).
+    Epochs 5/10/15: NIQE 4.970 / 5.160 / 4.954, TopIQ ≈ 0.2387–0.2389.
+  - **Bugs found and fixed (bug-fix-only):**
+    1. head_cache capped crops at one per image and dropped the partial last shard (40aef0b). This
+       also affected §16: 20k crops from 4,917 images would have yielded 4,917.
+    2. MaskedPSNRLoss gave a NaN batch loss when a crop's support was empty (3 of 188 logged steps;
+       the gradient stayed finite) (714a4dd).
+    3. MonitorEval's NR metrics on MPS (float64) (a43d97d).
+  - Also: an explicit TensorBoard logger with all metrics (incl. monitor_r/*, pace/*) in persist/tb.
+  - Rows: reports/s16-smoke/{monitor,val_curve,tags}.jsonl and baseline.json (no PNGs).
+  - **The §16 job tar must be re-cleared:** the code changes since 6ea8cb0 are the runner, callbacks,
+    head_cache, the loss and r_eval.

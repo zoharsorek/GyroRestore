@@ -2236,3 +2236,58 @@ epochs ≈ 22.5k steps (≈ 1.9 h at 0.3 s/step).
 - **User decision (20 Oct): NO data-consistency step.** The refiner is a minimal addition: one network on
   x_K only, out = x_K + f(x_K) (zero-init). It is not another solver iteration and has no cascade with
   physics steps. The aim is that this minimal addition makes the whole pipeline beat the baseline.
+
+### §16 plan (for the auditor; user: ml_collections configs, psistar style)
+
+**Supersedes §15:** §15's head saw y-derived channels. §16's refiner sees x_K only.
+
+**Code layout (mirrors psistar psi_ml core/training split):**
+- `gyrorestore/` (core nn.Modules):
+  - `RecipeNet`: the §9F recipe net. It predicts all non-intrinsic coefficients (t_d, b, dr, w) plus a
+    bounded residual Δd on the unshift centre shift, zero-init. Intrinsics stay fixed.
+  - `Refiner`: a NAF U-Net + FFT bottleneck on x_K ONLY, out = x_K + f(x_K), zero-init; depth and width
+    from config.
+  - `Unrolled` (the frozen backbone) calls `refiner(x_K)` only.
+- `gyrorestore/training/`:
+  - a `BaseLightningModule` (model, loss_fns ModuleDict, optim_cfg, scheduler_cfg, generic
+    configure_optimizers from `cls:` strings);
+  - `PipelineLightningModule(config)` with `_step(batch, stage)`, logs `{stage}/loss/{name}`,
+    `{stage}/loss/total`, `val/psnr`;
+  - configs as `get_config() -> ml_collections.ConfigDict` (new dependency, user-approved);
+  - one training runner; tests with tiny configs + `pl.Trainer(fast_dev_run=…)`.
+
+**Stages (one module, chosen by config):**
+- **Stage R (refiner):** backbone frozen; RecipeNet off (identity recipe = the current method H: gyro +
+  unshift + light_y).
+  - Uses a cache of x_K + sharp + loss mask per crop; the refiner needs only x_K, so the dihedral
+    augmentation is image-only (no pose transforms).
+  - Shard integrity and pace gates come from §15.
+- **Stage J (joint RecipeNet + refiner):** backbone in the loop (no cache, ≈ 1.2 s/sample). Wired and
+  tested, but **not run on S**: the S LOO showed the per-case recipe is unlearnable (+0.02). Stage J
+  is for the real track after self-calibration.
+
+**Data:** fresh crops from the 4,917 non-dev S train images, method path (unshift + light_y), 20k crops
+at 256², tag 8e6. Held-out 5% by case id, monitor only.
+
+**Training (Stage R, phase 1):**
+- PSNR loss on support (valid & ~light_y);
+- AdamW 1e-3, 1k warm-up, cosine to 1e-6, batch 16, clip 1.0;
+- 30k steps; the last checkpoint ships;
+- phase 2 = extend from that checkpoint to ≥ 150k only if the held-out curve is still rising (a new
+  go).
+
+**Eval:**
+- the frozen A backbone + refiner on the 150 (unshift + light_y; CLEAN sanity, B6 pairs), V1 vs A
+  (also vs R1);
+- the overfit label as in §15;
+- the null worded "null at 20k crops / 30k steps".
+
+**Adoption:** (A+refiner) − A ≥ +0.3 dB with cluster CI low > 0 AND V1 no-harm vs A.
+
+**Cost (single L4; L4 extrapolated from MPS):**
+- cache 20k × ≈ 0.53 s ≈ 2.9 h;
+- train 30k × ≈ 0.27 s ≈ 2.25 h;
+- eval + V1 ≈ 1.65 h;
+- setup 0.35 h.
+- **Expected ≈ 7.2 h ≈ 12.3 units; ceiling ≈ 14** (cap 13, pace gates per stage).
+- Phase 2 (+120k steps ≈ 9 h ≈ 15 units) is a separate go.

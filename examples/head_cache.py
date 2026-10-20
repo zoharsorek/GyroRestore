@@ -65,8 +65,12 @@ def crops(root, n, tag=TAG, crop=CROP, subset=None):
         ids = sorted(random.Random(subset[1]).sample(ids, round(subset[0] * len(ids))))
     order = torch.randperm(len(ids), generator=torch.Generator().manual_seed(tag)).tolist()
     starts, st = stream(root)
-    data = FairSamples(root, ids, starts, st, 0, crop, tag, "unshift", "y")
-    return torch.utils.data.Subset(data, order), [ids[i] for i in order]
+    # one crop per image per pass: more crops than images need further passes (epoch e draws fresh
+    # seeds (tag, e, index)); pass 0 is unchanged
+    passes = -(-n // len(ids))
+    sets = [FairSamples(root, ids, starts, st, e, crop, tag, "unshift", "y") for e in range(passes)]
+    data = torch.utils.data.ConcatDataset([torch.utils.data.Subset(d, order) for d in sets])
+    return data, [ids[i] for i in order] * passes
 
 
 def sha(path):
@@ -184,6 +188,13 @@ def run(args, data, cases, model, device):
                 persist(args.out / name, args.persist)
             print("SHARD", shard, index, flush=True)
             common, xk, shard = [], [], shard + 1
+    if common:  # the data ran out before --crops: keep the partial last shard
+        names = (f"ref_{shard:04d}.pt",) if refiner else (
+            f"common_{shard:04d}.pt", f"xk_{args.backbone}_{shard:04d}.pt")  # fmt: skip
+        for name, rows in zip(names, (common, xk)[: len(names)], strict=True):
+            write(rows, args.out / name)
+            persist(args.out / name, args.persist)
+        print("SHARD", shard, index, flush=True)
     print("CACHE_DONE", index, flush=True)
     return 0
 

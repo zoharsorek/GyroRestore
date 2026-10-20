@@ -166,3 +166,22 @@ def test_train_pace_gate_stops_at_epoch_boundary_and_resumes(tmp_path):
     assert stop.value.code == 3 and (tmp_path / "run/last.ckpt").exists()
     _, trainer = head_train.main([*common, "--budget-hours", "1e6"])  # resumes and finishes
     assert trainer.current_epoch == 2 and (tmp_path / "run/merged_p.pt").exists()
+
+
+def test_partial_last_shard_is_kept_when_the_data_runs_out(tmp_path):
+    """§16 smoke bug: 5 crops, --crops 6, shard 3 wrote only shard 0; now shard 1 (2 rows) too."""
+    items, cases = fake_crops(5)
+    args = cache_args(tmp_path, mode="refiner")
+    args.out.mkdir(parents=True)
+    assert head_cache.run(args, items, cases, tiny_model(), torch.device("cpu")) == 0
+    assert len(torch.load(args.out / "ref_0001.pt", weights_only=False)) == 2
+    assert head_cache.valid(args.persist / "ref_0001.pt")
+
+
+@pytest.mark.skipif(not (ROOT / "data/GyroBlur-Synth/train/sharp").exists(), reason="needs S train")
+def test_crops_beyond_one_per_image_use_further_passes():
+    """§16 smoke bug: more crops than images draw further passes with fresh epoch seeds."""
+    data, cases = head_cache.crops(ROOT / "data/GyroBlur-Synth", 30, 9, 64, (0.004, "s16-smoke"))
+    n = round(0.004 * 4917)
+    assert len(data) == len(cases) == n * -(-30 // n) and cases[:n] == cases[n : 2 * n]
+    assert [d.dataset.epoch for d in data.datasets] == list(range(-(-30 // n)))

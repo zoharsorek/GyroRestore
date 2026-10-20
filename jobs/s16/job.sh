@@ -91,7 +91,9 @@ echo "V1_EXIT $?"; cp /content/v1out/* $R/ 2>/dev/null
 # §17 (auditor-cleared): ONE descriptive eval on the 20 GyroBlur-Real MONITOR scenes (dev; no sealed scene is
 # on this VM). pyiqa self-test gates only the NR metrics; the reblur residual always runs.
 cd /content && echo "$(cat gbr30.sha)  gbr30.tar" | sha256sum -c --quiet && tar -xf gbr30.tar -C /content || echo GBR_PACK_FAIL
+cd /content/repo && TV() { .venv/bin/python -c "import torch, torchvision; print('TORCH', '$1', torch.__version__, torchvision.__version__)"; }; TV before
 cd /content/repo && uv pip install -q --python .venv/bin/python pyiqa==0.1.16 && echo PYIQA_INSTALLED || echo PYIQA_INSTALL_FAIL
+TV after
 NR=; .venv/bin/python -u examples/r_eval.py selftest --data /content/GyroBlur-Real-prep --gdn /content/gdn.pt --device cuda || NR=--no-nr
 for M in A ref; do
   CK=/content/s13A.pt; [ $M = ref ] && CK=$MERGED

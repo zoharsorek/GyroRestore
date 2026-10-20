@@ -4,7 +4,7 @@ cd $(dirname $0); W=$1; SES=$(cat $W/session); b() { perl -e 'alarm shift; exec 
 stop() { b 60 colab stop -s $SES >/dev/null 2>&1; echo "$1"; echo RELEASED; exit 1; }
 up() { local ok=; for t in 1 2 3; do b 240 colab upload -s $SES "$1" /content/$(basename "$1") >/dev/null 2>&1 && ok=1 && break; done; [ $ok ] || stop "UPLOAD_FAIL $1"; }
 b 300 colab new $(cat $W/kind) -s $SES >/dev/null 2>&1 || stop NEW_FAIL
-for f in job.sh $W/start.py peek.py $W/cap $W/tag $W/arm rp_aa rp_ab rp_ac rp.sha repo.sha bootstrap.sh; do up $f; done
+for f in job.sh $W/start.py peek.py $W/cap $W/tag $W/arm $(ls rp_a?) rp.sha repo.sha bootstrap.sh; do up $f; done
 for f in v1c_aa v1c_ab v1c_ac v1c_ad v1cal.sha; do up "$V1/$f"; done
 for f in gbr30.tar gbr30.sha; do up "$(dirname "$V1")/$f"; done  # §17: calibration + monitor scenes only
 m=$(b 60 colab exec -s $SES -f rpchk.py 2>&1 | tail -1); [ "$m" = RP_OK ] || stop RP_BAD

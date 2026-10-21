@@ -2594,3 +2594,17 @@ the frozen backbone + refiner. Advantages:
   hurts real-image quality", and the real track (heads on the pretrained prior, self-calibration) takes
   priority over the §16 refiner on A. Otherwise proceed with §16. NIQE is reported, not part of the rule.
 - Local MPS (NR metrics on CPU), free.
+- **§18 result (local, 20 R monitor scenes; rows in reports/s18/): RULE MET → "S fine-tuning hurts
+  real-image quality".**
+
+  | Metric | fine-tuned (A) | pretrained | pre − ft | 95% CI | pre better on |
+  |---|---|---|---|---|---|
+  | TopIQ | 0.2374 | 0.3158 | **+0.078** | [0.042, 0.117] | 15/20 |
+  | reblur rms | 0.0344 | 0.0130 | **−0.021** | [−0.025, −0.018] | **20/20** |
+  | NIQE-MATLAB (not in the rule) | 5.129 | 4.900 | −0.229 | [−0.467, +0.004] | 12/20 |
+
+  - B6 on the same scenes: NIQE 4.635, TopIQ 0.334, reblur 0.0224. The pretrained pipeline is MORE
+    data-consistent than B6 (0.013 vs 0.022) and close on TopIQ (0.316 vs 0.334).
+  - The run log notes a fix before any output: a879d4a moved the NR metrics to CPU (MPS lacks float64).
+  - **Consequence (pre-registered):** the real track (heads on the pretrained prior, self-calibration)
+    takes priority over the §16 refiner on A.

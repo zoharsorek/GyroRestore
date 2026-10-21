@@ -2706,3 +2706,36 @@ the frozen backbone + refiner. Advantages:
   - **Reading:** identify which factor(s) carry the October gain (TopIQ + common reblur + NIQE read
     together). No adoption from this alone: any restorer-side winner goes to the S50 check, then the
     α-sweep.
+- **§19 factorial result (reports/s19/rows.jsonl, summary.json; 20 R monitor scenes, pretrained DRUNet;
+  local MPS, NR metrics on CPU; 18:10–20:01, ≈ 5.5 min/scene; panel PNGs on the SSD only, s19/panel).**
+
+  | arm (H\|solver\|mask) | NIQE | TopIQ | reblur common | reblur own |
+  |---|---|---|---|---|
+  | b6\|unrolled\|light_y (= §18 pre) | 4.900 | 0.3158 | 0.0130 | 0.0130 |
+  | b6\|unrolled\|none | 4.948 | 0.3262 | 0.0148 | 0.0148 |
+  | b6\|dpir\|light_y | 4.762 | 0.3275 | 0.0133 | 0.0133 |
+  | b6\|dpir\|none | 4.850 | 0.3352 | 0.0153 | 0.0153 |
+  | own\|unrolled\|light_y | 4.829 | 0.3253 | 0.0136 | 0.0129 |
+  | own\|unrolled\|none | 4.853 | 0.3349 | 0.0156 | 0.0150 |
+  | own\|dpir\|light_y | 4.721 | 0.3374 | 0.0139 | 0.0132 |
+  | own\|dpir\|none (= October A6) | 4.782 | 0.3465 | 0.0160 | 0.0154 |
+
+  B6 on the same scenes: NIQE 4.635, TopIQ 0.334, reblur 0.0224.
+  - **The October config is reproduced exactly:** own|dpir|none TopIQ 0.3465 vs 0.347 in October on the
+    same 20.
+  - **Main effects** (paired, case bootstrap 10k rng 0; TopIQ / common reblur / NIQE):
+
+    | Factor | TopIQ | common reblur | NIQE |
+    |---|---|---|---|
+    | H own − b6 | +0.0098 [0.0037, 0.0165] | +0.0007 [0.0002, 0.0014] | −0.069 [−0.136, −0.003] |
+    | solver dpir − unrolled | +0.0111 [0.0083, 0.0142] | +0.0004 [0.0002, 0.0005] | −0.104 [−0.162, −0.056] |
+    | mask none − light_y | +0.0092 [0.0008, 0.0194] | +0.0020 [0.0008, 0.0033] | +0.055 [−0.041, 0.170] (n.s.) |
+    | H×solver interaction | +0.0015 [−0.000, 0.003] (≈ 0) | ≈ 0 | — |
+
+  - **Reading:** the October +0.031 TopIQ is spread roughly additively over all three factors (≈ +0.01
+    each); none carries it alone.
+    - Dropping the saturation mask buys TopIQ at the clearest fidelity cost (common reblur +0.002) with no
+      NIQE gain, consistent with sharpness rewarded by TopIQ.
+    - Own H and DPIR improve NIQE as well as TopIQ, at a small common-reblur cost (+0.0004–0.0007).
+  - **The most balanced arm is own|dpir|light_y:** TopIQ 0.337 (B6 0.334), NIQE 4.72 (B6 4.64), reblur 0.014
+    (B6 0.022). Descriptive. Adoption needs the S50 check and the α-sweep per §19.

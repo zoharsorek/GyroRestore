@@ -164,6 +164,7 @@ def summary(s_rows, r_rows, monitor_s50):
     for r in s:
         r["a_unrolled"] = gyroblur_metrics(cache[r["case"]]["x_k"].float(), cache[r["case"]]["x"])
     arms = ["pre_unrolled", "pre_cg50", "pre_dpir", "a_dpir", "a_unrolled"]
+
     def has(a):
         return [r for r in s if a in r]
 

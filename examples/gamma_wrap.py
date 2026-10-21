@@ -73,7 +73,8 @@ def run_r(args, device):
         if scene in skip:
             continue
         meta, y = load(Path("data/GyroBlur-Real-prep"), scene, device)
-        b6op, own = b6_operator(meta, "unshift", device), own_operator(meta, AXES, R_SHAPE, device)[0]
+        b6op = b6_operator(meta, "unshift", device)
+        own = own_operator(meta, AXES, R_SHAPE, device)[0]
         common = torch.from_numpy(support_of(b6op, y, "light_y")).to(device)[None].expand(3, -1, -1)
         support = support_of(own, y, "light_y")
         row = {"scene": scene}
@@ -89,10 +90,8 @@ def run_r(args, device):
 
 
 def run_s(args, device):
-    priors = {
-        "pre": load_drunet(DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device),
-        "a": a_drunet(device),
-    }
+    pre = load_drunet(DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device)
+    priors = {"pre": pre, "a": a_drunet(device)}
     ids = [json.loads(x)["case"] for x in Path(args.s_rows).read_text().splitlines()]
     skip = done(args.out, "case")
     starts, st = stream(ROOT)

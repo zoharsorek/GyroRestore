@@ -2803,3 +2803,6 @@ the frozen backbone + refiner. Advantages:
     when the 50 are done, every arm is reported in full, including DPIR vs unrolled on S for each
     prior, and the method freeze rests on the complete S + R picture. Implemented as
     `s_solver_check.py s --skip-cg50` (resume skips done ids; summary reports per-arm n).
+  - **Disclosure (22:2x):** at the user's request a 10-case partial S mean was computed and shown
+    (pre-DPIR 17.54/0.477, pre-unrolled 18.13/0.496, A-DPIR 19.97/0.593). Not a reading; the freeze
+    waits for n = 50.

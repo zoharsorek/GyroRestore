@@ -116,7 +116,10 @@ def run(args):
     mode = json.loads(GATE.read_text())["mode"]
     device = torch.device(args.device)
     model = restorer(args.drunet, args.finetuned, device)
-    metrics = nr_metrics(device) if not args.no_nr else {}
+    nr_device = (
+        device if device.type == "cuda" else torch.device("cpu")
+    )  # NIQE needs float64 (not on MPS)
+    metrics = nr_metrics(nr_device) if not args.no_nr else {}
     gdn = None
     if args.gdn:
         from gyrorestore import gyrodeblur
@@ -135,7 +138,7 @@ def run(args):
             for arm, image in arms.items():
                 t = torch.from_numpy(encode(image)).permute(2, 0, 1)[None].float().div(255)
                 with torch.no_grad():
-                    row[arm] = {m: float(f(t.to(device))) for m, f in metrics.items()}
+                    row[arm] = {m: float(f(t.to(nr_device))) for m, f in metrics.items()}
                 row[arm]["reblur_rms"] = reblur_rms(op, image.clamp(0, 1), y, mask)
             rows.write(json.dumps(row) + "\n")
             print("ROW", json.dumps(row), flush=True)

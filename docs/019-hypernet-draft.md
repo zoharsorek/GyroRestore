@@ -2812,3 +2812,6 @@ the frozen backbone + refiner. Advantages:
   (~1.3 s/image for GDN; a VM's upload would cost more than the run). Labelled **optimistic for B6**:
   these dev ids come from the training pool B6 was trained on (§10 data handicap). Read only with the
   full n = 50, as each arm minus b6_fair (paired, case bootstrap 10k, rng 0).
+  - GDN rows done (50/50, benchmarks/s19b/b6_rows.jsonl, local MPS without the global fallback).
+    **Disclosure:** at the user's request an 11-case partial comparison was shown (B6 22.15; pre-DPIR
+    −4.75, pre-unrolled −4.18, A-DPIR −2.36 dB vs B6, 0/11 wins each). Not a reading.

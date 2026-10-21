@@ -2680,3 +2680,29 @@ the frozen backbone + refiner. Advantages:
     fit), so the A6 axis choice is valid as is. The remaining own-H vs B6-field difference is the H
     representation (dense analytic integration vs the 9-pose field), which is exactly the factorial's
     H factor. Step 1(b) is not needed.
+- **§19 factorial: rule (pre-registered before any output; `examples/r_factorial.py`).**
+  - **Model:** pretrained DRUNet only (α = 0). **Scenes:** the 20 R monitor scenes (reports/gbr-splits.json).
+  - **8 arms, H × solver × mask:**
+    - H ∈ {**b6**: B6 field → `s_fair_eval.converted(…, "unshift", K_R)` at 1000×760, as r_eval;
+      **own**: A6 analytic H, `r_gyroblur_real.operator` with axes diag(1, −1, −1) (= B6's documented
+      convention, step 1(a)), K = S22/4, the 11-sample window, t_d = 0}.
+    - solver ∈ {**unrolled**: u018 Unrolled, 8 iterations, CG 10, MLP identity, floor 7.65/255, context
+      from `noise()`, as r_eval; **dpir**: `restore_pnp`, colour DRUNet, 8 stages, CG cap 300,
+      σ = max(blind, 7.65/255), as A6}.
+    - mask ∈ {**light_y**: data-term support = valid & ~light_y; **none**: valid only}. σ (and the
+      context) are estimated on the same support.
+  - **Metrics per arm:** NIQE-MATLAB and TopIQ (pyiqa 0.1.16 on CPU) on outputs encoded as B6 saves them.
+    - **PRIMARY reblur rms** goes through the **common reference H = the B6-field operator**, on its
+      valid & ~light_y support, for all 8 arms.
+    - Secondary: own-H reblur (the arm's own operator, on valid & ~light_y).
+  - **Panel (fixed now):** scenes 005, 014, 027, 028 (Random("s19-panel")). Encoded outputs of all 8 arms
+    are saved to the SSD only (PNGs are not committed).
+  - **Report:**
+    - per-arm means;
+    - main effects (H: own − b6; solver: dpir − unrolled; mask: none − light_y) as per-scene paired Δ
+      averaged over the other two factors;
+    - the H×solver interaction, (own,dpir − own,unr) − (b6,dpir − b6,unr), averaged over the mask;
+    - all with a case bootstrap (10k, rng 0).
+  - **Reading:** identify which factor(s) carry the October gain (TopIQ + common reblur + NIQE read
+    together). No adoption from this alone: any restorer-side winner goes to the S50 check, then the
+    α-sweep.

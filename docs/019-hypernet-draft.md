@@ -2578,3 +2578,19 @@ the frozen backbone + refiner. Advantages:
   - **Exact check:** over ALL 3,761 train crops, without augmentation, the final refiner has loss −24.369
     vs identity (x_K) −24.308. The refiner fits the training set better than identity (+0.06 dB), so the
     drift was batch sampling noise.
+
+## 18. Pretrained vs fine-tuned denoiser on real images (user go, 21 Oct; pre-registered before output)
+- **Question:** does fine-tuning DRUNet on S hurt real-image quality? Prompted by the R20 smoke: A trails
+  B6 on all metrics, while the October pretrained DPIR beat B6 on TopIQ on the same 20 scenes (0.347 vs
+  0.334, confounded by H source and solver).
+- **Arms, identical except for the DRUNet weights:**
+  - (1) fine-tuned = s13A.pt (f2f71cfb…);
+  - (2) pretrained = the published DRUNet (`r_eval` with no --finetuned; MLP at identity).
+  - Both use the same H (B6's field → decode → unshift [no-op on R] → MotionBlur), solver (8 iterations,
+    CG 10), light_y and no refiner, through `r_eval run --scenes monitor`.
+- **Data:** the 20 GyroBlur-Real monitor scenes (dev). Sealed and calibration scenes are untouched.
+- **Metrics:** NIQE-MATLAB, TopIQ, reblur rms; B6 on the same scenes alongside.
+- **Rule:** if pretrained − fine-tuned TopIQ ≥ +0.03 AND the pretrained reblur rms is lower → "S fine-tuning
+  hurts real-image quality", and the real track (heads on the pretrained prior, self-calibration) takes
+  priority over the §16 refiner on A. Otherwise proceed with §16. NIQE is reported, not part of the rule.
+- Local MPS (NR metrics on CPU), free.

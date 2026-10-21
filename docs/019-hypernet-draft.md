@@ -2658,3 +2658,25 @@ the frozen backbone + refiner. Advantages:
     the B6-field configuration is also reported there as a secondary row.
 - **Order:** 2(a) → factorial (common-H reblur) → S50 check of any winner → α-sweep → the combined picture
   for the user before any GPU spend.
+- **§19 step 1(a) result (input only; reports/s19/axes_check.json, examples/r_axes_check.py): the A6 axes ARE
+  B6's documented convention.**
+  - **Conventions written out:**
+    - **B6 (`b6_field`, a port of real_data/test.py):** raw gyro ω → (−x, y, −z). Per sub-interval Euler
+      rotations Rx·Ry·Rz; homographies K R K⁻¹, composed outward from the middle sample (forward for
+      the second half, inverse for the first). The field = pixel displacements of 8 poses on an 8-px
+      grid of the 4000×3040 crop, sign-flipped for the first half, then /4 to 1000×760. K = the
+      hard-coded S22 K.
+    - **Ours (A2 analytic H, `r_gyroblur_real.operator`):** camera_from_imu = diag(1, −1, −1) applied to
+      raw ω (camera x right, y down, z forward). SO(3) step integration over the same 11-sample
+      window (t_d = 0, from B6's own window). Sampling homographies K R_rel K⁻¹, with K = S22 K /4 (B6's
+      documented /4 map).
+    - The two sign conventions differ (B6 flips x and z on ω and also flips the displacement sign of
+      half the poses). Whether they compose to the same physical mapping was checked numerically.
+  - **Check:** on all 10 calibration scenes, the pixel trajectories of a 5×5 grid under our H with each
+    of the 24 signed axis permutations vs the decoded B6 field (time-normalised, mean-centred, either
+    time order). **diag(1, −1, −1) is the best match on 10/10 scenes**: relative error 1.4–8.9% of the
+    trajectory extent (5.6–22.7 px), against 3.9–42% for the second-best candidate.
+  - **Conclusion:** own H's axes come from B6's documented convention (no competitor-output proxy, no
+    fit), so the A6 axis choice is valid as is. The remaining own-H vs B6-field difference is the H
+    representation (dense analytic integration vs the 9-pose field), which is exactly the factorial's
+    H factor. Step 1(b) is not needed.

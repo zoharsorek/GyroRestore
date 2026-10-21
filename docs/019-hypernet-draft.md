@@ -2739,3 +2739,24 @@ the frozen backbone + refiner. Advantages:
     - Own H and DPIR improve NIQE as well as TopIQ, at a small common-reblur cost (+0.0004–0.0007).
   - **The most balanced arm is own|dpir|light_y:** TopIQ 0.337 (B6 0.334), NIQE 4.72 (B6 4.64), reblur 0.014
     (B6 0.022). Descriptive. Adoption needs the S50 check and the α-sweep per §19.
+- **§19 CONFIRMED by thesis_auditor (recomputed to 4 decimals).**
+  - Reading: own-H's +0.0007 common reblur (measured through B6's imperfect H) is not a demonstrated
+    fidelity loss. Dropping the mask (+0.0020) is the clear fidelity cost, so **light_y is kept**.
+- **Recorded decision (frozen now, before the α-sweep outcome is known):**
+  - **The ONE method rule:** "H from the dataset's fair gyro input under the documented convention,
+    restorer solver S*, light_y saturation support". On S the fair input is B6's corrupted field (the
+    shipped gyro is the clean oracle); on R it is the raw gyro (real sensor data), so own analytic H
+    with B6's documented axes (diag(1, −1, −1) in our frame), t_d = 0 over B6's 11-sample window and
+    K = S22 K/4.
+  - The H source on R was chosen descriptively on R20 (dev, "most balanced"); the claim stays on the
+    sealed 69, and the B6-field configuration is reported there as a secondary row.
+  - The solver S* and the prior are decided by the S check below. After that the method is frozen;
+    only α remains.
+- **Next (auditor order):**
+  1. A runtime probe (2 S cases) of DPIR CG300 on MPS.
+  2. The S check on the smoke-dev ids, arms: pre-unrolled, pre-DPIR, A-DPIR (A was fine-tuned inside
+     the unrolled loop, so DPIR is off-design for it), plus unrolled with more CG (8 × CG50), also on
+     R20 (free).
+  3. The method freeze.
+  4. The α-sweep under the frozen solver.
+  - Runtime per image (vs B6's single forward pass and vs unrolled) is reported in the thesis.

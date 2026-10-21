@@ -79,10 +79,11 @@ def run_s(args):
         y = observed.permute(2, 0, 1).float().contiguous().to(device)
         arms = {
             "pre_unrolled": ("unrolled", y, op, support, cg10, None),
-            "pre_cg50": ("unrolled", y, op, support, cg50, None),
             "pre_dpir": ("dpir", y, op, support, None, pre),
             "a_dpir": ("dpir", y, op, support, None, dru_a),
         }
+        if not args.skip_cg50:  # 019 §19b amendment: == pre_dpir
+            arms["pre_cg50"] = ("unrolled", y, op, support, cg50, None)
         row = {"case": case}
         for name, solve_args in arms.items():
             out, seconds = timed(*solve_args)
@@ -142,11 +143,17 @@ def summary(s_rows, r_rows, monitor_s50):
     for r in s:
         r["a_unrolled"] = gyroblur_metrics(cache[r["case"]]["x_k"].float(), cache[r["case"]]["x"])
     arms = ["pre_unrolled", "pre_cg50", "pre_dpir", "a_dpir", "a_unrolled"]
-    out = {"s_n": len(s), "s_means": {a: {k: float(np.mean([r[a][k] for r in s]))
-                                          for k in ("psnr_db", "ssim", "seconds") if k in s[0][a]}
-                                      for a in arms}}  # fmt: skip
-    out["s_deltas"] = {f"{a}-{b}": boot(np.array([r[a]["psnr_db"] - r[b]["psnr_db"] for r in s]))
-                       for a in arms for b in ("pre_unrolled", "a_unrolled") if a != b}  # fmt: skip
+    def has(a):
+        return [r for r in s if a in r]
+
+    out = {"s_n": {a: len(has(a)) for a in arms},
+           "s_means": {a: {k: float(np.mean([r[a][k] for r in has(a)]))
+                           for k in ("psnr_db", "ssim", "seconds") if k in has(a)[0][a]}
+                       for a in arms}}  # fmt: skip
+    out["s_deltas"] = {
+        f"{a}-{b}": boot(np.array([r[a]["psnr_db"] - r[b]["psnr_db"] for r in has(a)]))
+        for a in arms for b in ("pre_unrolled", "a_unrolled") if a != b
+    }  # fmt: skip
     r = [json.loads(x) for x in Path(r_rows).read_text().splitlines()]
     names = list(r[0])[1:]
     out["r_means"] = {n: {k: float(np.mean([x[n][k] for x in r])) for k in r[0][n]} for n in names}
@@ -170,6 +177,7 @@ def main():
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--n", type=int, default=50)
     parser.add_argument("--probe", type=int, default=0)
+    parser.add_argument("--skip-cg50", action="store_true")
     parser.add_argument("--device", default="mps")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()

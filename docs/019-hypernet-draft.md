@@ -2798,3 +2798,8 @@ the frozen backbone + refiner. Advantages:
   ids, n = 50 and the readings are unchanged. Disclosure: a 4-case partial S mean was looked at
   and shown to the user at 21:48 (pre-unrolled 19.31, pre-DPIR 18.63, A-DPIR 21.47; not a reading).
   The drop decision rests only on the CG50 == DPIR identity, not on those means.
+  - **Approved by thesis_auditor (21 Oct, ~22:20).** Notes: (1) the R20 CG50 result places DPIR's
+    real-image gain in solve accuracy, not in DPIR's σ schedule; (2) no reading from partial S means;
+    when the 50 are done, every arm is reported in full, including DPIR vs unrolled on S for each
+    prior, and the method freeze rests on the complete S + R picture. Implemented as
+    `s_solver_check.py s --skip-cg50` (resume skips done ids; summary reports per-arm n).

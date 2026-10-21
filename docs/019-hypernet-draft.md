@@ -2608,3 +2608,24 @@ the frozen backbone + refiner. Advantages:
   - The run log notes a fix before any output: a879d4a moved the NR metrics to CPU (MPS lacks float64).
   - **Consequence (pre-registered):** the real track (heads on the pretrained prior, self-calibration)
     takes priority over the §16 refiner on A.
+- **§18 CONFIRMED by thesis_auditor (recomputed).** Lessons recorded:
+  - (1) **The V1 guard did not catch this.** V1 is synthetic blur on real frames, with no real sensor
+    noise or ISP, so it is not a real-image proxy. From now on R20 (reblur + TopIQ) is the real-image dev
+    signal for every restorer-side candidate, next to S dev and V1.
+  - (2) The pretrained pipeline is more data-consistent than B6 on R20 (0.013 vs 0.022) and close on
+    TopIQ (0.316 vs 0.334).
+- **Auditor's plan view (for the user's decision):**
+  - **0.** Do NOT launch §16 (refiner on A) now (≈ 15.6 units saved). Keep the build.
+  - **1a.** Pretrained backbone on S dev150 via the method path: the real-friendly model's S cost. Free on
+    MPS (~4 h).
+  - **1b.** A weight-interpolation sweep with no training (WiSE-FT / model soup):
+    DRUNet_α = (1−α)·pretrained + α·A, α ∈ {0, .25, .5, .75, 1}, on S dev (S50 or dev150) and R20. α is
+    chosen by a pre-registered rule on dev, e.g. the largest α with R20 TopIQ within 0.02 of pretrained
+    and reblur ≤ B6's.
+  - **2.** Aim for ONE model (the stronger claim, B6-parity). A split S/real model only if declared on
+    dev before the sealed sets, as the fallback.
+  - **3.** For GyroBlur-Real the input is B6's field, so its levers are restorer-side (backbone/α,
+    saturation-aware y = clip(Hx), real noise). Self-calibration + RecipeNet serve GyroVD-Real and the
+    drone, sequenced after 1.
+  - **4.** An H-P refiner on the pretrained backbone is deferred until after the sweep, gated on R20
+    no-harm.

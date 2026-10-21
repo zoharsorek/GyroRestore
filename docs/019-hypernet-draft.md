@@ -2863,3 +2863,12 @@ Proposal from the user via literature_reviewer; audited SOUND by thesis_auditor 
   - D/E (oracle σ maps) and the σ-map predictor are NOT run now (deferred).
   - Decision rules of §20 item 5 unchanged; S n = 15 is weak, stated as such.
   - `examples/gamma_wrap.py`; MPS, local.
+  - **Auditor (21 Oct ~22:50): no objection.** Labels: A under DPIR is off-design (A was trained
+    inside the unrolled loop); any S "adopt" at n = 15 is provisional until confirmed on the full 50
+    before the freeze.
+- **Deep unfolding (user question; auditor verdict 21 Oct): yes, narrow, not first.** Learn only
+  low-dimensional, physics-conditioned quantities; keep the image prior frozen. Ranking: (b) per-pixel
+  σ/ρ map from H's local blur magnitude, masks and signal level = best fit, gated on the W2 oracle
+  D − E; (c) learned preconditioning for CG = later, as a runtime lever; (a) per-stage adapters = not
+  now (same mechanism as §18's R harm); (d) DWDN = drop (single kernel). Gate: S50 CI low > 0 AND R20
+  no-harm. Order: §20 → method freeze (full S50 + R20) → D − E → (b) if ≥ 1 dB → α-sweep → (c).

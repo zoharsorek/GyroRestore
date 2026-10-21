@@ -2815,3 +2815,4 @@ the frozen backbone + refiner. Advantages:
   - GDN rows done (50/50, benchmarks/s19b/b6_rows.jsonl, local MPS without the global fallback).
     **Disclosure:** at the user's request an 11-case partial comparison was shown (B6 22.15; pre-DPIR
     −4.75, pre-unrolled −4.18, A-DPIR −2.36 dB vs B6, 0/11 wins each). Not a reading.
+  - **Disclosure (22:4x):** 14-case partial baseline (pre-DPIR) vs B6 shown to the user. Not a reading.

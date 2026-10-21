@@ -7,6 +7,7 @@ pretrained, unrolled CG50 vs CG10 vs DPIR (all light_y), common B6-field-H reblu
 
     python examples/s_solver_check.py s --n 50 --out ROWS.jsonl [--probe 2]
     python examples/s_solver_check.py r --out ROWS.jsonl
+    python examples/s_solver_check.py b6 --n 50 --out ROWS.jsonl  # GDN, B6-fair field, same ids
     python examples/s_solver_check.py summary S_ROWS R_ROWS FACTORIAL_ROWS MONITOR_S50
 """
 
@@ -26,7 +27,7 @@ from r_factorial import AXES, solve, support_of  # noqa: E402
 from recipe_e2e import restorer  # noqa: E402
 from s_fair_eval import SHAPE, converted, fair_field, light_y, stream, window  # noqa: E402
 
-from gyrorestore import rsblur  # noqa: E402
+from gyrorestore import gyrodeblur, rsblur  # noqa: E402
 from gyrorestore.benchmark import gyroblur_metrics  # noqa: E402
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
@@ -34,6 +35,7 @@ from gyrorestore.operator import MotionBlur  # noqa: E402
 DRUNET = Path.home() / "thesis/weights/drunet_color.pth"
 A_WEIGHTS = Path.home() / "thesis/weights/s13A.pt"
 ROOT = Path("data/GyroBlur-Synth")
+GDN = Path.home() / "thesis/weights/gdn_synth_epoch300.pt"
 
 
 def a_drunet(device):
@@ -90,6 +92,25 @@ def run_s(args):
             row[name] = gyroblur_metrics(out.cpu(), reference) | {"seconds": seconds}
         with open(args.out, "a") as f:
             f.write(json.dumps(row) + "\n")
+        print("ROW", json.dumps(row), flush=True)
+
+
+def run_b6(args):
+    """GyroDeblurNet on the same smoke-dev ids, B6-fair (released corrupted) field."""
+    device = torch.device(args.device)
+    gdn = gyrodeblur.load_network(GDN, device=args.device)
+    starts, st = stream(ROOT)
+    mats = rsblur.matrices()
+    for case in smoke_dev(50)[: args.n]:
+        observed, reference, _, _, _ = u018_pilot.dev_case(ROOT, case, starts, st, mats)
+        vectors = fair_field(case, *window(case, starts, st))[0]
+        y = observed.permute(2, 0, 1).float().contiguous().to(device)
+        f = torch.from_numpy(vectors).permute(2, 0, 1).float().contiguous().to(device)
+        with torch.no_grad():
+            out = gyrodeblur.predict(gdn, y, f).cpu()
+        row = {"case": case, "b6_fair": gyroblur_metrics(out, reference)}
+        with open(args.out, "a") as fh:
+            fh.write(json.dumps(row) + "\n")
         print("ROW", json.dumps(row), flush=True)
 
 
@@ -173,7 +194,7 @@ def summary(s_rows, r_rows, monitor_s50):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("s", "r", "summary"))
+    parser.add_argument("mode", choices=("s", "r", "b6", "summary"))
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--n", type=int, default=50)
     parser.add_argument("--probe", type=int, default=0)
@@ -184,7 +205,7 @@ def main():
     if args.mode == "summary":
         summary(*args.paths)
     else:
-        (run_s if args.mode == "s" else run_r)(args)
+        {"s": run_s, "r": run_r, "b6": run_b6}[args.mode](args)
 
 
 if __name__ == "__main__":

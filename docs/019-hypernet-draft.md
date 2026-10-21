@@ -2806,3 +2806,9 @@ the frozen backbone + refiner. Advantages:
   - **Disclosure (22:2x):** at the user's request a 10-case partial S mean was computed and shown
     (pre-DPIR 17.54/0.477, pre-unrolled 18.13/0.496, A-DPIR 19.97/0.593). Not a reading; the freeze
     waits for n = 50.
+- **§19b addition (21 Oct, user, before any output): GyroDeblurNet on the same 50 smoke-dev ids.**
+  `s_solver_check.py b6`: released synthetic checkpoint (SHA-checked), B6-fair input (the released
+  corrupted field, `fair_field`), same S-fair observation and reference, gyroblur_metrics. Local MPS
+  (~1.3 s/image for GDN; a VM's upload would cost more than the run). Labelled **optimistic for B6**:
+  these dev ids come from the training pool B6 was trained on (§10 data handicap). Read only with the
+  full n = 50, as each arm minus b6_fair (paired, case bootstrap 10k, rng 0).

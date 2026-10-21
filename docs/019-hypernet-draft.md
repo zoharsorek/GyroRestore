@@ -2795,5 +2795,6 @@ the frozen backbone + refiner. Advantages:
   cases done; max |ΔTopIQ| 4e-5 on R20) at ~2× DPIR's runtime, so it cannot change the method
   freeze; dropping it saves ~3 h. The 6 completed rows keep their CG50 values; the summary reports
   pre-CG50 only on those 6 (labelled) and pre-DPIR stands for the converged solve. All other arms,
-  ids, n = 50 and the readings are unchanged. Only the S-side redundancy is read; no
-  pre-DPIR / A-DPIR / pre-unrolled means were computed for this decision.
+  ids, n = 50 and the readings are unchanged. Disclosure: a 4-case partial S mean was looked at
+  and shown to the user at 21:48 (pre-unrolled 19.31, pre-DPIR 18.63, A-DPIR 21.47; not a reading).
+  The drop decision rests only on the CG50 == DPIR identity, not on those means.

@@ -2629,3 +2629,32 @@ the frozen backbone + refiner. Advantages:
     drone, sequenced after 1.
   - **4.** An H-P refiner on the pretrained backbone is deferred until after the sweep, gated on R20
     no-harm.
+
+## 19. Attribution of the October real-image gain (user question; auditor rulings, 21 Oct)
+- **Not a wholesale revert; attribute first.**
+- **Factorial (free, local, pre-registered before output):** pretrained DRUNet (α = 0), R20 monitor,
+  2×2×2: H ∈ {B6 field, own analytic H} × solver ∈ {unrolled 8×CG10, DPIR CG300 + floor3} ×
+  mask ∈ {light_y, none}.
+  - Main effects and key interactions as paired per-scene Δ with a case bootstrap (10k, rng 0).
+  - **PRIMARY reblur goes through ONE common reference H (B6's field H) for all 8 arms**; own-H reblur is
+    secondary.
+  - TopIQ is read together with reblur and NIQE, plus a fixed visual panel (the same 4 scenes for every
+    arm).
+  - No α in the factorial; the α-sweep runs afterwards on the winner. Any restorer-side winner is
+    checked on S50 before adoption (ONE method).
+- **Calibration-proxy issue:** the A6 axis fit used B6's OUTPUT, so own-H may not use it as is.
+  - (a) First, derive whether our diag(1, −1, −1) equals B6's documented (−x, y, −z) physically
+    (explicit frame conventions). If identical, the axes come from B6's documented convention.
+  - (b) Otherwise refit the 24 signed permutations on the 10 calibration scenes with an input-only
+    criterion (forward floor with OUR pretrained output as the proxy, or gyro-vs-image consistency).
+    The sources of t_d and K are stated (metadata or documented).
+- **Fairness of own H on GyroBlur-Real: ACCEPTABLE as a method component** if:
+  - it uses only B6's information (raw gyro, timestamps, metadata);
+  - calibration comes from documented conventions or an input-only criterion, never competitor
+    outputs, GT or NR metrics;
+  - the thesis states it plainly ("our method computes H from the raw gyro with its own conversion;
+    B6 uses its released field; both use the same sensor data");
+  - the H-source choice is made on R20 by a pre-registered rule, the claim stays on the sealed 69, and
+    the B6-field configuration is also reported there as a secondary row.
+- **Order:** 2(a) → factorial (common-H reblur) → S50 check of any winner → α-sweep → the combined picture
+  for the user before any GPU spend.

@@ -2816,3 +2816,38 @@ the frozen backbone + refiner. Advantages:
     **Disclosure:** at the user's request an 11-case partial comparison was shown (B6 22.15; pre-DPIR
     −4.75, pre-unrolled −4.18, A-DPIR −2.36 dB vs B6, 0/11 wins each). Not a reading.
   - **Disclosure (22:4x):** 14-case partial baseline (pre-DPIR) vs B6 shown to the user. Not a reading.
+
+## §20 Gamma wrap and σ map for the frozen DRUNet (pre-registered 21 Oct 2026, before any output)
+
+Proposal from the user via literature_reviewer; audited SOUND by thesis_auditor with the amendments below
+(recorded in substance). Backbone frozen throughout. **Not run until the §19 method freeze.**
+
+- **W1, colour domain:** S and R inputs are linear RGB (rsblur.py:68-80; r_gyroblur_real gamma 1), but
+  the published DRUNet was trained on gamma-encoded sRGB with AWGN, and `Unrolled.denoise` feeds the
+  linear solve plus a constant σ plane. Fix: u = z^(1/2.2) → D(u, σ_u) → u^2.2, with per-pixel
+  σ_u(p) = σ·(1/2.2)·z(p)^(1/2.2 − 1); z clamped ≥ ε, σ_u capped.
+- **W2, scalar σ for a spatially varying error:** DRUNet accepts a per-pixel σ map (FFDNet design);
+  we pass one constant per stage. A per-pixel map was deferred in 002:276 and never done.
+- **Arms:** A current; B gamma wrap, scalar σ; C gamma wrap + Jacobian σ map; D oracle reference:
+  per-stage σ map = Gaussian-smoothed local RMS of (solve − x_gt), in linear and in gamma space;
+  E control: oracle per-image scalar σ_k = global RMS of the same error.
+- **Auditor amendments:**
+  1. Sequencing: after the §19 freeze, under the frozen solver (not 8×CG10 by default), before the
+     WiSE-FT α-sweep. Priors α = 0 (published) and α = 1 (A = s13A, not R2a).
+  2. Cases: the 50 smoke-dev ids (outside subset150), not S0(a)'s 14 pairs. B and C also on R20
+     (TopIQ, NIQE, common-H reblur); the wrap applies identically to S and R (one-method rule).
+  3. Masks as §19 (light_y, valid support, floor3 σ). The ε clamp, σ_u cap and oracle window
+     (~15 px) are fixed in a commit BEFORE any output.
+  4. D is an oracle reference, not a strict upper bound; D − E is the decision quantity. D and E can
+     never be method arms; x_gt only sets σ, never an input image.
+  5. Decision rules: adopt B or C if mean Δ > 0 with CI low > 0 on S50 for the adopted prior(s) AND
+     R20 shows no harm (TopIQ Δ ≥ −0.005; common-H reblur CI high ≤ +0.001). Real-track route: S CI
+     includes 0 AND R20 TopIQ ≥ +0.01 with CI low > 0 → adopt, stating S neutrality. σ-map predictor:
+     D − E < 0.3 dB → drop; 0.3–1.0 → the user's call; ≥ 1.0 → spec a frozen-backbone σ-map predictor
+     (its own amendment). S n = 50, case bootstrap 10k, rng 0; R n = 20 stated as weak. Report mean
+     Δ, CI, per-case table and the region split (interior / light / border).
+  6. Prior evidence: the 018 A6 scalar-oracle smoke (2 cases, ≈ 0 dB) is weak evidence that E ≈ A;
+     no spatial map was ever tested; nothing makes W1 moot.
+  7. Log only: the per-stage fraction of denoiser inputs outside [0, 1].
+  8. Runtime: ~100 s per S image per arm on MPS, so the full grid is ~25–40 h locally. Probe 2 cases
+     first; if needed cut D/E to 20 ids or price an L4 for the user.

@@ -2872,3 +2872,13 @@ Proposal from the user via literature_reviewer; audited SOUND by thesis_auditor 
   D − E; (c) learned preconditioning for CG = later, as a runtime lever; (a) per-stage adapters = not
   now (same mechanism as §18's R harm); (d) DWDN = drop (single kernel). Gate: S50 CI low > 0 AND R20
   no-harm. Order: §20 → method freeze (full S50 + R20) → D − E → (b) if ≥ 1 dB → α-sweep → (c).
+- **§20 amendment 2 (21 Oct ~23:00, user "we need then also to test with per pixel noise"; before
+  any D/E output): run the W2 oracle D/E now**, after gB/gC finish, on the same 15 S ids, pretrained
+  prior, DPIR, own S-fair path, light_y. Arms: D_lin, D_gam (per-pixel σ map = sqrt of the
+  Gaussian-smoothed channel-mean squared stage error vs gt; std 5 px, reflect padding), E_lin, E_gam
+  (scalar = global RMS of the same error); `gam` = error and denoising in display gamma (as
+  gamma_denoise), `lin` = linear. Every stage's σ comes from the oracle (DPIR's σ_k unused; ρ_k
+  unchanged). σ clamped to [0.5/255, 50/255]. gt = reference/255. Constants fixed before output.
+  Decision quantity: D − E per space (§20 item 5 thresholds), reported with the same-id baseline
+  (§19b pre_dpir) and gB/gC. D/E are oracle references, never method arms. n = 15 is weak: a
+  0.3–1.0 dB result is "inconclusive, extend to 50" rather than a user call. `gamma_wrap.py s --oracle`.

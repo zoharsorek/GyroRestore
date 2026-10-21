@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import torch
+import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).parent))
 import u018_pilot  # noqa: E402
@@ -26,20 +27,30 @@ from s_solver_check import DRUNET, ROOT, a_drunet  # noqa: E402
 
 from gyrorestore import rsblur  # noqa: E402
 from gyrorestore.benchmark import gyroblur_metrics  # noqa: E402
-from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, gamma_denoise, load_drunet  # noqa: E402
+from gyrorestore.drunet import (  # noqa: E402
+    COLOR_CHECKPOINT_SHA256,
+    GAMMA,
+    GAMMA_EPS,
+    GAMMA_SIGMA_CAP,
+    gamma_denoise,
+    load_drunet,
+)
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma, restore_pnp  # noqa: E402
 
 ARMS = {"gB": False, "gC": True}  # sigma_map
 
 
-def dpir(y, op, support, dru, sigma_map):
+def dpir(y, op, support, dru, sigma_map, oracle=None):
+    """`oracle` = (gt, space, kind): σ from (solve − gt) instead of the DPIR schedule (D/E)."""
     m = torch.from_numpy(support).to(y.device)[None].expand(3, -1, -1)
     sigma = max(blind_sigma(y.permute(1, 2, 0).cpu().numpy(), support), FLOOR)
     outside = []
 
     def den(x, s):
         outside.append(float(((x < 0) | (x > 1)).float().mean()))
+        if oracle is not None:
+            return oracle_denoise(dru, x, *oracle)
         return gamma_denoise(dru, x, s, sigma_map=sigma_map)
 
     tick = time.perf_counter()
@@ -47,6 +58,39 @@ def dpir(y, op, support, dru, sigma_map):
         out = restore_pnp(y, op.forward, op.adjoint, den, noise_sigma=sigma, mask=m).image
     torch.mps.synchronize() if out.is_mps else None
     return out, {"seconds": time.perf_counter() - tick, "outside01": outside}
+
+
+ORACLE_STD = 5  # px, Gaussian smoothing of the squared error (FWHM ≈ 12 px; fixed before output)
+ORACLE_FLOOR = 0.5 / 255
+
+
+def smooth(e2):
+    r = 3 * ORACLE_STD
+    k = torch.exp(
+        -(torch.arange(-r, r + 1, device=e2.device, dtype=e2.dtype) ** 2) / (2 * ORACLE_STD**2)
+    )
+    k = k / k.sum()
+    e2 = F.conv2d(F.pad(e2[None], (r, r, 0, 0), mode="reflect"), k.view(1, 1, 1, -1))
+    return F.conv2d(F.pad(e2, (0, 0, r, r), mode="reflect"), k.view(1, 1, -1, 1))[0]
+
+
+def oracle_denoise(dru, x, gt, space, kind):
+    """019 §20 D (kind 'map': smoothed local RMS) / E (kind 'scalar': global RMS) of the stage
+    error vs gt; space 'lin' denoises x as is, 'gam' in display gamma (as gamma_denoise)."""
+    if space == "gam":
+        u, g = x.clamp(min=GAMMA_EPS) ** (1 / GAMMA), gt.clamp(min=0) ** (1 / GAMMA)
+    else:
+        u, g = x, gt
+    e2 = (u - g).square().mean(0, keepdim=True)
+    smap = smooth(e2).sqrt() if kind == "map" else e2.mean().sqrt().expand_as(e2)
+    smap = smap.clamp(ORACLE_FLOOR, GAMMA_SIGMA_CAP)
+    height, width = x.shape[-2:]
+    pad = (0, -width % 8, 0, -height % 8)
+    inp = torch.cat(
+        (F.pad(u[None], pad, mode="replicate"), F.pad(smap[None], pad, mode="replicate")), 1
+    )
+    out = dru(inp)[0, :, :height, :width]
+    return out.clamp(min=0) ** GAMMA if space == "gam" else out
 
 
 def done(path, key):
@@ -105,9 +149,18 @@ def run_s(args, device):
         support = op.mask.cpu().numpy() & ~light_y(observed)
         y = observed.permute(2, 0, 1).float().contiguous().to(device)
         row = {"case": case}
+        gt = torch.from_numpy(reference).permute(2, 0, 1).float().div(255).contiguous().to(device)
         for prior in args.priors:
-            for name, sigma_map in ARMS.items():
-                out, info = dpir(y, op, support, priors[prior], sigma_map)
+            arms = (
+                {f"{k}_{sp}": (gt, sp, kind) for k, kind in (("D", "map"), ("E", "scalar"))
+                 for sp in ("lin", "gam")}
+                if args.oracle else {name: sigma_map for name, sigma_map in ARMS.items()}
+            )  # fmt: skip
+            for name, arm in arms.items():
+                if args.oracle:
+                    out, info = dpir(y, op, support, priors[prior], False, oracle=arm)
+                else:
+                    out, info = dpir(y, op, support, priors[prior], arm)
                 row[f"{prior}_dpir_{name}"] = gyroblur_metrics(out.cpu(), reference) | info
         write(args.out, row)
 
@@ -119,6 +172,7 @@ def main():
     parser.add_argument("--s-rows", type=Path)
     parser.add_argument("--priors", nargs="+", default=["pre", "a"])
     parser.add_argument("--device", default="mps")
+    parser.add_argument("--oracle", action="store_true", help="§20 D/E oracle σ arms (S only)")
     args = parser.parse_args()
     device = torch.device(args.device)
     (run_s if args.mode == "s" else run_r)(args, device)

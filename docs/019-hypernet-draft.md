@@ -2882,3 +2882,18 @@ Proposal from the user via literature_reviewer; audited SOUND by thesis_auditor 
   Decision quantity: D − E per space (§20 item 5 thresholds), reported with the same-id baseline
   (§19b pre_dpir) and gB/gC. D/E are oracle references, never method arms. n = 15 is weak: a
   0.3–1.0 dB result is "inconclusive, extend to 50" rather than a user call. `gamma_wrap.py s --oracle`.
+- **σ-map line (b), auditor APPROVED (21 Oct ~23:10) as following its candidate (b).** Recorded:
+  1. gC tests W1 + a brightness-only Jacobian map (zero-train, no blur input). It is NOT (b) and is
+     never cited for or against (b).
+  2. D/E is (b)'s gate. The winner of D_lin vs D_gam sets the domain (b) predicts in. The gate runs on
+     the pretrained prior; if the frozen α ≠ 0, re-check D − E on that prior at the same 15 ids before
+     training (b).
+  3. (b): its own amendment, user go for GPU; frozen DRUNet; per-pixel log-multiplier on σ, init 1.
+     Gate S cases = smoke-dev ids, n ≥ 50 (not dev150); S50 CI low > 0 AND R20 no-harm.
+     - **b1:** inputs = H's local blur magnitude/direction (component 1), light_y/valid masks, local
+       signal level (local mean of y or x_k at a fixed scale, chosen in the spec before training).
+     - **b2 (pre-registered ablation):** b1 + smoothed per-stage residual magnitude |H x − y|. Adopt
+       b2 over b1 only if S50 Δ(b2 − b1) ≥ +0.2 dB with CI low > 0 AND R20 b2 vs b1 no-harm (TopIQ
+       Δ ≥ −0.005, common-H reblur not worse); otherwise ship b1. Risk named: residuals carry S's
+       RSBlur statistics and grow with H error on R → σ inflation, over-smoothing.
+  Order unchanged: §20 → freeze (full S50 + R20) → D − E → (b1/b2) → α-sweep → (c).

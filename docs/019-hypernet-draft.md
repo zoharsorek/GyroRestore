@@ -2851,3 +2851,15 @@ Proposal from the user via literature_reviewer; audited SOUND by thesis_auditor 
   7. Log only: the per-stage fraction of denoiser inputs outside [0, 1].
   8. Runtime: ~100 s per S image per arm on MPS, so the full grid is ~25–40 h locally. Probe 2 cases
      first; if needed cut D/E to 20 ids or price an L4 for the user.
+- **§20 amendment (21 Oct ~23:00, user, before any §20 output):** the user stopped §19b's S stage at
+  15/50 rows (kept: benchmarks/s19b/s_rows.jsonl; later comparisons use these exact ids) and asked to
+  execute the fixes most likely to help now, without waiting for the freeze.
+  - Run now: arms **gB** (gamma wrap, scalar σ_u = mean of the Jacobian map) and **gC** (gamma wrap,
+    per-pixel Jacobian σ_u map), under **DPIR** (the user's baseline solver), own path, light_y,
+    floor3. Fixed before output: ε = 1e-3 clamp on z (channel mean for the map), σ_u cap = 50/255,
+    output clamped ≥ 0 before ^2.2 (`drunet.gamma_denoise`). The linear arm (A) is read from §19b's
+    rows on the same ids/scenes, not rerun.
+  - Order: R20 with the pretrained prior first, then S on §19b's 15 ids with priors pre and A.
+  - D/E (oracle σ maps) and the σ-map predictor are NOT run now (deferred).
+  - Decision rules of §20 item 5 unchanged; S n = 15 is weak, stated as such.
+  - `examples/gamma_wrap.py`; MPS, local.

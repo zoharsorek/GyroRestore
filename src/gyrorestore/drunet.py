@@ -107,3 +107,27 @@ def denoise(model, image, sigma):
     padded = F.pad(image[None], (0, -width % 8, 0, -height % 8), mode="replicate")
     noise = torch.full_like(padded[:, :1], sigma)
     return model(torch.cat((padded, noise), dim=1))[0, :, :height, :width]
+
+
+GAMMA = 2.2
+GAMMA_EPS = 1e-3  # 019 §20: clamp before z ** (1 / 2.2); the Jacobian is finite there
+GAMMA_SIGMA_CAP = 50 / 255  # 019 §20: DRUNet's training range
+
+
+def gamma_denoise(model, image, sigma, *, sigma_map):
+    """019 §20: denoise linear-light C×H×W in display gamma, where DRUNet was trained.
+
+    u = z^(1/2.2), D(u, σ_u), back to linear. σ_u = σ · (1/2.2) · z^(1/2.2 − 1) (channel mean of
+    z, clamped ≥ GAMMA_EPS, capped at GAMMA_SIGMA_CAP): per pixel if `sigma_map`, else its mean.
+    """
+    z = image.clamp(min=GAMMA_EPS)
+    jac = sigma / GAMMA * z.mean(0, keepdim=True) ** (1 / GAMMA - 1)
+    sigma_u = jac.clamp(max=GAMMA_SIGMA_CAP)
+    if not sigma_map:
+        sigma_u = torch.full_like(sigma_u, float(sigma_u.mean()))
+    height, width = image.shape[-2:]
+    pad = (0, -width % 8, 0, -height % 8)
+    u = F.pad((z ** (1 / GAMMA))[None], pad, mode="replicate")
+    s = F.pad(sigma_u[None], pad, mode="replicate")
+    out = model(torch.cat((u, s), dim=1))[0, :, :height, :width]
+    return out.clamp(min=0) ** GAMMA

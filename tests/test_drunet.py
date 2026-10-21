@@ -98,3 +98,23 @@ def test_mps_drunet_parity_and_device_guard():
         atol=2e-5,
         rtol=2e-5,
     )
+
+
+def test_gamma_denoise_identity_net_round_trips_and_feeds_sigma_map():
+    from gyrorestore.drunet import GAMMA_SIGMA_CAP, gamma_denoise
+
+    seen = {}
+
+    def net(x):  # identity on the image channels; records the noise map
+        seen["s"] = x[:, 3:]
+        return x[:, :3]
+
+    image = torch.rand(3, 13, 21) * 0.9 + 0.05
+    out = gamma_denoise(net, image, 5 / 255, sigma_map=True)
+    assert out.shape == image.shape
+    torch.testing.assert_close(out, image, rtol=1e-4, atol=1e-5)
+    s = seen["s"][0, 0, :13, :21]
+    want = (5 / 255 / 2.2 * image.mean(0) ** (1 / 2.2 - 1)).clamp(max=GAMMA_SIGMA_CAP)
+    torch.testing.assert_close(s, want)
+    gamma_denoise(net, image, 5 / 255, sigma_map=False)
+    assert torch.allclose(seen["s"], seen["s"].flatten()[0])

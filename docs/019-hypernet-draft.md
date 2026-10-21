@@ -2760,3 +2760,27 @@ the frozen backbone + refiner. Advantages:
   3. The method freeze.
   4. The α-sweep under the frozen solver.
   - Runtime per image (vs B6's single forward pass and vs unrolled) is reported in the thesis.
+
+### §19b S solver check + R CG50 arm (pre-registered before any output; auditor order, 21 Oct)
+- **S arms, on the 50 smoke-dev ids** (monitor_cache.smoke_dev(50): random.Random("s16-smoke-dev"), dev
+  outside subset150; never dev150 or S-test). All use the S-fair method path: B6 field → unshift → H,
+  support = valid & ~light_y.
+  - (i) pre-unrolled: pretrained DRUNet, Unrolled 8×CG10, MLP at identity;
+  - (ii) pre-DPIR: restore_pnp, colour DRUNet, 8 stages, CG cap 300, floor3 σ = max(blind, 7.65/255) on
+    the support;
+  - (iii) A-DPIR: s13A's DRUNet weights (prior.*) loaded into the DPIR denoiser;
+  - (iv) pre-unrolled-CG50: Unrolled 8×CG50.
+  - A-unrolled is known: per case from the §16-smoke monitor_s50 cache (s13A x_K on exactly these 50
+    ids, the same path; mean 23.891).
+  - Metrics: gyroblur_metrics PSNR/SSIM and seconds per image (MPS).
+- **R20 arm:** own|unrolled-CG50|light_y with the pretrained DRUNet (the r_factorial harness, common
+  B6-field-H reblur primary). The own|unrolled|light_y and own|dpir|light_y arms are re-timed on the
+  same scenes for runtime per solver.
+- **Reading (descriptive, for the method freeze):**
+  - each S arm vs pre-unrolled and vs A-unrolled (paired, case bootstrap 10k, rng 0);
+  - on R, CG50 vs own|unrolled and own|dpir (TopIQ, NIQE, reblur_common);
+  - **CG50 "recovers most of DPIR's R gain" iff** its gain over own|unrolled|light_y is ≥ 2/3 of
+    DPIR's on BOTH TopIQ and NIQE.
+- **Runtime probe first:** 2 S cases for pre-DPIR and A-DPIR. If 50 cases × 2 DPIR arms projects to
+  > 8 h, n = the first 20 of the sorted smoke-dev list (50 can be priced on an L4).
+- Outputs and logs on the SSD (benchmarks/s19b/).

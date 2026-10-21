@@ -2784,3 +2784,9 @@ the frozen backbone + refiner. Advantages:
 - **Runtime probe first:** 2 S cases for pre-DPIR and A-DPIR. If 50 cases × 2 DPIR arms projects to
   > 8 h, n = the first 20 of the sorted smoke-dev list (50 can be priced on an L4).
 - Outputs and logs on the SSD (benchmarks/s19b/).
+- **§19b runtime probe (2 S cases, ids 6 and 37, MPS, 720×1280), s/image:** pre-unrolled CG10 58/49;
+  pre-CG50 237/196; pre-DPIR 112/99; A-DPIR 115/102.
+  - 2 DPIR arms × 50 ≈ 3.0 h ≤ 8 h, so **n = 50** per the rule. All 4 arms ≈ 6.7 h.
+  - Engineering note (not a reading): on both probe cases pre-CG50 and pre-DPIR agree to 1e-6 dB, as
+    expected. With the MLP at identity the unrolled schedule IS DPIR's (same σ path and floor), so CG50
+    vs CG300 are both near-converged solves of the same problem. Run order: R20 first (≈ 1.2 h), then S.

@@ -1,4 +1,4 @@
-"""019 §19 step 1(a): do A6's axes diag(1, -1, -1) reproduce B6's documented CMF convention? (input only)
+"""019 §19 1(a): do A6's axes diag(1, -1, -1) reproduce B6's documented CMF convention? Input only.
 
 Pixel trajectories of a 5x5 grid under our analytic H (each of the 24 signed permutations) vs the
 decoded B6 field (s_fair_eval.converted, unshift), time-normalised, mean-centred, either time order.

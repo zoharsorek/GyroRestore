@@ -2790,3 +2790,10 @@ the frozen backbone + refiner. Advantages:
   - Engineering note (not a reading): on both probe cases pre-CG50 and pre-DPIR agree to 1e-6 dB, as
     expected. With the MLP at identity the unrolled schedule IS DPIR's (same σ path and floor), so CG50
     vs CG300 are both near-converged solves of the same problem. Run order: R20 first (≈ 1.2 h), then S.
+- **§19b amendment (21 Oct 2026, user "yes"; pending thesis_auditor OK): drop the S pre-CG50 arm** for
+  the remaining S cases. Reason: it is the same converged solve as pre-DPIR (Δ ≤ 1e-5 dB on all 6 S
+  cases done; max |ΔTopIQ| 4e-5 on R20) at ~2× DPIR's runtime, so it cannot change the method
+  freeze; dropping it saves ~3 h. The 6 completed rows keep their CG50 values; the summary reports
+  pre-CG50 only on those 6 (labelled) and pre-DPIR stands for the converged solve. All other arms,
+  ids, n = 50 and the readings are unchanged. Only the S-side redundancy is read; no
+  pre-DPIR / A-DPIR / pre-unrolled means were computed for this decision.

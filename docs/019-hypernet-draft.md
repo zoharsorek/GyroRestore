@@ -3054,3 +3054,12 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   4. S is global-shutter synthesis → t_r = 0 on S under the same per-device rule (002 G3); a device
      parameter, not a dataset tweak. Built GyroVD-Real-ready.
   5. Then R20 re-run + gallery inspected by the user and the auditor, metrics second; §22 R20 on hold.
+- **§23 pre-check result (b603213; reports/s23-precheck/summary.json):** scenes 044, 056, 062; Spearman
+  (band index, band residual) = −0.38, −0.69, −0.19 → |ρ| ≥ 0.6 on 1 of 3 → **RS NOT confirmed** by the
+  rule. Disclosure: the script first ran with two lint errors uncommitted (the rule itself was committed
+  in 21f6554); the committed version differs only by lint fixes (strict zip, a line split).
+  Inspection (056 panel): the band residual is dominated by content, not by a column grade: a moving object
+  (a person passing the left window) and the saturated window region. So the band forward-floor test is
+  confounded by scene motion and content and is weak in either direction. Per the rule, next is a t_d-only
+  calibration (with the echo statistic built and validated first); RS stays a candidate, to be re-tested
+  with the echo statistic per column band.

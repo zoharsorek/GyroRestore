@@ -2933,3 +2933,10 @@ Pretrained prior, DPIR, own path, light_y. Baseline = §19b own|dpir|light_y (R2
   (= gB); fit on S TRAIN only; evaluate on the 50 smoke-dev ids + R20; gate S CI low > 0 AND R20
   no-harm; drop if S gain < +0.1 dB; cost local vs L4 for the user first.
   Order: gB n = 50 → freeze (solver + gB; prior via α-sweep under gB) → scalar σ calibration → (c).
+- **§20 confirmation at n = 50 (22 Oct; reports/s20/s50_rows.jsonl, s50_merged.json):** pretrained,
+  DPIR, own S-fair path, light_y. lin 20.26 / 0.558; **gB 21.91 / 0.609**; A-unrolled (s13A, cache)
+  23.89 / 0.687; B6 26.83 / 0.766 (optimistic for B6).
+  - **gB − lin: +1.65 dB [+1.14, +2.22], 42/50; SSIM +0.051 [+0.034, +0.070].** New 35 ids alone:
+    +1.77 [+1.10, +2.52]. **gB ADOPTED** (rule 5: S CI low > 0, R20 no-harm).
+  - vs B6: lin −6.57, gB −4.92 [−5.70, −4.23], A-unrolled −2.94 [−3.35, −2.54]; 0/50 wins each.
+  - gB − A-unrolled: −1.98 [−2.52, −1.58], 1/50.

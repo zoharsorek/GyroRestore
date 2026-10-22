@@ -2941,7 +2941,7 @@ Pretrained prior, DPIR, own path, light_y. Baseline = §19b own|dpir|light_y (R2
   - vs B6: lin −6.57, gB −4.92 [−5.70, −4.23], A-unrolled −2.94 [−3.35, −2.54]; 0/50 wins each.
   - gB − A-unrolled: −1.98 [−2.52, −1.58], 1/50.
 
-## §21 WiSE-FT α-sweep under gB (DRAFT pre-registration, 22 Oct 2026; pending auditor review; before any output)
+## §21 WiSE-FT α-sweep under gB (pre-registered 22 Oct 2026; auditor APPROVED; before any output)
 
 **Question:** which blend of the pretrained DRUNet and A's fine-tuned DRUNet gives the best S score
 without giving up the real-image win? The trade-off curve is the thesis result whatever α* is.
@@ -2955,7 +2955,7 @@ without giving up the real-image win? The trade-off curve is the thesis result w
 - **Cases:** the same 50 smoke-dev ids (`--all50`) and the same R20 monitor scenes.
 - **Choice rule (fixed now):** α* = argmax S50 mean PSNR over α subject to, relative to α = 0 on R20:
   TopIQ ≥ TopIQ(α=0) − 0.02, common-H reblur ≤ B6's 0.0224; NIQE reported, and stated if it worsens by
-  > 0.1. Ties (within 0.05 dB) → smaller α. If no α > 0 meets the R20 constraints, α* = 0 and the S gap
+  > 0.1. A larger α must beat the best smaller α by > 0.05 dB in mean S50 PSNR to be chosen. If no α > 0 meets the R20 constraints, α* = 0 and the S gap
   is stated plainly.
 - **Report:** for every α, S50 PSNR/SSIM (mean, paired Δ vs α = 0 and vs B6, case bootstrap 10k rng 0)
   and R20 TopIQ/NIQE/reblur (mean, Δ vs α = 0); the trade-off curve; B6 dev numbers carry the
@@ -2966,3 +2966,6 @@ without giving up the real-image win? The trade-off curve is the thesis result w
   `gamma_wrap.py r --priors alpha0.25 alpha0.5 alpha0.75 a --arms gB`;
   `gamma_wrap.py s --all50 --priors alpha0.25 alpha0.5 alpha0.75 a --arms gB`. Rows on the SSD
   (benchmarks/s21/).
+- **Auditor APPROVED (22 Oct).** Full S runs for every α even if some fail R20 (the curve is a result).
+  Rows → benchmarks/s21, then committed to reports/s21 with the result; rows + summary go to the
+  auditor before α* is recorded.

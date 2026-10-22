@@ -3178,3 +3178,30 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     reported; if ≥ 2/8 frames hit the edge, the result is "inconclusive at this grid", not a pass, before
     any GBR use. A pass at exactly 6/8 is fragile: the statistic would ship with that caveat, and the GBR
     gallery inspection becomes the deciding check.
+- **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
+  observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
+  B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),
+  Joshi et al. SIGGRAPH 2010 (image-based drift correction), Blur2seq arXiv 2510.20539 (test-time
+  trajectory refinement), per-row RS exposure (DeepGyro WACV 2019; Šindelář et al. CVPRW 2014; Su &
+  Heidrich CVPR 2015; Ye et al. Sensors 2026), joint calibration template (Jia & Evans TIP 2014), learned
+  gyro correction (B6's refinement block, −1.8 dB without it; DeepGyro; Ji 2021).
+  - **The reblur residual is NOT a valid objective (decisive):** with a free x̂ under a wrong H, the solver
+    moves the mismatch into x̂ as ghosts and ‖H x̂ − y‖ stays low (why reblur_common missed the ghosting,
+    why 015 A3/M1 failed and A4 found no passing score). Calibration uses the V1-validated echo/ripple
+    statistic; the B6-proxy floor stays a diagnostic; per-pixel residual maps are description only.
+  - **Identifiability before any multi-parameter fit (002 G5, CRB/Schur):** exposure scale, OIS gain and
+    focal scale all mainly scale the blur extent; t_d vs RS readout separate only via row-dependent motion.
+    So exposure is fixed (metadata: 50 ms on all 99) and K fixed (the documented S22 map); OIS gain and
+    RS readout are GLOBAL per-device parameters fitted on calibration scenes; per image at most t_d
+    (+ bias), and only if the CRB says it is identifiable.
+  - **Sequence unchanged:** V1 echo validation → global calibration → per-image branch if triggered.
+    One-method: the same calibration on S must return ≈ 0 for timing/RS/OIS and must not harm S50.
+  - **OIS added:** verify from specs/metadata whether OIS was active (the S22 main camera has OIS by spec,
+    to be verified; the DNG carries no OIS tag). If plausible, one GLOBAL attenuation gain g ∈ [0.3, 1]
+    joins the calibration grid, judged by the validated statistic on the 10 calibration scenes; a scalar
+    gain is a crude model (OIS is band- and range-limited); V1 cannot validate OIS.
+  - **Black blobs:** likely negative / out-of-range values after deconvolution near saturation → §22's
+    pass-through test (on hold pending §23) and later a saturation-aware forward model y = clip(Hx); not
+    H geometry.
+  - Relevant prior measurements: A3/A4, the §19 axes, S LOO, the §23 metadata/RS pre-check, and the
+    path-alignment forward-floor ratio 0.743 (our SO(3) path vs B6's generator on S).

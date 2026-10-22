@@ -20,6 +20,7 @@ import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).parent))
 import u018_pilot  # noqa: E402
+from monitor_cache import smoke_dev  # noqa: E402
 from r_factorial import AXES, support_of  # noqa: E402
 from r_gyroblur_real import FLOOR  # noqa: E402
 from s_fair_eval import SHAPE, converted, fair_field, light_y, stream, window  # noqa: E402
@@ -32,13 +33,14 @@ from gyrorestore.drunet import (  # noqa: E402
     GAMMA,
     GAMMA_EPS,
     GAMMA_SIGMA_CAP,
+    denoise,
     gamma_denoise,
     load_drunet,
 )
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma, restore_pnp  # noqa: E402
 
-ARMS = {"gB": False, "gC": True}  # sigma_map
+ARMS = {"lin": None, "gB": False, "gC": True}  # sigma_map; None = linear (no wrap)
 
 
 def dpir(y, op, support, dru, sigma_map, oracle=None):
@@ -51,6 +53,8 @@ def dpir(y, op, support, dru, sigma_map, oracle=None):
         outside.append(float(((x < 0) | (x > 1)).float().mean()))
         if oracle is not None:
             return oracle_denoise(dru, x, *oracle)
+        if sigma_map is None:
+            return denoise(dru, x, s)
         return gamma_denoise(dru, x, s, sigma_map=sigma_map)
 
     tick = time.perf_counter()
@@ -137,6 +141,8 @@ def run_s(args, device):
     pre = load_drunet(DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device)
     priors = {"pre": pre, "a": a_drunet(device)}
     ids = [json.loads(x)["case"] for x in Path(args.s_rows).read_text().splitlines()]
+    if args.rest50:  # §20 confirmation: the smoke-dev ids NOT in --s-rows
+        ids = [c for c in smoke_dev(50) if c not in set(ids)]
     skip = done(args.out, "case")
     starts, st = stream(ROOT)
     mats = rsblur.matrices()
@@ -154,7 +160,7 @@ def run_s(args, device):
             arms = (
                 {f"{k}_{sp}": (gt, sp, kind) for k, kind in (("D", "map"), ("E", "scalar"))
                  for sp in ("lin", "gam")}
-                if args.oracle else {name: sigma_map for name, sigma_map in ARMS.items()}
+                if args.oracle else {name: ARMS[name] for name in args.arms}
             )  # fmt: skip
             for name, arm in arms.items():
                 if args.oracle:
@@ -172,6 +178,8 @@ def main():
     parser.add_argument("--s-rows", type=Path)
     parser.add_argument("--priors", nargs="+", default=["pre", "a"])
     parser.add_argument("--device", default="mps")
+    parser.add_argument("--arms", nargs="+", default=["gB", "gC"], choices=list(ARMS))
+    parser.add_argument("--rest50", action="store_true", help="smoke-dev ids not in --s-rows")
     parser.add_argument("--oracle", action="store_true", help="§20 D/E oracle σ arms (S only)")
     args = parser.parse_args()
     device = torch.device(args.device)

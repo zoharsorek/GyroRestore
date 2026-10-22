@@ -2918,3 +2918,18 @@ Pretrained prior, DPIR, own path, light_y. Baseline = §19b own|dpir|light_y (R2
   spatial map, carries the gain.
 - Log: the fraction of denoiser inputs outside [0, 1] (gC, pre) is up to 24 % at stage 1, falling to
   11 % at stage 8.
+- **Auditor verification (22 Oct): CONFIRMED** (recomputed: gB +1.360 [0.756, 2.030]; D − E lin +0.052
+  [−0.068, +0.195], gam −0.047 [−0.094, −0.004]). (b) recorded as a clean negative for the spatial σ
+  map at oracle strength. Headroom: E_gam − gB = +0.386 [0.21, 0.61], 14/15 → after gB the per-stage
+  scalar σ headroom is ≈ +0.4 dB (oracle, n = 15).
+- **Rulings (pre-registered here, before any output):**
+  (i) gB confirmation at n = 50: arms `lin` (= §19b pre_dpir) and `gB` on the 35 smoke-dev ids not in
+  §19b's S rows (`gamma_wrap.py s --rest50 --arms lin gB --priors pre`), local. A-unrolled (s13A,
+  method path) for all 50 from the §16 monitor_s50 cache; B6 from s19b/b6_rows. Reading at n = 50:
+  gB − lin (rule 5), and every arm vs B6 and vs A-unrolled. The freeze faces the S/R split: pre+gB
+  wins R20 on TopIQ/reblur but is ≈ −4 dB vs B6 on S; the α-sweep runs UNDER gB.
+  (ii) a per-stage SCALAR σ arm replaces (b), after the freeze: frozen prior (frozen α), gB, DPIR;
+  learn/calibrate only 8 per-stage log-multipliers on σ_k (or the 018 MLP, frozen prior), init 0
+  (= gB); fit on S TRAIN only; evaluate on the 50 smoke-dev ids + R20; gate S CI low > 0 AND R20
+  no-harm; drop if S gain < +0.1 dB; cost local vs L4 for the user first.
+  Order: gB n = 50 → freeze (solver + gB; prior via α-sweep under gB) → scalar σ calibration → (c).

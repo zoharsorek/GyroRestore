@@ -3164,7 +3164,7 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
      diagnostic only; the conditional branch's Option A does not run (no validated objective).
   5. Report the frame-level co-movement of echo, gradient energy and ripple (the dilution mechanism).
 - **V1 validation amendment (22 Oct ~11:55, user: "we can to observe only a small subset of GyroVD-Syn";
-  before any reading; 3 rows of frame 1 at t_d −20/−18/… seen in the status check, disclosed):**
+  before any reading; 2 rows of frame 1 existed (t_d −20, −18); the −18 row was seen in a status check, disclosed):**
   restorations take ~130–155 s (not 90), so the full grid would take ~16 h.
   - Frames: the first **8** of the 20 calibration frames (file order, unchanged). Grid: **−12…+12 ms in
     2 ms steps plus +5** (14 points), still bracketing A2's +5 ms. ≈ 8 × 14 × ~130 s ≈ 4 h.

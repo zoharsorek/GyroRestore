@@ -3063,3 +3063,16 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   confounded by scene motion and content and is weak in either direction. Per the rule, next is a t_d-only
   calibration (with the echo statistic built and validated first); RS stays a candidate, to be re-tested
   with the echo statistic per column band.
+- **Auditor (22 Oct ~11:15): accepts "RS not confirmed"; inspected all three panels.** Two artefacts to
+  separate: (a) GHOSTS, discrete repeated edges at a consistent offset along the motion (H error: timing,
+  t_d or RS); (b) RINGING, oscillatory ripples in low-texture areas (under-regularisation: final-stage σ
+  too low under gB/DPIR, or a noise-σ mismatch). t_d calibration can only fix (a). Amendments:
+  1. echo statistic for (a): correlation of x̂'s gradient with its own shift along the local motion
+     direction at lags within the blur extent; ripple statistic for (b): high-frequency oscillation energy
+     in low-gradient regions of y. Validate both on calibration scenes and 027/063/062-type cases, then
+     freeze.
+  2. t_d-only calibration shipped from the echo statistic; B6-proxy floor diagnostic only.
+  3. After t_d: the final-stage σ (or the DNG NoiseProfile σ) as the lever for (b), judged by the ripple
+     statistic + gallery, pre-registered.
+  4. RS re-tested per band with the echo statistic once validated.
+  Starts after the Mac wakes (user sleeps it at 12:00).

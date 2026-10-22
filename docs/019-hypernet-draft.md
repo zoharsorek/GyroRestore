@@ -3031,3 +3031,26 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
 - **Metric blind spot:** TopIQ/NIQE reward the extra edges, and reblur_common re-blurs with a gyro model that has
   the same error. Every R20 "win" since §18 (gB's TopIQ 0.374 vs 0.334 included) is **suspended as a quality
   claim** until a visual check passes. §22's R20 reading rests on the same metrics and is put on hold.
+- **§23 metadata check (0)** (all 99 DNGs, tifffile; B6 real_data/test.py): ExposureTime = 50 ms on every
+  scene (= image_info field 3; field 2 is ISO 50–400), and B6's window = nearest sample + 10 intervals ×
+  4.758 ms = 47.6 ms: exposure is NOT the error. Device Samsung SM-S901N (Galaxy S22); NO readout /
+  rolling-shutter tag. Both B6's field and our H are global-shutter; SENSOR_TIMESTAMP = first-row start.
+  After rot90 k=3, sensor rows map to image COLUMNS. No documented gyro/camera offset (t_d = 0 assumed).
+  DNG NoiseProfile (S = 6.67e-4, O = 0) recorded as the preferred input-only σ source for any later σ
+  calibration (instead of fitting σ on S statistics).
+- **§23 rolling-shutter plan (auditor GO, pre-registered before looking):**
+  1. Pre-check: 3 seeded calibration scenes (random.Random("s23-rs-precheck").sample(calibration, 3)),
+     image split into 8 vertical column bands (95 px); per band the B6-proxy local forward-floor RMS
+     sqrt(mean over valid ∩ ¬light_y of (H x_B6 − y)²), our own H (DIAGNOSTIC only); a band-annotated
+     panel. **RS confirmed iff |Spearman(band index, band residual)| ≥ 0.6 on ≥ 2 of 3 scenes with a
+     consistent sign.** Flat → global t_d more likely → t_d-only calibration next.
+  2. RS-aware H if confirmed: t_col = t_d + s·(col/W)·t_r, s ∈ {+1, −1} (discrete), t_r ∈ [0, 40] ms,
+     per-column pose interpolation; tests: exact reduction at t_r = 0, adjoint, synthetic RS round trip.
+  3. Calibration of (t_d, t_r, s), global per device, on the 10 calibration scenes only. SHIPPED values
+     from an input-only echo statistic (gradient autocorrelation of x̂ along the local motion direction
+     at lags within the blur extent), validated first (B6 clean < ours ghosted on 027/063-type R20 dev
+     cases) and frozen before calibration; B6-proxy floor alongside as diagnostic, optima must agree
+     within grid resolution or the disagreement is reported; per-scene optimum spread reported.
+  4. S is global-shutter synthesis → t_r = 0 on S under the same per-device rule (002 G3); a device
+     parameter, not a dataset tweak. Built GyroVD-Real-ready.
+  5. Then R20 re-run + gallery inspected by the user and the auditor, metrics second; §22 R20 on hold.

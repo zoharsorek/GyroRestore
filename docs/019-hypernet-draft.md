@@ -3079,7 +3079,7 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
 - **§22 S stage stopped by the user (22 Oct ~11:20):** "you may stop the s test run, as we care mostly
   about the real images". R20 rows (20/20) and the partial S rows stay on the SSD (benchmarks/s22); no
   §22 reading is made until the R20 visual check after the §23 H fix (its R20 reading is on hold).
-- **§23 amendment (DRAFT, user "yes, add it and approve with @thesis_auditor"; before any output):
+- **§23 amendment (APPROVED by the auditor 22 Oct, with fixes below; user "yes, add it and approve with @thesis_auditor"; before any output):
   validate the echo and ripple statistics against ground truth on GyroVD-Syn (V1) before using them on
   GyroBlur-Real.** V1's blur averages real 240 fps frames with a separately recorded phone gyro, so it
   carries real gyro/blur timing mismatch AND a sharp reference. Frames: the 20 V1 calibration frames
@@ -3100,5 +3100,15 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   - Also report: whether a RS term (t_r) improves V1 PSNR at the echo optimum (V1 is a phone with RS).
   - V1 is not a real-image proxy for QUALITY (§18); it is used here only to validate the
     statistics' agreement with ground-truth error.
-  - Cost: 20 frames × 21 t_d × ~60 s (DPIR, MPS) ≈ 7 h; cut to every other grid point (11) ≈ 3.7 h if
-    needed (decided before running, from a 2-frame timing probe).
+  - Cost: 20 frames × 21 t_d × ~60 s (DPIR, MPS) ≈ 7 h, local and free. **Full 2 ms grid** (auditor's
+    preference; criterion (ii)'s ±2 ms is tied to it). No grid thinning.
+  - **Auditor fixes (go into the frozen definitions commit):**
+    1. Echo is a RATIO: the shifted-gradient correlation energy at echo lags ÷ the zero-lag gradient
+       energy on the same pixels (so a blurrier wrong-t_d restoration cannot win by having less
+       gradient). Report: at the echo-argmin, the frame's gradient energy is not the grid's lowest.
+    2. Ripple is validated as a DETECTOR only (median Spearman(ripple, PSNR) ≤ −0.6 on the under-
+       regularised side, multipliers below the PSNR-argmax); it never selects σ alone. On GBR the
+       final-σ multiplier = the smallest grid multiplier whose ripple ≤ k × the flat-region noise floor
+       of y, **k = 1.5 (fixed now)**, or the DNG NoiseProfile σ; both reported.
+    3. Report the PSNR-argmax t_d distribution; centred near A2's +5 ms independently re-confirms A2.
+  - Training on GyroVD-Syn train: deferred (explicit later user decision; ends "never trained").

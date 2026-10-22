@@ -2995,3 +2995,14 @@ User: "do that".
 - **Run:** local MPS. 2 arms × (20 × ~60 s + 50 × ~120 s) ≈ 4 h alone; proposed: R20 now, in parallel
   with the §21 sweep (both slow down), S after §21.
   `gamma_wrap.py r --priors pre --arms gBh gBb`; `gamma_wrap.py s --all50 --priors pre --arms gBh gBb`.
+- **§21 STOPPED by the user (22 Oct ~10:10), before any α > 0 output was read:** "stop the blend
+  sweep. it's not supporting our claim". 4 R20 scenes of α ∈ {0.25, 0.5, 0.75, 1} exist on the SSD
+  (benchmarks/s21/r_rows.jsonl), unread, not used. No α* reading and no trade-off curve is reported.
+  The user had been shown the auditor's sentence verbatim ("The goal has been to 'beat B6 on S-test
+  mean PSNR/SSIM AND on the real-set NR metrics'. At α = 0 on dev, gB is −4.9 dB vs B6 (optimistic for
+  B6, but clearly a loss), and S-test would be reported as a loss.").
+  - **Method prior: α = 0 (pretrained DRUNet) by design — pending the user's explicit confirmation of
+    the S-loss framing** ("never trained on S, only calibrated; beats B6 on real, trails on S").
+  - What the thesis keeps on S-training cost to real images: §18 (A vs pretrained on R20: TopIQ
+    0.237 vs 0.316), not a sweep.
+  - §22's S stage is re-chained to start when §22's R20 stage ends (benchmarks/s22/run_s.sh).

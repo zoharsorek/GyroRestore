@@ -3152,3 +3152,14 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   ratio does NOT move with PSNR (the mistimed t_d = 0 adds ripple gradient, which dilutes the ratio).
   Not a reading (1 frame, 2 points), and the definitions stay frozen: no change after seeing it. The full
   run decides; if echo fails, it is not used on GBR (fallback per the auditor's ruling).
+- **Fallback pre-registered (auditor, 22 Oct; before the full V1 run; only 1 frame × 2 points seen):**
+  1. PRIMARY: echo ratio, criteria (i) and (ii) as frozen.
+  2. SECONDARY: ripple-over-t_d (σ fixed; computed in the same run). Same criteria: median per-frame
+     Spearman(ripple, PSNR) across the t_d grid ≤ −0.6, AND argmin within ±2 ms of the PSNR-argmax on
+     ≥ 14/20 frames.
+  3. Echo passes → echo (even if ripple also passes). Echo fails, ripple passes → ripple-over-t_d.
+     Disclose that two candidates were tested.
+  4. Both fail → NO GT-free shipped calibration: GBR keeps B6's documented convention (t_d = 0, 11-sample
+     window); ghosting stated as a known limitation with the gallery; the B6-proxy floor stays a
+     diagnostic only; the conditional branch's Option A does not run (no validated objective).
+  5. Report the frame-level co-movement of echo, gradient energy and ripple (the dilution mechanism).

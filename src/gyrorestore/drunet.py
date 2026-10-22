@@ -114,20 +114,26 @@ GAMMA_EPS = 1e-3  # 019 §20: clamp before z ** (1 / 2.2); the Jacobian is finit
 GAMMA_SIGMA_CAP = 50 / 255  # 019 §20: DRUNet's training range
 
 
-def gamma_denoise(model, image, sigma, *, sigma_map):
+def gamma_denoise(model, image, sigma, *, sigma_map, passthrough=None):
     """019 §20: denoise linear-light C×H×W in display gamma, where DRUNet was trained.
 
     u = z^(1/2.2), D(u, σ_u), back to linear. σ_u = σ · (1/2.2) · z^(1/2.2 − 1) (channel mean of
     z, clamped ≥ GAMMA_EPS, capped at GAMMA_SIGMA_CAP): per pixel if `sigma_map`, else its mean.
+    019 §22 `passthrough`: the denoiser sees z clamped to [GAMMA_EPS, 1] and the out-of-range part
+    is added back unchanged: "high" adds back only z − 1 above 1, "both" adds back z − clamp(z).
+    σ_u is computed as without it, so only the image input changes.
     """
     z = image.clamp(min=GAMMA_EPS)
     jac = sigma / GAMMA * z.mean(0, keepdim=True) ** (1 / GAMMA - 1)
     sigma_u = jac.clamp(max=GAMMA_SIGMA_CAP)
     if not sigma_map:
         sigma_u = torch.full_like(sigma_u, float(sigma_u.mean()))
+    if passthrough is not None:
+        z = image.clamp(GAMMA_EPS, 1)
+        rest = (image - z) if passthrough == "both" else (image - 1).clamp(min=0)
     height, width = image.shape[-2:]
     pad = (0, -width % 8, 0, -height % 8)
     u = F.pad((z ** (1 / GAMMA))[None], pad, mode="replicate")
     s = F.pad(sigma_u[None], pad, mode="replicate")
-    out = model(torch.cat((u, s), dim=1))[0, :, :height, :width]
-    return out.clamp(min=0) ** GAMMA
+    out = model(torch.cat((u, s), dim=1))[0, :, :height, :width].clamp(min=0) ** GAMMA
+    return out if passthrough is None else out + rest

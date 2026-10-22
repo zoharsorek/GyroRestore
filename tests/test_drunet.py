@@ -118,3 +118,18 @@ def test_gamma_denoise_identity_net_round_trips_and_feeds_sigma_map():
     torch.testing.assert_close(s, want)
     gamma_denoise(net, image, 5 / 255, sigma_map=False)
     assert torch.allclose(seen["s"], seen["s"].flatten()[0])
+
+
+def test_gamma_denoise_passthrough_adds_back_out_of_range():
+    from gyrorestore.drunet import GAMMA_EPS, gamma_denoise
+
+    def net(x):
+        return x[:, :3]
+
+    image = torch.tensor([-0.2, 0.0005, 0.5, 1.3]).view(1, 1, 4).expand(3, 8, 4).contiguous()
+    base = gamma_denoise(net, image, 5 / 255, sigma_map=False)
+    high = gamma_denoise(net, image, 5 / 255, sigma_map=False, passthrough="high")
+    both = gamma_denoise(net, image, 5 / 255, sigma_map=False, passthrough="both")
+    torch.testing.assert_close(high, image.clamp(min=GAMMA_EPS), rtol=1e-4, atol=1e-6)
+    torch.testing.assert_close(both, image, rtol=1e-4, atol=1e-6)
+    torch.testing.assert_close(base[..., :3], high[..., :3])

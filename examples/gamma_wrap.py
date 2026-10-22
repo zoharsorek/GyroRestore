@@ -41,7 +41,8 @@ from gyrorestore.drunet import (  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma, restore_pnp  # noqa: E402
 
-ARMS = {"lin": None, "gB": False, "gC": True}  # sigma_map; None = linear (no wrap)
+# sigma_map (None = linear, no wrap), optionally with §22 out-of-range pass-through
+ARMS = {"lin": None, "gB": False, "gC": True, "gBh": (False, "high"), "gBb": (False, "both")}
 
 
 def dpir(y, op, support, dru, sigma_map, oracle=None):
@@ -51,11 +52,13 @@ def dpir(y, op, support, dru, sigma_map, oracle=None):
     outside = []
 
     def den(x, s):
-        outside.append(float(((x < 0) | (x > 1)).float().mean()))
+        outside.append([float((x < 0).float().mean()), float((x > 1).float().mean())])
         if oracle is not None:
             return oracle_denoise(dru, x, *oracle)
         if sigma_map is None:
             return denoise(dru, x, s)
+        if isinstance(sigma_map, tuple):
+            return gamma_denoise(dru, x, s, sigma_map=sigma_map[0], passthrough=sigma_map[1])
         return gamma_denoise(dru, x, s, sigma_map=sigma_map)
 
     tick = time.perf_counter()

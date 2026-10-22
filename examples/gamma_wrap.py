@@ -10,6 +10,7 @@ Also logs, per stage, the fraction of denoiser inputs outside [0, 1] (amendment 
 """
 
 import argparse
+import copy
 import json
 import sys
 import time
@@ -97,6 +98,21 @@ def oracle_denoise(dru, x, gt, space, kind):
     return out.clamp(min=0) ** GAMMA if space == "gam" else out
 
 
+def blend(pre, a, alpha):
+    """019 §21 WiSE-FT: DRUNet_α = (1 − α)·pretrained + α·A (A = s13A's prior)."""
+    out = copy.deepcopy(pre)
+    sa = a.state_dict()
+    out.load_state_dict({k: (1 - alpha) * v + alpha * sa[k] for k, v in pre.state_dict().items()})
+    return out
+
+
+def prior_bank(names, device):
+    """'pre', 'a', or 'alpha<α>' (e.g. alpha0.25)."""
+    pre = load_drunet(DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device)
+    a = a_drunet(device) if any(n != "pre" for n in names) else None
+    return {n: pre if n == "pre" else a if n == "a" else blend(pre, a, float(n[5:])) for n in names}
+
+
 def done(path, key):
     return {json.loads(x)[key] for x in path.read_text().splitlines()} if path.exists() else set()
 
@@ -114,7 +130,7 @@ def run_r(args, device):
     from r_gyroblur_real import encode, load
     from r_gyroblur_real import operator as own_operator
 
-    pre = load_drunet(DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device)
+    priors = prior_bank(args.priors, device)
     metrics = nr_metrics(torch.device("cpu"))
     skip = done(args.out, "scene")
     for scene in json.loads(SPLITS.read_text())["monitor"]:
@@ -126,22 +142,22 @@ def run_r(args, device):
         common = torch.from_numpy(support_of(b6op, y, "light_y")).to(device)[None].expand(3, -1, -1)
         support = support_of(own, y, "light_y")
         row = {"scene": scene}
-        for name, sigma_map in ARMS.items():
-            out, info = dpir(y, own, support, pre, sigma_map)
+        for prior, name in ((p, n) for p in args.priors for n in args.arms):
+            out, info = dpir(y, own, support, priors[prior], ARMS[name])
             t = torch.from_numpy(encode(out)).permute(2, 0, 1)[None].float().div(255)
             with torch.no_grad():
                 scores = {m: float(f(t)) for m, f in metrics.items()}
-            row[f"own|dpir|light_y|{name}"] = (
-                scores | {"reblur_common": reblur_rms(b6op, out, y, common)} | info
-            )
+            key = f"own|dpir|light_y|{name}" + ("" if prior == "pre" else f"|{prior}")
+            row[key] = scores | {"reblur_common": reblur_rms(b6op, out, y, common)} | info
         write(args.out, row)
 
 
 def run_s(args, device):
-    pre = load_drunet(DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device)
-    priors = {"pre": pre, "a": a_drunet(device)}
+    priors = prior_bank(args.priors, device)
     ids = [json.loads(x)["case"] for x in Path(args.s_rows).read_text().splitlines()]
-    if args.rest50:  # §20 confirmation: the smoke-dev ids NOT in --s-rows
+    if args.all50:
+        ids = smoke_dev(50)
+    elif args.rest50:  # §20 confirmation: the smoke-dev ids NOT in --s-rows
         ids = [c for c in smoke_dev(50) if c not in set(ids)]
     skip = done(args.out, "case")
     starts, st = stream(ROOT)
@@ -176,7 +192,8 @@ def main():
     parser.add_argument("mode", choices=("s", "r"))
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--s-rows", type=Path)
-    parser.add_argument("--priors", nargs="+", default=["pre", "a"])
+    parser.add_argument("--priors", nargs="+", default=["pre", "a"], help="pre | a | alpha<α>")
+    parser.add_argument("--all50", action="store_true", help="§21: all 50 smoke-dev ids")
     parser.add_argument("--device", default="mps")
     parser.add_argument("--arms", nargs="+", default=["gB", "gC"], choices=list(ARMS))
     parser.add_argument("--rest50", action="store_true", help="smoke-dev ids not in --s-rows")

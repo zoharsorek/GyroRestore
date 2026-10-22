@@ -2940,3 +2940,29 @@ Pretrained prior, DPIR, own path, light_y. Baseline = §19b own|dpir|light_y (R2
     +1.77 [+1.10, +2.52]. **gB ADOPTED** (rule 5: S CI low > 0, R20 no-harm).
   - vs B6: lin −6.57, gB −4.92 [−5.70, −4.23], A-unrolled −2.94 [−3.35, −2.54]; 0/50 wins each.
   - gB − A-unrolled: −1.98 [−2.52, −1.58], 1/50.
+
+## §21 WiSE-FT α-sweep under gB (DRAFT pre-registration, 22 Oct 2026; pending auditor review; before any output)
+
+**Question:** which blend of the pretrained DRUNet and A's fine-tuned DRUNet gives the best S score
+without giving up the real-image win? The trade-off curve is the thesis result whatever α* is.
+
+- **Prior:** DRUNet_α = (1 − α)·pretrained + α·A (A = s13A's prior.* weights), parameter-wise
+  (`gamma_wrap.blend`, unit-tested at α = 0, 1, 0.25). **Grid α ∈ {0, 0.25, 0.5, 0.75, 1}**; α = 0 rows
+  exist (§20 gB: S50 = s19b/s20 merged, R20 = s20 r_rows).
+- **Solver:** DPIR (CG cap 300, floor3) + gB + light_y. S: B6 field → unshift (the S-fair method path).
+  R: own analytic H (one-method rule). A was trained inside the unrolled loop, so α > 0 under DPIR is
+  partly off-design; A-unrolled (23.89 on S50) is kept as the S reference row.
+- **Cases:** the same 50 smoke-dev ids (`--all50`) and the same R20 monitor scenes.
+- **Choice rule (fixed now):** α* = argmax S50 mean PSNR over α subject to, relative to α = 0 on R20:
+  TopIQ ≥ TopIQ(α=0) − 0.02, common-H reblur ≤ B6's 0.0224; NIQE reported, and stated if it worsens by
+  > 0.1. Ties (within 0.05 dB) → smaller α. If no α > 0 meets the R20 constraints, α* = 0 and the S gap
+  is stated plainly.
+- **Report:** for every α, S50 PSNR/SSIM (mean, paired Δ vs α = 0 and vs B6, case bootstrap 10k rng 0)
+  and R20 TopIQ/NIQE/reblur (mean, Δ vs α = 0); the trade-off curve; B6 dev numbers carry the
+  standing caveat (B6 trained on these dev images, so the gaps are optimistic for B6). R n = 20 is weak.
+- **Freeze:** α* fixes the method: DPIR + gB + light_y + the H rule + DRUNet_α*. The per-stage scalar σ
+  calibration then runs on DRUNet_α*.
+- **Run:** local MPS, free. R20 first (4 α × 20 × ~60 s ≈ 1.3 h), then S (4 α × 50 × ~120 s ≈ 6.7 h).
+  `gamma_wrap.py r --priors alpha0.25 alpha0.5 alpha0.75 a --arms gB`;
+  `gamma_wrap.py s --all50 --priors alpha0.25 alpha0.5 alpha0.75 a --arms gB`. Rows on the SSD
+  (benchmarks/s21/).

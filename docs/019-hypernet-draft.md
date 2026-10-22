@@ -3173,3 +3173,8 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     Fallback order unchanged. Rows already computed at −20/−18 for frame 1 are kept but excluded from
     the reading (outside the amended grid).
   - n = 8 frames is weaker evidence; a pass is "validated on 8 frames", stated as such.
+  - **Auditor (22 Oct): no objection.** Added before any reading: GRID-EDGE rule. A frame whose
+    PSNR-argmax is at −12 or +12 ms counts as NOT within ±2 ms for (ii) (conservative), and the count is
+    reported; if ≥ 2/8 frames hit the edge, the result is "inconclusive at this grid", not a pass, before
+    any GBR use. A pass at exactly 6/8 is fragile: the statistic would ship with that caveat, and the GBR
+    gallery inspection becomes the deciding check.

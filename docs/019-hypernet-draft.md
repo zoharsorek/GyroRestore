@@ -3076,3 +3076,6 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
      statistic + gallery, pre-registered.
   4. RS re-tested per band with the echo statistic once validated.
   Starts after the Mac wakes (user sleeps it at 12:00).
+- **§22 S stage stopped by the user (22 Oct ~11:20):** "you may stop the s test run, as we care mostly
+  about the real images". R20 rows (20/20) and the partial S rows stay on the SSD (benchmarks/s22); no
+  §22 reading is made until the R20 visual check after the §23 H fix (its R20 reading is on hold).

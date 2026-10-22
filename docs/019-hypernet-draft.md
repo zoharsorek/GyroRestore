@@ -3006,3 +3006,13 @@ User: "do that".
   - What the thesis keeps on S-training cost to real images: §18 (A vs pretrained on R20: TopIQ
     0.237 vs 0.316), not a sweep.
   - §22's S stage is re-chained to start when §22's R20 stage ends (benchmarks/s22/run_s.sh).
+  - **Record (auditor, 22 Oct):** §21 stopped by the user on 22 Oct 2026 before completion (f8f7eab).
+    User's reason, verbatim: "stop the blend sweep. it's not supporting our claim". Partial rows (4 R20
+    scenes, α > 0) are retained on the SSD at benchmarks/s21, NOT read, NOT deleted, and not to be
+    used selectively later; if ever read, all of them are reported.
+  - **Thesis LIMITATION (stated wherever α = 0 is presented):** "Intermediate prior blends (0 < α < 1)
+    were not evaluated. A blend may offer a better S/real trade-off than either end point. What we
+    measured: the S-fine-tuned A scores 23.89 vs 21.91 for pretrained + gB on S50 dev, and hurts R20
+    real-image quality (§18)."
+  - If α = 0 is confirmed, the S-test result is reported in full as a loss vs B6; S-test is not omitted
+    from any results table. α = 0 stays PENDING until the user confirms the S-loss framing explicitly.

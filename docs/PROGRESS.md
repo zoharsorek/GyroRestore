@@ -201,6 +201,32 @@ baseline arm in §13.
 H's S arm is closed: the remaining motion error is per-case gyro noise (LOO constant recipe +0.02;
 6b8da7c).
 
+### 4.y 019 training-free track (§18–§22; S = 50 smoke-dev ids, R = GyroBlur-Real 20 monitor scenes)
+
+Pretrained DRUNet, DPIR (full CG solve), own H on R / B6-fair field on S, light_y mask.
+
+| Setup | S50 PSNR / SSIM | R20 TopIQ ↑ | R20 NIQE ↓ | R20 reblur ↓ | Commit |
+|---|---|---|---|---|---|
+| pretrained, linear | 20.26 / 0.558 | 0.3374 | 4.721 | 0.0139 | §19b |
+| **pretrained + gamma wrap (gB), adopted** | **21.91 / 0.609** | **0.3739** | 4.795 | **0.0103** | 9862e14 |
+| S-fine-tuned A (unrolled) | 23.89 / 0.687 | 0.237 (§18) | 5.13 (§18) | 0.034 (§18) | §18 |
+| B6 (GyroDeblurNet) | 26.83 / 0.766 (trained on these dev ids) | 0.3339 | 4.635 | 0.0224 | §19b |
+
+- gB − linear on S50: +1.65 dB [+1.14, +2.22], 42/50. Per-pixel σ map (gC) rejected; spatial σ
+  oracle D − E < 0.3 dB → per-pixel σ predictor dropped (clean negative). Scalar σ headroom after gB
+  ≈ +0.4 dB (oracle, n = 15).
+- **§21 α-sweep stopped by the user on 22 Oct 2026 before completion (f8f7eab).** Reason, verbatim:
+  "stop the blend sweep. it's not supporting our claim". Partial rows (4 R20 scenes, α > 0) retained on
+  the SSD at benchmarks/s21, NOT read, NOT deleted, not to be used selectively; if ever read, all are
+  reported.
+- **Limitation (stated wherever α = 0 is presented):** "Intermediate prior blends (0 < α < 1) were not
+  evaluated. A blend may offer a better S/real trade-off than either end point. What we measured: the
+  S-fine-tuned A scores 23.89 vs 21.91 for pretrained + gB on S50 dev, and hurts R20 real-image quality
+  (§18)."
+- α = 0 is PENDING the user's explicit confirmation of the S-loss framing. If confirmed, the S-test
+  result is reported in full as a loss vs B6, never omitted from a results table.
+- §22 (out-of-range pass-through on gB) running.
+
 ## 5. Negative results worth reporting
 
 - Learned per-stage penalties do not beat one shared scalar or DPIR (§4.1).

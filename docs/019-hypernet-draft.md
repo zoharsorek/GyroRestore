@@ -3145,3 +3145,10 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
 - **Frozen statistic definitions:** `src/gyrorestore/artefacts.py` (echo_ratio, ripple_ratio; TILE 64,
   MIN_LAG 3, MAX_LAG 48, FLAT_QUANTILE 0.3, RIPPLE_SIGMA 1.5, RIPPLE_K 1.5), tests/test_artefacts.py
   (ghost > clean; blur does not win; ripple flagged). Committed before any V1 restoration.
+- **V1 echo-validation timing probe (22 Oct 11:24; ece25ad; 1 frame, t_d ∈ {0, 5} ms):** ~90 s per
+  restoration on MPS → full grid 20 frames × 22 points ≈ 11 h (not 7 h). Disclosure: the probe rows
+  were seen. Frame 0427/VID_20250427_113914 #73: t_d 0 → PSNR 27.51, echo 0.216, grad energy 1907,
+  ripple 3.55; t_d 5 → PSNR 31.37, echo 0.236, grad energy 1200, ripple 1.58. On this one frame the echo
+  ratio does NOT move with PSNR (the mistimed t_d = 0 adds ripple gradient, which dilutes the ratio).
+  Not a reading (1 frame, 2 points), and the definitions stay frozen: no change after seeing it. The full
+  run decides; if echo fails, it is not used on GBR (fallback per the auditor's ruling).

@@ -3016,3 +3016,18 @@ User: "do that".
     real-image quality (§18)."
   - If α = 0 is confirmed, the S-test result is reported in full as a loss vs B6; S-test is not omitted
     from any results table. α = 0 stays PENDING until the user confirms the S-loss framing explicitly.
+
+## §23 Visual failure on R20: ghosting/ringing that the NR metrics reward (22 Oct 2026)
+
+**Finding (user, on the r_gallery page, 661976f):** "metrics arent consistent with how our's output actually
+visualize ... we have crazy ringing effects that must be addressed." Confirmed by inspection (scenes 027, 063):
+ours shows ghost copies of edges along the motion path (table legs, letters, sofa edges) and ripples; B6 is clean.
+- The §19 panel for 027 shows the same ghosting with **B6's own field as H** under DPIR (and with our H under
+  the unrolled solver). So the cause is the gyro-derived blur model on real data, not the denoiser or gB alone:
+  a kernel of the wrong length or path segment deconvolves into echoes. B6's network absorbs field errors;
+  non-blind deconvolution amplifies them.
+- Uncalibrated on GyroBlur-Real: t_d = 0 and B6's 11-sample exposure window are assumed conventions; only the
+  axes were fitted (A6).
+- **Metric blind spot:** TopIQ/NIQE reward the extra edges, and reblur_common re-blurs with a gyro model that has
+  the same error. Every R20 "win" since §18 (gB's TopIQ 0.374 vs 0.334 included) is **suspended as a quality
+  claim** until a visual check passes. §22's R20 reading rests on the same metrics and is put on hold.

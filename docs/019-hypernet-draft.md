@@ -2970,7 +2970,7 @@ without giving up the real-image win? The trade-off curve is the thesis result w
   Rows → benchmarks/s21, then committed to reports/s21 with the result; rows + summary go to the
   auditor before α* is recorded.
 
-## §22 Out-of-range pass-through around the gamma-wrapped denoiser (DRAFT, 22 Oct 2026; pending auditor; before any output)
+## §22 Out-of-range pass-through around the gamma-wrapped denoiser (pre-registered 22 Oct 2026; auditor APPROVED with amendment; before any output)
 
 **Why:** up to 24 % (stage 1) → 11 % (stage 8) of denoiser inputs lie outside [0, 1] (§20 log). gB clamps
 z ≥ 1e-3 (negatives and near-zero values are squeezed) and feeds values > 1 to a DRUNet trained on [0, 1].
@@ -2983,10 +2983,14 @@ User: "do that".
   - **gBb:** as gBh, and the part below 1e-3 is also added back (out = D(clamp z) + (z − clamp z)).
 - **Comparator:** gB on the same scenes/ids (§20 rows: R20 s20/r_rows, S50 s20 merged).
 - **Cases:** R20 first (the main target), then the 50 smoke-dev ids.
-- **Decision (fixed now):** adopt the better arm over gB iff R20 TopIQ Δ ≥ 0 with CI low > −0.005, AND
-  common-H reblur not worse (CI high ≤ +0.001), AND S50 Δ CI low > −0.1 dB (no S harm). NIQE reported;
-  if NIQE improves by ≥ 0.05 with CI high < 0, say so. If both pass, take the higher R20 TopIQ. Else
-  keep gB. R n = 20 is weak.
+- **Decision (fixed now; auditor amendment: demonstrated benefit required):** an arm is adopted over gB
+  only if the no-harm conditions hold (R20 TopIQ Δ ≥ 0 with CI low > −0.005; common-H reblur CI high ≤
+  +0.001; S50 Δ CI low > −0.1 dB) AND at least one benefit holds: R20 TopIQ CI low > 0, OR R20 reblur
+  CI high < 0, OR S50 Δ CI low > 0. Both qualify → the higher R20 TopIQ; neither → keep gB (simpler).
+  NIQE reported; if it improves by ≥ 0.05 with CI high < 0, say so. R n = 20 is weak.
+- **Notes (auditor):** runtimes logged while §21 runs in parallel are CONTENDED and never cited for
+  runtime vs B6. §22 is evaluated at α = 0; if α* > 0 is frozen later, re-check the chosen arm at α* on
+  R20.
 - **Logged:** per-stage fractions of denoiser inputs < 0 and > 1, separately.
 - **Run:** local MPS. 2 arms × (20 × ~60 s + 50 × ~120 s) ≈ 4 h alone; proposed: R20 now, in parallel
   with the §21 sweep (both slow down), S after §21.

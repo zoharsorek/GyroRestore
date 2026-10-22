@@ -3112,3 +3112,24 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
        of y, **k = 1.5 (fixed now)**, or the DNG NoiseProfile σ; both reported.
     3. Report the PSNR-argmax t_d distribution; centred near A2's +5 ms independently re-confirms A2.
   - Training on GyroVD-Syn train: deferred (explicit later user decision; ends "never trained").
+- **§23 conditional branch (DRAFT; user "yes, add it and approve with @thesis_auditor"; before any output):
+  per-image recipe, triggered only by a wide per-scene optimum spread in the GBR global calibration.**
+  - Trigger (fixed now): on the 10 GBR calibration scenes, the per-scene echo-argmin t_d has an IQR
+    > 6 ms (3 grid steps), or the global setting leaves ≥ 3/10 scenes with echo ratio more than 25 %
+    above their own per-scene optimum. Otherwise the global calibration ships and the branch is closed.
+  - **Option A, per-image self-calibration at test time (no training):** per image, search (t_d, t_r) on
+    the global grid to minimise the V1-validated echo ratio of x̂ (ripple as a constraint flag). Input-only;
+    "never trained" intact. Evaluated first.
+  - **Option B, learned recipe (deep unfolding of the blur module), only if A is insufficient:** a small
+    RecipeNet predicts the per-image timing / RS recipe from the gyro stream and timestamps (inputs only),
+    trained on the **GyroVD-Syn train split** (real gyro/blur timing mismatch + sharp references; never V1
+    test/val, never real benchmarks) through the frozen restorer (pretrained DRUNet, DPIR or unrolled,
+    gB), loss = L_rec(x̂, x) + λ·(echo ratio + ripple) with λ fixed in its own amendment. Image prior
+    frozen; the claim becomes "image prior never trained; only the blur model's recipe learned on
+    GyroVD-Syn train". Gate: GyroVD-Syn held-out frames (from the train split) PSNR CI low > 0 vs the
+    global calibration, AND the R20 gallery inspected by the user and the auditor, AND R20 echo ratio
+    not worse. A different phone: transfer to the S22 is the question being tested, not assumed.
+  - Data note (user, 22 Oct): "we can start with small subset of GyroVD-Syn right now". The existing local
+    subset (benchmarks/GyroVD/syn_train_subset, 015 §4a, video IDs recorded) is the candidate for
+    Option B's development; using it before the trigger fires is limited to data plumbing (loading,
+    recipe parameterisation, unit tests), with no training run and no metrics read.

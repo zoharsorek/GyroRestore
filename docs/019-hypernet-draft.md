@@ -3163,3 +3163,13 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
      window); ghosting stated as a known limitation with the gallery; the B6-proxy floor stays a
      diagnostic only; the conditional branch's Option A does not run (no validated objective).
   5. Report the frame-level co-movement of echo, gradient energy and ripple (the dilution mechanism).
+- **V1 validation amendment (22 Oct ~11:55, user: "we can to observe only a small subset of GyroVD-Syn";
+  before any reading; 3 rows of frame 1 at t_d −20/−18/… seen in the status check, disclosed):**
+  restorations take ~130–155 s (not 90), so the full grid would take ~16 h.
+  - Frames: the first **8** of the 20 calibration frames (file order, unchanged). Grid: **−12…+12 ms in
+    2 ms steps plus +5** (14 points), still bracketing A2's +5 ms. ≈ 8 × 14 × ~130 s ≈ 4 h.
+  - Criteria scaled, otherwise unchanged: (i) median per-frame Spearman ≤ −0.6; (ii) argmin within ±2 ms
+    of the PSNR-argmax on **≥ 6/8** frames (75 %, vs 14/20 = 70 %). Same for the secondary (ripple).
+    Fallback order unchanged. Rows already computed at −20/−18 for frame 1 are kept but excluded from
+    the reading (outside the amended grid).
+  - n = 8 frames is weaker evidence; a pass is "validated on 8 frames", stated as such.

@@ -3079,3 +3079,26 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
 - **§22 S stage stopped by the user (22 Oct ~11:20):** "you may stop the s test run, as we care mostly
   about the real images". R20 rows (20/20) and the partial S rows stay on the SSD (benchmarks/s22); no
   §22 reading is made until the R20 visual check after the §23 H fix (its R20 reading is on hold).
+- **§23 amendment (DRAFT, user "yes, add it and approve with @thesis_auditor"; before any output):
+  validate the echo and ripple statistics against ground truth on GyroVD-Syn (V1) before using them on
+  GyroBlur-Real.** V1's blur averages real 240 fps frames with a separately recorded phone gyro, so it
+  carries real gyro/blur timing mismatch AND a sharp reference. Frames: the 20 V1 calibration frames
+  (from the 43 reserved videos, disjoint from the 100 lfl test frames; already used for floor3 and
+  A2 t_d = +5 ms, which is disclosed). No training; V1 test/val stay sealed.
+  - Restorer: the method path (pretrained DRUNet, DPIR, gB, light_y), A2 analytic H, V1 linearisation.
+  - **Echo validation:** per frame, a t_d grid (−20…+20 ms, 2 ms steps; the A2 optimum +5 ms included);
+    restore at each t_d; compute PSNR vs the reference and the echo statistic on x̂ (no reference).
+    Pass iff (i) the median over frames of Spearman(echo, PSNR) across the grid ≤ −0.6, AND (ii) the
+    echo-argmin t_d is within ±2 ms (one step) of the PSNR-argmax t_d on ≥ 14/20 frames.
+  - **Ripple validation:** per frame, a final-stage σ multiplier grid (×{0.5, 0.75, 1, 1.5, 2, 3}) at the
+    validated t_d; pass iff the median Spearman(ripple, PSNR) ≤ −0.6 over the part of the grid where
+    PSNR is falling with lower σ (the under-regularised side), and the ripple-argmin lies within one
+    step of the PSNR-argmax on ≥ 14/20.
+  - The statistics' definitions (lags, motion-direction estimate from H, low-gradient mask, band) are
+    frozen in a commit before the first V1 restoration. If a statistic fails, it is not used on GBR, and
+    calibration there falls back to the auditor's ruling.
+  - Also report: whether a RS term (t_r) improves V1 PSNR at the echo optimum (V1 is a phone with RS).
+  - V1 is not a real-image proxy for QUALITY (§18); it is used here only to validate the
+    statistics' agreement with ground-truth error.
+  - Cost: 20 frames × 21 t_d × ~60 s (DPIR, MPS) ≈ 7 h; cut to every other grid point (11) ≈ 3.7 h if
+    needed (decided before running, from a 2-frame timing probe).

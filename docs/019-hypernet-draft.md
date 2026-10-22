@@ -2897,3 +2897,24 @@ Proposal from the user via literature_reviewer; audited SOUND by thesis_auditor 
        Δ ≥ −0.005, common-H reblur not worse); otherwise ship b1. Risk named: residuals carry S's
        RSBlur statistics and grow with H error on R → σ inflation, over-smoothing.
   Order unchanged: §20 → freeze (full S50 + R20) → D − E → (b1/b2) → α-sweep → (c).
+
+### §20 result (22 Oct 2026; rows reports/s20/, §19b rows reports/s19b/; case bootstrap 10k rng 0)
+
+Pretrained prior, DPIR, own path, light_y. Baseline = §19b own|dpir|light_y (R20) / pre_dpir (S, 15 ids).
+
+- **R20 (n = 20, weak):** gB TopIQ 0.3739 vs 0.3374, Δ +0.0365 [+0.023, +0.051], 19/20; reblur_common
+  0.0103 vs 0.0139, Δ −0.0036 [−0.0062, −0.0016], better on 19/20; NIQE 4.795 vs 4.721, Δ +0.074
+  [−0.037, +0.196] (n.s., slightly worse). gC: TopIQ +0.027 [+0.012, +0.044]; reblur −0.0039; NIQE +0.079.
+- **S (n = 15, weak, provisional):** pre_dpir 17.52; **gB 18.88, +1.36 [+0.73, +2.03], 13/15**; gC 16.55,
+  −0.97 [−1.19, −0.74], 0/15. A under DPIR (off-design): gB +0.34 [−1.07, +2.91] (1/15), gC −2.56.
+  GDN on the same 15 ids: 23.12 / 0.700 (optimistic for B6) → pre gB −4.2 dB.
+- **Rule 5 readings:** **gB on the pretrained prior: ADOPT (provisional)**: S CI low > 0 and R20 no-harm
+  (TopIQ Δ ≥ −0.005; reblur CI high ≤ +0.001); NIQE reported, n.s. worse. gC: REJECT (S harmed).
+  Confirm gB on the full S50 before the freeze (auditor).
+- **W2 oracle:** D_lin 19.18, E_lin 19.13, D_gam 19.22, E_gam 19.27 (all ≈ +1.6–1.75 over pre_dpir).
+  **D − E: lin +0.05 [−0.07, +0.20]; gam −0.05 [−0.09, −0.004] → < 0.3 dB: drop the per-pixel σ-map
+  predictor (b)** per rule. Observation (not a rule reading): the oracle SCALAR per-stage σ gains
+  ≈ +1.6–1.75 dB over DPIR's schedule, and gB gets +1.36 of it; the per-stage σ LEVEL, not its
+  spatial map, carries the gain.
+- Log: the fraction of denoiser inputs outside [0, 1] (gC, pre) is up to 24 % at stage 1, falling to
+  11 % at stage 8.

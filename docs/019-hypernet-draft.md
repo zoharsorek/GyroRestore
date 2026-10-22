@@ -3133,3 +3133,15 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     subset (benchmarks/GyroVD/syn_train_subset, 015 §4a, video IDs recorded) is the candidate for
     Option B's development; using it before the trigger fires is limited to data plumbing (loading,
     recipe parameterisation, unit tests), with no training run and no metrics read.
+- **Conditional branch: auditor APPROVED** (trigger + Option A; Option B in principle) with amendments:
+  A: bounded search t_d ∈ [−20, 20] ms, t_r ∈ [0, 40] ms, readout direction from the global fit;
+  per-image gradient-energy guard; coarse-to-fine; seconds/image reported next to B6; A also run on S50
+  (must land near t_d = t_r = 0 and not harm S: Δ CI low > −0.1). B: learnability check FIRST (A on the
+  015 §4a V1-train subset; per-image optima predictable from gyro/timestamp features: video-grouped CV
+  R² ≥ 0.3, or LOVO constant ≥ +0.3 dB over global; else B dropped); loss = L_rec only (echo/ripple stay
+  gates, a regulariser needs its own amendment with a λ = 0 ablation); NO real-set image in training,
+  not even unsupervised; video-level holdout; gate = held-out-video PSNR CI low > 0 AND S50 no-harm AND
+  R20 echo not worse AND gallery inspected; B needs the user's explicit go with the GPU cost.
+- **Frozen statistic definitions:** `src/gyrorestore/artefacts.py` (echo_ratio, ripple_ratio; TILE 64,
+  MIN_LAG 3, MAX_LAG 48, FLAT_QUANTILE 0.3, RIPPLE_SIGMA 1.5, RIPPLE_K 1.5), tests/test_artefacts.py
+  (ghost > clean; blur does not win; ripple flagged). Committed before any V1 restoration.

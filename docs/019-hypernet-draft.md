@@ -3205,3 +3205,14 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     H geometry.
   - Relevant prior measurements: A3/A4, the §19 axes, S LOO, the §23 metadata/RS pre-check, and the
     path-alignment forward-floor ratio 0.743 (our SO(3) path vs B6's generator on S).
+  - **OIS (literature_reviewer, 22 Oct):** "OIS hardware: yes (spec); OIS state during capture: unknown".
+    S22 main camera 50 MP f/1.8 23 mm-eq with OIS (retailer-reproduced Samsung copy, GSMArena; no official
+    sheet found; SM-S901N assumed the same camera as SM-S901B). Camera2 OIS is per request
+    (LENS_OPTICAL_STABILIZATION_MODE) and per device; DngCreator is not known to record it, so the DNGs
+    can't tell; neither B6 nor GyroDVD documents it.
+    - Empirical check for the global-calibration step: on calibration scenes with point lights / sharp
+      high-contrast corners, compare the observed blur extent and direction with the gyro-predicted ones. A
+      consistent ratio < 1, roughly independent of motion magnitude, means OIS attenuation (gives g); ≈ 1
+      means OIS off (drop g). Check the ratio against the gyro's dominant frequency and peak angle before
+      trusting one scalar (OIS is band- and range-limited).
+    - Our own GT capture app: set LENS_OPTICAL_STABILIZATION_MODE = OFF and log CaptureResult.

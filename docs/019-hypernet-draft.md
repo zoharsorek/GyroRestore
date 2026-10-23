@@ -3216,3 +3216,11 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
       means OIS off (drop g). Check the ratio against the gyro's dominant frequency and peak angle before
       trusting one scalar (OIS is band- and range-limited).
     - Our own GT capture app: set LENS_OPTICAL_STABILIZATION_MODE = OFF and log CaptureResult.
+- **Justification of the V1 echo validation: APPROVED by the auditor (23 Oct)**, with corrections recorded:
+  (1) timing error is the LEADING HYPOTHESIS for the ghosts, not an established cause (the RS pre-check
+  was inconclusive); a t_d fix addresses only ghost replicas, not the floor ripples (final-stage σ) or the
+  black blobs near clipped highlights (§22 / saturation-aware model). (2) V1 validates the echo ratio for
+  t_d errors only; it does not exercise RS or OIS (240 fps frame synthesis), so the statistic's validity
+  for RS readout / OIS gain on GBR is extrapolated, a stated limitation. (3) RS readout and OIS gain, if
+  used, are global per-device parameters on the 10 calibration scenes, only if the CRB check passes;
+  exposure and K fixed. (4) The same calibration on S must return ≈ 0 for t_d / RS / OIS and not harm S50.

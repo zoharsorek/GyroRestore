@@ -3198,6 +3198,18 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     either (fails (ii); inconclusive by the edge rule). Pending the auditor's ruling on whether an
     extended grid for ripple (to resolve the inconclusive edge) is permitted or the fallback (B6's
     convention, ghosting as a limitation) applies.
+- **Ripple grid extension (24 Oct; auditor ruling on 2a73f37; pre-registered before any new restoration):**
+  - All 8 frames (not only the 2 edge frames) at t_d ∈ {−14, +14, +16, +18, +20} ms (40 restorations,
+    ~1 h local MPS). Grid becomes −14…+20 (2 ms steps, plus +5).
+  - Ripple criteria unchanged ((i) median ρ ≤ −0.6, (ii) ≥ 6/8 within ±2 ms); edge rule re-applied at
+    the new edges (−14, +20). Echo stays dead regardless.
+  - Disclosure: run with partial knowledge: on both edge frames the ripple-argmin is already +12 ms.
+  - LAST extension. Fail → fallback (B6's convention t_d = 0, 11-sample window; ghosting stated as a
+    limitation). Exactly 6/8 → fragility caveat; the GBR gallery inspection decides.
+  - Ripple selects t_d with σ FIXED (legitimate; the detector-only ruling concerns σ). t_d first, σ later.
+  - Option A (per-image) stays off unless ripple passes (ii); 6/8 is its minimum.
+  - Spread by video (auditor Q3): the 8 frames come from 8 distinct videos, so within-video
+    agreement cannot be assessed on this set; per-session vs per-image timing is undetermined here.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

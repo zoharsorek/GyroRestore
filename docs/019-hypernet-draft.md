@@ -3868,3 +3868,15 @@ approval, and after the user's GPU go.
   - **Kept:** r₁ as the primary input (frozen from stage 1); L·|∇y| secondary; the last checkpoint ships; the
     clean held-out gate w < 0.5 on ≤ 1%, then the T5 gates; the zero-perturbation adapter test.
   - **Cost:** (c) all-local is presented to the user as a choice with hours, not a default.
+- **Auditor (25 Oct): cc7defb ACCEPTED.** Follow-ups:
+  - **Naming trap:** a README_DEV150_NOT_TRAIN.txt now sits in benchmarks/GyroBlur-Synth/ on the SSD. That
+    folder is the dev150 monitor pack despite its "train" subfolder.
+  - **Widened GyroVD exclusion:** every video that contributes ANY V1 frame is excluded, asserted against
+    the union of the committed lists (v1-a2-calibration, v1-like-for-like-set, v1-dev-splits,
+    v1-probe-train). The union is 63 videos. **Result: the local GyroVD subset (43 videos) is fully excluded,
+    0 remain** (20 hold calibration frames, 23 are V1 dev/rank videos). There is no second-device data
+    locally.
+  - **Open decision (auditor and user):** either stream other GyroVD_Syn_train videos (outside the union)
+    from the source tar on a Colab VM, or train on S only and state the single-device domain risk.
+  - **Logged and committed before the smoke:** the final N per source, held-out counts, and the SHA of the
+    sorted id lists.

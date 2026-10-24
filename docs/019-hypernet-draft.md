@@ -3880,3 +3880,13 @@ approval, and after the user's GPU go.
     from the source tar on a Colab VM, or train on S only and state the single-device domain risk.
   - **Logged and committed before the smoke:** the final N per source, held-out counts, and the SHA of the
     sorted id lists.
+- **Auditor (25 Oct): AGREES with (ii), S only, for the first net. The final choice is the user's.**
+  Recorded conditions:
+  - The single-device risk is stated. The held-out set is S-only, by frame.
+  - N = 1,200 from ≥ 600 S frames, ≥ 60 held out. The SHA of the sorted ids is committed before the smoke.
+  - **Null reading, pre-registered:** if the net passes the clean held-out gate and V1/S50 but fails the R20
+    gallery, that does NOT separate "H-trust doesn't help" from "S→phone domain gap". The next step would
+    be (i), streaming out-of-union GyroVD train from the source tar on a VM, quoted to the user. It is not a
+    claim that the idea fails.
+  - If the R20 gallery passes, (i) is not needed for adoption. It is mentioned only as a robustness
+    extension.

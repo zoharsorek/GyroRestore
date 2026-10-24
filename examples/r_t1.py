@@ -117,6 +117,22 @@ def check(args):
     print("parity OK: max relative difference", f"{worst:.2e}", "≤", PARITY_TOL)
 
 
+S2 = ("s2a", "s2b")
+S2_WRAP = (False, "high")  # gBh: scalar σ_u, part above 1 passed through (§22)
+S2_CLIP, S2_SIGMAS, S2_FREEZE = 0.98, 3.0, 3  # §25: c = 3σ; fixed before any output
+
+
+def s2_terms(arm, y, op):
+    """§25: one-sided saturated likelihood (s2a, s2b) and frozen early-residual weights (s2b)."""
+    if arm not in S2:
+        return {}
+    sat = (y >= S2_CLIP).any(0, keepdim=True) & op.mask.to(y.device)
+    terms = {"saturated": sat.expand_as(y).contiguous(), "clip_level": S2_CLIP}
+    if arm == "s2b":
+        terms |= {"robust_sigmas": S2_SIGMAS, "robust_freeze": S2_FREEZE}
+    return terms
+
+
 def grad_energy(image):
     lum = luminance(image)
     return float(lum.diff(dim=0).square().sum() + lum.diff(dim=1).square().sum())
@@ -159,7 +175,8 @@ def run(args):
                       if arm == "t1" else own_operator(meta, AXES, SHAPE, device)[0])  # fmt: skip
                 support = support_of(op, y, "light_y")
                 scale = T4_SCALE if arm == "t4" else 1.0
-                x, _ = dpir(y, op, support, dru, False, sigma_scale=scale)
+                x, _ = dpir(y, op, support, dru, S2_WRAP if arm in S2 else False,
+                            sigma_scale=scale, **s2_terms(arm, y, op))  # fmt: skip
             row = {"scene": scene, "arm": arm, "seconds": time.perf_counter() - tick}
             pixels = encode(x)
             Image.fromarray(pixels).save(args.out / f"{scene}_{arm}.png")

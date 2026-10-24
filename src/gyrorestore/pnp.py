@@ -53,6 +53,10 @@ def restore_pnp(
     initial=None,
     start_sigma=49 / 255,
     robust_scale=None,
+    robust_freeze=None,
+    robust_sigmas=None,
+    saturated=None,
+    clip_level=0.98,
 ):
     """Alternate (HᵀMH+rho I) solves and a frozen denoiser; return final denoising.
 
@@ -63,6 +67,13 @@ def restore_pnp(
     `start_sigma` is the schedule's first denoising level.
     `robust_scale` c enables IRLS: from the second stage on, each pixel's data weight is
     1 / (1 + r^2 / c^2), r^2 the channel-mean squared residual of the current iterate.
+    `robust_sigmas` m sets c = m · noise_sigma (019 §25: c = 3σ, same linear domain as y).
+    `robust_freeze` k (019 §25 S2b): the weights are computed once, from the iterate entering
+    stage k (0-based), and kept for the later stages; earlier stages are unweighted.
+    `saturated` (019 §25 S2a, Whyte et al.): boolean C×H×W clipped observations, disjoint from
+    `mask`; each enters with weight 1 only where the current (H x) < clip_level (one-sided
+    y = clip(Hx) likelihood), re-evaluated at every stage. Total data weight per pixel:
+    (mask ? 1 : saturated ? [H x < clip_level] : 0) × robust weight.
     """
     if observed.ndim != 3 or not observed.is_floating_point() or not observed.isfinite().all():
         raise ValueError("observed must be finite floating C×H×W")
@@ -80,12 +91,23 @@ def restore_pnp(
     image = observed.clone() if initial is None else initial.clone()
     if image.shape != observed.shape or image.dtype != observed.dtype:
         raise ValueError("initial must match the observation's shape and dtype")
+    if robust_sigmas is not None:
+        robust_scale = robust_sigmas * float(noise_sigma)
+    if saturated is not None and (saturated.shape != observed.shape or (saturated & valid).any()):
+        raise ValueError("saturated must match the observation and be disjoint from mask")
     solves = []
+    robust = torch.ones_like(observed[:1])
     weight = valid.to(observed.dtype)
     for stage, (rho, sigma) in enumerate(zip(rhos, levels, strict=True)):
-        if robust_scale is not None and stage > 0:
+        refresh = robust_scale is not None and (
+            stage == robust_freeze if robust_freeze is not None else stage > 0
+        )
+        if refresh:
             squared = (forward(image) - observed).square().mean(0, keepdim=True)
-            weight = valid * (1 / (1 + squared / robust_scale**2))
+            robust = 1 / (1 + squared / robust_scale**2)
+        active = valid if saturated is None else valid | (saturated & (forward(image) < clip_level))
+        weight = active * robust
+        if refresh or saturated is not None:
             rhs_data = adjoint(observed * weight)
         penalty = float(rho)
         solve = conjugate_gradient(

@@ -3421,6 +3421,26 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     (cheap) but S2b is the expected lever; the reading is recorded either way, not used to drop arms.
   - Cost: implementation + unit tests now (no output); MPS after the R20 / cal runs finish: V1 12 × 2
     arms × ~70 s ≈ 30 min; R20 20 × 2 arms ≈ 50 min; local, free.
+- **§25: auditor APPROVED with amendments (24 Oct; before any S2 output):**
+  - (a) c = 3σ, σ = the per-image noise level the solver already uses (floor3 σ: max(blind σ of y on
+    the support, 7.65/255)). y, Hx and σ are all in the same linear domain (GBR prep and V1 are linear,
+    gB acts only inside the denoiser), so no conversion. `restore_pnp(robust_sigmas=3)`. Replaces 0.02.
+  - Weight composition (explicit): per pixel, (y in support ? 1 : y ≥ 0.98 (undilated, in the valid
+    region) ? [H x̂ < 0.98] : 0) × robust w; the light_y ring gets 0. Robust w = 1 for S2a.
+  - (b) Four-way blind (single, T4, S2a, S2b), NEW seed f"s25-blind-key-{scene}", separate sealed key
+    with its SHA committed. ORDER: the user and the auditor judge the full §24 three-way gallery and
+    commit those judgments BEFORE the §25 gallery is shown.
+  - (c) Reuse of single/T4 R20 outputs only if, with S2 off, the current code reproduces the stored
+    single output on 2 cal scenes (bit-for-bit, or max |Δ| ≤ 1/255 on the encoded PNG, fixed now);
+    code SHA and the reused files' SHA-256 recorded. Else single and T4 are re-run.
+  - 1. S50 no-harm gate (one method): S2 arm − current method path (gB), cluster bootstrap, CI low >
+    −0.1 dB; local MPS, or a T4/L4 quote to the user if too long.
+  - 3. Unit tests: no clipped pixels → S2a ≡ light_y path; c → ∞ → S2b ≡ S2a; weighted normal operator
+    symmetric PSD; gBh ≡ gB on [0, 1] (test_drunet passthrough test).
+  - 4. Per arm, beside the gallery (not deciding): blob fraction, near-black fraction (diag.json
+    definitions), gradient energy, ripple.
+  - 5. The association test's reading is recorded next to §25; if it reads "edge ringing (not
+    saturation-specific)", S2a's mechanism is stated as unsupported whatever the gallery shows.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

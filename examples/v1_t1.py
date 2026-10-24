@@ -22,6 +22,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 import gate_g  # noqa: E402
 from r_gyroblur_real import FLOOR  # noqa: E402
+from r_t1 import S2, s2_terms  # noqa: E402
 from s_fair_eval import light_y  # noqa: E402
 from s_solver_check import DRUNET  # noqa: E402
 
@@ -84,10 +85,12 @@ def main():
             sigma = max(blind_sigma(frame.y_np, support), FLOOR) * SIGMA_SCALE.get(arm, 1)
             forward, adjoint = ensemble_operator([o.forward for o in ops], [o.adjoint for o in ops])
             mask = torch.from_numpy(support).to(device)[None].expand(3, -1, -1)
+            wrap = {"passthrough": "high"} if arm in S2 else {}
+            terms = s2_terms(arm, frame.y, ops[0]) if arm in S2 else {}
             with torch.no_grad():
                 x = restore_pnp(frame.y, forward, adjoint,
-                                lambda z, s: gamma_denoise(dru, z, s, sigma_map=False),
-                                noise_sigma=sigma, mask=mask).image  # fmt: skip
+                                lambda z, s, w=wrap: gamma_denoise(dru, z, s, sigma_map=False, **w),
+                                noise_sigma=sigma, mask=mask, **terms).image  # fmt: skip
             row = {"video": pick["video"], "index": pick["index"], "arm": arm}
             row["psnr_db"] = gyrodvd_metrics(gate_g.srgb_bytes(x), reference)["psnr_db"]
             row["grad_energy"] = grad_energy(x.cpu())

@@ -250,3 +250,46 @@ def test_ensemble_normal_operator_symmetric_psd_and_adjoint():
     y = torch.rand(3, 8, 9, dtype=torch.float64)
     expected = sum(o[1](y) for o in ops) / 4
     torch.testing.assert_close(ae(y), expected)
+
+
+def test_saturated_one_sided_and_frozen_robust_weights():
+    y = torch.rand(3, 8, 9, dtype=torch.float64) * 0.5
+    y[:, 2:4, 3:5] = 1.0
+    sat = y >= 0.98
+    f, a = _ops(1)
+
+    def den(x, s):
+        return x
+
+    plain = restore_pnp(y, f, a, den, noise_sigma=0.03, stages=3, mask=~sat).image
+    none_sat = torch.zeros_like(sat)
+    same = restore_pnp(y, f, a, den, noise_sigma=0.03, stages=3, mask=~sat, saturated=none_sat)
+    torch.testing.assert_close(same.image, plain)
+    pulled = restore_pnp(y, f, a, den, noise_sigma=0.03, stages=3, mask=~sat, saturated=sat).image
+    assert float(f(pulled)[sat].mean()) > float(f(plain)[sat].mean())
+    with pytest.raises(ValueError):
+        restore_pnp(y, f, a, den, noise_sigma=0.03, stages=3, saturated=sat)
+    frozen0 = restore_pnp(y, f, a, den, noise_sigma=0.03, stages=3, robust_scale=1e6,
+                          robust_freeze=1).image  # fmt: skip
+    torch.testing.assert_close(frozen0, restore_pnp(y, f, a, den, noise_sigma=0.03, stages=3).image,
+                               rtol=1e-6, atol=1e-8)  # fmt: skip
+
+
+def test_s2b_with_huge_c_equals_s2a_and_weighted_normal_is_spd():
+    y = torch.rand(3, 8, 9, dtype=torch.float64) * 0.5
+    y[:, 2:4, 3:5] = 1.0
+    sat = y >= 0.98
+    f, a = _ops(2)
+
+    def den(x, s):
+        return x
+
+    kw = {"noise_sigma": 0.03, "stages": 4, "mask": ~sat, "saturated": sat}
+    s2a = restore_pnp(y, f, a, den, **kw).image
+    s2b = restore_pnp(y, f, a, den, robust_sigmas=1e9, robust_freeze=2, **kw).image
+    torch.testing.assert_close(s2b, s2a, rtol=1e-6, atol=1e-8)
+    w = torch.rand(1, 8, 9, dtype=torch.float64)
+    x, z = torch.rand(2, 3, 8, 9, dtype=torch.float64)
+    normal = lambda v: a(f(v) * w)  # noqa: E731
+    assert float((normal(x) * z).sum()) == pytest.approx(float((x * normal(z)).sum()))
+    assert float((normal(x) * x).sum()) >= 0

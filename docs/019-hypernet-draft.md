@@ -3477,6 +3477,20 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   little on blobs; S2b targets edge residuals; the blind gallery decides both. If neither passes, the
   evidence points to H-error tolerance at edges (Stage 3), which needs its own amendment and the user's
   GPU go, drafted only after the §25 gallery is judged.
+- **§25 results, aggregates only (25 Oct; per-scene letters still blind):**
+  - V1 no-harm gate (frames 9–20, n = 12, paired frame bootstrap 10k; reports/s24-t1/v1_s2_gate.json):
+    S2a − single +0.005 dB, 95% CI [+0.001, +0.012]; S2b − single +0.019 dB, CI [+0.004, +0.037].
+    Both PASS (CI low > −0.1 dB). Both are negligible gains.
+  - R20 medians over 20 monitor scenes (reports/s24-t1/r20_s25_aggregates.json; blob test as pre-registered,
+    diag.json assoc_s25): blob fraction single 1.22% / T4 0.90% / S2a 1.25% / S2b 1.24% (means 1.42 / 1.19 /
+    1.67 / 1.61%); gradient energy 936 / 644 / 965 / 933 (B6 554); ripple 7.32 / 4.63 / 7.60 / 7.27
+    (B6 4.35). As the auditor expected, S2a does nothing for the blobs. S2b also changes nothing at c = 3σ.
+    Only the σ ×1.4 smoothing control moves any statistic.
+  - §25 four-way blind gallery (single, T4, S2a, S2b; seed "s25-blind-key-<scene>"; 43 strips) built, NOT
+    shown. Key sealed at s24-r20/blind_key_s25.json, sha256
+    0e87a653d8f33d01822667ce958a8f6f9a8730ae0950f34f4913295aaec874c4. It is shown only after the user's and
+    the auditor's §24 judgments are committed. The §24 key reproduced bit-exactly with the generalised gallery
+    script (f003b502…).
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

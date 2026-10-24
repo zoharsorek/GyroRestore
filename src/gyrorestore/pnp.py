@@ -36,6 +36,7 @@ class PnpResult:
     image: Tensor
     solves: tuple[CGResult, ...]
     noise_levels: tuple[float, ...]
+    robust: Tensor | None = None  # final robust weights (1, H, W) when IRLS is on
 
 
 @torch.no_grad()
@@ -126,7 +127,8 @@ def restore_pnp(
         ):
             raise ValueError("denoiser must return a finite image matching the observation")
         solves.append(solve)
-    return PnpResult(image, tuple(solves), tuple(float(s) for s in levels))
+    final = robust if robust_scale is not None else None
+    return PnpResult(image, tuple(solves), tuple(float(s) for s in levels), final)
 
 
 def _detail_footprint(n):

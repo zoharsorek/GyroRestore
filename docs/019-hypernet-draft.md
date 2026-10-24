@@ -3491,6 +3491,22 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     0e87a653d8f33d01822667ce958a8f6f9a8730ae0950f34f4913295aaec874c4. It is shown only after the user's and
     the auditor's §24 judgments are committed. The §24 key reproduced bit-exactly with the generalised gallery
     script (f003b502…).
+- **Auditor (25 Oct): §25 aggregates CONFIRMED.** Rulings:
+  - Record the V1 gains as "no effect". Bootstrap seeds: keep one convention from now on (rng 0 integer, as in
+    earlier gates).
+  - Before the S2b null is written up, report the fraction of support pixels with robust w < 0.5 at the frozen
+    stage, on V1 and R20 (examples/s25_weights.py: S2b re-run, PnpResult.robust exposed, reproduction vs
+    stored outputs). If almost nothing is down-weighted, the reading is "S2b inactive at the pre-registered
+    c", NOT "robust weighting does not help". No c sweep on the monitor 20; any revised c needs a new
+    amendment set on the calibration 10.
+  - The blind gallery stays the decision rule, and aggregates cannot overrule it. Unless the gallery shows a
+    visible improvement, §25 = NOT ADOPTED. The user may waive judging it; if so, record "gallery not judged;
+    not adopted on the pre-registered rule".
+  - Stage 3 amendment text may be drafted in parallel, with no runs and no GPU, and without citing unblinded
+    §25 gallery content. It must contain: a GPU cost quote per T4/L4 (expected and worst case); synthetic-only
+    training (S train / GyroVD-Syn with perturbed H); the frozen-DRUNet claim; calibration-10 for any
+    setting; the same blind gallery rule; and the S50 and V1 no-harm gates. The user's GPU go comes before
+    any run.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

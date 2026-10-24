@@ -286,8 +286,10 @@ def test_s2b_with_huge_c_equals_s2a_and_weighted_normal_is_spd():
 
     kw = {"noise_sigma": 0.03, "stages": 4, "mask": ~sat, "saturated": sat}
     s2a = restore_pnp(y, f, a, den, **kw).image
-    s2b = restore_pnp(y, f, a, den, robust_sigmas=1e9, robust_freeze=2, **kw).image
-    torch.testing.assert_close(s2b, s2a, rtol=1e-6, atol=1e-8)
+    res = restore_pnp(y, f, a, den, robust_sigmas=1e9, robust_freeze=2, **kw)
+    torch.testing.assert_close(res.image, s2a, rtol=1e-6, atol=1e-8)
+    assert res.robust.shape == (1, 8, 9) and float(res.robust.min()) > 0.999
+    assert restore_pnp(y, f, a, den, **kw).robust is None
     w = torch.rand(1, 8, 9, dtype=torch.float64)
     x, z = torch.rand(2, 3, 8, 9, dtype=torch.float64)
     normal = lambda v: a(f(v) * w)  # noqa: E731

@@ -3347,6 +3347,12 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     scored against the key by script. Only aggregate counts are reported to the user (e.g. "T1 least
     ghosted on k/n"), never per-scene letters, so the user's and the auditor's later blind judgments
     stay blind. Claude's ratings are a third, interim rater, not the adoption decision.
+- **§24 interim blind look RESULT (24 Oct; 7/20 scenes; key sha 68c8354d…; judgments 2ecdc9b committed
+  before scoring):** least ghosting: tie 5/7, T1 1/7, T4 1/7, single 0/7. All three arms are clearly worse
+  than B6 on every scene: doubled strokes / ghost replicas, black blobs, and a colour shift on dark
+  regions (navy where input and B6 are near-black). The arm differences are small next to the gap to
+  B6. Interim reading: the ±8 ms timing ensemble does not address the dominant real-image failure; the
+  H error on GBR is likely not (only) timing. Not the adoption decision (user + auditor blind gallery).
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

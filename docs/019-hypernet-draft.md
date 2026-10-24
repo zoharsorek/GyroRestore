@@ -3363,6 +3363,17 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   (a) colour shift: heavy low-pass of outputs vs the same low-pass of y, per channel, on 014/027 dark
   regions (blur preserves local mean colour); (b) 005: input streak length/direction vs our H's PSF at
   the same location. Any fix needs its own amendment, tested on calibration scenes, never the monitor 20.
+- **§24 CPU diagnostics (24 Oct; descriptive, monitor scenes, no tuning):**
+  - (a) Colour: Gaussian σ = 15 px low-pass, darkest 20 % of low-passed y, linear RGB means. 014:
+    y [0.057 0.038 0.028]; B6 [0.057 0.037 0.027]; single/T1/T4 within 0.002 of y. 027 likewise (ours
+    within 0.003). NO mean colour drift, so not a gB colour bug. But the fraction of near-black output
+    pixels (< 0.004 linear) in those regions: 014 B6 3.5 % vs single 24.9 % / T1 17.2 % / T4 21.9 %;
+    027 B6 0.2 % vs 6–8 %. The "navy" look = local undershoot clipped at 0 (ringing), mean preserved.
+  - (b) 005: our H's PSF at highlight locations is ~51–66 px long at 20–35°; thin bright streaks in the
+    input (top-hat > 0.15, elongation > 4) are up to ~67 px at mostly 15–56°. Crude, but no gross
+    extent or direction error of H. 005 has 182 clipped components (sky through foliage), so its
+    failure likely involves saturation (non-linear y = clip(Hx)) plus fine-shape error amplified by
+    the exact data term, not timing or gross extent.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

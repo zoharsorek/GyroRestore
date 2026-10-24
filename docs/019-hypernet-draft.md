@@ -3219,6 +3219,12 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   compensates it; Option A (per-image) stays off. For §24 on GBR: centre t_d = 0 with V1's ±8 ms (an
   assumption, per the auditor's ruling). The V1 PSNR-argmax spread (−10…+20) is wider than T1's fixed
   ±8 ms; the T1 spread is NOT changed (fixed before this reading).
+- **Auditor (24 Oct): extension result CONFIRMED (recomputed); fallback correct. T1 spread stays ±8 ms
+  (fixed before the reading). Limitations recorded: (1) V1 PSNR-optimal offsets span −10…+20 ms, so a ±8
+  ensemble under-covers some frames; a wider or adaptive spread would be a NEW pre-registered amendment
+  tested on new frames, never a silent re-run. (2) The PSNR-vs-t_d landscape can be bimodal (114717 #83:
+  peak moved +2 → +20), so any future per-image timing search faces multiple optima. (3) T1 runtime
+  must be reported from an uncontended measurement (the 3.4× smoke was contended).
 - **§24 H-error compensation plan (DRAFT, 24 Oct; user: "we need something to compensate this, same as
   they did with their NN"; literature_reviewer input; before any implementation or output):**
   - Premise (GDN CVPR 2025 Table 2, via literature_reviewer): image-only 24.90 dB; clean-gyro training

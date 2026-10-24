@@ -130,13 +130,19 @@ def main():
     keys = [f"rho_r{k}" for k in STAGES] + ["rho_psf_grad"]
     medians = {k: float(np.median([r[k] for r in rows])) for k in keys}
     best = max(medians, key=medians.get)
-    result = {"rows": rows, "median": medians, "best": best,
+    frames = sorted({r["video"] for r in rows})
+    per_frame = {k: {v: float(np.median([r[k] for r in rows if r["video"] == v])) for v in frames}
+                 for k in keys}  # fmt: skip
+    min_frame = {k: min(per_frame[k].values()) for k in keys}  # clustered: 8 frames × 4 draws
+    result = {"rows": rows, "median": medians, "best": best, "per_frame_median": per_frame,
+              "min_frame_median": min_frame,
               "pass": medians[best] >= GATE, "gate": GATE,
               "settings": {"td_ms": TD_MS, "bias": BIAS, "noise": NOISE,
                            "pixels": PIXELS}}  # fmt: skip
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1) + "\n")
-    print(json.dumps({"median": medians, "best": best, "pass": result["pass"]}))
+    print(json.dumps({"median": medians, "min_frame": min_frame, "best": best,
+                      "pass": result["pass"]}))  # fmt: skip
 
 
 if __name__ == "__main__":

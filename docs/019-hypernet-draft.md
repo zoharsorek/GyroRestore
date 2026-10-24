@@ -3672,3 +3672,28 @@ approval, and after the user's GPU go.
       unconfirmed, so the gain is kept.
   - **Unverified items** (not cited until checked): the CTS 1 ms sync threshold; the 30 ms readout
     (Karpenko 2011); principal-point error ~1%.
+- **Auditor (25 Oct) on the §26 updates:**
+  - **Feasibility run 1 keeps the pre-registered ranges.** Correction to my wording: U±20 ms + bias is the
+    EASIER case (larger H errors → larger ē and residual → higher ρ), not the harder one. A STOP there is
+    decisive; a PASS is optimistic.
+  - **Feasibility run 2 is a GATE** (same ρ ≥ 0.3, pre-registered before it runs) at the approved ranges
+    plus moving-object errors, pivot and OIS gain.
+  - **Clustered reporting:** run 1 also reports the per-frame median ρ and the minimum across the 8 frames
+    (added to the script before any output).
+  - **Frame isolation:** V1 A2 frames 0–7 serve only as feasibility sources. They must not appear in
+    Stage 3 training or in the V1 9–20 gate. Lint runs before the doc is committed.
+  - **Recorded limitation, binding before any GPU go:** MotionBlur cannot represent RS, OIS or pivot
+    errors. §24/§25 showed timing and saturation are not GBR's dominant failure, so the remaining suspects
+    are pivot, OIS and blur shape. The training generator must implement at least pivot and OIS gain at
+    the operator level, with unit tests, and run 2 must include them. Otherwise §26 cannot claim to address
+    GBR's failure.
+  - **Ranges APPROVED and FROZEN** for run 2 and for training. They change only by a new amendment:
+    - t_d N(0, 6 ms) clipped at ±20;
+    - bias tail N(0, 0.01 rad/s) plus GDN's per-sample white noise (σ ≈ 1e-3 rad/s per axis, measured
+      values);
+    - pivot 80% within ±5%, 20% up to ±500 px × width/1920;
+    - moving-object local errors 30–70 px, uniform direction;
+    - focal ±1–2%;
+    - OIS gain U[0.3, 1] on 50% (enabled state unconfirmed, disclosed);
+    - RS U[0, 30] ms;
+    - 20% unperturbed.

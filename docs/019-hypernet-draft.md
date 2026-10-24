@@ -3749,3 +3749,25 @@ approval, and after the user's GPU go.
     - OIS as a gain on the gyro rates;
     - moving objects as a masked local extra motion that H_used ignores.
     RS is unrepresentable (disclosed).
+- **§26 feasibility run 2 (GATE): pre-registered before any output** (examples/s26_feasibility2.py;
+  generator src/gyrorestore/perturb.py, 4 unit tests incl. zero perturbation ≡ identity):
+  - **World vs model.** OIS gain acts on the world (H_true from gain × rates). t_d, bias + GDN white noise,
+    pivot (K principal point) and focal (K scale) act on the model (H_used). A moving object acts on the
+    world only: an extra linear motion of the blurred image inside a feathered ellipse.
+  - **Generator settings** (within the frozen ranges, fixed here):
+    - object on 50% of perturbed samples;
+    - object area 2–10% of the image, aspect 0.5–2;
+    - displacement 30–70 px × max(H, W)/1280, direction uniform.
+    RS is not representable (disclosed).
+  - **Samples:** V1 A2 frames 0–7 × 5 draws = 40. Draw 0 is clean (H_used = H_true, no object); draws 1–4
+    are from the frozen ranges. y = clip(obj(H_true x) + n), n ~ N(0, 0.01²).
+  - **Inputs:** r₁, r₂, r₃ (method path + S2a) and L·|∇y|.
+  - **GATE: an input qualifies only if within-image median ρ ≥ 0.3 (perturbed samples) AND magnitude ρ ≥ 0.3**
+    (Spearman across all 40 samples of the support-mean input vs the support-mean ē², clean included). The
+    learned Stage 3 proceeds only if at least one input qualifies. No input qualifies → STOP Stage 3 (no
+    GPU).
+  - **Clean control:** fraction of target w* < 0.5 (≈ 0 by construction) and of T5 w < 0.5 on the 8 clean
+    samples.
+  - **T5 κ:** least squares to w* over pooled samples (20k support px each, perturbed + clean), committed
+    with the run. T5 does not need to pass the magnitude check to be tested (it is the bound), but per the
+    prediction above it is expected to fail S50.

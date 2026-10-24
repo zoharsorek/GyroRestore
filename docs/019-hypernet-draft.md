@@ -3353,6 +3353,16 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   regions (navy where input and B6 are near-black). The arm differences are small next to the gap to
   B6. Interim reading: the ±8 ms timing ensemble does not address the dominant real-image failure; the
   H error on GBR is likely not (only) timing. Not the adoption decision (user + auditor blind gallery).
+- **Auditor on the interim look (24 Oct): ACCEPTED as interim record, with caveats.** Claude's ratings are
+  "experimenter-rated interim, honour-based blinding" (Claude built the strips from arm-named files; the
+  key sits on the same SSD), never the adoption record. On 005 "least ghosting" was partly scored on
+  smoothness (conflates the two criteria). The per-scene seed change broke nothing (no key SHA had been
+  shown). The auditor viewed 028/027/005 unkeyed and CONFIRMS: arm differences tiny next to the gap to
+  B6; the ±8 ms ensemble does not address the dominant GBR failure. Run continues to completion (full
+  blind record, B6 runtime); nothing else on MPS meanwhile. CPU-only descriptive diagnostics, no tuning:
+  (a) colour shift: heavy low-pass of outputs vs the same low-pass of y, per channel, on 014/027 dark
+  regions (blur preserves local mean colour); (b) 005: input streak length/direction vs our H's PSF at
+  the same location. Any fix needs its own amendment, tested on calibration scenes, never the monitor 20.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

@@ -3240,6 +3240,21 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     (not identifiable: echo 1/8, ripple 4/8), reblur objectives (A3/A4).
   - Cost: Stage 1 V1 = 12 × 2 arms, T1 ≈ 5× solve → ≈ 12 × (60 + 300) s ≈ 1.2 h local MPS; S50 and R20
     priced in the go request.
+- **§24 T1: auditor APPROVED (24 Oct) with amendments (before implementation):**
+  - Disclose: V1 frames 9–20 informed A2 (+5 ms) and floor3; centring the single-H baseline at A2 favours
+    it (conservative for T1). ±8 ms is V1-derived (another phone): an assumption on GBR unless §23's
+    ripple passes, then GBR's own calibration-scene spread is used.
+  - Fixed: J = 5, uniform weights. The spread is a per-device uncertainty parameter: S has spread 0 under
+    the one-method rule (T1 ≡ single H, the S50 gate is trivially met, stated honestly); S50 with ±8 ms
+    is a descriptive SENSITIVITY report, not a gate.
+  - Report gradient energy and the ripple statistic next to PSNR on V1 and R20 (softness trade).
+  - R20 gallery inspection BLIND: arms randomly labelled A/B per scene (key in a sealed file, same crops),
+    judged by the user and the auditor before unblinding.
+  - Runtime from the MPS smoke: s/image vs single H and vs B6.
+  - Unit tests: J = 1 ≡ current path; ensemble normal operator symmetric PSD; adjoint. gB, light_y, DPIR
+    schedule unchanged. T3 reported only. Stages 2 and 3 each need their own amendment; Stage 3 needs the
+    user's GPU go, synthetic data only, physics/H/mask inputs (b1 rule).
+  - Sequencing: V1 test now (centre A2 +5); R20 after the §23 extension decides the GBR centre/spread.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

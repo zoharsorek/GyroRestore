@@ -133,3 +133,24 @@ def blind_sigma(image, support):
             raise ValueError("support leaves no usable wavelet coefficients")
         sigmas.append(np.median(np.abs(detail)) / norm.ppf(0.75))
     return float(np.mean(sigmas))
+
+
+def ensemble_operator(forwards, adjoints):
+    """019 §24 T1: robust LS over an H ensemble, (1/J) Σ_j ||H_j x − y||², for restore_pnp.
+
+    forward stacks J×C×H×W; adjoint sums over J (scaled 1/J) and takes either that stack or the
+    C×H×W observation broadcast to all members, so restore_pnp's normal operator becomes
+    (1/J) Σ H_jᵀ M H_j and its right side (1/J) Σ H_jᵀ M y. Not for robust_scale (IRLS).
+    """
+    if len(forwards) != len(adjoints) or not forwards:
+        raise ValueError("need matching, non-empty forward/adjoint lists")
+    count = len(forwards)
+
+    def forward(x):
+        return torch.stack([f(x) for f in forwards])
+
+    def adjoint(r):
+        parts = r if r.ndim == 4 else [r] * count
+        return sum(a(p) for a, p in zip(adjoints, parts, strict=True)) / count
+
+    return forward, adjoint

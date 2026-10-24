@@ -205,3 +205,48 @@ def test_robust_scale_reweights_from_second_stage_against_dense_reference(motion
     result = restore_pnp(y, op.forward, op.adjoint, lambda x, s: x - 0.1, noise_sigma=0.03,
                          stages=2, mask=mask, rtol=1e-12, cg_steps=200, robust_scale=c)  # fmt: skip
     torch.testing.assert_close(result.image, expected, atol=1e-8, rtol=1e-8)
+
+
+def _ops(seed):
+    torch.manual_seed(seed)
+    k = torch.rand(3, dtype=torch.float64)
+    k = k / k.sum()
+
+    def forward(x):
+        return k[0] * x + k[1] * x.roll(1, -1) + k[2] * x.roll(2, -2)
+
+    def adjoint(x):
+        return k[0] * x + k[1] * x.roll(-1, -1) + k[2] * x.roll(-2, -2)
+
+    return forward, adjoint
+
+
+def test_ensemble_of_one_reproduces_single_operator():
+    from gyrorestore.pnp import ensemble_operator
+
+    y = torch.rand(3, 8, 9, dtype=torch.float64)
+    f, a = _ops(0)
+    fe, ae = ensemble_operator([f], [a])
+
+    def den(x, s):
+        return x * 0.9
+
+    single = restore_pnp(y, f, a, den, noise_sigma=0.03, stages=3).image
+    ens = restore_pnp(y, fe, ae, den, noise_sigma=0.03, stages=3).image
+    torch.testing.assert_close(ens, single)
+
+
+def test_ensemble_normal_operator_symmetric_psd_and_adjoint():
+    from gyrorestore.pnp import ensemble_operator
+
+    ops = [_ops(s) for s in range(4)]
+    fe, ae = ensemble_operator([o[0] for o in ops], [o[1] for o in ops])
+    x, z = torch.rand(2, 3, 8, 9, dtype=torch.float64)
+    r = torch.rand(4, 3, 8, 9, dtype=torch.float64)
+    assert float((fe(x) * r).sum()) / 4 == pytest.approx(float((x * ae(r)).sum()))
+    normal = lambda v: ae(fe(v))  # noqa: E731
+    assert float((normal(x) * z).sum()) == pytest.approx(float((x * normal(z)).sum()))
+    assert float((normal(x) * x).sum()) >= 0
+    y = torch.rand(3, 8, 9, dtype=torch.float64)
+    expected = sum(o[1](y) for o in ops) / 4
+    torch.testing.assert_close(ae(y), expected)

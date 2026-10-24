@@ -45,10 +45,11 @@ from gyrorestore.pnp import blind_sigma, restore_pnp  # noqa: E402
 ARMS = {"lin": None, "gB": False, "gC": True, "gBh": (False, "high"), "gBb": (False, "both")}
 
 
-def dpir(y, op, support, dru, sigma_map, oracle=None):
-    """`oracle` = (gt, space, kind): σ from (solve − gt) instead of the DPIR schedule (D/E)."""
+def dpir(y, op, support, dru, sigma_map, oracle=None, sigma_scale=1.0):
+    """`oracle` = (gt, space, kind): σ from (solve − gt) instead of the DPIR schedule (D/E).
+    `sigma_scale` multiplies the floor3 σ (019 §24 T4 control)."""
     m = torch.from_numpy(support).to(y.device)[None].expand(3, -1, -1)
-    sigma = max(blind_sigma(y.permute(1, 2, 0).cpu().numpy(), support), FLOOR)
+    sigma = max(blind_sigma(y.permute(1, 2, 0).cpu().numpy(), support), FLOOR) * sigma_scale
     outside = []
 
     def den(x, s):

@@ -3313,6 +3313,19 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     random.Random("s24-blind-key"); key in a sealed file outside the repo, its SHA-256 committed before
     the gallery is shown. B6 shown as a labelled reference column.
   - Runtime: single, T1, T4 and B6 timed per scene, uncontended (no other MPS job).
+- **§24 R20 amendment: auditor APPROVED (24 Oct) with conditions (before any T1/T4 R20 output):**
+  - Input disclosure next to every R20 T1 number: B6 sees the 11 in-exposure gyro samples; T1 also reads
+    raw gyro up to ±8 ms (+30 ms margin) outside the exposure.
+  - Parity (tolerance fixed now): offset-0 raw-stream member vs single-H operator, max |Δ forward(x)| /
+    max |single forward(x)| ≤ 1e-5 and equal valid masks, on all 20 monitor scenes; any failure → STOP and
+    report, no loosening.
+  - Same construction as V1: V1 members also shift the exposure via nuisance[0] in exposure_homographies
+    (linear gyro interpolation, same integrator), on V1's own time origin; R20 uses B6's window origin.
+  - Crops: committed coordinates (192², stride 8), seed f"s24-crop-{scene}", and B6 output SHA-256 before
+    any T1/T4 run. Third fixed crop for 014, 027, 082: the window with the most clipped INPUT pixels
+    (max channel ≥ 0.98), the §23 blob/highlight region, chosen from y only (neutral to all arms).
+  - Gallery shown with labels only; the user and the auditor each record scene-by-scene judgments (least
+    ghosting; softness vs B6), committed BEFORE the key is opened.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

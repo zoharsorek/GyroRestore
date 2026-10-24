@@ -3326,6 +3326,10 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     (max channel ≥ 0.98), the §23 blob/highlight region, chosen from y only (neutral to all arms).
   - Gallery shown with labels only; the user and the auditor each record scene-by-scene judgments (least
     ghosting; softness vs B6), committed BEFORE the key is opened.
+- **§24 R20 parity check PASSED (24 Oct; before any T1/T4 output):** offset-0 raw-stream member ≡ single-H
+  operator on all 20 monitor scenes: max relative difference 0.0 (≤ 1e-5), valid masks equal (the
+  bracketed window selects exactly B6's 11 samples). Sanity: ±4/±8 ms members differ (relative 0.91–0.96
+  on random x, scene 027).
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

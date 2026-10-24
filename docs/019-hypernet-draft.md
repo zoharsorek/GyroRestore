@@ -3553,3 +3553,60 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   for RS readout / OIS gain on GBR is extrapolated, a stated limitation. (3) RS readout and OIS gain, if
   used, are global per-device parameters on the 10 calibration scenes, only if the CRB check passes;
   exposure and K fixed. (4) The same calibration on S must return ≈ 0 for t_d / RS / OIS and not harm S50.
+
+## §26 Stage 3, S1 learned H-trust map: DRAFT amendment (25 Oct 2026; text only, NOT approved, no runs, no GPU)
+
+Drafted in parallel with the §25 blind gallery, as the auditor allowed. It cites no unblinded §25 gallery
+content. It becomes live only after the §25 gallery is judged (or the user waives it), after auditor
+approval, and after the user's GPU go.
+
+- **Idea.** The blobs and ripple sit at strong edges, where a small error in the gyro H leaves a large
+  residual that the solver pushes into x̂ (§23). B6 copes with the same H errors because its network was
+  trained with gyro-error synthesis (GDN Table 2: +2.3 dB only with gyro-error training). Stage 3 learns only
+  that tolerance, as a per-pixel trust weight w ∈ (0, 1] on the data term. It uses the same slot as S2b's
+  frozen robust weight (restore_pnp `robust`, total weight = active × w). The image prior is untouched.
+- **Claim kept:** pretrained DRUNet, frozen, α = 0 ("image prior never trained; only H-trust learned on
+  synthetic"). DPIR schedule, gB, floor3, light_y and the S2a saturation term are as on the method path.
+- **Network:** a small U-Net (≤ 0.5 M parameters). It has physics/H/mask inputs only (b1 rule):
+  - y;
+  - the stage-3 residual r₃ = H x̂₃ − y (the iterate S2b freezes at);
+  - a per-pixel PSF-length map from H;
+  - the valid/saturation masks.
+  Its output is w, frozen from stage 3 on (as in S2b, so the solve stays a fixed weighted least squares).
+- **Training target, supervised; no unrolling.** On synthetic pairs, e = H_used x_gt − y is the per-pixel
+  model error. The target is w* = σ² / (σ² + ē²), with ē² the channel mean of e² blurred over a 3 × 3
+  window. This is the Gaussian-mixture-optimal weight for model error treated as extra variance
+  (Cho-style). Loss: L1 on w.
+- **Data: synthetic only.** S train and GyroVD-Syn train. No GBR, no V1 test/val, no B6 outputs (no
+  distillation). Perturbed H_used ≠ H_true, with every range fixed in this amendment before training:
+  - t_d uniform ±20 ms (covers the V1 PSNR-argmax spread −10…+20);
+  - gyro bias per axis N(0, 0.01 rad/s);
+  - RS readout U[0, 30] ms;
+  - rotation centre offset ±5 % of the image;
+  - OIS gain U[0.3, 1] on half the samples.
+  Ranges come from V1 and the literature, cross-checked by literature_reviewer against GDN's gyro-error
+  synthesis before approval. 20 % of samples are unperturbed, so that w ≈ 1 when H is right.
+- **Settings:** any free setting (e.g. a w floor or output temperature) is fixed on the GBR calibration
+  10 only. There is no tuning on the monitor 20, and the sealed sets stay untouched.
+- **Gates, all pre-registered and the same as §24/§25:**
+  1. Unit tests: w ≡ 1 reproduces the S2a path; the weighted normal operator is symmetric PSD; the net
+     output is in (0, 1].
+  2. MPS smoke locally on 2 synthetic samples and 1 V1 frame, before any GPU.
+  3. V1 frames 9–20 no-harm: Δ vs single, frame bootstrap (rng 0), CI low > −0.1 dB.
+  4. S50 no-harm: CI low > −0.1 dB.
+  5. R20 four-crop blind gallery (new seed "s26-blind-key-<scene>", sealed key SHA committed before
+     showing): user and auditor judge vs single, T4 and B6. ADOPT only on a visible reduction of blobs and
+     ripple, not worse than B6-level softness. NR metrics, blob fraction, gradient energy and ripple are
+     reported but do not decide.
+  6. Disclosures: a pre-registered weight-engagement report (fraction of support pixels with w < 0.5).
+- **Cost, PROVISIONAL.** To be re-quoted from a timed MPS smoke × the measured MPS→L4 ratio ≈ 2.6 before
+  the go request. Precomputing x̂₃ is the dominant cost: 3 of 8 DPIR stages ≈ 33 s MPS ≈ 13 s L4 per sample.
+  - Precompute: N = 1,200 samples ≈ 4.3 h L4 (1 VM).
+  - Training: ≈ 1 h.
+  - S50 eval: ≈ 0.5 h.
+  - V1 and R20: local MPS, ≈ 0.5 h + 0.3 h, no units.
+  - **One L4: expected ≈ 5.8 h ≈ 9.9 units. Cap 10.5 → backstop 6.4 h → hard ceiling ≈ 11.3 units incl.
+    the 5-min mount window.**
+  - Smokes on T4/L4 only, never A100.
+  - A cheaper fallback, if the user prefers it: N = 600 halves the precompute (expected ≈ 6.2, ceiling
+    ≈ 7.4).

@@ -3635,3 +3635,17 @@ approval, and after the user's GPU go.
   6. **Kept:** frozen DRUNet with α = 0; physics/H/mask inputs only; calibration 10 for any setting; all six
      gates; the weight-engagement disclosure, plus the same number on the unperturbed synthetic subset
      (expected ≈ 0 % with w < 0.5).
+- **§26 feasibility gate: protocol details, pre-registered before any output** (examples/s26_feasibility.py).
+  Disclosure: commit 51f4655 committed the script with a lint failure. That failure skipped this doc
+  entry, the same chain error as 84f8279. The lint fix and this entry come before any run.
+  - **Samples:** sharp x_gt of V1 calibration frames 0–7 (the A2 frames; gate frames 9–20 unused) × 4 seeded
+    perturbations = 32. H_true is the frame's gyro operator. y = clip(H_true x_gt + n), n ~ N(0, 0.01²).
+  - **H_used:** t_d ~ U(±20 ms) plus per-axis bias ~ N(0, 0.01 rad/s). RS readout, OIS gain and
+    rotation centre are not representable in the current MotionBlur. That is disclosed: a narrower test of
+    the same question.
+  - **Target and inputs:** target ē² as amended (noise-free, 3×3 mean). Inputs:
+    - 3×3 mean of |r_k|² at the iterate entering stage k ∈ {1, 2, 3} (method path with S2a);
+    - PSF-length(H_used) × |∇y|.
+  - **Statistic:** Spearman ρ per sample on support pixels (≤ 200k, seeded). Gate statistic = the median ρ
+    over the 32 samples, for the best input. **ρ < 0.3 → STOP.** The freeze stage is the k with the highest
+    median ρ.

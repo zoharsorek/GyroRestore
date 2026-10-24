@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""019 §26 feasibility gate (pre-registered; local MPS, synthetic only): do the Stage 3 inputs predict
-the noise-free model error at all?
+"""019 §26 feasibility gate (pre-registered; local MPS, synthetic only): do the Stage 3 inputs
+predict the noise-free model error at all?
 
 Samples: sharp x_gt of V1 calibration frames 0–7 (A2 frames; gate frames 9–20 unused) × 4 seeded
 H perturbations. y = clip(H_true x_gt + n), n ~ N(0, NOISE²); H_true = the frame's gyro operator,
@@ -83,7 +83,8 @@ def main():
             rng = random.Random(f"s26-feas-{i}-{d}")
             nuisance = zero.clone()
             nuisance[0] = rng.uniform(-TD_MS, TD_MS) / 1e3
-            nuisance[1:4] = torch.tensor([rng.gauss(0, BIAS) for _ in range(3)], dtype=torch.float64)
+            bias = [rng.gauss(0, BIAS) for _ in range(3)]
+            nuisance[1:4] = torch.tensor(bias, dtype=torch.float64)
             gen = torch.Generator().manual_seed(1000 * i + d)
             noise = torch.randn(frame.x.shape, generator=gen).to(device) * NOISE
             y = (clean_true + noise).clamp(0, 1)
@@ -131,7 +132,8 @@ def main():
     best = max(medians, key=medians.get)
     result = {"rows": rows, "median": medians, "best": best,
               "pass": medians[best] >= GATE, "gate": GATE,
-              "settings": {"td_ms": TD_MS, "bias": BIAS, "noise": NOISE, "pixels": PIXELS}}  # fmt: skip
+              "settings": {"td_ms": TD_MS, "bias": BIAS, "noise": NOISE,
+                           "pixels": PIXELS}}  # fmt: skip
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps({"median": medians, "best": best, "pass": result["pass"]}))

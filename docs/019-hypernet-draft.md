@@ -3270,6 +3270,16 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     schedule unchanged. T3 reported only. Stages 2 and 3 each need their own amendment; Stage 3 needs the
     user's GPU go, synthetic data only, physics/H/mask inputs (b1 rule).
   - Sequencing: V1 test now (centre A2 +5); R20 after the §23 extension decides the GBR centre/spread.
+- **§24 T1 V1 RESULT (24 Oct; frames 9–20, n = 12, uncontended MPS; reports/s24-t1/v1_summary.json):**
+  - T1 − single: **+0.61 dB, 95 % frame-bootstrap CI [0.29, 0.98]**, 11/12 frames → gate (CI low > 0)
+    PASSES. Per frame: +0.14 +0.63 +0.19 +0.05 +0.33 +2.16 +0.71 +1.03 +0.53 −0.32 +0.96 +0.88.
+  - Softness trade (median ratio vs single): gradient energy ×0.79, ripple ×0.63.
+  - T3 (σ floor ×2, reported only): +0.39 dB [−0.10, 0.84], 8/12; gradient energy ×0.62, ripple ×0.45.
+    T1 gains more PSNR while removing less gradient than plain extra smoothing, so its gain is not just
+    smoothing.
+  - Runtime (uncontended): single 69 s, T1 297 s median per frame (×4.3).
+  - Next (per approval): S50 ±8 sensitivity (descriptive), then R20 at t_d = 0 ± 8 with the BLIND A/B
+    gallery judged by the user and the auditor; adoption only after that.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

@@ -3441,6 +3441,15 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     definitions), gradient energy, ripple.
   - 5. The association test's reading is recorded next to §25; if it reads "edge ringing (not
     saturation-specific)", S2a's mechanism is stated as unsupported whatever the gallery shows.
+- **§25 auditor ACCEPTED 01e91ba (24 Oct).** Reproduction check: re-run single (S2 off) on 2 monitor
+  scenes vs the stored s24-r20 single PNGs (code 930a45b); pass = bit-for-bit or max |Δ| ≤ 1/255 AND
+  ≤ 1 % of pixels differ; else re-run single and T4. **Disclosure:** c = 3·floor3 σ is exactly the irls3
+  arm of v1_sigma_diagnostic (reports/v1-sigma-diagnostic/summary.json): irls3 − floor3 = +0.03 dB,
+  18/20 V1 calibration frames, "NO GAIN". S2b re-tests a known V1 null; the rationale is real H error
+  (ghosts) on R, which V1 mostly lacks. V1 frames 9–20 informed floor3 and IRLS c, so the V1 gate is a
+  no-harm check, not evidence for S2b. floor3 σ ≥ 7.65/255 → c ≥ 0.09 linear: the weights only cut large
+  residuals (ghost/blob regions). Order: association test → reproduction check → §25 runs; the §24
+  three-way judgments come before the §25 gallery is shown.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

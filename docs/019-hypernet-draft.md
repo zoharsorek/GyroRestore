@@ -3723,3 +3723,29 @@ approval, and after the user's GPU go.
 
   The best input is the PSF × gradient proxy. r₃ ≥ r₂ ≥ r₁, so the freeze stays at stage 3. Run 2 (approved
   frozen ranges + pivot/OIS/moving objects) is the actual GATE and needs the operator-level generator first.
+- **Auditor (25 Oct) on d89f400/b3e07e8:** the S2b engagement and feasibility run 1 numbers are CONFIRMED.
+  The disclosure is accepted (a fourth chain error would mean adding a pre-commit check). Rulings:
+  - **Run 1's within-image ρ is blind to WHETHER H is wrong.** It tests only where the error would fall. The
+    PSF × grad ρ is ≈ constant per frame (0.73/0.73/0.67/0.73 on 113914 for t_d 19/16/−16/4 ms) while
+    e2_mean varies 5×. It is a location prior that also holds when H is right (e = 0). An input that passes
+    within-image but fails the magnitude check can only give fixed edge down-weighting: a regulariser, not
+    H-trust, which costs sharpness where H is right (including S).
+  - **Run 2 adds two pre-registered checks next to the within-image ρ:**
+    - (a) **Magnitude:** across samples, Spearman between the input's image mean (e.g. the mean of the
+      3×3-blurred |r₃|²) and e2_mean, with unperturbed samples (e = 0) included. Gate ρ ≥ 0.3.
+    - (b) **Unperturbed control:** on H_used = H_true samples, report the fraction of predicted/target w
+      < 0.5. It must stay ≈ 0.
+  - **Training-free arm T5 is APPROVED for pre-registration:** w = 1/(1 + (κ·L·|∇y|)²), with L = per-pixel
+    PSF length of H_used. κ is fixed by least squares to w* on the run-2 synthetic samples (revised ranges,
+    perturbed and unperturbed pooled), and committed before any real-data output. Not cal-10: GBR has no
+    ground truth, so a fit there would be tuning by eye. Gates are the same as the net's: V1, S50, and a
+    blind gallery with a new seed.
+  - **Prediction recorded now:** T5 is expected to FAIL S50 no-harm, because it ignores whether H is right
+    and S is the near-exact-H case.
+  - **Generator plan APPROVED**, all at the operator level, with unit tests (zero perturbation ≡ the current
+    operator):
+    - pivot via K's principal point;
+    - focal via a K scale;
+    - OIS as a gain on the gyro rates;
+    - moving objects as a masked local extra motion that H_used ignores.
+    RS is unrepresentable (disclosed).

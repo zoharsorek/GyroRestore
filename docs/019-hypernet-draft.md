@@ -3850,3 +3850,21 @@ approval, and after the user's GPU go.
       net, ≈ 0.3–0.5 h) + S50 eval;
     - (c) all local MPS (training ≈ 1 h est.). This needs the user's explicit OK, because the standing
       rule says experiments go to Colab GPU.
+- **Auditor (25 Oct): T5 APPROVED as implemented. Net draft APPROVABLE after three changes, now adopted:**
+  1. **Scene diversity.** At least 600 distinct S-train sharp frames, 1–2 samples each (N = 1,200
+     unchanged), held out by frame with at least 60 frames. Source: S train on the PortableSSD
+     (repo-data/GyroBlur-Synth/train, 5,500 frames, of which 4,917 are train per reports/s-dev-split.json).
+     **Disclosure:** the 64 local frames named in 8d7f9f9 (benchmarks/GyroBlur-Synth/train) are the dev150
+     pack, i.e. monitor data. That draft would have trained on dev; it is withdrawn.
+  2. **Exclusions, asserted in code against the committed id lists:**
+     - no S dev 583 (s-dev-split dev_ids), dev150, S50 or S-test ids;
+     - no V1 frames;
+     - no GBR.
+  3. **Second device restored.** GyroVD-Syn train (benchmarks/GyroVD/syn_train_subset, 43 videos × 100
+     frames). The 20 videos holding V1 calibration frames are excluded entirely, which leaves 23 videos.
+     Mix: ≈ 600 S + ≈ 600 GyroVD samples, with the held-out split by frame (S) and by video (GyroVD).
+     R is a third phone: the single-domain risk is reduced, not removed (stated).
+  - **Logging:** training loss and held-out loss per epoch, monitoring only, no selection.
+  - **Kept:** r₁ as the primary input (frozen from stage 1); L·|∇y| secondary; the last checkpoint ships; the
+    clean held-out gate w < 0.5 on ≤ 1%, then the T5 gates; the zero-perturbation adapter test.
+  - **Cost:** (c) all-local is presented to the user as a choice with hours, not a default.

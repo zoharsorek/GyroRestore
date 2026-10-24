@@ -3339,6 +3339,14 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   first R20 output 15:42:37). At matched gradient T1 also removes more ripple (×0.63 vs ×0.69). Scope:
   V1 is GyroVD-Syn; adoption is still decided by the blind R20 gallery. Any scene whose timing overlaps
   other MPS use is flagged, not reported as uncontended.
+- **§24 interim blind look (24 Oct ~16:45; user: "have a look at the output, as it might give us a clue
+  if we're on the right way or we should stop"; before any R20 T1/T4 output was viewed):**
+  - Blind key made per scene (random.Random(f"s24-blind-key-{scene}")), so a partial gallery's letters
+    equal the final ones. Claude builds strips for the finished scenes only and judges them BLIND (least
+    ghosting among A/B/C; softness vs B6) without opening the key; the judgments are committed, then
+    scored against the key by script. Only aggregate counts are reported to the user (e.g. "T1 least
+    ghosted on k/n"), never per-scene letters, so the user's and the auditor's later blind judgments
+    stay blind. Claude's ratings are a third, interim rater, not the adoption decision.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

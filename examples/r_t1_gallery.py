@@ -27,12 +27,14 @@ def main():
     parser.add_argument("--site", type=Path, required=True)
     args = parser.parse_args()
     record = json.loads(CROPS.read_text())
-    size, rng = record["size"], random.Random("s24-blind-key")
+    size = record["size"]
     key, items = {}, []
     (args.site / "strips").mkdir(parents=True, exist_ok=True)
     for scene, windows in record["yx"].items():
+        if not all((args.runs / f"{scene}_{arm}.png").exists() for arm in ("b6", *ARMS)):
+            continue  # partial run: only finished scenes
         order = list(ARMS)
-        rng.shuffle(order)
+        random.Random(f"s24-blind-key-{scene}").shuffle(order)
         key[scene] = dict(zip("ABC", order, strict=True))
         panels = [Image.open(args.gallery / f"{scene}_blurry.png").convert("RGB"),
                   Image.open(args.runs / f"{scene}_b6.png").convert("RGB")]  # fmt: skip

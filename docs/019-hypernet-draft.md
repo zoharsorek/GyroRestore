@@ -3178,6 +3178,26 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     reported; if ≥ 2/8 frames hit the edge, the result is "inconclusive at this grid", not a pass, before
     any GBR use. A pass at exactly 6/8 is fragile: the statistic would ship with that caveat, and the GBR
     gallery inspection becomes the deciding check.
+- **V1 echo-validation RESULT (24 Oct; 8 frames × 14 t_d, 112/112 in-grid restorations; rules as
+  frozen above, applied once; reports/s23-v1/summary.json):**
+  - Echo (primary): median Spearman(echo, PSNR) = −0.596 (criterion (i) ≤ −0.6: FAIL, marginally);
+    argmin within ±2 ms of the PSNR-argmax on 1/8 (criterion (ii) ≥ 6/8: FAIL). Echo ρ is positive on
+    2 frames (+0.64, +0.79). Echo-argmin is at +12 ms (grid edge) on 4/8 frames.
+  - Ripple-over-t_d (secondary): median ρ = −0.967 ((i) PASS); hits 4/8 ((ii) FAIL).
+  - Grid edge: PSNR-argmax at +12 ms on 2/8 frames (114545 #44, 123324 #5) → per the edge rule the
+    result is "inconclusive at this grid", not a pass. Disclosure: on both edge frames the ripple-argmin
+    is also +12 ms, so ripple would score 6/8 without the conservative edge rule; the rule stands as
+    frozen (no post-hoc change).
+  - PSNR-argmax t_d: {−10, 2, 4, 4, 5, 5, 12, 12} ms (median +4.5, re-confirming A2's +5 ms on the
+    centre, with wide per-frame spread). PSNR(+5) − PSNR(0): +3.86, +2.94, −0.04, −0.26, +0.43, +0.13,
+    +1.09, +0.40 dB.
+  - Dilution mechanism (fallback item 5): per-frame Spearman(echo, gradient energy) ranges −0.82…+0.93
+    and Spearman(echo, ripple) −0.97…+0.93, i.e. echo co-moves with ripple/gradient energy in either
+    sign; it is not measuring timing error alone. Gradient energy is lowest at the echo-argmin on 1/8.
+  - Consequence per the pre-registered fallback: echo is NOT used on GBR. Ripple is not validated
+    either (fails (ii); inconclusive by the edge rule). Pending the auditor's ruling on whether an
+    extended grid for ripple (to resolve the inconclusive edge) is permitted or the fallback (B6's
+    convention, ghosting as a limitation) applies.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

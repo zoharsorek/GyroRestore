@@ -3890,3 +3890,10 @@ approval, and after the user's GPU go.
     claim that the idea fails.
   - If the R20 gallery passes, (i) is not needed for adoption. It is mentioned only as a robustness
     extension.
+- **§26 net training ids committed before any smoke** (examples/s26_ids.py → reports/s26/train_ids.json):
+  - S train only (repo-data/GyroBlur-Synth/train, 5,500 on disk). Exclusions are asserted: dev583, dev150
+    pack, subset150, S50. All of them lie inside dev583, so the pool is exactly the 4,917 train-split frames.
+  - Seeded draw ("s26-net-ids"): 600 train + 60 held-out frames, 2 samples each → N = 1,200 train + 120
+    held-out.
+  - **SHA-256 of the sorted ids: f91c5003f3c2df0c004688aed302d4050e15c469ac3bd17e08fb8e02ab09240e.**
+  - V1, GBR and S-test are other folders and are never read.

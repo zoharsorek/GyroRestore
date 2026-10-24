@@ -120,6 +120,7 @@ def add_object(blurred: Tensor, p: Perturbation, samples=16) -> Tensor:
     for t in torch.linspace(-0.5, 0.5, samples).tolist():
         shift = t * p.obj["length"]
         grid = torch.stack([xx + 2 * shift * dx / (w - 1), yy + 2 * shift * dy / (h - 1)], -1)
-        acc += F.grid_sample(blurred[None], grid[None], align_corners=True, padding_mode="border")
+        acc += F.grid_sample(blurred[None], grid[None], align_corners=True,
+                             padding_mode="reflection")  # fmt: skip  # MPS has no "border"
     acc = acc[0]
     return blurred * (1 - m) + acc / samples * m

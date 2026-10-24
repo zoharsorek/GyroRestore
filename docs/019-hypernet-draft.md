@@ -3454,6 +3454,11 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   slept from ~17:28 to 22:05 (battery 3–4 %); the run paused and resumed on wake (no outputs lost).
   Timings of scenes 068 and 069 (and any arm spanning 17:17–17:29 or 21:30–22:07) are FLAGGED, not
   reported as uncontended; the runtime claim uses the unflagged scenes only.
+- **§24 R20 blind gallery sealed (24 Oct, before showing):** 20/20 scenes × 4 arms done; 43 strips
+  (committed crops). Key: benchmarks/s24-r20/blind_key.json, **SHA-256 f003b502d2a7569852a714805a9970a2
+  6c820c1bffc4b4ed33aa50b3f1c63ba6** (per-scene seed f"s24-blind-key-{scene}"; the first 7 scenes' letters
+  equal the interim key's). The page shows strips [blurry | B6 | A | B | C] only, no key. Judgments of
+  the user and the auditor are committed before the key is opened.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

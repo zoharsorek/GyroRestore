@@ -3450,6 +3450,10 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   no-harm check, not evidence for S2b. floor3 σ ≥ 7.65/255 → c ≥ 0.09 linear: the weights only cut large
   residuals (ghost/blob regions). Order: association test → reproduction check → §25 runs; the §24
   three-way judgments come before the §25 gallery is shown.
+- **§24 R20 run interruption (24 Oct):** the Mac went to battery at 17:17 (AC 17:17:44–17:28:39) and
+  slept from ~17:28 to 22:05 (battery 3–4 %); the run paused and resumed on wake (no outputs lost).
+  Timings of scenes 068 and 069 (and any arm spanning 17:17–17:29 or 21:30–22:07) are FLAGGED, not
+  reported as uncontended; the runtime claim uses the unflagged scenes only.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

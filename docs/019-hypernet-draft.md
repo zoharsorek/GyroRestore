@@ -3210,6 +3210,36 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   - Option A (per-image) stays off unless ripple passes (ii); 6/8 is its minimum.
   - Spread by video (auditor Q3): the 8 frames come from 8 distinct videos, so within-video
     agreement cannot be assessed on this set; per-session vs per-image timing is undetermined here.
+- **§24 H-error compensation plan (DRAFT, 24 Oct; user: "we need something to compensate this, same as
+  they did with their NN"; literature_reviewer input; before any implementation or output):**
+  - Premise (GDN CVPR 2025 Table 2, via literature_reviewer): image-only 24.90 dB; clean-gyro training
+    24.94 (gyro useless); +2.3 dB only when trained WITH gyro error and image-conditioned trust. GDN
+    treats H as a soft bottleneck hint; our solver enforces H exactly, so H error becomes ghosts/ringing.
+    H is still informative for us (V1: t_d 0 → +5 ms gives +3.9/+2.9 dB on two frames), so the fix is
+    robustness to H error, not dropping H.
+  - **Stage 1, T1 robust LS over an H ensemble (training-free; claim intact).** Data term
+    (1/J) Σ_j ||H_j x − y||² in the CG step (normal operator (1/J) Σ H_jᵀH_j, right side (1/J) Σ H_jᵀy);
+    J = 5 operators at t_d = centre + {−8, −4, 0, +4, +8} ms (fixed now from the V1 PSNR-argmax spread
+    −10…+12; no tuning). Everything else = the method path (DRUNet, DPIR, gB, floor3, light_y).
+    - Test set: V1 calibration frames 9–20 (12 frames never used in §23), centre = A2 +5 ms. Arms:
+      single H vs T1. Gate: paired PSNR Δ, bootstrap CI low > 0. Same frames give a T3 row (final σ
+      floor ×2, reported only, not a gate).
+    - S no-harm: S50 Δ CI low > −0.1 dB (centre t_d = 0; S's gyro is near-exact, so the ensemble may
+      cost sharpness there; that is the risk being measured).
+    - Then R20 (GBR centre per §23 outcome: ripple-calibrated t_d if it passes, else B6's t_d = 0) and the
+      side-by-side gallery inspected by the user and the auditor: ADOPT only if ghosts visibly reduced
+      vs single-H and not worse than B6-level softness. NR metrics reported, not deciding.
+  - **Stage 2, T2 + clip(Hx) for blobs (training-free):** Cho-EM / IRLS data weights computed from the
+    stage-3 residual and frozen thereafter, plus the saturation-aware forward model (absorbs §22). Same
+    V1 / S50 / gallery gates. Only after Stage 1 is decided.
+  - **Stage 3, S1 learned data-confidence map (needs its own amendment and the user's GPU go):** small
+    net predicts per-pixel H-trust / σ map, trained on S train / GyroVD-Syn train with perturbed H (t_d,
+    RS, rotation centre, bias, OIS gain), GDN-style curriculum; DRUNet frozen ("image prior never
+    trained; only H-trust learned on synthetic"). Considered only if Stages 1–2 leave visible ghosts.
+  - Not pursued: S2/S3/S4 (train the data or output path; break the claim), per-image t_d selection
+    (not identifiable: echo 1/8, ripple 4/8), reblur objectives (A3/A4).
+  - Cost: Stage 1 V1 = 12 × 2 arms, T1 ≈ 5× solve → ≈ 12 × (60 + 300) s ≈ 1.2 h local MPS; S50 and R20
+    priced in the go request.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

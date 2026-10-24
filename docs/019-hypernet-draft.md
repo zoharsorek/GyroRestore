@@ -3330,6 +3330,11 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   operator on all 20 monitor scenes: max relative difference 0.0 (≤ 1e-5), valid masks equal (the
   bracketed window selects exactly B6's 11 samples). Sanity: ±4/±8 ms members differ (relative 0.91–0.96
   on random x, scene 027).
+- **§24 T4 control RESULT on V1 (24 Oct; descriptive; reports/s24-t1/v1_t4.json):** T4 (σ ×1.4) reached
+  gradient ratio 0.788 vs single (T1: 0.789, so the match holds), ripple ×0.69, T4 − single +0.23 dB
+  (9/12). **T1 − T4 = +0.37 dB, 95 % CI [0.18, 0.62], 10/12** → per the pre-registered reading, "gain
+  beyond matched smoothing" on V1. Per frame: +0.46 +0.42 +0.18 +0.14 +0.12 +1.48 +0.23 +0.51 −0.01
+  +0.30 +0.68 −0.01. (Run partly contended with the R20 parity check; timing not used.)
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

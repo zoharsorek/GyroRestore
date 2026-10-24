@@ -160,7 +160,7 @@ def run(args):
     done = set()
     if rows.exists():
         done = {(r["scene"], r["arm"]) for r in map(json.loads, rows.open())}
-    for scene in json.loads(SPLITS.read_text())[args.split]:
+    for scene in args.scenes or json.loads(SPLITS.read_text())[args.split]:
         meta, y = load(PREP, scene, device)
         for arm in args.arms:
             if (scene, arm) in done:
@@ -201,6 +201,7 @@ def main():
     r.add_argument("--out", type=Path, required=True)
     r.add_argument("--split", default="monitor", choices=("monitor", "calibration"))
     r.add_argument("--arms", nargs="+", default=["b6", "single", "t1", "t4"])
+    r.add_argument("--scenes", nargs="+", help="subset (reproduction check)")
     r.add_argument("--device", default="mps")
     args = parser.parse_args()
     {"crops": crops, "check": check, "run": run}[args.mode](args)

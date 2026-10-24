@@ -1,0 +1,6 @@
+{
+ "rater": "claude (interim, blind; key not opened)",
+ "least_ghosting": {"002": "tie", "005": "A", "014": "tie", "024": "A", "027": "tie", "028": "tie", "030": "tie"},
+ "softer_or_worse_than_b6": {"002": "all", "005": "all", "014": "all", "024": "all", "027": "all", "028": "all", "030": "all"},
+ "notes": "A/B/C nearly indistinguishable on 5/7 scenes; differences small next to the gap to B6. All three arms show doubled strokes / ghost replicas (028 sign, 027 and 014 plate letters), black blobs (005, 024, 030), and a colour shift on dark regions (014, 027: navy/blue where B6 and the input are near-black). 005: A visibly smoother with fewer black blobs, but smeared (plate unreadable). 014 highlight crop: all flat white."
+}

@@ -3808,3 +3808,20 @@ approval, and after the user's GPU go.
   - **Learned net:** it MUST take r (r₃, or r₁ if cheaper; the signals are equal) as input. L·|∇y| is only
     a secondary channel. Pre-registered: the net's predicted w < 0.5 on ≤ 1% of clean synthetic support.
     Next: training-schedule amendment, timed MPS smoke, re-quote of options (a)/(b) for the user's go.
+- **§26 T5 edge-regulariser control: pre-registered before any real-data output.**
+  - **Arm "t5"** = the S2a path (gBh + one-sided saturation) × a fixed per-pixel data weight
+    w = 1/(1 + (κ·L·|∇y|)²), with κ = 1.0802 (1a27fc8) and L = the PSF length of the method's H. The weight
+    is frozen from stage 0 (restore_pnp `data_weight`, exclusive with IRLS; unit tests: w ≡ 1 reproduces
+    the base, w ≠ 1 changes it, invalid w raises).
+  - **Resolution:** L·|∇y| is approximately resolution-invariant (L scales with s, |∇y| with 1/s). κ was
+    fitted at V1 full resolution and is applied unchanged on R20 and S (disclosed).
+  - **Gates, in order:**
+    1. **V1 9–20:** t5 − single, frame bootstrap (rng 0, 10k), CI low > −0.1 dB.
+    2. **S50 (smoke-dev 50, local MPS, ≈ 3 h on power):** arms s2a and t5. Gate: t5 − s2a CI low > −0.1 dB
+       (case bootstrap, rng 0). The s2a arm isolates the weight; t5 − gB (§20 rows) is descriptive.
+       Predicted: FAIL.
+    3. **R20:** t5 outputs; NR metrics, blob fraction, gradient energy and ripple as aggregates. The blind
+       gallery (seed s26t5) is shown only after the §24/§25 judgments. ADOPT only on a visible improvement
+       AND gates 1–2 passed.
+  - **Comparator for V1:** the existing single rows (as for S2a/S2b), plus s2a − single, already measured
+    as no effect (+0.005 dB).

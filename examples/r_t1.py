@@ -117,7 +117,7 @@ def check(args):
     print("parity OK: max relative difference", f"{worst:.2e}", "≤", PARITY_TOL)
 
 
-S2 = ("s2a", "s2b")
+S2 = ("s2a", "s2b", "t5")  # t5: S2a + §26 fixed edge weight
 S2_WRAP = (False, "high")  # gBh: scalar σ_u, part above 1 passed through (§22)
 S2_CLIP, S2_SIGMAS, S2_FREEZE = 0.98, 3.0, 3  # §25: c = 3σ; fixed before any output
 
@@ -130,6 +130,10 @@ def s2_terms(arm, y, op):
     terms = {"saturated": sat.expand_as(y).contiguous(), "clip_level": S2_CLIP}
     if arm == "s2b":
         terms |= {"robust_sigmas": S2_SIGMAS, "robust_freeze": S2_FREEZE}
+    if arm == "t5":
+        from s26_feasibility2 import t5_weight
+
+        terms["data_weight"] = t5_weight(op.homographies, y)
     return terms
 
 

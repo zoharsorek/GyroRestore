@@ -295,3 +295,23 @@ def test_s2b_with_huge_c_equals_s2a_and_weighted_normal_is_spd():
     normal = lambda v: a(f(v) * w)  # noqa: E731
     assert float((normal(x) * z).sum()) == pytest.approx(float((x * normal(z)).sum()))
     assert float((normal(x) * x).sum()) >= 0
+
+
+def test_t5_data_weight_ones_is_identity_and_weights_the_solve():
+    y = torch.rand(3, 8, 9, dtype=torch.float64) * 0.5
+    f, a = _ops(2)
+
+    def den(x, s):
+        return x
+
+    kw = {"noise_sigma": 0.03, "stages": 3}
+    base = restore_pnp(y, f, a, den, **kw).image
+    ones = restore_pnp(y, f, a, den, data_weight=torch.ones(1, 8, 9, dtype=torch.float64), **kw)
+    torch.testing.assert_close(ones.image, base)
+    w = torch.full((1, 8, 9), 0.5, dtype=torch.float64)
+    w[:, :4] = 1.0
+    assert not torch.allclose(restore_pnp(y, f, a, den, data_weight=w, **kw).image, base)
+    with pytest.raises(ValueError):
+        restore_pnp(y, f, a, den, data_weight=w, robust_sigmas=3.0, **kw)
+    with pytest.raises(ValueError):
+        restore_pnp(y, f, a, den, data_weight=w * 0, **kw)

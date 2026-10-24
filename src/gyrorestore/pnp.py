@@ -58,6 +58,7 @@ def restore_pnp(
     robust_sigmas=None,
     saturated=None,
     clip_level=0.98,
+    data_weight=None,
 ):
     """Alternate (HᵀMH+rho I) solves and a frozen denoiser; return final denoising.
 
@@ -75,6 +76,8 @@ def restore_pnp(
     `mask`; each enters with weight 1 only where the current (H x) < clip_level (one-sided
     y = clip(Hx) likelihood), re-evaluated at every stage. Total data weight per pixel:
     (mask ? 1 : saturated ? [H x < clip_level] : 0) × robust weight.
+    `data_weight` (019 §26 T5): a fixed 1×H×W weight in (0, 1] used as the robust weight from
+    stage 0 on; exclusive with IRLS.
     """
     if observed.ndim != 3 or not observed.is_floating_point() or not observed.isfinite().all():
         raise ValueError("observed must be finite floating C×H×W")
@@ -88,7 +91,12 @@ def restore_pnp(
     if not valid.any():
         raise ValueError("at least one observation is required")
     rhos, levels = schedule(noise_sigma, stages, start_sigma)
-    rhs_data = adjoint(observed * valid)
+    if data_weight is not None and (robust_scale is not None or robust_sigmas is not None):
+        raise ValueError("data_weight and IRLS are exclusive")
+    robust = torch.ones_like(observed[:1]) if data_weight is None else data_weight
+    if robust.shape != observed[:1].shape or not ((robust > 0) & (robust <= 1)).all():
+        raise ValueError("data_weight must be 1×H×W in (0, 1]")
+    rhs_data = adjoint(observed * valid * robust)
     image = observed.clone() if initial is None else initial.clone()
     if image.shape != observed.shape or image.dtype != observed.dtype:
         raise ValueError("initial must match the observation's shape and dtype")
@@ -97,7 +105,6 @@ def restore_pnp(
     if saturated is not None and (saturated.shape != observed.shape or (saturated & valid).any()):
         raise ValueError("saturated must match the observation and be disjoint from mask")
     solves = []
-    robust = torch.ones_like(observed[:1])
     weight = valid.to(observed.dtype)
     for stage, (rho, sigma) in enumerate(zip(rhos, levels, strict=True)):
         refresh = robust_scale is not None and (

@@ -65,6 +65,17 @@ def t5(kappa, proxy):
     return 1 / (1 + (kappa * proxy) ** 2)
 
 
+T5_KAPPA = 1.0802318857448392  # fixed by run 2 (1a27fc8), before any real-data output
+
+
+def t5_weight(homographies, y):
+    """019 §26 T5 edge-regulariser control: 1×H×W weight from L·|∇y| (as in this run's proxy)."""
+    lum = y.mean(0).cpu().numpy().astype(np.float64)
+    grad = np.hypot(ndimage.sobel(lum, 0), ndimage.sobel(lum, 1)) / 8
+    proxy = box(psf_length(homographies.cpu().double(), lum.shape) * grad)
+    return torch.from_numpy(t5(T5_KAPPA, proxy)).to(y.device, y.dtype)[None]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)

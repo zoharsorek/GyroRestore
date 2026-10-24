@@ -42,7 +42,15 @@ from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma, restore_pnp  # noqa: E402
 
 # sigma_map (None = linear, no wrap), optionally with §22 out-of-range pass-through
-ARMS = {"lin": None, "gB": False, "gC": True, "gBh": (False, "high"), "gBb": (False, "both")}
+ARMS = {
+    "lin": None,
+    "gB": False,
+    "gC": True,
+    "gBh": (False, "high"),
+    "gBb": (False, "both"),
+    "s2a": (False, "high"),
+    "t5": (False, "high"),
+}  # §26: + r_t1.s2_terms
 
 
 def dpir(y, op, support, dru, sigma_map, oracle=None, sigma_scale=1.0, **pnp):
@@ -186,7 +194,9 @@ def run_s(args, device):
                 if args.oracle:
                     out, info = dpir(y, op, support, priors[prior], False, oracle=arm)
                 else:
-                    out, info = dpir(y, op, support, priors[prior], arm)
+                    from r_t1 import s2_terms  # lazy: r_t1 imports this module
+
+                    out, info = dpir(y, op, support, priors[prior], arm, **s2_terms(name, y, op))
                 row[f"{prior}_dpir_{name}"] = gyroblur_metrics(out.cpu(), reference) | info
         write(args.out, row)
 

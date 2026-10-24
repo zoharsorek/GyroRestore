@@ -3270,16 +3270,33 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
     schedule unchanged. T3 reported only. Stages 2 and 3 each need their own amendment; Stage 3 needs the
     user's GPU go, synthetic data only, physics/H/mask inputs (b1 rule).
   - Sequencing: V1 test now (centre A2 +5); R20 after the §23 extension decides the GBR centre/spread.
-- **§24 T1 V1 RESULT (24 Oct; frames 9–20, n = 12, uncontended MPS; reports/s24-t1/v1_summary.json):**
+- **§24 T1 V1 RESULT (24 Oct; frames 9–20, n = 12, uncontended MPS; reports/s24-t1/v1_summary.json;
+  disclosure: frames 9–20 informed A2 (+5 ms) and floor3 earlier, which favours single H):**
   - T1 − single: **+0.61 dB, 95 % frame-bootstrap CI [0.29, 0.98]**, 11/12 frames → gate (CI low > 0)
     PASSES. Per frame: +0.14 +0.63 +0.19 +0.05 +0.33 +2.16 +0.71 +1.03 +0.53 −0.32 +0.96 +0.88.
   - Softness trade (median ratio vs single): gradient energy ×0.79, ripple ×0.63.
   - T3 (σ floor ×2, reported only): +0.39 dB [−0.10, 0.84], 8/12; gradient energy ×0.62, ripple ×0.45.
-    T1 gains more PSNR while removing less gradient than plain extra smoothing, so its gain is not just
-    smoothing.
+    (Auditor: T1 − T3 = +0.22 dB, 7/12, not significant; pooled ΔPSNR vs log gradient ratio r = −0.61.
+    Whether T1's gain exceeds matched smoothing is OPEN; see T4.)
   - Runtime (uncontended): single 69 s, T1 297 s median per frame (×4.3).
   - Next (per approval): S50 ±8 sensitivity (descriptive), then R20 at t_d = 0 ± 8 with the BLIND A/B
     gallery judged by the user and the auditor; adoption only after that.
+- **§24 auditor verification (24 Oct): numbers CONFIRMED, gate PASSES; "not just smoothing" NOT shown.**
+  Pre-registered before any further output:
+  - **T4 matched-smoothing control** on the same 12 V1 frames: single H, σ floor ×1.4 (fixed by
+    log-interpolating to T1's gradient ratio 0.79: ln 0.79 / ln 0.62 ≈ 0.49 → 2^0.49 ≈ 1.4); report the
+    gradient ratio it reaches. T1 − T4 paired frame bootstrap: CI low > 0 → "gain beyond matched
+    smoothing", else "not separable from regularisation on V1". Descriptive; does not block R20.
+  - Runtime: ×4.3 holds per frame (4.1–4.5); absolute single-H times are bimodal (54–76 s on 8 frames,
+    109–135 s on 154636, 155106, 155135, 162649); report median and range and check frame size.
+  - **R20 (decision), local:** arms single, T1, T4 (all t_d = 0 centre; T1 ±8 ms), plus B6 as a labelled
+    reference. THREE-WAY blind A/B/C per scene over single/T1/T4. Crops fixed BEFORE any T1/T4 output:
+    ghost scenes 027, 014, 082 plus seeded random crops; any worst-case crop chosen from single-H or B6
+    output only. Key in a sealed file, its SHA committed before the gallery is shown. B6 runtime measured
+    on the same Mac, uncontended, same scenes. NR metrics, gradient energy, ripple reported, not deciding.
+  - **ADOPT T1 only if** the user and the auditor judge, blind, that ghosts are visibly reduced vs BOTH
+    single H and T4, and that it is not softer than B6.
+  - S50 ±8 sensitivity deferred (descriptive only; no GPU spend now).
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

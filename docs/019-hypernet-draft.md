@@ -3395,6 +3395,32 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   2. Degenerate support: near_frac > 0.9, or outside / control / rest region < 1 % of pixels →
      scene "undetermined", dropped from the median; the number dropped is reported.
   - Cal 10 is where any Stage 2 parameters would later be set (viewing cal outputs allowed).
+- **§25 Stage 2: saturation-aware data term (DRAFT, 24 Oct; user: "go with Stage 2 first"; before any
+  implementation output; for auditor approval):**
+  - Mechanism targeted: near clipped highlights the true radiance exceeds 1; unclipped neighbours that
+    received blurred light from it need x > 1 to be explained, but (i) light_y drops the clipped
+    observations entirely and (ii) gB feeds z > 1 to a DRUNet trained on [0, 1], so the solver
+    compensates with dark undershoot (black blobs). Training-free; "image prior never trained" intact.
+  - **S2a = gBh + one-sided saturated likelihood** (Whyte et al. y = clip(Hx)): the denoiser sees
+    clamp(z, 1e-3, 1) and the part above 1 is added back (§22 gBh, unit-tested); pixels with y ≥ 0.98
+    in any channel (undilated) re-enter the data term with weight 1 only where the current (H x̂) < 0.98
+    (pull up), weight 0 where (H x̂) ≥ 0.98 (consistent with clipping), updated at each HQS stage. The
+    light_y dilation ring (radius 3) stays excluded. Everything else = method path.
+  - **S2b = S2a + early-residual robust weights** (Cho et al. 2011): w = 1 / (1 + r²/c²) from the
+    channel-mean squared residual of the stage-3 iterate, frozen for stages 4–8; c = 0.02 linear
+    (≈ 5/255), fixed now, no tuning.
+  - Parameters: CLIP 0.98 (= light_y's), c = 0.02; none set on outputs. Cal 10 is used only for an
+    MPS smoke and a visual sanity check (catch implementation failures), not for tuning.
+  - Gates: (1) V1 frames 9–20 no-harm: S2a/S2b − single PSNR frame-bootstrap CI low > −0.1 dB.
+    (2) R20 four-way BLIND gallery (single, T4, S2a, S2b; same committed crops; per-scene seeded key,
+    sealed, SHA committed before showing), judged by the user and the auditor, judgments committed
+    before unblinding. ADOPT the S2 arm judged to have visibly fewer black blobs / ghosts than BOTH
+    single and T4 and not softer than B6. Reported, not deciding: the pre-registered blob fraction
+    (s24_diag definitions), gradient energy, ripple, NR metrics, seconds vs B6 (uncontended).
+  - If the association test (097ebf0) reads "edge ringing (not saturation-specific)", S2a is still run
+    (cheap) but S2b is the expected lever; the reading is recorded either way, not used to drop arms.
+  - Cost: implementation + unit tests now (no output); MPS after the R20 / cal runs finish: V1 12 × 2
+    arms × ~70 s ≈ 30 min; R20 20 × 2 arms ≈ 50 min; local, free.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

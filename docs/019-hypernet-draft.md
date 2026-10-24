@@ -3297,6 +3297,22 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   - **ADOPT T1 only if** the user and the auditor judge, blind, that ghosts are visibly reduced vs BOTH
     single H and T4, and that it is not softer than B6.
   - S50 ±8 sensitivity deferred (descriptive only; no GPU spend now).
+- **§24 R20 implementation amendment (24 Oct; before any T1/T4 R20 output; for auditor approval):**
+  - Finding: the prepared GBR meta holds only B6's 11 gyro samples spanning the exposure (~47.6 ms), so
+    a ±8 ms shifted window is not bracketed (geometry raises). The raw gyro.txt per scene covers
+    ≥ 0.92 s before and ≥ 2.4 s after the exposure at ~4.8 ms spacing (all 99 scenes checked; no image
+    read).
+  - T1 members on GBR are built from the raw gyro stream: times relative to B6's first window sample,
+    exposure [0, t_end] (B6's window) shifted by the offset via nuisance[0]. The offset-0 member is
+    checked against the single-H operator (same homographies to float tolerance) before any output.
+    single and T4 use the existing single-H operator unchanged.
+  - Crops (fixed now, from B6 output only; files already exist from r20-gallery): per scene, (1) the
+    192×192 window of maximum luminance-gradient energy of the B6 output, (2) one 192×192 window drawn
+    with random.Random(f"s24-crop-{scene}"). Coordinates written to a committed JSON before any T1/T4 run.
+  - Blind key: per scene a random permutation of (single, T1, T4) → (A, B, C) from
+    random.Random("s24-blind-key"); key in a sealed file outside the repo, its SHA-256 committed before
+    the gallery is shown. B6 shown as a labelled reference column.
+  - Runtime: single, T1, T4 and B6 timed per scene, uncontended (no other MPS job).
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

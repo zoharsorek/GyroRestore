@@ -21,7 +21,8 @@ STATS = []
 def patched(real):
     def restore(*args, mask=None, **kw):
         res = real(*args, mask=mask, **kw)
-        w = res.robust[0][mask[0]].float().cpu()
+        rb = res.robust.reshape(-1, *mask.shape[-2:])  # V1 ensemble path: per channel (1, 3, H, W)
+        w = rb.expand(mask.shape)[mask].float().cpu()
         STATS.append({"lt_0.5": float((w < 0.5).float().mean()),
                       "lt_0.9": float((w < 0.9).float().mean()),
                       "median": float(w.median())})  # fmt: skip

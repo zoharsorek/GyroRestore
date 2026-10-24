@@ -3610,3 +3610,28 @@ approval, and after the user's GPU go.
   - Smokes on T4/L4 only, never A100.
   - A cheaper fallback, if the user prefers it: N = 600 halves the precompute (expected ≈ 6.2, ceiling
     ≈ 7.4).
+- **Auditor review of the §26 draft (25 Oct): NOT YET APPROVABLE.** Amendments adopted verbatim, before
+  any code or run:
+  1. **Target fix.** The model error is noise-free: e = clip(H_used x_gt) − clip(H_true x_gt), using the
+     same clip as y's generator. Then w* = σ²/(σ² + ē²) → 1 exactly where H is right. Unit test: an
+     unperturbed sample gives w* ≡ 1.
+  2. **Feasibility gate (local MPS, free; before any go request).** On ≈ 30 perturbed synthetic samples,
+     report Spearman ρ between ē² and each input proxy: the 3×3-blurred |r₃|², and PSF length × |∇y|.
+     **Pre-registered: if the best input has ρ < 0.3, STOP. No GPU request; Stage 3 as designed has no
+     learnable signal.** Also report r at stage 1 and stage 2 vs stage 3. The freeze stage moves to 1 or 2
+     only if this synthetic check shows more signal there; it is never decided on R.
+  3. **Training schedule** (crop size, epochs, optimiser) fixed in the amendment. Ship the last checkpoint,
+     with no epoch selection on any real set. A synthetic val split, if any, is for monitoring only.
+  4. **Cost options for the user:**
+     - (a) all-L4: ≈ 9.9 expected / ≈ 11.3 ceiling;
+     - (b) local x̂₃ precompute (≈ 11 h MPS for N = 1,200; resumable, sharded, SHA sidecars as in
+       head_cache) + L4 for training and S50 only (≈ 1.5 h, priced with backstop at go time).
+     GPU smokes on T4/L4 only.
+  5. **literature_reviewer cross-check before approval, text only:**
+     - GDN's gyro-error synthesis (noise model, bias, t_d, RS readout);
+     - whether GBR's capture device had OIS (if not, drop the OIS gain or record it as harmless);
+     - typical rotation-centre error.
+     Ranges change only from that review, never from R outputs.
+  6. **Kept:** frozen DRUNet with α = 0; physics/H/mask inputs only; calibration 10 for any setting; all six
+     gates; the weight-engagement disclosure, plus the same number on the unperturbed synthetic subset
+     (expected ≈ 0 % with w < 0.5).

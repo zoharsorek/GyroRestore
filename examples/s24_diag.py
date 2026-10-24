@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """019 §24 CPU diagnostics (descriptive, no tuning; CPU only).
 
-    python examples/s24_diag.py colour --runs R20_RUN_DIR   # (a) dark-region mean colour / undershoot
+    python examples/s24_diag.py colour --runs R20_RUN_DIR   # (a) dark-region colour / undershoot
     python examples/s24_diag.py streaks                      # (b) 005 input streaks vs our H's PSF
     python examples/s24_diag.py assoc --runs DIR --scenes S… # blob ↔ clipped-highlight association
 

@@ -3649,3 +3649,26 @@ approval, and after the user's GPU go.
   - **Statistic:** Spearman ρ per sample on support pixels (≤ 200k, seeded). Gate statistic = the median ρ
     over the 32 samples, for the best input. **ρ < 0.3 → STOP.** The freeze stage is the k with the highest
     median ρ.
+- **literature_reviewer cross-check of the §26 ranges (25 Oct; text only; sources: GDN CVPR 2025 arXiv
+  2404.00916v3 §3.3/§4.1, the CVPR supplement §S2 Eqs. 1–4, Tab. S2/S3, §S5, and the local GBR metadata).**
+  Proposed revisions, PENDING auditor approval:
+  - **GDN's synthesis has two terms only.**
+    - Per-sample white gyro noise, N(μ, σ²) per axis (rad/s), measured on a stationary S22:
+      x: μ −5.64e-5, σ 8.63e-4; y: μ −6.37e-5, σ 1.50e-3; z: μ +2.14e-4, σ 7.66e-4.
+    - Rotation-centre shift U[±500 px] on the 1920×1080 frame.
+    - Curriculum V_α ramp. t_d is compensated at capture (Android ITS); RS, OIS, translation and
+      intrinsics errors are not modelled.
+    - Moving objects (30–70 px) are synthesised as a local H error (§S5).
+  - **Revisions:**
+    - t_d → N(0, 6 ms) clipped at ±20.
+    - Bias N(0, 0.01 rad/s) kept as a calibrated-bias tail, PLUS GDN's per-sample white noise (σ ×1–20).
+    - Rotation pivot: 80% within ±5%, 20% up to GDN's ±500 px scaled by width/1920. The pivot is distinct
+      from principal-point error.
+    - ADD moving-object local H errors (30–70 px, uniform direction): the one local H error a per-pixel
+      map exists for.
+    - Optional: focal error ±1–2%.
+    - RS U[0, 30] ms, OIS gain U[0.3, 1] on 50% and 20% unperturbed are kept. GBR uses the S22 main wide
+      camera (f = 2762 px at 4080 × 3060, 85° diagonal FOV), which has OIS by spec; OIS being enabled is
+      unconfirmed, so the gain is kept.
+  - **Unverified items** (not cited until checked): the CTS 1 ms sync threshold; the 30 ms readout
+    (Karpenko 2011); principal-point error ~1%.

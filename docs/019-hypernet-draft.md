@@ -3459,6 +3459,14 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   6c820c1bffc4b4ed33aa50b3f1c63ba6** (per-scene seed f"s24-blind-key-{scene}"; the first 7 scenes' letters
   equal the interim key's). The page shows strips [blurry | B6 | A | B | C] only, no key. Judgments of
   the user and the auditor are committed before the key is opened.
+- **Association test RESULT (24 Oct; single arm; reports/s24-t1/diag.json; 0 scenes undetermined):**
+  monitor 20: median ratio_clip 1.85, median ratio_ctrl 5.18, median clip/ctrl 0.34. Calibration 10:
+  median ratio_clip 3.10, ratio_ctrl 4.37, clip/ctrl 0.79. ratio_clip is < 3 on monitor (mixed band) and
+  clip/ctrl < 2 on both → reading **"edge ringing (not saturation-specific)"**: blobs cluster near bright
+  edges in general about as much as (or more than) near clipped highlights. Per §25 item 5, **S2a's
+  mechanism is unsupported** whatever its gallery shows; S2b (robust weights) is the expected lever.
+  S2a still runs as pre-registered. (A first launch failed to start because zsh passed the scene list as
+  one argument; no output was produced; re-run unchanged.)
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

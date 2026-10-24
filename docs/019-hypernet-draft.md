@@ -3790,3 +3790,21 @@ approval, and after the user's GPU go.
     a crash (MPS has no border padding → reflection, af827f8). Its 5 rows were seen; nothing was changed
     after seeing them, and the full run recomputed them from the same seeds.
   - T5 κ = 1.080 is FIXED from here, before any real-data output.
+- **Auditor (25 Oct): run 2 CONFIRMED.** Order verified: d207515 → af827f8 → 1a27fc8. Extra reading from the
+  rows, within frame (1 clean + 4 perturbed draws; Spearman of input mean vs e2_mean):
+  - r₃: median ρ 0.95, clean sample lowest in 8/8 frames.
+  - r₁: median ρ 0.90, clean lowest in 8/8.
+  - L·|∇y|: median ρ 0.65, clean lowest in **0/8**.
+  So L·|∇y| cannot tell when H is right. Its pooled magnitude ρ comes from L changing with focal/pivot,
+  not from error detection. **The residual is the H-trust signal; L·|∇y| is a location prior.**
+  Caveat 3 recorded: the residual means are 1.5e-4 (clean) vs 2.1e-4 (perturbed) against σ² = 1e-4, so the
+  signal is real but modest at the revised ranges.
+  - **T5 reframed:** "edge-regulariser control (location prior, cannot detect correct H)", NOT training-free
+    H-trust. It is frozen from stage 0 (it doesn't depend on the iterate), so it acts on all stages, while
+    S2b acted from stage 4: a design difference, not a gallery confound.
+    - Gates: V1 9–20, then S50 (local MPS if it fits overnight on power, else a T4/L4 quote to the user).
+    - Then the gallery with seed s26t5, shown only after the §24/§25 judgments.
+    - The S50-harm prediction stands.
+  - **Learned net:** it MUST take r (r₃, or r₁ if cheaper; the signals are equal) as input. L·|∇y| is only
+    a secondary channel. Pre-registered: the net's predicted w < 0.5 on ≤ 1% of clean synthetic support.
+    Next: training-schedule amendment, timed MPS smoke, re-quote of options (a)/(b) for the user's go.

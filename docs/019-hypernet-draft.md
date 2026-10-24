@@ -3771,3 +3771,22 @@ approval, and after the user's GPU go.
   - **T5 κ:** least squares to w* over pooled samples (20k support px each, perturbed + clean), committed
     with the run. T5 does not need to pass the magnitude check to be tested (it is the bound), but per the
     prediction above it is expected to fail S50.
+- **§26 feasibility run 2 RESULT (25 Oct; pre-registered d207515; reports/s26/feasibility2.json): GATE
+  PASSES. All four inputs qualify.**
+
+  | Input | Within-image median ρ (min per-frame median) | Magnitude ρ (40 samples) |
+  |---|---|---|
+  | L·\|∇y\| | 0.61 (0.44) | 0.46 |
+  | r₁ | 0.47 (0.21) | 0.58 |
+  | r₂ | 0.48 (0.25) | 0.61 |
+  | r₃ | 0.49 (0.25) | **0.62** |
+
+  - Clean control: target w* < 0.5 on 0% of support on all 8 clean samples. T5 (κ = 1.080, MSE 0.014)
+    gives w < 0.5 on 0.67% of clean support.
+  - Caveat: the magnitude separation is modest. Median support-mean r₃ is 1.5e-4 on clean vs 2.1e-4 on
+    perturbed samples, against σ_n² = 1e-4; the residual is noise-dominated. The within-image minimum per
+    frame for r is 0.21–0.25, below 0.3 on the weakest frames.
+  - Disclosure: a 1-frame smoke (frame 0, 5 samples, output to the scratchpad) ran before this run to catch
+    a crash (MPS has no border padding → reflection, af827f8). Its 5 rows were seen; nothing was changed
+    after seeing them, and the full run recomputed them from the same seeds.
+  - T5 κ = 1.080 is FIXED from here, before any real-data output.

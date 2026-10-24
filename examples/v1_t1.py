@@ -3,7 +3,8 @@
 ensemble.
 
 Arms at centre t_d = A2's +5 ms: "single" (one H), "t1" (J = 5 operators at centre + {−8, −4, 0, 4,
-8} ms, uniform weights), "t3" (single H, final σ floor ×2; reported only). Method path otherwise
+8} ms, uniform weights), "t3" (single H, final σ floor ×2; reported only), "t4" (σ ×1.4,
+matched-smoothing control). Method path otherwise
 unchanged (pretrained DRUNet, DPIR, gB, floor3, valid ∩ ¬light_y). Records PSNR, gradient energy,
 ripple, seconds. No training; V1 test/val untouched.
 
@@ -31,6 +32,7 @@ from gyrorestore.pnp import blind_sigma, ensemble_operator, restore_pnp  # noqa:
 
 CENTRE_MS = 5.0
 OFFSETS_MS = (-8, -4, 0, 4, 8)
+SIGMA_SCALE = {"t3": 2.0, "t4": 1.4}  # t4: matched-smoothing control (9fe6f93)
 
 
 def operator_at(frame, t_ms):
@@ -79,7 +81,7 @@ def main():
             for op in ops[1:]:
                 valid = valid & op.mask.cpu().numpy()
             support = valid & ~light
-            sigma = max(blind_sigma(frame.y_np, support), FLOOR) * (2 if arm == "t3" else 1)
+            sigma = max(blind_sigma(frame.y_np, support), FLOOR) * SIGMA_SCALE.get(arm, 1)
             forward, adjoint = ensemble_operator([o.forward for o in ops], [o.adjoint for o in ops])
             mask = torch.from_numpy(support).to(device)[None].expand(3, -1, -1)
             with torch.no_grad():

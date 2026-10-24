@@ -3697,3 +3697,29 @@ approval, and after the user's GPU go.
     - OIS gain U[0.3, 1] on 50% (enabled state unconfirmed, disclosed);
     - RS U[0, 30] ms;
     - 20% unperturbed.
+- **Disclosure (25 Oct): commit b3e07e8 committed the S2b engagement report and the feasibility run 1 JSON
+  WITHOUT this doc entry.** A repo-wide lint over legacy files failed and skipped the doc append; the
+  numbers were already final before that commit. This is the third chain error (after 84f8279 and
+  51f4655). From now on the doc append and the commit are separate steps, and the doc is checked before
+  committing.
+- **S2b weight engagement (25 Oct; reports/s24-t1/s2b_engagement.json): S2b INACTIVE at the
+  pre-registered c = 3σ.** Fraction of support pixels with w < 0.5:
+  - R20: median 0.009%, max 2.8% (w < 0.9: median 1.7%; median w 0.996).
+  - V1: median 0.007%, max 0.18% (w < 0.9: median 0.8%; median w 0.999).
+  Recorded as "S2b inactive at the pre-registered c", not "robust weighting does not help".
+  - Reproduction: R20 re-run PNGs vs stored differ by max 1/255 on ≤ 0.003% of pixels. V1 |ΔPSNR| ≤ 1e-6 dB.
+  - Disclosure: the V1 path (ensemble_operator with J = 1) computes per-channel weights, while R20 (a
+    single MotionBlur) uses channel-mean weights. Both are inactive, so the reading is unaffected.
+- **§26 feasibility run 1 (pre-registered da7f975 / 0a57bc8; reports/s26/feasibility.json): PASS (easier
+  case, optimistic by the auditor's ruling).** Median Spearman ρ over 32 samples (minimum per-frame median
+  in brackets):
+
+  | Input | Median ρ (min per-frame median) |
+  |---|---|
+  | PSF-length × \|∇y\| | **0.63 (0.43)** |
+  | r₃ | 0.47 (0.27) |
+  | r₂ | 0.47 (0.27) |
+  | r₁ | 0.46 (0.23) |
+
+  The best input is the PSF × gradient proxy. r₃ ≥ r₂ ≥ r₁, so the freeze stays at stage 3. Run 2 (approved
+  frozen ranges + pivot/OIS/moving objects) is the actual GATE and needs the operator-level generator first.

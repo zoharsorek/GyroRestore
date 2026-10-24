@@ -3825,3 +3825,28 @@ approval, and after the user's GPU go.
        AND gates 1–2 passed.
   - **Comparator for V1:** the existing single rows (as for S2a/S2b), plus s2a − single, already measured
     as no effect (+0.005 dB).
+- **§26 learned trust net: training-schedule amendment, DRAFT (text only; not approved; no runs).**
+  - **Inputs (b1 rule, physics/H/masks only):**
+    - log(3×3-mean |r₁|² / σ²), the primary channel. r₁ was chosen over r₃: equal signal in run 2
+      (within 0.47 vs 0.49, magnitude 0.58 vs 0.62) at 1/3 of the precompute cost;
+    - L·|∇y| (secondary);
+    - luminance of y;
+    - valid and saturation masks.
+  - **Net and output:** a 3-level U-Net, base 16 channels (≈ 0.3 M parameters). Output w = sigmoid, in (0, 1),
+    floored at 1e-3. It is frozen from stage 1 (computed from the iterate entering stage 1).
+  - **Data:** S train only. The 64 locally held sharp frames × seeded gyro windows from gyro_train.txt, N =
+    1,200. H through the S-fair generator (rsblur generate + centre_shift, as fair_field), with the frozen
+    §26 ranges applied through gyrorestore.perturb. An adapter unit test is required before any smoke: zero
+    perturbation ≡ the S-fair operator within 1e-5. 10% held out (by sharp frame) for monitoring only. V1
+    A2 frames 0–7, V1 9–20 and every sealed set are excluded.
+  - **Target and loss:** w* = σ²/(σ² + ē²) (noise-free e, as amended); L1 on support.
+  - **Schedule:** 256² random crops, batch 16, AdamW (lr 1e-3, wd 1e-4), cosine to 0 over 30 epochs ×
+    4 crops/sample (≈ 9k steps). Seed 0. The LAST checkpoint ships, with no selection on any set.
+  - **Pre-registered checks:** predicted w < 0.5 on ≤ 1% of clean synthetic support (held-out). Then the
+    same gates as T5: V1 9–20 no-harm; S50 vs s2a CI low > −0.1 dB; the blind R20 gallery (seed s26net).
+  - **Cost: three options for the user, all to be re-quoted from a timed MPS smoke.**
+    - (a) all on L4;
+    - (b) local r₁ precompute (≈ 1/8 of a DPIR run ≈ 14 s/sample MPS → ≈ 4.7 h) + L4 for training (small
+      net, ≈ 0.3–0.5 h) + S50 eval;
+    - (c) all local MPS (training ≈ 1 h est.). This needs the user's explicit OK, because the standing
+      rule says experiments go to Colab GPU.

@@ -3471,6 +3471,12 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   stored s24-r20 single PNGs (code 930a45b): max |Δ| = 1/255, 0.003 % / 0.004 % of pixels differ (MPS
   nondeterminism, ≤ 1/255 and ≤ 1 %). Reused single/T4/B6 R20 files: SHA-256 list in
   reports/s24-t1/r20_reused_sha256.txt.
+- **Auditor (24 Oct): association result, reproduction check and §25 launch CONFIRMED.** Blobs are more
+  concentrated near bright UNCLIPPED edges than near clipped ones → H error or under-regularisation at
+  strong edges, not missing radiance above 1. Expectation recorded before any §25 output: S2a should do
+  little on blobs; S2b targets edge residuals; the blind gallery decides both. If neither passes, the
+  evidence points to H-error tolerance at edges (Stage 3), which needs its own amendment and the user's
+  GPU go, drafted only after the §25 gallery is judged.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

@@ -3210,6 +3210,15 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   - Option A (per-image) stays off unless ripple passes (ii); 6/8 is its minimum.
   - Spread by video (auditor Q3): the 8 frames come from 8 distinct videos, so within-video
     agreement cannot be assessed on this set; per-session vs per-image timing is undetermined here.
+- **Ripple extension RESULT (24 Oct; 8 frames × 19 t_d, −14…+20; reports/s23-v1/summary_ext.json):**
+  ripple median ρ −0.932 ((i) PASS), hits 4/8 ((ii) FAIL); PSNR-argmax at the new edge +20 ms on 2/8
+  (114717 #83, 123324 #5) → inconclusive again. Echo (report only): median ρ −0.463, 1/8. PSNR-argmax
+  t_d {−10, 4, 4, 5, 5, 14, 20, 20} ms (114717 #83 moved from +2 to +20: a second, higher PSNR peak
+  outside the old grid). This was the LAST extension → **FALLBACK applies**: no GT-free calibration;
+  GBR keeps B6's convention (t_d = 0, 11-sample window); ghosting is a stated limitation unless §24
+  compensates it; Option A (per-image) stays off. For §24 on GBR: centre t_d = 0 with V1's ±8 ms (an
+  assumption, per the auditor's ruling). The V1 PSNR-argmax spread (−10…+20) is wider than T1's fixed
+  ±8 ms; the T1 spread is NOT changed (fixed before this reading).
 - **§24 H-error compensation plan (DRAFT, 24 Oct; user: "we need something to compensate this, same as
   they did with their NN"; literature_reviewer input; before any implementation or output):**
   - Premise (GDN CVPR 2025 Table 2, via literature_reviewer): image-only 24.90 dB; clean-gyro training

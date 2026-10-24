@@ -3331,10 +3331,14 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   bracketed window selects exactly B6's 11 samples). Sanity: ±4/±8 ms members differ (relative 0.91–0.96
   on random x, scene 027).
 - **§24 T4 control RESULT on V1 (24 Oct; descriptive; reports/s24-t1/v1_t4.json):** T4 (σ ×1.4) reached
-  gradient ratio 0.788 vs single (T1: 0.789, so the match holds), ripple ×0.69, T4 − single +0.23 dB
-  (9/12). **T1 − T4 = +0.37 dB, 95 % CI [0.18, 0.62], 10/12** → per the pre-registered reading, "gain
+  gradient ratio 0.788 vs single (T1: 0.789, so the match holds), ripple ×0.69, T4 − single +0.23 dB,
+  CI [−0.008, 0.457] (9/12). **T1 − T4 = +0.37 dB, 95 % CI [0.18, 0.62], 10/12** → per the pre-registered reading, "gain
   beyond matched smoothing" on V1. Per frame: +0.46 +0.42 +0.18 +0.14 +0.12 +1.48 +0.23 +0.51 −0.01
   +0.30 +0.68 −0.01. (Run partly contended with the R20 parity check; timing not used.)
+- **Auditor (24 Oct): T4 result and R20 pre-run order CONFIRMED** (crops 15:28:43 < parity 15:29:27 <
+  first R20 output 15:42:37). At matched gradient T1 also removes more ripple (×0.63 vs ×0.69). Scope:
+  V1 is GyroVD-Syn; adoption is still decided by the blind R20 gallery. Any scene whose timing overlaps
+  other MPS use is flagged, not reported as uncontended.
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

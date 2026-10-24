@@ -3385,6 +3385,16 @@ ours shows ghost copies of edges along the motion path (table legs, letters, sof
   / ringing, Stage 2 alone will not fix it; in between → mixed, reported as such.
   (Script committed in 84f8279 without this text because a lint failure skipped the doc edit; the test
   had not been run.)
+- **Association test: auditor APPROVED with two additions (24 Oct, before running):**
+  1. Edge-confound control: same blob definition near BRIGHT UNCLIPPED components (y max channel in
+     [0.6, 0.9)), dilated by the same radius, excluding the clipped-near region; ratio_ctrl = blob
+     fraction there / blob fraction in the rest (neither region). Report ratio_clip (as pre-registered:
+     inside / outside clipped-near) and ratio_ctrl per scene. "Saturation dominates" additionally
+     needs median ratio_clip / ratio_ctrl ≥ 2; otherwise "edge ringing (not saturation-specific)", and
+     clip(Hx) is not the indicated lever.
+  2. Degenerate support: near_frac > 0.9, or outside / control / rest region < 1 % of pixels →
+     scene "undetermined", dropped from the median; the number dropped is reported.
+  - Cal 10 is where any Stage 2 parameters would later be set (viewing cal outputs allowed).
 - **Merged into §23 (22 Oct; user proposal via literature_reviewer, auditor verdict MERGE):**
   observation on R20 (027/014/082): edge replicas (ghosts) and black blobs beside clipped highlights;
   B6 has neither. Literature: Hu et al. CVPR 2016 (single-image online t_d / rotation-centre calibration),

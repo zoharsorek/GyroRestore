@@ -28,6 +28,7 @@ PREP = Path("data/GyroBlur-Real-prep")
 OUT = Path("reports/s24-t1/diag.json")
 LOWPASS, DARK_Q, BLACK = 15, 0.2, 0.004
 CLIP, BLOB_Y = 0.98, 0.05
+CTRL = (0.6, 0.9)  # bright unclipped control band (auditor, edge confound)
 
 
 def linear_y(scene):
@@ -124,24 +125,37 @@ def assoc(args):
         h, w = yt.shape[1:]
         radius = psf(op, (h, w), h // 2, w // 2)[0]
         y = linear_y(scene)
-        clipped = y.max(2) >= CLIP
+        peak = y.max(2)
         r = int(round(radius))
         disk = np.hypot(*np.mgrid[-r : r + 1, -r : r + 1]) <= r
-        near = ndimage.binary_dilation(clipped, structure=disk) if clipped.any() else clipped
-        row = {
-            "psf_len_px": radius,
-            "clipped_frac": float(clipped.mean()),
-            "near_frac": float(near.mean()),
-        }
+
+        def grow(m, disk=disk):
+            return ndimage.binary_dilation(m, structure=disk) if m.any() else m
+
+        near = grow(peak >= CLIP)
+        ctrl = grow((peak >= CTRL[0]) & (peak < CTRL[1])) & ~near  # bright, unclipped edges
+        rest = ~near & ~ctrl
+        row = {"psf_len_px": radius, "clipped_frac": float((peak >= CLIP).mean()),
+               "near_frac": float(near.mean()), "ctrl_frac": float(ctrl.mean()),
+               "outside_frac": float((~near).mean()), "rest_frac": float(rest.mean())}  # fmt: skip
+        small = min(row["outside_frac"], row["ctrl_frac"], row["rest_frac"]) < 0.01
+        row["undetermined"] = bool(row["near_frac"] > 0.9 or small)
         for arm in args.arms:
             x = linear_out(args.runs, scene, arm)
             blob = (x.mean(2) < BLACK) & (y.mean(2) > BLOB_Y)
-            inside = float(blob[near].mean()) if near.any() else float("nan")
-            outside = float(blob[~near].mean()) if (~near).any() else float("nan")
+
+            def frac(m, blob=blob):
+                return float(blob[m].mean()) if m.any() else float("nan")
+
+            def ratio(a, b):
+                return a / b if b > 0 else float("inf")
+
+            inside, outside, in_ctrl, in_rest = frac(near), frac(~near), frac(ctrl), frac(rest)
             row[arm] = {"blob_frac": float(blob.mean()), "inside": inside, "outside": outside,
-                        "ratio": inside / outside if outside > 0 else float("inf")}  # fmt: skip
+                        "ratio_clip": ratio(inside, outside), "ctrl": in_ctrl, "rest": in_rest,
+                        "ratio_ctrl": ratio(in_ctrl, in_rest)}  # fmt: skip
         res[scene] = row
-        print(scene, json.dumps({a: round(row[a]["ratio"], 2) for a in args.arms}), flush=True)
+        print(scene, "undetermined" if row["undetermined"] else "", flush=True)
     update(f"assoc_{args.tag}", res)
 
 

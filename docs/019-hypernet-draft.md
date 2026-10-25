@@ -4109,3 +4109,13 @@ approval, and after the user's GPU go.
 - **Disclosure:** the user asked to see all 20 E1 outputs directly. The planned blind single/T4/E1 gallery on R20 is
   therefore no longer blind for the user. R20 is dev for the stage-count decision; claims stay on the sealed 69.
   How E1 is read if it wins on R and fails on S/V1 (method vs refiner base) is NOT yet fixed by the user.
+- **§29 E1 R20 results (25 Oct; reports/s24-t1/r20_s29_aggregates.json; diag.json assoc_s29).** e1 reproduces the §28
+  x_1 to within 1 LSB on 002/027. Medians over 20, in the order E1 / single / T4 / B6:
+  - blob 0.26 / 1.22 / 0.90 / — % (means 0.54 / 1.42 / 1.19 %);
+  - ripple 3.58 / 7.32 / 4.63 / 4.35;
+  - gradient energy 505 / 936 / 644 / 554;
+  - NIQE 4.80 / 4.73 / 4.83 / 4.55; TopIQ 0.274 / 0.350 / 0.319 / 0.319;
+  - time 13.6 / 62.8 / 52.3 / 0.4 s.
+  - E1 ripples less than single on 20/20 scenes and less than B6 on 11/20.
+  - Shown to the user unblinded at artifact 5dbyD138BEq1Sbbh1u96pq (y | single | E1 | B6, all 20 scenes), as
+    requested. Not yet judged; no adoption. S50/V1 not run.

@@ -3957,3 +3957,6 @@ approval, and after the user's GPU go.
   - **Adoption:** gates 2–3 pass AND a visible improvement in the blind gallery.
   - **Housekeeping (same commit):** tests/test_repository failed before this change because 4 modules
     (saturation, refine, artefacts, perturb) were missing from docs/code-map.md. Rows added; 483 tests pass.
+- **§26 gt5 step 1, gB reuse parity: PASS (25 Oct).** Today's code re-run of gB on S ids 6 and 37
+  (benchmarks/s26-gt5/parity_gB.jsonl): ΔPSNR −1.4e-6 and +1.6e-6 dB vs the §20 rows (tolerance 0.01). The §20 gB
+  rows and the late §25 gate stand.

@@ -3993,3 +3993,16 @@ approval, and after the user's GPU go.
   pre-registered rule" (user's call).
 - **§24 user blind judgments committed BEFORE unblinding (25 Oct):** reports/s24-t1/r20_user_judgments.json, verbatim
   from the gallery's export (20 scenes; key sha f003b502…). Key not yet opened.
+- **§24 UNBLINDED (25 Oct; key sha f003b502… verified; reports/s24-t1/r20_unblinded.json).** Rule: ADOPT T1 only if
+  ghosts are visibly reduced vs single AND it is not worse than B6-level softness.
+  - **Least ghosting, user:** tie 10, T4 5, T1 4, single 1. **Auditor:** tie 15, T1 4, T4 1, single 0.
+  - **The raters' T1 wins don't overlap:** user 033/068/069/098, auditor 005/014/050/053. Per-scene agreement is
+    8/20, mostly ties. There is no consistent ghost reduction.
+  - **Softness vs B6:** every arm is softer than B6 in almost every scene. User: T1 18/20, single 17/20, T4 16/20.
+    Auditor: 19/20 for each arm.
+  - **Verdict: T1 NOT ADOPTED** (no consistent ghost reduction, and it fails the softness condition). T4 is not
+    adopted either (a smoothing control).
+  - **User notes:** 002 "major replicas"; 027 "we highlight the colors, but with replicas"; 028 "the boundaries are
+    sharper, we can notice their colors".
+  - **For §27:** the two visible deficits vs B6 are replicas (ghosts) and softness. The refiner's gallery must
+    judge both.

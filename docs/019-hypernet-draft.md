@@ -3991,3 +3991,5 @@ approval, and after the user's GPU go.
     N = 1,200 only after a visible reduction. Pilot and full run quoted separately; no A100.
 - **Galleries:** the user judges §24; §25 and s26t5 are offered to the user as "waived; not adopted on the
   pre-registered rule" (user's call).
+- **§24 user blind judgments committed BEFORE unblinding (25 Oct):** reports/s24-t1/r20_user_judgments.json, verbatim
+  from the gallery's export (20 scenes; key sha f003b502…). Key not yet opened.

@@ -1,0 +1,27 @@
+{
+ "rater": "user",
+ "gallery": "s24-r20",
+ "key_sha256": "f003b502d2a7569852a714805a9970a26c820c1bffc4b4ed33aa50b3f1c63ba6",
+ "judgments": {
+  "002": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": "major replicas"},
+  "005": {"least_ghosting": "B", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "014": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "024": {"least_ghosting": "A", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "027": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": "we highlight the colors, but with replicas"},
+  "028": {"least_ghosting": "C", "softness_vs_b6": {"A": "sharper", "B": "softer", "C": "sharper"}, "note": "the boundaries are sharper, we can notice their colors"},
+  "030": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "033": {"least_ghosting": "B", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "035": {"least_ghosting": "A", "softness_vs_b6": {"A": "sharper", "B": "softer", "C": "softer"}, "note": ""},
+  "050": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "053": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "063": {"least_ghosting": "C", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "068": {"least_ghosting": "C", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "069": {"least_ghosting": "C", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "074": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "075": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "082": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "089": {"least_ghosting": "tie", "softness_vs_b6": {"A": "softer", "B": "softer", "C": "softer"}, "note": ""},
+  "094": {"least_ghosting": "C", "softness_vs_b6": {"A": "sharper", "B": "sharper", "C": "sharper"}, "note": ""},
+  "098": {"least_ghosting": "C", "softness_vs_b6": {"A": "similar", "B": "sharper", "C": "sharper"}, "note": ""}
+ }
+}

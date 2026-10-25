@@ -122,12 +122,22 @@ S2_WRAP = (False, "high")  # gBh: scalar σ_u, part above 1 passed through (§22
 S2_CLIP, S2_SIGMAS, S2_FREEZE = 0.98, 3.0, 3  # §25: c = 3σ; fixed before any output
 
 
+def t5_logged(op, y):
+    """T5 weight with the committed κ (1a27fc8) asserted; logs its engagement (auditor, f8764e5)."""
+    import s26_feasibility2 as f2
+
+    assert f2.T5_KAPPA == 1.0802318857448392
+    w = f2.t5_weight(op.homographies, y)
+    lt = float((w < 0.5).float().mean())
+    stats = {"min": float(w.min()), "mean": float(w.mean()), "lt_0.5": lt}
+    print("T5W", json.dumps(stats), flush=True)  # whole frame
+    return w
+
+
 def s2_terms(arm, y, op):
     """§25: one-sided saturated likelihood (s2a, s2b) and frozen early-residual weights (s2b)."""
     if arm == "gt5":  # §26 candidate (auditor 41b85fd ruling): gB + T5 weight, no S2a term
-        from s26_feasibility2 import t5_weight
-
-        return {"data_weight": t5_weight(op.homographies, y)}
+        return {"data_weight": t5_logged(op, y)}
     if arm not in S2:
         return {}
     sat = (y >= S2_CLIP).any(0, keepdim=True) & op.mask.to(y.device)
@@ -135,9 +145,7 @@ def s2_terms(arm, y, op):
     if arm == "s2b":
         terms |= {"robust_sigmas": S2_SIGMAS, "robust_freeze": S2_FREEZE}
     if arm == "t5":
-        from s26_feasibility2 import t5_weight
-
-        terms["data_weight"] = t5_weight(op.homographies, y)
+        terms["data_weight"] = t5_logged(op, y)
     return terms
 
 

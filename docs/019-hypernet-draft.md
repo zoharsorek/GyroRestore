@@ -3960,3 +3960,6 @@ approval, and after the user's GPU go.
 - **§26 gt5 step 1, gB reuse parity: PASS (25 Oct).** Today's code re-run of gB on S ids 6 and 37
   (benchmarks/s26-gt5/parity_gB.jsonl): ΔPSNR −1.4e-6 and +1.6e-6 dB vs the §20 rows (tolerance 0.01). The §20 gB
   rows and the late §25 gate stand.
+- **§26 gt5 addition (auditor on f8764e5, before steps 2–4):** r_t1.t5_logged asserts T5_KAPPA == 1.0802318857448392
+  (committed in 1a27fc8; never recomputed) and prints "T5W {min, mean, lt_0.5}" per frame (whole frame) into
+  the run logs, as the engagement disclosure. Used by both t5 and gt5.

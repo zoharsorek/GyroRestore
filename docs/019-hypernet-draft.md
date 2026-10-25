@@ -4386,3 +4386,21 @@ approval, and after the user's GPU go.
       - the blind gallery (single / T4 / E1 / w1, B6 reference; both raters blind; the two pre-registered readings).
     - **Staging note:** the auditor's earlier rule bought the full run only after a pilot passes. Whether P2 replaces
       the pilot is for the auditor and the user.
+- **Auditor on P1/P2 (25 Oct): P1 APPROVED; P2 APPROVED as "P2, staged".**
+  - **The pilot is the FIRST SHARDS of P2, not a separate dataset.**
+    - P2's sample order is fixed now (seeded, SHA committed); the precompute runs in that order.
+    - Once ≈ 360 samples exist: train the pilot net (2,000 steps), fit σ*, then S50 / V1 / R20 and the blind gallery.
+    - **Continue-rule, to be written before the pilot:** the remaining ≈ 62 h of precompute runs only if the pilot
+      passes its gates, or at least shows the pre-registered engagement pattern plus no S50 harm.
+    - The final model is the full-data one.
+  - **Held-out 5% (≈ 245 frames incl. the 60):** no objection; it is used for monitoring and the clean gate only.
+  - **Storage:** fp16 (already the case).
+  - **P1 additions:**
+    - a deliberate kill and resume in the middle of a shard, comparing shard SHAs;
+    - an assert that smoke outputs never reach a gallery or rows path.
+  - **Compute:** the L4 smoke (≈ 0.5 units, the user's go; L4/T4 only) is run BEFORE the user decides, measuring
+    s/sample and GPU utilisation. Then three options are quoted with real numbers:
+    - (a) all local, ≈ 65 h, 0 units;
+    - (b) the measured L4 rate × the sample count, expected and worst case, including the ≈ 25 GB upload;
+    - (c) parallel T4/L4 machines.
+  - Nothing runs before the user's compute answer.

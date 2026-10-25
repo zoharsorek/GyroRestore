@@ -4258,3 +4258,22 @@ approval, and after the user's GPU go.
   - precompute ≈ 15–25 s/sample (1 stage + target), ≈ 1.5–2.5 h for 360;
   - training ≈ 15 min;
   - evaluation (S50 ≈ 1.5 h, V1 ≈ 25 min, R20 ≈ 20 min).
+- **§30 APPROVED by the auditor with four amendments (before any output):**
+  1. **Clean target is not ≡ 1 on S.** S's solver field differs from S's averaged-frame blur (the §10c floor).
+     `r30_trust.py target-report` reports the clean-sample fraction of support with w* < 0.5 BEFORE training.
+     Gate 1 becomes: the net's clean held-out fraction with w < 0.5 ≤ the target's own fraction + 1 percentage point.
+  2. **Step 0 is not exactly gB:** w ≡ 1e-3 + (1 − 1e-3)·sigmoid(4) = 0.982, a uniform 1.8% down-weighting
+     (disclosed). `check0` runs one S sample: step-0 W − gB must be within ±0.05 dB.
+  3. **Engagement disclosure:** the fraction of support with w < 0.5 on S50, V1 and R20, overall and in the
+     strong-edge band (L·|∇y| top 10%) vs the rest; printed as "W30" per frame. If w is low on nearly all strong
+     edges on R20, that confirms the global-H-error reading whatever the gallery shows.
+  4. **Compute location:** "go with W" is a direction choice, not OK for local compute under the GPU-only rule. The
+     user is asked: local (≈ 4.5 h, free, Mac on power) or T4/L4 (quote).
+  - **Restated:**
+    - the frozen perturb ranges with 20% clean draws;
+    - the committed 150+30 ids with exclusion asserts;
+    - gallery: single / T4 / W, B6 as a labelled reference;
+    - a pilot null reads "not at pilot scale".
+- **Code (examples/r30_trust.py; r27.read_clean added; tests/test_r30_trust.py):**
+  - samples, target-report, train, check0, and weight() for use inside a restoration;
+  - tests: step-0 w = 0.982 uniform and in (0, 1]; the engagement band split.

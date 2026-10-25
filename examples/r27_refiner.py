@@ -110,6 +110,17 @@ def world(clean, sat, p, case, mats):
                              torch.Generator().manual_seed(case))  # fmt: skip
 
 
+def read_clean(case, p):
+    """S's noise-free averaged-frame blur, with the drawn object moved (§30's target world)."""
+    from PIL import Image
+
+    image = Image.open(ROOT / f"train/avg_blur/{case:06d}.png").convert("RGB")
+    clean = torch.from_numpy(np.array(image, np.float32) / 255)
+    if p.obj:
+        clean = perturb.add_object(clean.permute(2, 0, 1), p).permute(1, 2, 0).contiguous()
+    return clean
+
+
 def observed(case, p, mats):
     from PIL import Image
 

@@ -4006,3 +4006,9 @@ approval, and after the user's GPU go.
     sharper, we can notice their colors".
   - **For §27:** the two visible deficits vs B6 are replicas (ghosts) and softness. The refiner's gallery must
     judge both.
+- **§24 closed (auditor confirmed 8c80555 independently):** arm differences sit below the between-rater noise
+  floor. Auditor's note: 2 of its "T1"-side picks (005, 024) were smoothness picks, flagged while blind.
+- **§27 gallery rule (auditor; to be pre-registered in the refiner amendment):** per arm, judge (a) replicas/ghosts,
+  (b) softness vs B6, (c) black blobs / dark undershoot. Both raters' judgments are committed before unblinding.
+  Adoption bar, built to survive rater disagreement: the refiner is rated better than single on ≥ 12/20 scenes by
+  BOTH raters, and not softer than single. A tie-heavy split reads as a null.

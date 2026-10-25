@@ -51,7 +51,8 @@ ARMS = {
     "gBb": (False, "both"),
     "s2a": (False, "high"),
     "t5": (False, "high"),
-    "gt5": False,  # §26 candidate: gB + T5 weight (r_t1.s2_terms)
+    "gt5": False,
+    "e1": False,  # §29 early stop: gB, one stage (r_t1.s2_terms → stages=1)  # §26 candidate: gB + T5 weight (r_t1.s2_terms)
 }  # §26: + r_t1.s2_terms
 
 

@@ -4540,3 +4540,18 @@ approval, and after the user's GPU go.
     early stop, |Δ| ≤ 1e-3 dB) passes, MPS stays out of every evaluation path; MPS smokes are mechanics only. The
     list of §24–§30 headline numbers computed on MPS is to be compiled; the CPU re-run needs the user's OK.
   - The held shards (60 samples) are downloaded at JOB_DONE so the auditor can recompute C1 / C2a / C2b.
+- **§30 PILOT RESULT (L4, session s30pilot, commit 4c1bf2a): FAIL on C2a → stop, no full run (pre-registered).**
+  - Sentinels: check0 PASS before and after sampling (w ≡ 1 − none ≤ 2e-5 dB at 8 and 1 stages). No L4 faults.
+  - Samples: 360 train + 60 held, ≈ 19 s/sample. target-report: clean w* < 0.5 on 4.5% (train), 7.9% (held).
+  - Train 2,000 steps (0.21 s/step): train MSE 0.060 → 0.038; held MSE 0.067 → 0.059, flat from step 800
+    (overfitting onset with 360 samples). Clean-sample frac(w < 0.5) rose 0.009 → 0.036.
+  - **C1 PASS:** held MSE 0.0589 vs constant 0.0762 (ratio 0.773 < 0.8). On w* < 0.9 pixels: 0.079 vs 0.120.
+  - **C2a FAIL:** AUC(1 − w) 0.661 < 0.70. (vs proxy 0.591: diff 0.070 ≥ 0.05, CI low 0.022 > 0 — those parts pass.)
+  - **C2b PASS (marginal):** Spearman 0.507 ≥ 0.5 over 30 held frames.
+  - Reported: frac(w < 0.5) edge band 0.311 vs rest 0.082 (3.8×).
+  - fit w1 (20 fit frames, 1 stage): σ 10/15/20/25/35/49/70 → 19.317 / 19.462 / 19.448 / 19.361 / 19.049 / 18.400 /
+    17.210 dB; σ* = 20 (tie-break), interior.
+  - fit uniform: halted after the failure (≈ 4 min per grid point; it would have overrun the 19:25 deadline).
+    Partial rows are in job.log; C3 not evaluated.
+  - Halt: my first halt cell's `pkill -f r30_trust.py` matched its own command line and killed the cell before the
+    tars were made; redone without pkill.

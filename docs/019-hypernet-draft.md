@@ -4095,3 +4095,17 @@ approval, and after the user's GPU go.
 - **User observation (25 Oct, verbatim, after seeing the §28 page with 002/027):** "the output of the first step
   looks much better than every other output we've seen so far (solver + denoise)". Disclosure: the user has now
   seen x_1 and x_8 on monitor scenes 002 and 027, unblinded.
+
+## §29 E1: early stop after one restorer stage (25 Oct 2026; user request; before any E1 output)
+- **User (verbatim):** "lets restrict to only 1 restorer step (instead of 8) and output all 20 images once again."
+- **Arm e1** = the single arm (own gyro H, light_y support, gB, pretrained DRUNet) run with restore_pnp(stages=1):
+  one CG solve at ρ for σ = 49/255, then one DRUNet denoise at 49/255. This is the same computation as x_1 of the
+  8-stage run (logspace with one level = the start level). Parity check: e1 vs the §28 x_1 PNGs of 002/027.
+  Code: r_t1.s2_terms("e1") → {"stages": 1}.
+- **Run:** R20 monitor 20 (`r_t1.py run --arms e1`, local MPS); rows and PNGs go into s24-r20 as for other arms.
+- **Auditor ruling (before this request):** E1 approved as a pre-registered training-free arm. x_1 only (no
+  stage picking among x_2…x_7). Softness is judged vs B6 (E1's "softer than B6" count ≤ single's). Predicted:
+  S50 and V1 no-harm likely FAIL (stage 1 is mostly prior). E1 was proposed after the user saw x_1 on 002/027.
+- **Disclosure:** the user asked to see all 20 E1 outputs directly. The planned blind single/T4/E1 gallery on R20 is
+  therefore no longer blind for the user. R20 is dev for the stage-count decision; claims stay on the sealed 69.
+  How E1 is read if it wins on R and fails on S/V1 (method vs refiner base) is NOT yet fixed by the user.

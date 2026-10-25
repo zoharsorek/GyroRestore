@@ -140,6 +140,8 @@ def t5_logged(op, y):
 
 def s2_terms(arm, y, op):
     """§25: one-sided saturated likelihood (s2a, s2b) and frozen early-residual weights (s2b)."""
+    if arm == "e1":  # §29: early stop, one DPIR stage (σ = 49/255), output x_1
+        return {"stages": 1}
     if arm == "gt5":  # §26 candidate (auditor 41b85fd ruling): gB + T5 weight, no S2a term
         return {"data_weight": t5_logged(op, y)}
     if arm not in S2:

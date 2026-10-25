@@ -4150,3 +4150,9 @@ approval, and after the user's GPU go.
     artefacts via stronger smoothing, NOT de-ghosting. Replicas persist in every arm on every strong-edge scene;
     005/033/082/094 are catastrophic in all arms. Where the auditor saw any difference it preferred E1 (14 picks
     vs T4's 3 and single's 0), but half the scenes are ties.
+- **§29 closed (auditor confirmed 05cc2f1 independently).** E1 is recorded as: "fewer dark artefacts via early
+  stopping (smoothing), replicas untouched; not adopted; x_1 retained as a refiner input".
+- **Refiner base (auditor ruling): KEEP x_8 + x_1 inputs as approved.** An x_1 base would make the 0.57 M net a
+  learned deblurrer (on S, stage 1 is mostly prior), and switching after seeing the E1 gallery would be a post-hoc
+  design change. Revisit only on a pre-registered input-ablation on held-out S showing the net ignores x_8.
+  The full DPIR precompute cost goes into the quote.

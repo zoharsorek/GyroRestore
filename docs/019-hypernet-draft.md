@@ -4179,3 +4179,22 @@ approval, and after the user's GPU go.
   - **Consequence (auditor ruling):** x_1 cannot be the default base under the one-method rule. A user override would
     concede S and needs explicit confirmation, like the old α = 0 question. Recorded as a post-hoc user proposal after
     (i) failed, now also failed on the gates. The refiner keeps x_8 + x_1 inputs.
+- **Literature (literature_reviewer, 25 Oct, 9 papers read in full) on "enhance the denoiser" under a wrong kernel:**
+  - **Headline:** no paper fixes wrong-kernel artefacts by changing only the denoiser. Working methods change or feed
+    the DATA side:
+    - a per-pixel data-term confidence: NBDN, Chen et al. CVPR 2021 — night images, CG, a CEU on (B, I_t, I_t⊗K);
+    - a residual-conditioned correction of y: TLSNN, Nan & Ji CVPR 2020 — DP-Unet, +0.3–0.4 dB, ringing attenuated;
+    - kernel-perturbation ensembles: UNID, Quan et al. ECCV 2022 — +0.9 dB, with phase-preserving perturbations
+      that do not translate members;
+    - fusion of several solves: Vasu et al. CVPR 2018.
+  - **Le Pendu & Guillemot (TIP):** the released DRUNet was trained ONLY on constant noise maps and does not generalise
+    to strongly varying maps. A per-pixel σ map into frozen DRUNet is out of distribution, a likely factor in §19–20's
+    null. No paper sets the PnP σ map from a residual or a kernel-confidence map.
+  - **Cautions:**
+    - Vasu (19.63 dB) and Nan & Ji (22.22 dB) collapse under gyro-scale error in GyroDeblurNet's Table 1, so any
+      borrowed method must be trained with our §26 H perturbations.
+    - Real-image evidence in all of them is visual only.
+    - DWDN (TPAMI, Table 12): kernel-error augmentation alone barely helps; the mechanism matters.
+  - **Recommendation:** an artefact-aware ADAPTER on the data side, with DRUNet frozen. A small net on (y, x_k, Hx_k)
+    outputs a per-pixel data weight and/or a y correction, at stage 1 first.
+  - **Note on §24 T1:** UNID's evidence fits an H ensemble whose members do NOT translate; T1's ±8 ms members did.

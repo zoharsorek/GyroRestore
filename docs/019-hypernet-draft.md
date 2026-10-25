@@ -4510,3 +4510,22 @@ approval, and after the user's GPU go.
   - C1 also reports masked MSE on w* < 0.9 pixels vs the constant predictor; the gate stays global < 0.8×.
   - The uniform-weight fit code, the pilot evaluation code and their unit tests are committed before ANY pilot
     output is read.
+- **§30 fit / pilot-eval / check0 code (committed before any pilot output):** r30_trust.py `fit --arm w1|uniform`
+  (select(): 0.05 dB tie-break → larger σ then larger c; extend(): σ by the grid's end ratio, c × 0.7 floor 0.05;
+  ≤ 4 extensions; full table recorded), `pilot-eval` (C1, C2a with 5,000 seeded edge-band pixels per held sample
+  and a 1,000-resample frame bootstrap, C2b, reported edge/rest), check0 = amendment-3 plumbing gate.
+  Unit tests: tie-break, edges, extension, AUC, pilot_stats perfect-vs-constant net. 10/10 pass.
+- **Local smoke of that code (MPS, P2 fit[0] = case 352, identity perturbation) found intermittent MPS faults:**
+  - check0: w ≡ 1 − none = −14.69 dB at 8 stages (1 stage: −3e-5). Rerun 4× (none/one/none/one): all 18.8836 dB.
+  - fit --arm uniform crashed at σ 49, c 0.5: "operator is not positive definite or produced nonfinite values".
+    Rerun of that exact setting ≥ 6×: identical 18.4845 dB, 32 CG steps, no error.
+  - CG iteration counts differ between identical runs (stage 1: 53 / 47 / 45): MPS is nondeterministic here.
+  - fit --arm w1 (20-step smoke weights, 1 frame, grid 15/49) ran and extended σ low twice (4.59, 1.40) → 4.59.
+    Mechanics only.
+  - The faults are rare, silent in one case and not reproducible. Every training sample runs this solve, so MPS is
+    not trusted for sample generation. The L4 smoke #3 check0 matched MPS to 0.001 dB (0.200 vs 0.201).
+- **User (25 Oct, verbatim): "run the pilot on L4 instead".**
+  - One L4, one worker. 230 frames uploaded: P2 train[:180], held[:30], fit 20.
+  - Job: check0 ×2 (plumbing gate, and a fault sentinel); samples 360 + 60; target-report; train 2,000 steps;
+    pilot-eval; fit w1; fit uniform; results tar; JOB_DONE.
+  - Sample shards are NOT downloaded (≈ 5.7 GB); the full run regenerates or Drive-stages them.

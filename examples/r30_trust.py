@@ -292,27 +292,30 @@ def target_report(args):
 
 
 def check0(args):
-    """Amendment 2: step-0 W (w ≡ 1e-3 + (1 − 1e-3)·sigmoid(4) ≈ 0.982) vs gB on one S sample;
-    pass if |Δ PSNR| ≤ 0.05 dB."""
+    """Amendment 3 plumbing gate: data_weight ≡ 1 vs no weight, |Δ PSNR| ≤ 1e-3 dB at 8 and 1
+    stages. The step-0 W (≡ 0.982, i.e. ρ × 1.018) Δ is reported, not gated."""
     from gyrorestore.benchmark import gyroblur_metrics
 
     device = torch.device(args.device)
     dru = load_drunet(DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device)
     starts, st = stream(ROOT)
-    case, p = r27.committed_ids("train")[0], perturb.Perturbation()
+    case, p = p2_ids("fit")[0], perturb.Perturbation()
     noisy, ref = r27.observed(case, p, rsblur.matrices())
     op = r27.operator(case, p, starts, st, 0, device)
     support = op.mask.cpu().numpy() & ~light_y(noisy)
     y = noisy.permute(2, 0, 1).float().contiguous().to(device)
     with torch.no_grad():
         w0 = TrustNet().to(device)(torch.zeros(1, 5, *SHAPE, device=device))[0]
-    base, _ = dpir(y, op, support, dru, False)
-    step0, _ = dpir(y, op, support, dru, False, data_weight=w0)
-    d = gyroblur_metrics(step0.cpu(), ref)["psnr_db"] - gyroblur_metrics(base.cpu(), ref)["psnr_db"]
-    print(
-        "CHECK0",
-        json.dumps({"case": case, "w0": float(w0.mean()), "delta_db": d, "pass": abs(d) <= 0.05}),
-    )
+    out = {"case": case, "w0": float(w0.mean())}
+    for stages in (8, 1):
+        psnr = {}
+        for name, w in (("none", None), ("one", torch.ones_like(w0)), ("step0", w0)):
+            x, _ = dpir(y, op, support, dru, False, stages=stages, data_weight=w)
+            psnr[name] = gyroblur_metrics(x.cpu(), ref)["psnr_db"]
+        out[stages] = {"one_minus_none": psnr["one"] - psnr["none"],
+                       "step0_minus_none": psnr["step0"] - psnr["none"]}  # fmt: skip
+    out["pass"] = all(abs(out[k]["one_minus_none"]) <= 1e-3 for k in (8, 1))
+    print("CHECK0", json.dumps(out), flush=True)
 
 
 def drunet_on(device):
@@ -332,10 +335,44 @@ def w1_terms(y, op):
     return {"data_weight": w, "stages": 1, "start_sigma": sigma}
 
 
-def fit_sigma(args):
-    """1-D σ* fit on the w1 pipeline itself (auditor): train ids [150:170], unused by the pilot,
-    one draw each from the frozen ranges (≈ 20 % clean), W on. Objective: mean PSNR; any level
-    within 0.05 dB of the best → the LARGER σ."""
+C_GRID = (0.25, 0.35, 0.5, 0.7, 0.85, 1.0)  # uniform-weight control (amendment 3, audit E1)
+TOL, MAX_EXTEND = 0.05, 4
+
+
+def select(means):
+    """means {(σ255, c): mean PSNR} → (best, edges). Best: within TOL dB of the top → larger σ, then
+    larger c. edges: the moves that the pre-registered edge rule asks for ("sigma_low",
+    "sigma_high", "c_low"; c = 1.0 is the natural ceiling of w)."""
+    top = max(means.values())
+    best = max((k for k, m in means.items() if m >= top - TOL), key=lambda k: (k[0], k[1] or 0))
+    sigmas = sorted({k[0] for k in means})
+    cs = sorted({k[1] for k in means if k[1] is not None})
+    edges = []
+    if best[0] == sigmas[0]:
+        edges.append("sigma_low")
+    if best[0] == sigmas[-1]:
+        edges.append("sigma_high")
+    if cs and best[1] == cs[0] and cs[0] > 0.05:
+        edges.append("c_low")
+    return best, edges
+
+
+def extend(sigmas, cs, edges):
+    """Edge rule: extend σ by the grid's end ratio; c by ×0.7 (floor 0.05)."""
+    sigmas, cs = list(sigmas), list(cs)
+    if "sigma_low" in edges:
+        sigmas.insert(0, round(sigmas[0] ** 2 / sigmas[1], 2))
+    if "sigma_high" in edges:
+        sigmas.append(round(sigmas[-1] ** 2 / sigmas[-2], 2))
+    if "c_low" in edges:
+        cs.insert(0, max(round(cs[0] * 0.7, 4), 0.05))
+    return sigmas, cs
+
+
+def fit(args):
+    """Fit on the 20 P2 "fit" frames (one draw each, frozen ranges, ≈ 20 % clean), 1 stage.
+    arm w1: σ* with the trained W. arm uniform: w ≡ c, joint c × σ* (amendment 3, audit E1/E2).
+    Objective mean PSNR; select() tie-break; edge rule up to MAX_EXTEND times per fit."""
     from gyrorestore.benchmark import gyroblur_metrics
 
     device = torch.device(args.device)
@@ -346,29 +383,140 @@ def fit_sigma(args):
     CKPT = args.ckpt
     ids = p2_ids("fit")
     assert not set(ids) & (set(p2_ids("train")) | set(p2_ids("held"))) and len(ids) == 20
-    ids, grid = ids[: args.frames], args.grid or GRID  # smoke: fewer frames / levels
+    ids = ids[: args.frames]  # smoke: fewer frames
     out = guard(args.record)
-    scores = {g: [] for g in grid}
+    frames = []
     for case in ids:
         p = perturb.sample(random.Random(f"r30-fit-{case}"), SHAPE[1], SHAPE[0])
         noisy, ref = r27.observed(case, p, mats)
         op = r27.operator(case, p, starts, st, 0, device)
         support = op.mask.cpu().numpy() & ~light_y(noisy)
         y = noisy.permute(2, 0, 1).float().contiguous().to(device)
-        w = weight(y, op, support, dru)
-        for g in grid:
-            x, _ = dpir(y, op, support, dru, False, data_weight=w, stages=1, start_sigma=g / 255)
-            scores[g].append(gyroblur_metrics(x.cpu(), ref)["psnr_db"])
-        row = {g: round(v[-1], 3) for g, v in scores.items()}
-        print("FIT", case, p == perturb.Perturbation(), json.dumps(row), flush=True)
-    means = {g: float(np.mean(v)) for g, v in scores.items()}
-    top = max(means.values())
-    best = max(g for g, m in means.items() if m >= top - 0.05)  # tie-break: larger σ
-    record = {"sigma_star_255": best, "mean_psnr": means, "ids": "train[150:170]",
-              "checkpoint": str(CKPT)}  # fmt: skip
+        w = weight(y, op, support, dru) if args.arm == "w1" else torch.ones_like(y[:1])
+        frames.append((case, y, op, support, ref, w))
+    sigmas = list(args.grid or GRID)
+    cs = list(C_GRID) if args.arm == "uniform" else [None]
+    scores = {}
+    for _ in range(MAX_EXTEND + 1):
+        for s in sigmas:
+            for c in cs:
+                if (s, c) in scores:
+                    continue
+                scores[s, c] = []
+                for _case, y, op, support, ref, w in frames:
+                    wc = w if c is None else w * c
+                    x, _ = dpir(
+                        y, op, support, dru, False, data_weight=wc, stages=1, start_sigma=s / 255
+                    )
+                    scores[s, c].append(gyroblur_metrics(x.cpu(), ref)["psnr_db"])
+                print("FIT", args.arm, s, c, round(float(np.mean(scores[s, c])), 3), flush=True)
+        means = {k: float(np.mean(v)) for k, v in scores.items()}
+        best, edges = select(means)
+        if not edges:
+            break
+        sigmas, cs = extend(sigmas, cs, edges)
+    record = {"arm": args.arm, "sigma_star_255": best[0], "c": best[1], "edges_unresolved": edges,
+              "table": [{"sigma255": k[0], "c": k[1], "mean_psnr": m} for k, m in sorted(
+                  means.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0))],
+              "ids": "p2 fit", "ids_sha": P2_SHA,
+              "checkpoint": str(CKPT) if args.arm == "w1" else None}  # fmt: skip
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(record, indent=1) + "\n")
-    print("SIGMA_STAR", best, json.dumps(means), flush=True)
+    print(
+        "FIT_DONE",
+        json.dumps({k: record[k] for k in ("arm", "sigma_star_255", "c", "edges_unresolved")}),
+        flush=True,
+    )
+
+
+def auc(pos, neg):
+    """P(score_pos > score_neg) + ½ P(=), by ranks (Mann–Whitney)."""
+    from scipy.stats import rankdata
+
+    if len(pos) == 0 or len(neg) == 0:
+        return float("nan")
+    r = rankdata(np.concatenate([pos, neg]))
+    return float((r[: len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
+
+
+PIXELS_PER_ROW = (
+    5000  # ponytail: seeded edge-band subsample per held sample keeps the bootstrap fast
+)
+
+
+@torch.no_grad()
+def pilot_stats(rows, w_maps, const):
+    """Pilot gates C1, C2a, C2b (019 §30, audited) from held rows and their predicted w (H × W)."""
+    from scipy.stats import spearmanr
+
+    rng = np.random.default_rng(0)
+    mse, mse_c, low, low_c, per_frame, edge_px = [], [], [], [], {}, []
+    edge_frac, rest_frac = [], []
+    for r, w in zip(rows, w_maps, strict=True):
+        t, m = r["target"].float().numpy(), r["support"].numpy().astype(bool)
+        proxy = r["inputs"][1].float().numpy()
+        mse.append(((w - t) ** 2)[m].mean())
+        mse_c.append(((const - t) ** 2)[m].mean())
+        sub = m & (t < 0.9)
+        if sub.any():
+            low.append(((w - t) ** 2)[sub].mean())
+            low_c.append(((const - t) ** 2)[sub].mean())
+        per_frame.setdefault(r["case"], []).append(
+            (float((1 - w)[m].mean()), float((1 - t)[m].mean()))
+        )
+        edge = m & (proxy >= np.quantile(proxy[m], 0.9))
+        edge_frac.append((w[edge] < 0.5).mean())
+        rest_frac.append((w[m & ~edge] < 0.5).mean())
+        idx = np.flatnonzero(edge)
+        idx = rng.choice(idx, min(PIXELS_PER_ROW, len(idx)), replace=False)
+        edge_px.append((r["case"], t.ravel()[idx] < 0.5, 1 - w.ravel()[idx], proxy.ravel()[idx]))
+
+    def aucs(sel):
+        lab = np.concatenate([e[1] for e in sel])
+        s_w, s_p = np.concatenate([e[2] for e in sel]), np.concatenate([e[3] for e in sel])
+        return auc(s_w[lab], s_w[~lab]), auc(s_p[lab], s_p[~lab])
+
+    a_w, a_p = aucs(edge_px)
+    cases = sorted(per_frame)
+    boot = []
+    brng = np.random.default_rng(np.frombuffer(b"s30-c2a\0", np.uint64))
+    for _ in range(1000):
+        pick = brng.choice(cases, len(cases))
+        d = aucs([e for c in pick for e in edge_px if e[0] == c])
+        boot.append(d[0] - d[1])
+    frame_means = np.array([np.mean(v, 0) for v in per_frame.values()])
+    rho = float(spearmanr(frame_means[:, 0], frame_means[:, 1]).statistic)
+    c1 = float(np.mean(mse)) < 0.8 * float(np.mean(mse_c))
+    lo = float(np.quantile(boot, 0.025))
+    c2a = a_w >= 0.70 and a_w - a_p >= 0.05 and lo > 0
+    return {
+        "C1": {"mse": float(np.mean(mse)), "const_mse": float(np.mean(mse_c)), "const": const,
+               "mse_wstar_lt_0.9": float(np.mean(low)) if low else None,
+               "const_mse_wstar_lt_0.9": float(np.mean(low_c)) if low_c else None, "pass": c1},
+        "C2a": {"auc_w": a_w, "auc_proxy": a_p, "diff_ci95_low": lo, "pass": bool(c2a)},
+        "C2b": {"spearman": rho, "n_frames": len(cases), "pass": rho >= 0.5},
+        "reported_edge_vs_rest": {"edge": float(np.mean(edge_frac)),
+                                  "rest": float(np.mean(rest_frac))},
+    }  # fmt: skip
+
+
+def pilot_eval(args):
+    device = torch.device(args.device)
+    net = TrustNet()
+    net.load_state_dict(torch.load(args.ckpt, map_location="cpu")["state"])
+    net = net.eval().to(device)
+    train_rows = r27.load(args.data, "train")
+    num = sum(float(r["target"].float()[r["support"]].sum()) for r in train_rows)
+    den = sum(int(r["support"].sum()) for r in train_rows)
+    held = r27.load(args.data, "held")
+    del train_rows
+    with torch.no_grad():
+        w_maps = [net(r["inputs"][None].float().to(device))[0, 0].cpu().numpy() for r in held]
+    stats = pilot_stats(held, w_maps, num / den)
+    print("PILOT", json.dumps(stats), flush=True)
+    out = guard(args.record)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(stats, indent=1) + "\n")
 
 
 def main():
@@ -389,18 +537,24 @@ def main():
     r = sub.add_parser("target-report")
     r.add_argument("--data", type=Path, required=True)
     sub.add_parser("check0")
-    f = sub.add_parser("fit-sigma")
+    f = sub.add_parser("fit")
+    f.add_argument("--arm", choices=("w1", "uniform"), required=True)
     f.add_argument("--ckpt", type=Path, default=CKPT)
     f.add_argument("--frames", type=int, default=20)
     f.add_argument("--grid", type=int, nargs="*")
     f.add_argument("--record", type=Path, default=SIGMA_STAR)
+    e = sub.add_parser("pilot-eval")
+    e.add_argument("--data", type=Path, required=True)
+    e.add_argument("--ckpt", type=Path, default=CKPT)
+    e.add_argument("--record", type=Path, default=Path("reports/s30/pilot_gates.json"))
     args = parser.parse_args()
     {
         "samples": samples,
         "train": train,
         "target-report": target_report,
         "check0": check0,
-        "fit-sigma": fit_sigma,
+        "fit": fit,
+        "pilot-eval": pilot_eval,
     }[args.cmd](args)
 
 

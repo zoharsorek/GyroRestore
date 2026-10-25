@@ -4456,3 +4456,21 @@ approval, and after the user's GPU go.
     plumbing cannot be told from ρ sensitivity by this check. A local diagnostic (w ≡ 1 vs base; w ≡ 0.982;
     8 and 1 stages, same case) is running before any amendment. The pilot does NOT start on this result.
   - fit-sigma ran (2 frames, grid {15, 49}): σ* = 49 (19.87 vs 19.54 dB). Mechanics only; 20-step weights.
+- **§30 check0 diagnostic (local MPS, case 7, same S sample as check0; scratchpad check0_diag.py):**
+
+  | stages | base PSNR | w ≡ 1 − base | w ≡ 0.982 − base |
+  |---|---|---|---|
+  | 8 | 20.79 | +0.000003 dB | +0.201 dB |
+  | 1 | 19.78 | +0.000001 dB | +0.102 dB |
+
+  - Plumbing is exact (w ≡ 1 reproduces base). The L4 +0.200 dB reproduces on MPS (+0.201): it is the pipeline's
+    real sensitivity to a uniform 1.8% data-term down-weighting (≡ ρ × 1.018), not a bug.
+  - Consequence for the claim: a uniform scalar weight alone moves PSNR. Any w1 gain must be shown to come from the
+    per-pixel map, not from the overall level (which σ* and ρ also trade against).
+- **Amendment 3 (committed before any pilot output):**
+  1. check0 becomes a plumbing gate: data_weight ≡ 1 vs no weight, |Δ| ≤ 1e-3 dB (8 and 1 stages). The step-0
+     w ≡ 0.982 Δ is reported, not gated.
+  2. New control arm "uniform weight": w ≡ c everywhere, 1 stage, its own σ* — c and σ* fitted jointly on the same
+     20 σ*-fit frames, grid c ∈ {0.5, 0.7, 0.85, 0.95, 1.0} × the σ* grid, same tie-break (larger σ, then larger c).
+     It runs on S50 / V1 / R20 beside w1 and enters the blind gallery. w1 is credited only for what it gains over
+     the uniform-weight control.

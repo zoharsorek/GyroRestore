@@ -47,6 +47,8 @@ from gyrorestore.refine import SATURATED, RefineHead  # noqa: E402
 ARCH = {"width": 16, "encoder": (1, 1, 2), "decoder": (1, 1, 1), "middle": 2, "channels": 5}
 FLOOR_W, BIAS = 1e-3, 4.0
 CKPT = Path.home() / "thesis/weights/w30_pilot.pt"
+SIGMA_STAR = Path("reports/s30/sigma_star.json")
+GRID = (10, 15, 20, 25, 35, 49, 70)  # start levels ×1/255 for the 1-D σ* fit
 
 
 def inputs(y, x1, op, support, sigma):
@@ -272,6 +274,59 @@ def check0(args):
     )
 
 
+def drunet_on(device):
+    key = ("dru", str(device))
+    if key not in _CACHE:
+        _CACHE[key] = load_drunet(
+            DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device
+        )
+    return _CACHE[key]
+
+
+def w1_terms(y, op):
+    """Arm w1 (§30, 1 stage): restore_pnp kwargs for ONE weighted stage at the fitted σ*."""
+    support = op.mask.cpu().numpy() & ~light_y(y.permute(1, 2, 0).cpu())
+    w = weight(y, op, support, drunet_on(y.device))
+    sigma = json.loads(SIGMA_STAR.read_text())["sigma_star_255"] / 255
+    return {"data_weight": w, "stages": 1, "start_sigma": sigma}
+
+
+def fit_sigma(args):
+    """1-D σ* fit on the w1 pipeline itself (auditor): train ids [150:170], unused by the pilot,
+    one draw each from the frozen ranges (≈ 20 % clean), W on. Objective: mean PSNR; any level
+    within 0.05 dB of the best → the LARGER σ."""
+    from gyrorestore.benchmark import gyroblur_metrics
+
+    device = torch.device(args.device)
+    dru = drunet_on(device)
+    starts, st = stream(ROOT)
+    mats = rsblur.matrices()
+    ids = r27.committed_ids("train")[150:170]
+    pilot = set(r27.committed_ids("train")[:150]) | set(r27.committed_ids("held")[:30])
+    assert not set(ids) & pilot and len(ids) == 20
+    scores = {g: [] for g in GRID}
+    for case in ids:
+        p = perturb.sample(random.Random(f"r30-fit-{case}"), SHAPE[1], SHAPE[0])
+        noisy, ref = r27.observed(case, p, mats)
+        op = r27.operator(case, p, starts, st, 0, device)
+        support = op.mask.cpu().numpy() & ~light_y(noisy)
+        y = noisy.permute(2, 0, 1).float().contiguous().to(device)
+        w = weight(y, op, support, dru)
+        for g in GRID:
+            x, _ = dpir(y, op, support, dru, False, data_weight=w, stages=1, start_sigma=g / 255)
+            scores[g].append(gyroblur_metrics(x.cpu(), ref)["psnr_db"])
+        row = {g: round(v[-1], 3) for g, v in scores.items()}
+        print("FIT", case, p == perturb.Perturbation(), json.dumps(row), flush=True)
+    means = {g: float(np.mean(v)) for g, v in scores.items()}
+    top = max(means.values())
+    best = max(g for g, m in means.items() if m >= top - 0.05)  # tie-break: larger σ
+    record = {"sigma_star_255": best, "mean_psnr": means, "ids": "train[150:170]",
+              "checkpoint": str(CKPT)}  # fmt: skip
+    SIGMA_STAR.parent.mkdir(parents=True, exist_ok=True)
+    SIGMA_STAR.write_text(json.dumps(record, indent=1) + "\n")
+    print("SIGMA_STAR", best, json.dumps(means), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "mps")
@@ -290,10 +345,15 @@ def main():
     r = sub.add_parser("target-report")
     r.add_argument("--data", type=Path, required=True)
     sub.add_parser("check0")
+    sub.add_parser("fit-sigma")
     args = parser.parse_args()
-    {"samples": samples, "train": train, "target-report": target_report, "check0": check0}[
-        args.cmd
-    ](args)
+    {
+        "samples": samples,
+        "train": train,
+        "target-report": target_report,
+        "check0": check0,
+        "fit-sigma": fit_sigma,
+    }[args.cmd](args)
 
 
 if __name__ == "__main__":

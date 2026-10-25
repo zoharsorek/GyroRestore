@@ -4324,3 +4324,23 @@ approval, and after the user's GPU go.
     - precompute ≈ 2.4 h; training ≈ 20 min; σ* fit ≈ 1 h (20 frames × 7 levels × ≈ 25 s);
     - S50 ≈ 20 min; V1 ≈ 10 min; R20 ≈ 10 min;
     - total ≈ 4.5 h, worst case ≈ 6 h.
+- **§30 w1 APPROVED by the auditor with four amendments (before any output):**
+  1. **σ* is chosen on the w1 pipeline itself.** Clean H with no W would drift to small σ (replicas unpenalised).
+     - Order: train W first (it depends only on pass-1 signals at 49/255), then the σ* grid with W on.
+     - Data: train ids [150:170], one draw each from the frozen ranges (≈ 20% clean); disjointness from the pilot
+       ids is asserted (exclusions via committed_ids).
+     - Objective: mean PSNR; the whole curve is reported. Tie-break: any level within 0.05 dB of the best → the
+       LARGER σ.
+  2. **Two pre-registered readings:**
+     - ADOPT w1: ≥ 12/20 better than single by both raters, and softer count ≤ single's;
+     - "W adds beyond the 1-stage effect": w1 better than E1 on ≥ 12/20 by both raters.
+     If w1 passes vs single but not vs E1, the gain is attributed to early stopping + σ*, NOT to W, and the thesis
+     cannot claim W.
+  3. **Both raters blind:** the user is asked not to view w1 outputs before the gallery. If they do look, (iii) is
+     again recorded as unblinded.
+  4. **Engagement disclosure** (w < 0.5 over support and in the strong-edge band) on S50, V1 and R20.
+  - If S50 fails, adoption concedes S and needs the user's written confirmation; asked only then.
+  - **Code:**
+    - r30_trust w1_terms and fit-sigma (σ* written to reports/s30/sigma_star.json);
+    - arm "w1" added to r_t1.s2_terms and gamma_wrap ARMS;
+    - v1_t1 picks it up through s2_terms.

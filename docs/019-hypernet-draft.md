@@ -4474,3 +4474,13 @@ approval, and after the user's GPU go.
      20 σ*-fit frames, grid c ∈ {0.5, 0.7, 0.85, 0.95, 1.0} × the σ* grid, same tie-break (larger σ, then larger c).
      It runs on S50 / V1 / R20 beside w1 and enters the blind gallery. w1 is credited only for what it gains over
      the uniform-weight control.
+- **Audit of amendment 3 (thesis_auditor, 25 Oct): ACCEPTED with 3 edits, adopted here before any output:**
+  - (E1) c grid log-spaced: c ∈ {0.25, 0.35, 0.5, 0.7, 0.85, 1.0}. Edge rule: if the selected c is 0.25, extend by
+    ×0.7 steps (floor 0.05) on the same 20 frames until the optimum is interior. The same edge rule applies to σ* at
+    either grid edge, for both w1 and the uniform-weight control (extend by the grid's end ratio).
+  - (E2) At 1 stage ρ₁ = 0.23·σn²/σ*², so σ* already moves ρ: c and σ* are partly confounded. The joint fit is
+    required; the full c × σ* PSNR table is reported, not only the argmax.
+  - (E3) w1 is credited over the uniform-weight control only if BOTH hold: S50 and V1 paired bootstrap CIs exclude 0
+    in w1's favour, AND on the blind R20 gallery both raters prefer w1 on ≥ 12/20 scenes (ties = not better).
+    Gallery: 8-stage output, σ×1.4 smoothing control, 1-step early stop, uniform-weight control, w1, with
+    GyroDeblurNet as reference; crops and seeds fixed; a new key SHA sealed before showing.

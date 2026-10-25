@@ -4071,3 +4071,17 @@ approval, and after the user's GPU go.
       S-fair operator, exclusion asserts;
     - a timed local MPS smoke (2 samples + 20 steps);
     - quotes for the pilot and the full run per GPU type (expected and worst case).
+
+## §28 Stage trace of the DPIR restorer on R20 (25 Oct; descriptive diagnostic, user request; no tuning)
+- examples/r28_stages.py: the single arm on monitor scenes 002 and 027. gamma_denoise is wrapped to record each
+  stage's CG solve z_k and denoised x_k. x_8 matches the stored single PNGs to within 1 LSB on ≤ 0.001% of values
+  (MPS float rounding). Outputs: benchmarks/s28-stages (PNGs + stages.json); page artifact 5APsgAY6qMXvHq5hQeBkjL.
+- **Findings:**
+  - The replicas (002 window bars; 027 three bands; the "ZY" ghost copies) are present in z_1, the first data
+    solve. DRUNet at σ = 49/255 keeps them.
+  - Across stages the replicas are reinforced: ripple of x_k 3.2 → 7.7 (002), 1.8 → 4.0 (027).
+  - Every solve has about 2–4% negative pixels. The gamma wrap clamps them, so the blob fraction of x_k grows
+    0.8 → 2.1% (002).
+  - The data residual of x_k FALLS as the replicas form (002: 0.011 → 0.008). The replicas are how the solver
+    fits y under the wrong H. So at stage 8 the residual barely marks them, which weakens the §27 post-refiner's
+    key input (r at x̂ = x_8). The §26 signal was measured at r_1–r_3.

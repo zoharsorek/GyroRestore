@@ -4156,3 +4156,12 @@ approval, and after the user's GPU go.
   learned deblurrer (on S, stage 1 is mostly prior), and switching after seeing the E1 gallery would be a post-hoc
   design change. Revisit only on a pre-registered input-ablation on held-out S showing the net ignores x_8.
   The full DPIR precompute cost goes into the quote.
+- **§29 user unblinded judgment (25 Oct, condition (iii), recorded as UNBLINDED):** "I still think the first
+  iteration's output is mostly better than full 8 stages." Supporting metrics, per scene vs single: blob lower
+  20/20, ripple lower 20/20. Also lower than T4 on both (20/20), so it is not explained by smoothing alone. Gradient
+  energy below B6 on 10/20. The auditor's blind picks: single 0, E1 14, T4 3, rest ties.
+  - Proposal sent to the auditor at the user's request: if V1/S50 show no large synthetic loss, make x_1 the new
+    base of the default pipeline (8 stages dropped). The pre-registered rule's condition (i) failed on the tie count,
+    so this is a post-hoc proposal, flagged as such.
+- **User direction (25 Oct, verbatim):** "I think our next step is digging into the denoiser's architecture, and find
+  out how to enhance it".

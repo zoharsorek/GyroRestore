@@ -18,6 +18,7 @@ weight   Pass 1 (one stage) → inputs → w; the caller runs the 8-stage gB pas
 """
 
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -55,6 +56,23 @@ ARCH = {
 FLOOR_W, BIAS = 1e-3, 4.0
 CKPT = Path.home() / "thesis/weights/w30_pilot.pt"
 SIGMA_STAR = Path("reports/s30/sigma_star.json")
+P2_IDS, P2_SHA = (
+    Path("reports/s30/p2_ids.json"),
+    "7b1dc61b458d05277e364cc6f52b46e1094c016f00b2bfab19e4b9b31fab0090",
+)
+
+
+def p2_ids(split):
+    """§30 P2 committed ids (examples/s30_ids.py): "fit", "held", or "train" in sample order."""
+    from s30_ids import blob
+
+    record = json.loads(P2_IDS.read_text())
+    assert hashlib.sha256(blob(record)).hexdigest() == P2_SHA, "p2_ids.json changed"
+    for name, banned in r27.excluded().items():
+        assert not set(record[split]) & banned, name
+    return record[split]
+
+
 GRID = (10, 15, 20, 25, 35, 49, 70)  # start levels ×1/255 for the 1-D σ* fit
 
 
@@ -119,7 +137,7 @@ def samples(args):
     guard(args.out)
     deterministic()
     device = torch.device(args.device)
-    ids = r27.committed_ids(args.split)[: args.frames]
+    ids = p2_ids(args.split)[: args.frames]
     work = [(c, d) for c in ids for d in range(r27.DRAWS)]
     shards = [work[i : i + r27.SHARD] for i in range(0, len(work), r27.SHARD)]
     part, parts = map(int, args.part.split("/"))
@@ -326,9 +344,8 @@ def fit_sigma(args):
     mats = rsblur.matrices()
     global CKPT
     CKPT = args.ckpt
-    ids = r27.committed_ids("train")[150:170]
-    pilot = set(r27.committed_ids("train")[:150]) | set(r27.committed_ids("held")[:30])
-    assert not set(ids) & pilot and len(ids) == 20
+    ids = p2_ids("fit")
+    assert not set(ids) & (set(p2_ids("train")) | set(p2_ids("held"))) and len(ids) == 20
     ids, grid = ids[: args.frames], args.grid or GRID  # smoke: fewer frames / levels
     out = guard(args.record)
     scores = {g: [] for g in grid}

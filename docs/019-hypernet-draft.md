@@ -4484,3 +4484,18 @@ approval, and after the user's GPU go.
     in w1's favour, AND on the blind R20 gallery both raters prefer w1 on ≥ 12/20 scenes (ties = not better).
     Gallery: 8-stage output, σ×1.4 smoothing control, 1-step early stop, uniform-weight control, w1, with
     GyroDeblurNet as reference; crops and seeds fixed; a new key SHA sealed before showing.
+- **§30 P2 id list (committed before any pilot output; auditor OK 25 Oct):** examples/s30_ids.py →
+  reports/s30/p2_ids.json, SHA-256 7b1dc61b458d05277e364cc6f52b46e1094c016f00b2bfab19e4b9b31fab0090.
+  - Pool 4,917 (s26 exclusions: dev583, dev150 pack, subset150, s50; all asserted). Seed "s30-p2-ids".
+  - fit 20 (σ* and the uniform-weight c), held 246 (5%), train 4,651 in a fixed seeded sample order.
+  - r30_trust.py now reads p2_ids: samples (train/held) and fit-sigma (fit; asserted disjoint from train ∪ held).
+- **§30 pilot plan and continue-rule (pre-registered; nothing has run):**
+  - Pilot = the first 180 train frames × 2 draws = 360 samples (shards train_000–035, which the full run reuses)
+    plus held[:30] × 2 = 60 samples. Local MPS ≈ 420 × 24 s ≈ 2.8 h, pending the user's go.
+  - Train with the smoke settings scaled: steps = 2,000 (≈ 11 epochs of 256² crops at batch 16).
+  - Continue to the full run only if ALL hold:
+    - C1 held masked MSE < 0.8 × the held MSE of the best constant predictor (the train-set mean of w*).
+    - C2 the map is spatial: frac(w < 0.5) on the edge band (top 10% L·|∇y|) ≥ 5 × the rest, on held.
+    - C3 on the 20 fit frames, w1 (own σ*) mean PSNR ≥ the uniform-weight control (joint c × σ*, amendment 3
+      grid and edge rule). Both are fitted on these frames, so this is a sanity check, not evidence.
+  - Any failure: stop, report to the user and the auditor; no full-run spend.

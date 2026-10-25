@@ -14,6 +14,7 @@ def test_step0_weight_is_uniform_0982_and_in_range():
     expected = r30.FLOOR_W + (1 - r30.FLOOR_W) * torch.sigmoid(torch.tensor(r30.BIAS))
     assert torch.allclose(w, expected.expand_as(w)) and abs(float(expected) - 0.982) < 1e-3
     assert bool(((w > 0) & (w <= 1)).all())
+    assert w.shape == (2, 1, 64, 96)  # one trust value per pixel (the L4 smoke found 3)
 
 
 def test_engagement_splits_edges_from_rest():

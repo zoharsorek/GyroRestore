@@ -4417,3 +4417,21 @@ approval, and after the user's GPU go.
     gained --ckpt/--frames/--grid/--record.
   - **Cost:** L4 ≈ 1.7 units/h; expected ≈ 25 min ≈ 0.7 units. A VM-side backstop at 45 min gives a hard ceiling of
     ≈ (45 + 5 upload) min ≈ 1.4 units.
+- **§30 L4 smoke #1 results (25 Oct; session s30l4-1112; ≈ 0.1–0.5 units, the balance moved 279.19 → 279.10):**
+  - Environment OK (torch 2.10 cu128, L4).
+  - **samples:** 15.9 s/sample on the first shard (includes warm-up), 11.0 s/sample on the held shard. MPS ≈ 24 s.
+    GPU busy (> 5%) only 33% of logged seconds: the CPU-side steps (field, maps, target) leave the GPU idle.
+  - **Kill/resume:** the 20 s kill came before the first shard write, so the resumed run was a full re-run.
+    RESUME_EQUAL False: two identical CUDA runs differ, i.e. GPU nondeterminism (the adjoint's scatter-adds), not
+    the resume logic. The next smoke reports max |Δ| and compares with a tolerance.
+  - target-report: clean train target w* < 0.5 on 4.8% of support (max 7.9%), the §10c floor (amendment 1).
+  - train 20 steps OK: 0.24 s/step.
+  - **check0 and fit-sigma FAILED:** "data_weight must be 1×H×W". TrustNet output 3 channels because RefineHead's
+    last conv was hard-wired to 3. Fixed: RefineHead gained out_channels (default 3, unchanged); TrustNet uses 1;
+    a test now asserts the shape. The 20 smoke training steps had fitted a 3-channel w against a broadcast
+    target; that is smoke only, nothing kept.
+- **User (25 Oct, verbatim): "make sure we use all available workers, to speed the work".**
+  - Mac test (free): 2 parallel sample workers took 138 s vs 1 worker's 97 s for 4 samples. The single MPS GPU is
+    the bottleneck, so 1 worker locally.
+  - L4: GPU idle ≈ 2/3, so multiple workers per VM (--part i/n, threads split) plus parallel VMs. Smoke #2
+    measures 1 vs 3 workers.

@@ -80,6 +80,7 @@ class RefineHead(nn.Module):
         decoder=(1, 1, 1, 1),
         middle: int = 2,
         channels: int = CHANNELS,  # 019 §27: + early-stage channels
+        out_channels: int = 3,  # 019 §30: 1 for the trust-weight map
     ):
         super().__init__()
         self.intro = nn.Conv2d(channels, width, 3, padding=1)
@@ -93,7 +94,7 @@ class RefineHead(nn.Module):
             self.ups.append(nn.Sequential(nn.Conv2d(width, 2 * width, 1), nn.PixelShuffle(2)))
             width //= 2
             self.decoders.append(nn.Sequential(*[NAFBlock(width) for _ in range(n)]))
-        self.outro = nn.Conv2d(width, 3, 3, padding=1)
+        self.outro = nn.Conv2d(width, out_channels, 3, padding=1)
         nn.init.zeros_(self.outro.weight)
         nn.init.zeros_(self.outro.bias)
         self.multiple = 2 ** len(encoder)

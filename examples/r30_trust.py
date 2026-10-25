@@ -44,7 +44,14 @@ from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet  # noqa: E40
 from gyrorestore.pnp import blind_sigma  # noqa: E402
 from gyrorestore.refine import SATURATED, RefineHead  # noqa: E402
 
-ARCH = {"width": 16, "encoder": (1, 1, 2), "decoder": (1, 1, 1), "middle": 2, "channels": 5}
+ARCH = {
+    "width": 16,
+    "encoder": (1, 1, 2),
+    "decoder": (1, 1, 1),
+    "middle": 2,
+    "channels": 5,
+    "out_channels": 1,
+}
 FLOOR_W, BIAS = 1e-3, 4.0
 CKPT = Path.home() / "thesis/weights/w30_pilot.pt"
 SIGMA_STAR = Path("reports/s30/sigma_star.json")

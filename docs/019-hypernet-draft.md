@@ -4499,3 +4499,14 @@ approval, and after the user's GPU go.
     - C3 on the 20 fit frames, w1 (own σ*) mean PSNR ≥ the uniform-weight control (joint c × σ*, amendment 3
       grid and edge rule). Both are fitted on these frames, so this is a sanity check, not evidence.
   - Any failure: stop, report to the user and the auditor; no full-run spend.
+- **Audit of the pilot rule (thesis_auditor, 25 Oct): ids OK; adopted before any pilot output:**
+  - Record SHA is the CONTENT SHA 7b1dc61b…0090 (fit/held/train blob); the file's own SHA (e244ec1b…) differs.
+  - **C2 replaced** (an "edges → low w" net passes a location test without detecting H-error, as §26 showed):
+    - C2a detection: on held, inside the strong-edge band (top 10% L·|∇y| on support), AUC of (1 − w) for the
+      label w* < 0.5 ≥ 0.70, AND AUC(1 − w) − AUC(|∇y| baseline) ≥ 0.05 with the frame-bootstrap lower CI
+      bound > 0 (1,000 resamples, seed "s30-c2a").
+    - C2b magnitude: across held frames, Spearman ρ(mean(1 − w), mean(1 − w*)) on support ≥ 0.5.
+    - The old "edge band ≥ 5 × rest" is reported only.
+  - C1 also reports masked MSE on w* < 0.9 pixels vs the constant predictor; the gate stays global < 0.8×.
+  - The uniform-weight fit code, the pilot evaluation code and their unit tests are committed before ANY pilot
+    output is read.

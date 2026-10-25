@@ -4277,3 +4277,9 @@ approval, and after the user's GPU go.
 - **Code (examples/r30_trust.py; r27.read_clean added; tests/test_r30_trust.py):**
   - samples, target-report, train, check0, and weight() for use inside a restoration;
   - tests: step-0 w = 0.982 uniform and in (0, 1]; the engagement band split.
+- **User (25 Oct, verbatim):** "this magic number σ = 49/255 should be learn as well I think". This is recorded for the
+  deep-unfolding agenda, together with the other hand-set schedule constants: start σ 49/255 (DPIR default), stage
+  count 8, ρ factor 0.23, the σ floor, and w's floor and +4 offset. Precedent: USRNet (Zhang, Van Gool & Timofte,
+  CVPR 2020) learns per-stage hyper-parameters (α_k, β_k) with a small hyper-network.
+  - For the §30 pilot, 49/255 stays FIXED. It sets x_1, so it defines W's inputs; changing it now would change
+    the approved spec.

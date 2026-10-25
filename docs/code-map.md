@@ -24,6 +24,10 @@
 | `training_intake.py` | Verify and hash the GyroBlur-Synth training triples before they are used. | `test_training_intake.py`. |
 | `intake.py` | Preserve raw TIFFs and bind images, timestamps and calibration with hashes (drone captures). | `test_intake.py`: exposure regimes, radiometry, raw formats, clock gaps, calibration round trip. |
 | `data.py` | Read the actual drone acquisition schema (camera timestamps, Yost IMU) without guessing clocks. | `test_data.py`: nested CSV, bad records, integer precision, ordering, exposure semantics. |
+| `saturation.py` | 019 §13: input-derived saturation mask (never the dataset's sat_mask). | `test_saturation.py`. |
+| `refine.py` | 019 §13: post-refinement head after the unrolled solver. | `test_refine.py`. |
+| `artefacts.py` | 019 §23: reference-free artefact statistics (echo ratio, ripple). | `test_artefacts.py`. |
+| `perturb.py` | 019 §26: H-error generator over the frozen ranges (world vs model). | `test_perturb.py`. |
 
 `__init__.py` is a package docstring only. The scalar dense reference in
 `tests/conftest.py` backs the analytic interpolation and dense-solver comparisons.

@@ -3937,3 +3937,23 @@ approval, and after the user's GPU go.
     above gB); T5 itself gains about 9.6 dB there. Not yet inspected visually (S outputs are not saved).
   - **Reading:** no S claim for T5. On S, T5's typical case equals gB (median −0.01); its mean gain comes from
     a few cases. Any next base without the S2a term (gB + T5, or gBh + T5) needs its own note first.
+- **§26 candidate gB + T5 (arm "gt5"): auditor ruling on 41b85fd, pre-registered before any output (25 Oct).**
+  - **S2a dropped:** NOT ADOPTED; mechanism unsupported (assoc clip/ctrl 0.34); fails S50 vs gB. Its −0.25 dB
+    deficit is NOT attributed to gBh or to the saturation term (limitation; no gBh split run).
+  - **Arm gt5** = gB (the method path: scalar σ_u gamma wrap, no pass-through, no saturation term) × the T5
+    data weight (κ = 1.0802, frozen from stage 0). Code: r_t1.s2_terms("gt5"); gamma_wrap ARMS "gt5": False;
+    v1_t1 now calls s2_terms for every arm (returns {} for non-S2 arms, so other arms are unchanged).
+  - **Steps, in order (local MPS, on power; long runs only after the user's OK):**
+    1. **gB reuse parity:** re-run gB with today's code on 2 S50 ids (the first two smoke_dev(50) ids).
+       Tolerance |ΔPSNR| ≤ 0.01 dB vs the §20 rows. On a fail, gB is re-run on all 50 and the late §25 gate
+       is re-computed.
+    2. **S50:** gt5 on all 50. Gate: gt5 − gB CI low > −0.1 dB (case bootstrap, rng 0, 10k). Report the mean,
+       the median, and the result with and without case 5442. Case 5442's gB and gt5 outputs are saved (plus y
+       and sharp) for a visual check by the auditor before any S claim.
+    3. **V1 9–20:** gt5 − single, frame bootstrap rng 0, CI low > −0.1 dB.
+    4. **R20:** gt5 outputs and aggregates (blob test, gradient energy, ripple, NR metrics).
+    5. **Gallery:** rebuilt with arms single / T4 / gt5, seed "s26t5b", new sealed key. The s26t5 key
+       (0ac35fa6…) is SUPERSEDED and was never opened or shown. Shown only after the user's §24 judgments.
+  - **Adoption:** gates 2–3 pass AND a visible improvement in the blind gallery.
+  - **Housekeeping (same commit):** tests/test_repository failed before this change because 4 modules
+    (saturation, refine, artefacts, perturb) were missing from docs/code-map.md. Rows added; 483 tests pass.

@@ -86,7 +86,7 @@ def main():
             forward, adjoint = ensemble_operator([o.forward for o in ops], [o.adjoint for o in ops])
             mask = torch.from_numpy(support).to(device)[None].expand(3, -1, -1)
             wrap = {"passthrough": "high"} if arm in S2 else {}
-            terms = s2_terms(arm, frame.y, ops[0]) if arm in S2 else {}
+            terms = s2_terms(arm, frame.y, ops[0])
             with torch.no_grad():
                 x = restore_pnp(frame.y, forward, adjoint,
                                 lambda z, s, w=wrap: gamma_denoise(dru, z, s, sigma_map=False, **w),

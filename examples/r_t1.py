@@ -124,6 +124,10 @@ S2_CLIP, S2_SIGMAS, S2_FREEZE = 0.98, 3.0, 3  # §25: c = 3σ; fixed before any 
 
 def s2_terms(arm, y, op):
     """§25: one-sided saturated likelihood (s2a, s2b) and frozen early-residual weights (s2b)."""
+    if arm == "gt5":  # §26 candidate (auditor 41b85fd ruling): gB + T5 weight, no S2a term
+        from s26_feasibility2 import t5_weight
+
+        return {"data_weight": t5_weight(op.homographies, y)}
     if arm not in S2:
         return {}
     sat = (y >= S2_CLIP).any(0, keepdim=True) & op.mask.to(y.device)

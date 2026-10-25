@@ -18,6 +18,7 @@ from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import u018_pilot  # noqa: E402
@@ -50,6 +51,7 @@ ARMS = {
     "gBb": (False, "both"),
     "s2a": (False, "high"),
     "t5": (False, "high"),
+    "gt5": False,  # §26 candidate: gB + T5 weight (r_t1.s2_terms)
 }  # §26: + r_t1.s2_terms
 
 
@@ -198,6 +200,12 @@ def run_s(args, device):
 
                     out, info = dpir(y, op, support, priors[prior], arm, **s2_terms(name, y, op))
                 row[f"{prior}_dpir_{name}"] = gyroblur_metrics(out.cpu(), reference) | info
+                if case in args.save_ids:  # S convention: clip, ×255, truncate (no gamma)
+                    pixels = (out.clamp(0, 1) * 255).to(torch.uint8).permute(1, 2, 0).cpu().numpy()
+                    Image.fromarray(pixels).save(args.save_dir / f"{case}_{prior}_{name}.png")
+        if case in args.save_ids:
+            Image.fromarray(reference).save(args.save_dir / f"{case}_sharp.png")
+            Image.fromarray((observed.clamp(0, 1) * 255).to(torch.uint8).numpy()).save(args.save_dir / f"{case}_y.png")
         write(args.out, row)
 
 
@@ -207,6 +215,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--s-rows", type=Path)
     parser.add_argument("--priors", nargs="+", default=["pre", "a"], help="pre | a | alpha<α>")
+    parser.add_argument("--save-ids", type=int, nargs="*", default=[], help="S ids to save as PNG")
+    parser.add_argument("--save-dir", type=Path)
     parser.add_argument("--all50", action="store_true", help="§21: all 50 smoke-dev ids")
     parser.add_argument("--device", default="mps")
     parser.add_argument("--arms", nargs="+", default=["gB", "gC"], choices=list(ARMS))

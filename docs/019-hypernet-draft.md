@@ -4215,3 +4215,46 @@ approval, and after the user's GPU go.
        single/T4/R/W + B6 reference. Same ≥ 12/20 bar for each. Pre-registered tie-break: if both pass, prefer
        fewer "softer than B6" ratings.
   - **Le Pendu & Guillemot** is cited for §19–20 (DRUNet only saw constant σ maps). This closes the σ-map option.
+
+## §30 W: learned data-term trust weight from stage 1 (25 Oct 2026; user choice; DRAFT, pending auditor; no runs)
+- **User (verbatim):** "go with W (as it has literature support), use only stage 1, and please stop using shortcuts as
+  T4 and B6 and use the explicit terms they stand for! any hand-fixed parameter can later be learn via deep unfolding"
+  - Recorded direction: hand-fixed parameters (the T5 κ, the ρ/σ schedule, the σ floor, w's floor) may later be
+    learned by deep unfolding. Not in this amendment.
+  - **Reading of "use only stage 1" (stated to the user):** w is computed from stage-1 signals only (y, x_1, r_1), so the
+    precompute needs one DPIR stage per sample. w is then applied from stage 1 onward in a second, full 8-stage gB
+    pass. The weight therefore acts on the solve where the replicas are born (§28) AND on stages 2–8, where they would
+    regrow. The 1-stage pipeline (E1) already failed S50/V1 and is not assumed.
+  - This replaces the approved "frozen at stage 3" timing; the auditor's out-of-distribution rule holds, since w is
+    trained and applied on the same stage-1 inputs.
+- **Pipeline:** pass 1 = one gB DPIR stage → x_1, r_1 = H x_1 − y, σ (the solver's σ). w = f(inputs). Pass 2 = the
+  unchanged 8-stage gB DPIR with restore_pnp data_weight = w (fixed, in (0, 1]). DRUNet stays frozen.
+- **Inputs (5 channels; physics, H and masks only):**
+  - log(box3(mean_c r_1²)/σ²): the H-trust signal (§26 run 2: within-image ρ 0.47, magnitude ρ 0.58);
+  - L·|∇y|: PSF length × gradient, the T5 proxy;
+  - luminance of y in display gamma;
+  - the support mask;
+  - the saturation spread (RefineHead's).
+- **Net:** RefineHead(channels 5, width 16, encoder (1, 1, 2)). Output w = 1e-3 + (1 − 1e-3)·sigmoid(f + 4): the last
+  conv is zero-initialised, so step 0 gives w ≈ 0.98 everywhere, near the unweighted method.
+- **Target:** w* = σ²/(σ² + ē²) with ē² = box3(mean_c (clip(H_used x_sharp) − clean world)²). The clean world is S's
+  avg_blur, with the moving object if one is drawn, before noise: the §26 noise-free model error. Loss: MSE on the
+  support.
+- **Data:** S train only. Committed ids with exclusion asserts; frozen perturb ranges, 20% clean draws. Pilot: 150 +
+  30 frames × 2 draws = 360 samples.
+- **Schedule (fixed; last checkpoint ships):** 256² crops, batch 16, AdamW lr 1e-3, wd 1e-4, cosine, 2,000 steps,
+  seed 0. Train and held-out loss logged every 200 steps (monitoring only).
+- **Gates, in order:**
+  1. Clean held-out: w < 0.5 on ≤ 1% of support pixels.
+  2. S50: W − gB, CI low > −0.1 dB (case bootstrap rng 0); mean, median, and ±5442.
+  3. V1 9–20: W − single, CI low > −0.1 dB.
+  4. R20 blind gallery: single / T4 / W, B6 as a labelled reference, new seed and sealed key, the §24 crops.
+     - Judged on replicas, softness vs B6, and blobs.
+     - ADOPT if both raters rate W better than single on replicas OR blobs on ≥ 12/20 (ties not better), and W's
+       "softer than B6" count ≤ single's.
+     - Engagement: per-scene w < 0.5 fraction on support.
+- **Expected outcome (auditor, recorded):** "fewer replicas, softer edges"; the learned w may land close to T5's.
+- **Cost (local MPS, 0 units):**
+  - precompute ≈ 15–25 s/sample (1 stage + target), ≈ 1.5–2.5 h for 360;
+  - training ≈ 15 min;
+  - evaluation (S50 ≈ 1.5 h, V1 ≈ 25 min, R20 ≈ 20 min).

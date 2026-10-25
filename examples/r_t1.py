@@ -128,9 +128,13 @@ def t5_logged(op, y):
 
     assert f2.T5_KAPPA == 1.0802318857448392
     w = f2.t5_weight(op.homographies, y)
-    lt = float((w < 0.5).float().mean())
-    stats = {"min": float(w.min()), "mean": float(w.mean()), "lt_0.5": lt}
-    print("T5W", json.dumps(stats), flush=True)  # whole frame
+    from s_fair_eval import light_y
+
+    support = op.mask.cpu().numpy() & ~light_y(y.permute(1, 2, 0).cpu())  # as S2b's engagement
+    ws = w[0].cpu().numpy()[support]
+    stats = {"min": float(ws.min()), "mean": float(ws.mean()), "lt_0.5": float((ws < 0.5).mean()),
+             "frame_lt_0.5": float((w < 0.5).float().mean())}  # fmt: skip
+    print("T5W", json.dumps(stats), flush=True)
     return w
 
 

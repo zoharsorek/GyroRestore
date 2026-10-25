@@ -3963,3 +3963,5 @@ approval, and after the user's GPU go.
 - **§26 gt5 addition (auditor on f8764e5, before steps 2–4):** r_t1.t5_logged asserts T5_KAPPA == 1.0802318857448392
   (committed in 1a27fc8; never recomputed) and prints "T5W {min, mean, lt_0.5}" per frame (whole frame) into
   the run logs, as the engagement disclosure. Used by both t5 and gt5.
+- **§26 T5W on support (auditor on a5273ef):** the T5W min/mean/lt_0.5 are now over support (op.mask ∩ ¬light_y,
+  as S2b's engagement), with the whole-frame lt_0.5 alongside ("frame_lt_0.5").

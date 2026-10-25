@@ -3965,3 +3965,29 @@ approval, and after the user's GPU go.
   the run logs, as the engagement disclosure. Used by both t5 and gt5.
 - **§26 T5W on support (auditor on a5273ef):** the T5W min/mean/lt_0.5 are now over support (op.mask ∩ ¬light_y,
   as S2b's engagement), with the whole-frame lt_0.5 alongside ("frame_lt_0.5").
+
+## §27 Direction change: S-trained artefact refiner (25 Oct 2026; user proposal, auditor AGREES)
+- **User (verbatim):** "I have the feeling that we put a lot of affort that causes over-engineering. we should maybe
+  except that our pipeline isnt enough to compensate the artefacts and thus need to add a refiner NN at the very
+  least, or focusing the denoiser. what do you think?"
+- **Close-out of the data-term route:** four arms (§24 T1, §25 S2a/S2b, §26 T5) moved V1 by ≤ 0.1 dB, and none beat
+  matched smoothing (T4) on the R20 aggregates. No new data-term arms.
+  - **gB+T5 (gt5): SKIPPED, not run.** The pre-registration (7c4dd8a), parity (f8764e5) and logging (a5273ef, c8a4858)
+    stay as record.
+  - **§26 T5: descriptive only, not pursued.** V1 +0.10 dB; S50 ≈ gB median; R20 ≈ smoothing.
+  - **§26 trust-net: not pursued.** The feasibility result stands as a finding: the data residual carries the
+    H-trust signal (run 2 PASS).
+- **Denoiser fine-tuning on S is not reopened** (§18: harmful on real images).
+- **Next: an S-trained residual refiner on perturbed-H gB DPIR outputs.** Amendment to be drafted under the auditor's
+  constraints:
+  - Framing changes to "pretrained prior + S-trained artefact refiner". This supersedes the α = 0 question; the
+    user must confirm it before any GPU go.
+  - Inputs: x̂ (display gamma), y, and an H-derived map; frozen perturb ranges with about 20% unperturbed samples.
+  - Zero-initialised residual (step 0 ≡ identity), ≤ about 1–2 M parameters. Must state why it differs from the §13
+    head (clean-H inputs, −0.01).
+  - Data: the committed 600+60 S ids only; no B6 outputs. Fixed schedule; the last checkpoint ships.
+  - Gates: clean held-out no-harm ≥ −0.1 dB; S50 vs gB; R20 blind gallery vs single/T4/B6 (decisive); V1 no-harm.
+  - Staged: a pilot of about 300 samples (T4/L4 precompute in parallel), short training, then the R20 gallery.
+    N = 1,200 only after a visible reduction. Pilot and full run quoted separately; no A100.
+- **Galleries:** the user judges §24; §25 and s26t5 are offered to the user as "waived; not adopted on the
+  pre-registered rule" (user's call).

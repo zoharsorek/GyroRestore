@@ -4555,3 +4555,14 @@ approval, and after the user's GPU go.
     Partial rows are in job.log; C3 not evaluated.
   - Halt: my first halt cell's `pkill -f r30_trust.py` matched its own command line and killed the cell before the
     tars were made; redone without pkill.
+  - Cost ≈ 5.63 units (balance 277.69 → 272.06); VM stopped after downloads. Stored: SSD benchmarks/s30-pilot/
+    (held.tar 60 held samples for the auditor's recompute, pilot.tar, job.log); weights ~/thesis/weights/w30_pilot.pt.
+  - Uniform-weight partial table (mean PSNR, 20 fit frames; descriptive, incomplete grid, C3 not evaluated):
+
+    | σ \ c | 0.25 | 0.35 | 0.5 | 0.7 | 0.85 | 1.0 |
+    |---|---|---|---|---|---|---|
+    | 10 | 19.170 | 19.207 | 19.241 | 19.263 | 19.269 | 19.267 |
+    | 15 | 19.319 | 19.341 | 19.347 | 19.332 | 19.311 | 19.284 |
+    | 20 | 19.356 | 19.350 | 19.319 | — | — | — |
+
+    Best so far 19.356 (σ 20, c 0.25, at the c edge) vs w1's 19.462 at σ 20. Not a C3 result.

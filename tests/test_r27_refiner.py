@@ -13,7 +13,7 @@ from gyrorestore import perturb, rsblur  # noqa: E402
 
 
 def test_step0_output_is_xhat_bit_exact():
-    feats = torch.rand(2, 14, 64, 96) * 1.4 - 0.2  # x̂ may leave [0, 1]
+    feats = torch.rand(2, 23, 64, 96) * 1.4 - 0.2  # x̂ may leave [0, 1]
     with torch.no_grad():
         out = r27.Model()(feats)
     assert torch.equal(out, feats[:, :3])

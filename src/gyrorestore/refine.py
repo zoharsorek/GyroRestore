@@ -74,10 +74,15 @@ class FFTBlock(nn.Module):
 
 class RefineHead(nn.Module):
     def __init__(
-        self, width: int = 32, encoder=(1, 1, 2, 2), decoder=(1, 1, 1, 1), middle: int = 2
+        self,
+        width: int = 32,
+        encoder=(1, 1, 2, 2),
+        decoder=(1, 1, 1, 1),
+        middle: int = 2,
+        channels: int = CHANNELS,  # 019 §27: + early-stage channels
     ):
         super().__init__()
-        self.intro = nn.Conv2d(CHANNELS, width, 3, padding=1)
+        self.intro = nn.Conv2d(channels, width, 3, padding=1)
         self.down, self.encoders, self.ups, self.decoders = (nn.ModuleList() for _ in range(4))
         for n in encoder:
             self.encoders.append(nn.Sequential(*[NAFBlock(width) for _ in range(n)]))

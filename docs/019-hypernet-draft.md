@@ -4085,3 +4085,13 @@ approval, and after the user's GPU go.
   - The data residual of x_k FALLS as the replicas form (002: 0.011 → 0.008). The replicas are how the solver
     fits y under the wrong H. So at stage 8 the residual barely marks them, which weakens the §27 post-refiner's
     key input (r at x̂ = x_8). The §26 signal was measured at r_1–r_3.
+- **§28 → §27 input change (auditor ruling on 60617fa):** no in-loop corrector arm (B). With the wrong H fixed,
+  stages 2–8 regrow the replicas, and making B work would need unrolled training. Instead the ONE §27 refiner also
+  gets the stage-1 view, at no extra compute: inputs are x_8, y, Hᵀr_8, r_8, valid, sat spread + x_1, Hᵀr_1, r_1,
+  23 channels (x_1 is the stage-1 DRUNet output, as in §26's r_1). x_1 enters in display gamma. RefineHead gained
+  a `channels` argument (default 14, unchanged). The zero-init output is still ≡ x_8 (test). Storage is about
+  42 MB/sample fp16. 1-sample smoke OK (79 s/sample on MPS). The negatives clamped by the gamma wrap are recorded
+  as the blob mechanism; no data-term arm.
+- **User observation (25 Oct, verbatim, after seeing the §28 page with 002/027):** "the output of the first step
+  looks much better than every other output we've seen so far (solver + denoise)". Disclosure: the user has now
+  seen x_1 and x_8 on monitor scenes 002 and 027, unblinded.

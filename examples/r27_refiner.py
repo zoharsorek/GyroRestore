@@ -35,7 +35,7 @@ import torch
 from torch.nn import functional as F
 
 sys.path.insert(0, str(Path(__file__).parent))
-from gamma_wrap import dpir  # noqa: E402
+import gamma_wrap  # noqa: E402
 from head_cache import valid, write  # noqa: E402
 from s26_ids import excluded  # noqa: E402
 from s_fair_eval import SHAPE, converted, fair_field, light_y, stream  # noqa: E402
@@ -52,7 +52,8 @@ IDS, IDS_SHA = (
     "f91c5003f3c2df0c004688aed302d4050e15c469ac3bd17e08fb8e02ab09240e",
 )
 DRAWS, SHARD, CROP, BATCH, LOG_EVERY = 2, 10, 256, 16, 200
-ARCH = {"width": 16, "encoder": (1, 1, 2), "decoder": (1, 1, 1), "middle": 2}
+ARCH = {"width": 16, "encoder": (1, 1, 2), "decoder": (1, 1, 1), "middle": 2, "channels": 23}
+# channels: x_8, y, Hᵀr_8, r_8, valid, sat spread (RefineHead.features) + x_1, Hᵀr_1, r_1
 FEATURES = RefineHead(**ARCH)  # only its parameter-free `features` is used here
 
 
@@ -129,15 +130,36 @@ def operator(case, p, starts, st, draw, device):
     return MotionBlur(h.float().to(device), w.float().to(device), SHAPE)
 
 
+def dpir_with_stage1(y, op, support, dru):
+    """gB DPIR (gamma_wrap.dpir, unchanged) plus the stage-1 denoised iterate x_1."""
+    seen = []
+    original = gamma_wrap.gamma_denoise
+
+    def recording(model, z, s, **kw):
+        out = original(model, z, s, **kw)
+        seen.append(out) if not seen else None
+        return out
+
+    gamma_wrap.gamma_denoise = recording
+    try:
+        x, info = gamma_wrap.dpir(y, op, support, dru, False)
+    finally:
+        gamma_wrap.gamma_denoise = original
+    return x, info, seen[0]
+
+
 def make_sample(case, draw, dru, starts, st, mats, device):
     p = perturb.sample(random.Random(f"r27-{case}-{draw}"), SHAPE[1], SHAPE[0])
     noisy, ref = observed(case, p, mats)
     op = operator(case, p, starts, st, draw, device)
     support = op.mask.cpu().numpy() & ~light_y(noisy)
     y = noisy.permute(2, 0, 1).float().contiguous().to(device)
-    x, info = dpir(y, op, support, dru, False)
+    x, info, x1 = dpir_with_stage1(y, op, support, dru)
+    valid_t = torch.from_numpy(support).to(device)
     with torch.no_grad():
-        feats = FEATURES.features(x, y, op, torch.from_numpy(support).to(device))
+        late = FEATURES.features(x, y, op, valid_t)
+        early = FEATURES.features(x1, y, op, valid_t)
+        feats = torch.cat([late, early[:3], early[6:12]])  # + x_1, Hᵀr_1, r_1 (§28, auditor)
     return {
         "case": case,
         "draw": draw,
@@ -188,8 +210,12 @@ class Model(torch.nn.Module):
 
     def forward(self, feats):
         x = feats[:, :3]
-        shown = feats[:, :6].clamp(0, 1) ** (1 / 2.2)
-        return x + self.head.correction(torch.cat([shown, feats[:, 6:]], 1))
+
+        def shown(t):
+            return t.clamp(0, 1) ** (1 / 2.2)
+
+        parts = [shown(feats[:, :6]), feats[:, 6:14], shown(feats[:, 14:17]), feats[:, 17:]]
+        return x + self.head.correction(torch.cat(parts, 1))
 
 
 def load(folder, split):

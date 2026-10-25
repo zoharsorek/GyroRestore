@@ -3921,3 +3921,19 @@ approval, and after the user's GPU go.
   weighting from plain smoothing; s2a is left out because it matches single on every aggregate. Arms chosen
   after the aggregates (disclosed). Key sealed at s24-r20/blind_key_s26t5.json, sha256
   0ac35fa6a4d87acf392c2e736fc4662fdcd5877f677d01d93d8ef446ca526598. Shown only after the §24/§25 judgments.
+- **§25 S50 no-harm gate, recorded LATE (25 Oct; auditor 86a2c29 review; reports/s26/s50_vs_gB.json).**
+  - **Disclosure:** the auditor's §25 approval required S50 no-harm (S2 arm − method path gB, CI low > −0.1 dB).
+    §25 reported only V1 and R20, so this gate was missed. It is computed now from existing rows: gB from §20
+    (s20/s_rows + s50_rows, all 50 smoke-dev ids), s2a/t5 from the §26 T5 run. No new run. S2b was not run
+    on S50.
+  - **S2a − gB: FAIL.** −0.25 dB mean, median −0.02, CI [−0.36, −0.15]; better on 44% of cases. S2a was not
+    adopted anyway.
+  - **Confound:** S2a = gBh (§22 out-of-range pass-through) + the saturation term. gBh's S stage was stopped by
+    the user on 22 Oct after 2 cases, so this deficit cannot yet be assigned to gBh or to the saturation term.
+  - **T5 − gB (descriptive; T5's registered gate stays vs s2a, PASS):** +0.38 dB mean, median −0.01, CI
+    [−0.004, +0.89]; better on 46%. Without case 5442: +0.19, CI [−0.05, +0.48]. T5 − s2a without 5442:
+    +0.45 mean, +0.36 median.
+  - **Case 5442 (auditor's point 2):** gB 24.41, s2a 24.68, t5 34.02 dB. s2a did NOT break on this case (it is
+    above gB); T5 itself gains about 9.6 dB there. Not yet inspected visually (S outputs are not saved).
+  - **Reading:** no S claim for T5. On S, T5's typical case equals gB (median −0.01); its mean gain comes from
+    a few cases. Any next base without the S2a term (gB + T5, or gBh + T5) needs its own note first.

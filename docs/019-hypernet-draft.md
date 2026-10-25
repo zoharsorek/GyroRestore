@@ -4016,3 +4016,58 @@ approval, and after the user's GPU go.
   1. Framing: "pretrained prior + S-trained artefact refiner". This supersedes the α = 0 question.
   2. §25 four-way and s26t5 galleries: WAIVED by the user. Neither arm is adopted, on the pre-registered rule.
   3. The refiner trains on GyroBlur-Synth only.
+- **§27 refiner amendment, DRAFT (25 Oct; text only; pending auditor review; no runs).**
+  - **Model:** gyrorestore.refine.RefineHead (the §13 NAFNet head), width 16, encoder (1, 1, 2), decoder
+    (1, 1, 1), middle 2 + FFT block: **0.57 M parameters**. Output x̂ + f(·); the last conv is zero-initialised,
+    so step 0 ≡ gB exactly (unit test).
+  - **Inputs (14 channels, existing `features`):** x̂ (the gB DPIR output), y, Hᵀ(Hx̂ − y), Hx̂ − y, the valid
+    mask, and the saturation spread from y. x̂ and y enter as t^(1/2.2) (display gamma, §19–20). The residual
+    channels stay linear: they carry the H-trust signal found in §26 feasibility run 2. H is the method's H_used
+    (perturbed in training, the real method H at test). DRUNet stays frozen and pretrained.
+  - **Why this differs from §13's head (B − A −0.01):**
+    1. §13 trained jointly with the unrolled solver on near-correct (B6-fair) H for about 500 steps. Its inputs
+       had little artefact to remove.
+    2. Here the inputs are gB DPIR outputs under PERTURBED H, so they carry the ghosts, ringing and blobs seen
+       on R20.
+    3. The backbone is frozen, so the head is the only thing that learns.
+  - **Training samples (S train only; the committed 600+60 ids, exclusion asserts; no B6 outputs):**
+    - y = S's own noisy observation (u018_pilot.dev_case), unchanged, so S's realistic blur is kept.
+    - H_used = the S-fair field (generate on the S gyro window + supplement noise + centre shift, as in
+      s_fair_eval.fair_field), built from perturbed inputs. Ranges are frozen (gyrorestore.perturb):
+      - t_d: the timestamps shifted;
+      - bias and GDN white noise: added to the rates;
+      - pivot and focal: on K;
+      - OIS: the model's rates divided by the gain (y is fixed, so the world-side gain becomes a
+        model-side mismatch);
+      - moving objects: add_object applied to y (an approximation on an already noisy y; disclosed);
+      - 20% clean draws (H_used = the plain S-fair field).
+    - Target: the S sharp frame (gyroblur_metrics convention).
+  - **Loss and schedule (fixed; the last checkpoint ships; no selection on any real set):**
+    - Loss: L1 on 256² crops against sharp, in the S metric space.
+    - AdamW, lr 5e-4, wd 1e-4, cosine to 0, batch 16, seed 0.
+    - Pilot: 2,000 steps. Full run: 6,000 steps.
+    - Train and held-out loss logged per 200 steps, for monitoring only.
+  - **Staging:**
+    - **Pilot:** 150 train + 30 held-out frames (the first ids of the committed lists), 2 draws each, so 360
+      precomputed gB DPIR samples. These are generated on parallel T4/L4 machines (precompute only), and
+      training runs on one L4.
+    - **Full run:** all 600 + 60 frames × 2 (1,320 samples). It runs only if the pilot's R20 gallery passes
+      the bar.
+  - **Gates, in order:**
+    1. **Clean held-out no-harm:** refiner − x̂ on the clean held-out draws, CI low > −0.1 dB.
+    2. **S50 (smoke-dev 50, case bootstrap rng 0):** refined − gB. Reported with the median and with case 5442
+       removed. A no-harm gate: CI low > −0.1 dB.
+    3. **V1 9–20 no-harm:** refined − single, CI low > −0.1 dB (not a real-image proxy, §18).
+    4. **R20 blind gallery, the decisive gate:** arms single / T4 / refined, with B6 as the reference; new seed;
+       sealed key.
+       - Per arm, judged on: (a) replicas/ghosts, (b) softness vs B6, (c) black blobs / dark undershoot.
+       - Both raters' judgments are committed before unblinding.
+       - ADOPT only if BOTH raters rate refined better than single on ≥ 12/20 scenes, and refined is not
+         softer than single.
+  - **Null reading (pre-registered):** a pilot null means "not at the pilot scale on S-only data". The
+    full run is then NOT bought. The next question would be the S→real gap, not the refiner's capacity.
+  - **Before any GPU go:**
+    - the code (sample generator, training loop) with unit tests: zero-init identity, clean draw ≡ the
+      S-fair operator, exclusion asserts;
+    - a timed local MPS smoke (2 samples + 20 steps);
+    - quotes for the pilot and the full run per GPU type (expected and worst case).

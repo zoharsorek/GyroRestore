@@ -4119,3 +4119,23 @@ approval, and after the user's GPU go.
   - E1 ripples less than single on 20/20 scenes and less than B6 on 11/20.
   - Shown to the user unblinded at artifact 5dbyD138BEq1Sbbh1u96pq (y | single | E1 | B6, all 20 scenes), as
     requested. Not yet judged; no adoption. S50/V1 not run.
+- **Disclosure, 4th chain error (25 Oct): commit 1467b33 contains only the gamma_wrap "e1" arm, WITHOUT this doc entry.**
+  `ruff check && cat >> doc` failed on lint, which skipped the append, and the commit ran. The lint failure also
+  exposed a long line from 7c4dd8a, whose lint had not actually been checked (it ran in a background job). Between
+  1467b33 and this entry the s29 gallery was BUILT (key sha below) but not viewed; no S50/V1 output exists yet.
+  As the auditor required after a 4th error: a local pre-commit hook (.git/hooks/pre-commit) now refuses any commit
+  whose staged Python fails ruff check or format, so a lint failure blocks the commit too.
+- **§29 adoption rule, amended by the auditor BEFORE its blind viewing (25 Oct; text intended for 1467b33).** E1 is
+  adopted for R only if all three hold:
+  - (i) the auditor's blind judgment rates E1 better than single on replicas OR blobs on ≥ 12/20 scenes
+    (≥ 11/18 without 002/027); ties count as not better;
+  - (ii) the auditor's count of E1 "softer than B6" is ≤ its count for single;
+  - (iii) the user, UNBLINDED, agrees. This is recorded explicitly as an unblinded judgment.
+  - Gallery: single / T4 / E1, B6 as a labelled reference, seed "s29-blind-key-<scene>", the §24 crops (fixed
+    before E1 existed), 43 strips. Key sealed at s24-r20/blind_key_s29.json, sha256
+    0949c39e8c14f51d72eb8510bfc3d6454b19d13e5d59fec0d0120b92c5923fae. The auditor does not open the key or the
+    user's artifact.
+  - Record additions: B6 takes 0.43 s/scene, so E1 is still about 30× slower. E1's gradient energy (505) is below
+    B6's (554), so it is slightly softer on that metric; TopIQ 0.350 → 0.274 agrees with "softer" (not deciding).
+  - **Reading not pre-fixed by the user** (method vs refiner base); any later choice is post hoc.
+  - S50 (E1 − gB, case bootstrap rng 0) and V1 9–20 (E1 − single, rng 0) are run now, locally. Both predicted FAIL.

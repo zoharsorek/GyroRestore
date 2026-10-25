@@ -51,8 +51,8 @@ ARMS = {
     "gBb": (False, "both"),
     "s2a": (False, "high"),
     "t5": (False, "high"),
-    "gt5": False,
-    "e1": False,  # §29 early stop: gB, one stage (r_t1.s2_terms → stages=1)  # §26 candidate: gB + T5 weight (r_t1.s2_terms)
+    "gt5": False,  # §26 candidate: gB + T5 weight (r_t1.s2_terms)
+    "e1": False,  # §29 early stop: gB, one stage (r_t1.s2_terms → stages=1)
 }  # §26: + r_t1.s2_terms
 
 
@@ -206,7 +206,8 @@ def run_s(args, device):
                     Image.fromarray(pixels).save(args.save_dir / f"{case}_{prior}_{name}.png")
         if case in args.save_ids:
             Image.fromarray(reference).save(args.save_dir / f"{case}_sharp.png")
-            Image.fromarray((observed.clamp(0, 1) * 255).to(torch.uint8).numpy()).save(args.save_dir / f"{case}_y.png")
+            y8 = (observed.clamp(0, 1) * 255).to(torch.uint8).numpy()
+            Image.fromarray(y8).save(args.save_dir / f"{case}_y.png")
         write(args.out, row)
 
 

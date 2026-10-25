@@ -4198,3 +4198,20 @@ approval, and after the user's GPU go.
   - **Recommendation:** an artefact-aware ADAPTER on the data side, with DRUNet frozen. A small net on (y, x_k, Hx_k)
     outputs a per-pixel data weight and/or a y correction, at stage 1 first.
   - **Note on §24 T1:** UNID's evidence fits an H ensemble whose members do NOT translate; T1's ±8 ms members did.
+- **Auditor on R (§27 refiner) vs W (§26 trust net):**
+  - W may be **reopened after the literature review**, with its approved spec: b1 inputs including r, the w* target on
+    the noise-free model error, a clean held-out gate (w < 0.5 on ≤ 1%), and the T5/§27 gates.
+  - **Spec fix:** w is frozen at stage 3 (the approved §26 design). If w were instead recomputed every stage, it would
+    have to be trained on all 8 stages' (x_k, r_k); no training on stages 1–3 then applying it at 4–8.
+  - **Risk in W:** NBDN-type confidence handles LOCAL outliers under a mostly correct kernel. On R the H error looks
+    global at strong edges, so the expected outcome is "fewer replicas, softer edges": low w hands those edges to the
+    frozen prior. The learned w may land close to T5's.
+  - **Risk in R:** it could in principle rebuild a de-ghosted edge, but no paper shows a post-hoc fix, and r fades by
+    x_8. Neither option is supported a priori on our data.
+  - **The choice is the USER's:**
+    1. W only (cheaper precompute);
+    2. R only;
+    3. both from ONE precompute (the full DPIR run also records x_1–x_3 and r_1–r_3), with one gallery
+       single/T4/R/W + B6 reference. Same ≥ 12/20 bar for each. Pre-registered tie-break: if both pass, prefer
+       fewer "softer than B6" ratings.
+  - **Le Pendu & Guillemot** is cited for §19–20 (DRUNet only saw constant σ maps). This closes the σ-map option.

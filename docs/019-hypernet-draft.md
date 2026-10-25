@@ -3897,3 +3897,22 @@ approval, and after the user's GPU go.
     held-out.
   - **SHA-256 of the sorted ids: f91c5003f3c2df0c004688aed302d4050e15c469ac3bd17e08fb8e02ab09240e.**
   - V1, GBR and S-test are other folders and are never read.
+- **§26 T5 results (25 Oct; reports/s26/t5_gates.json; aggregates only, R20 letters blind):**
+  - **Gate 1, V1 9–20 (n = 12, frame bootstrap rng 0, 10k): PASS.** t5 − single +0.10 dB, CI [+0.05, +0.17]
+    (min −0.006, max +0.38). Gradient-energy ratio 0.93, ripple −1.03. For reference, s2a − single was +0.005.
+  - **Gate 2, S50 (smoke-dev 50, case bootstrap rng 0, 10k): PASS, against the recorded prediction (FAIL).**
+    t5 − s2a +0.63 dB mean, median +0.37, CI [+0.27, +1.11]. t5 is better on 64% of cases (min −0.82,
+    max +9.34 on case 5442); SSIM +0.026.
+    - Descriptive, on only 15 overlapping cases: t5 − gB (§20 rows) −0.005 dB, s2a − gB −0.33 dB. So on
+      those cases most of the t5 gain recovers an s2a deficit vs gB rather than beating gB. The s2a vs gB gap
+      on S was not measured before; it is not explained here and needs a check before any S claim.
+  - **R20 medians over 20 monitor scenes** (blob test as pre-registered; diag.json assoc_s26, and the
+    single/s2a values reproduce assoc_s25 exactly). Order: single / s2a / t5 (B6):
+    - blob fraction 1.22 / 1.25 / 0.93% (means 1.42 / 1.67 / 1.32%);
+    - gradient energy 936 / 965 / 707 (554);
+    - ripple 7.32 / 7.60 / 5.52 (4.35);
+    - NIQE 4.73 / 4.83 / 4.88 (4.55); TopIQ 0.350 / 0.357 / 0.313 (0.319).
+    T5 moves the ringing statistics toward B6, similar to the σ ×1.4 control (T4: 644 / 4.63). The aggregates
+    cannot tell weighting from smoothing; NR metrics are not evidence (gallery gate).
+  - **Status: NOT ADOPTED.** Gates 1–2 pass. Adoption needs a visible improvement in the blind s26t5 gallery,
+    shown only after the §24/§25 judgments.

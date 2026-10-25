@@ -1,0 +1,90 @@
+{
+ "v1": {
+  "n_frames": 12,
+  "bootstrap": 10000,
+  "rng": 0,
+  "gate": "t5 - single CI low > -0.1 dB",
+  "mean_db": 0.10216929175691043,
+  "ci95": [
+   0.04728417198374402,
+   0.17047350761215854
+  ],
+  "min_db": -0.00602850507976882,
+  "max_db": 0.37993343294186843,
+  "pass": true,
+  "grad_energy_ratio_mean": 0.9289235965130478,
+  "ripple_delta_mean": -1.0335302750269573,
+  "s2a_minus_single_mean_db": 0.005163255263894051
+ },
+ "s50": {
+  "n_cases": 50,
+  "bootstrap": 10000,
+  "rng": 0,
+  "gate": "t5 - s2a CI low > -0.1 dB",
+  "mean_db": 0.6301593702321767,
+  "median_db": 0.3668223282105316,
+  "ci95": [
+   0.2654273328672064,
+   1.114305401543637
+  ],
+  "min_db": -0.8238063081873577,
+  "max_db": 9.341360972422713,
+  "frac_t5_better": 0.64,
+  "ssim_delta_mean": 0.025618009927742706,
+  "pass": true,
+  "predicted": "FAIL",
+  "s2a_mean_psnr": 21.659857306007,
+  "t5_mean_psnr": 22.29001667623918,
+  "descriptive_t5_minus_gB": {
+   "n": 15,
+   "mean_db": -0.005399663385870923
+  },
+  "descriptive_s2a_minus_gB": {
+   "n": 15,
+   "mean_db": -0.32972045986041854
+  }
+ },
+ "r20": {
+  "stat": "median over 20 R20 monitor scenes (blob_frac also mean)",
+  "arms": {
+   "b6": {
+    "n": 20,
+    "niqe_matlab": 4.547059965181551,
+    "topiq_nr": 0.31926751136779785,
+    "grad_energy": 553.7879333496094,
+    "ripple": 4.3474390506744385
+   },
+   "single": {
+    "n": 20,
+    "niqe_matlab": 4.7273798982831865,
+    "topiq_nr": 0.3503178656101227,
+    "grad_energy": 935.6564331054688,
+    "ripple": 7.317082166671753,
+    "blob_frac_median": 0.012198026315789475,
+    "blob_frac_mean": 0.014239144736842105,
+    "ratio_ctrl_median": 5.1804520061016
+   },
+   "s2a": {
+    "n": 20,
+    "niqe_matlab": 4.831621041193222,
+    "topiq_nr": 0.3566799759864807,
+    "grad_energy": 965.0914306640625,
+    "ripple": 7.5981433391571045,
+    "blob_frac_median": 0.012535526315789473,
+    "blob_frac_mean": 0.01672078947368421,
+    "ratio_ctrl_median": 5.203871382499139
+   },
+   "t5": {
+    "n": 20,
+    "niqe_matlab": 4.880541233958095,
+    "topiq_nr": 0.31273917853832245,
+    "grad_energy": 707.0608825683594,
+    "ripple": 5.515691757202148,
+    "blob_frac_median": 0.009325,
+    "blob_frac_mean": 0.013246052631578947,
+    "ratio_ctrl_median": 5.151127715799308
+   }
+  },
+  "assoc_s25_reproduced": true
+ }
+}

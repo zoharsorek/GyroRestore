@@ -4012,3 +4012,7 @@ approval, and after the user's GPU go.
   (b) softness vs B6, (c) black blobs / dark undershoot. Both raters' judgments are committed before unblinding.
   Adoption bar, built to survive rater disagreement: the refiner is rated better than single on ≥ 12/20 scenes by
   BOTH raters, and not softer than single. A tie-heavy split reads as a null.
+- **User confirmations (25 Oct, verbatim "per 1-3: confirmed"):**
+  1. Framing: "pretrained prior + S-trained artefact refiner". This supersedes the α = 0 question.
+  2. §25 four-way and s26t5 galleries: WAIVED by the user. Neither arm is adopted, on the pre-registered rule.
+  3. The refiner trains on GyroBlur-Synth only.

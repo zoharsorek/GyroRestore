@@ -4139,3 +4139,14 @@ approval, and after the user's GPU go.
     B6's (554), so it is slightly softer on that metric; TopIQ 0.350 → 0.274 agrees with "softer" (not deciding).
   - **Reading not pre-fixed by the user** (method vs refiner base); any later choice is post hoc.
   - S50 (E1 − gB, case bootstrap rng 0) and V1 9–20 (E1 − single, rng 0) are run now, locally. Both predicted FAIL.
+- **§29 auditor gallery UNBLINDED (25 Oct; key sha 0949c39e… verified; judgments committed first in c5f8884;
+  reports/s24-t1/r20_s29_unblinded.json).**
+  - Least replicas: tie 12, E1 7, T4 1, single 0. Least blobs: tie 11, E1 7, T4 2, single 0.
+  - E1 better than single on replicas OR blobs: **10/20** (need ≥ 12); without 002/027: **9/18** (need ≥ 11).
+    Softness vs B6 is equal for all arms (softer on 19/20; 035 similar), so condition (ii) holds.
+  - **Verdict: E1 NOT ADOPTED by the pre-registered rule (condition (i) fails).** Condition (iii), the user's
+    unblinded view, is not needed for this verdict.
+  - Reading (auditor, written before unblinding): the non-tie picks are smoothness-associated. E1 = fewer dark
+    artefacts via stronger smoothing, NOT de-ghosting. Replicas persist in every arm on every strong-edge scene;
+    005/033/082/094 are catastrophic in all arms. Where the auditor saw any difference it preferred E1 (14 picks
+    vs T4's 3 and single's 0), but half the scenes are ties.

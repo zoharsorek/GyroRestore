@@ -1,0 +1,112 @@
+{
+ "key_sha256": "0949c39e8c14f51d72eb8510bfc3d6454b19d13e5d59fec0d0120b92c5923fae",
+ "least_replicas": {
+  "tie": 12,
+  "e1": 7,
+  "t4": 1
+ },
+ "least_blobs": {
+  "e1": 7,
+  "tie": 11,
+  "t4": 2
+ },
+ "per_scene": {
+  "002": {
+   "replicas": "tie",
+   "blobs": "e1"
+  },
+  "005": {
+   "replicas": "tie",
+   "blobs": "tie"
+  },
+  "014": {
+   "replicas": "tie",
+   "blobs": "e1"
+  },
+  "024": {
+   "replicas": "e1",
+   "blobs": "tie"
+  },
+  "027": {
+   "replicas": "tie",
+   "blobs": "tie"
+  },
+  "028": {
+   "replicas": "e1",
+   "blobs": "tie"
+  },
+  "030": {
+   "replicas": "tie",
+   "blobs": "tie"
+  },
+  "033": {
+   "replicas": "tie",
+   "blobs": "tie"
+  },
+  "035": {
+   "replicas": "e1",
+   "blobs": "tie"
+  },
+  "050": {
+   "replicas": "e1",
+   "blobs": "e1"
+  },
+  "053": {
+   "replicas": "e1",
+   "blobs": "e1"
+  },
+  "063": {
+   "replicas": "tie",
+   "blobs": "tie"
+  },
+  "068": {
+   "replicas": "t4",
+   "blobs": "t4"
+  },
+  "069": {
+   "replicas": "tie",
+   "blobs": "e1"
+  },
+  "074": {
+   "replicas": "e1",
+   "blobs": "e1"
+  },
+  "075": {
+   "replicas": "tie",
+   "blobs": "t4"
+  },
+  "082": {
+   "replicas": "tie",
+   "blobs": "tie"
+  },
+  "089": {
+   "replicas": "e1",
+   "blobs": "e1"
+  },
+  "094": {
+   "replicas": "tie",
+   "blobs": "tie"
+  },
+  "098": {
+   "replicas": "tie",
+   "blobs": "tie"
+  }
+ },
+ "e1_better_scenes": [
+  "002",
+  "014",
+  "024",
+  "028",
+  "035",
+  "050",
+  "053",
+  "069",
+  "074",
+  "089"
+ ],
+ "rule_i_20": "10/20 (need >= 12)",
+ "rule_i_18": "9/18 (need >= 11)",
+ "rule_ii": "softer-than-B6 counts equal for all arms (19/20; 035 similar) -> E1 <= single holds",
+ "rule_i_pass": false,
+ "auditor_criteria_pass": false
+}

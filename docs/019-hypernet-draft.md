@@ -4283,3 +4283,17 @@ approval, and after the user's GPU go.
   CVPR 2020) learns per-stage hyper-parameters (α_k, β_k) with a small hyper-network.
   - For the §30 pilot, 49/255 stays FIXED. It sets x_1, so it defines W's inputs; changing it now would change
     the approved spec.
+- **Auditor on the user's per-pixel noise idea (25 Oct):** W already IS a per-pixel noise model on the data side
+  (effective variance σ² + ē²). The §30 pilot proceeds unchanged; 49/255 stays fixed.
+  - **A future DRUNet-var fine-tune is pre-registered as conditional.** Nothing is drafted until it is triggered.
+    - **Trigger:** the §30 R20 engagement shows low w concentrated at strong edges, AND the gallery reads "fewer
+      replicas but softer than B6".
+    - **Prior art first:** ask literature_reviewer whether Le Pendu & Guillemot released DRUNet-var weights; if so,
+      use them.
+    - **If training is needed:** generic clean images only (DIV2K / Flickr2K / BSD / WED) and AWGN with random
+      spatially varying maps. No GyroBlur-Synth, GyroVD-Syn, GyroBlur-Real or B6 outputs.
+    - **Framing:** "prior fine-tuned for spatially varying Gaussian noise on generic images; task-agnostic". It keeps
+      "never trained on our task data", which is weaker than "never trained"; state it.
+    - **Gates:** constant-σ no-harm vs released DRUNet on CBSD68 at σ 15/25/50 (within −0.1 dB); the gB S50/V1
+      no-harm gates; then the R20 blind gallery.
+    - **Cost:** quoted per T4/L4 with expected and worst case; fixed schedule; the last checkpoint ships.

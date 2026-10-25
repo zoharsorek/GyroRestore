@@ -4404,3 +4404,16 @@ approval, and after the user's GPU go.
     - (b) the measured L4 rate × the sample count, expected and worst case, including the ≈ 25 GB upload;
     - (c) parallel T4/L4 machines.
   - Nothing runs before the user's compute answer.
+- **§30 P1 on L4 (user: "start with L4 smoke"), before launch:**
+  - **Scope:** only the parts that price P2 and test robustness, on 5 S train frames: train[0], train[1], train[150],
+    train[151], held[0].
+    - samples: 4 train + 2 held, with GPU utilisation logged by nvidia-smi;
+    - kill/resume: a `timeout` kill mid-shard, a resume, then the stored tensors compared exactly with an
+      uninterrupted run (the "seconds" field excluded);
+    - target-report; train 20 steps; check0 (step-0 |Δ| ≤ 0.05 dB);
+    - fit-sigma: 2 frames × levels {15, 49}.
+  - **V1/R20 legs stay for the Mac smoke** (their data is not uploaded); nothing is viewed.
+  - **Code:** a guard() asserts that outputs never reach gallery/rows paths; cudnn is deterministic; fit-sigma
+    gained --ckpt/--frames/--grid/--record.
+  - **Cost:** L4 ≈ 1.7 units/h; expected ≈ 25 min ≈ 0.7 units. A VM-side backstop at 45 min gives a hard ceiling of
+    ≈ (45 + 5 upload) min ≈ 1.4 units.

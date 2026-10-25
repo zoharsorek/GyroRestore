@@ -96,7 +96,21 @@ def make_sample(case, draw, dru, starts, st, mats, device):
     }
 
 
+def guard(path):
+    """Smoke and pilot outputs must never land in a gallery/rows location (auditor, P1)."""
+    text = str(path)
+    assert "s24-r20" not in text and "gallery" not in text and not text.endswith("rows.jsonl"), text
+    return path
+
+
+def deterministic():
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+
+
 def samples(args):
+    guard(args.out)
+    deterministic()
     device = torch.device(args.device)
     ids = r27.committed_ids(args.split)[: args.frames]
     work = [(c, d) for c in ids for d in range(r27.DRAWS)]
@@ -166,6 +180,7 @@ def held_out(model, rows, device):
 
 
 def train(args):
+    guard(args.out)
     device = torch.device(args.device)
     torch.manual_seed(0)
     rows, held = r27.load(args.data, "train"), r27.load(args.data, "held")
@@ -200,8 +215,9 @@ def train(args):
 _CACHE = {}
 
 
-def weight(y, op, support, dru, ckpt=CKPT):
+def weight(y, op, support, dru, ckpt=None):
     """§30 W for one restoration: pass 1 (one gB stage) → inputs → w (1 × H × W, in (0, 1])."""
+    ckpt = ckpt or CKPT
     if ckpt not in _CACHE:
         net = TrustNet()
         net.load_state_dict(torch.load(ckpt, map_location="cpu")["state"])
@@ -301,10 +317,14 @@ def fit_sigma(args):
     dru = drunet_on(device)
     starts, st = stream(ROOT)
     mats = rsblur.matrices()
+    global CKPT
+    CKPT = args.ckpt
     ids = r27.committed_ids("train")[150:170]
     pilot = set(r27.committed_ids("train")[:150]) | set(r27.committed_ids("held")[:30])
     assert not set(ids) & pilot and len(ids) == 20
-    scores = {g: [] for g in GRID}
+    ids, grid = ids[: args.frames], args.grid or GRID  # smoke: fewer frames / levels
+    out = guard(args.record)
+    scores = {g: [] for g in grid}
     for case in ids:
         p = perturb.sample(random.Random(f"r30-fit-{case}"), SHAPE[1], SHAPE[0])
         noisy, ref = r27.observed(case, p, mats)
@@ -312,7 +332,7 @@ def fit_sigma(args):
         support = op.mask.cpu().numpy() & ~light_y(noisy)
         y = noisy.permute(2, 0, 1).float().contiguous().to(device)
         w = weight(y, op, support, dru)
-        for g in GRID:
+        for g in grid:
             x, _ = dpir(y, op, support, dru, False, data_weight=w, stages=1, start_sigma=g / 255)
             scores[g].append(gyroblur_metrics(x.cpu(), ref)["psnr_db"])
         row = {g: round(v[-1], 3) for g, v in scores.items()}
@@ -322,8 +342,8 @@ def fit_sigma(args):
     best = max(g for g, m in means.items() if m >= top - 0.05)  # tie-break: larger σ
     record = {"sigma_star_255": best, "mean_psnr": means, "ids": "train[150:170]",
               "checkpoint": str(CKPT)}  # fmt: skip
-    SIGMA_STAR.parent.mkdir(parents=True, exist_ok=True)
-    SIGMA_STAR.write_text(json.dumps(record, indent=1) + "\n")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=1) + "\n")
     print("SIGMA_STAR", best, json.dumps(means), flush=True)
 
 
@@ -345,7 +365,11 @@ def main():
     r = sub.add_parser("target-report")
     r.add_argument("--data", type=Path, required=True)
     sub.add_parser("check0")
-    sub.add_parser("fit-sigma")
+    f = sub.add_parser("fit-sigma")
+    f.add_argument("--ckpt", type=Path, default=CKPT)
+    f.add_argument("--frames", type=int, default=20)
+    f.add_argument("--grid", type=int, nargs="*")
+    f.add_argument("--record", type=Path, default=SIGMA_STAR)
     args = parser.parse_args()
     {
         "samples": samples,

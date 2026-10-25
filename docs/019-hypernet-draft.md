@@ -4344,3 +4344,45 @@ approval, and after the user's GPU go.
     - r30_trust w1_terms and fit-sigma (σ* written to reports/s30/sigma_star.json);
     - arm "w1" added to r_t1.s2_terms and gamma_wrap ARMS;
     - v1_t1 picks it up through s2_terms.
+- **§30 two plans requested by the user (25 Oct, verbatim: "please write 2 plans: a smoke test and a full training
+  exploiting ALL our available data"). DRAFT, pending auditor; no runs.**
+  - **P1 smoke (local MPS, ≈ 20 min, 0 units):** every w1 code path end to end, at toy size. Outputs go to
+    benchmarks/s30-smoke and are not viewed.
+    - Data: 2 train + 1 held frame × 2 draws; target-report; train 20 steps; check0.
+    - fit-sigma on 2 frames × 2 levels: needs a --limit flag.
+    - w1 on S case 1 of S50, on V1 frame 1 and on R20 scene 1, all into smoke files, so no real rows land in
+      rows.jsonl.
+    - Pass criteria:
+      - no errors;
+      - step-0 |Δ| ≤ 0.05 dB;
+      - w in (0, 1];
+      - the W30 engagement line printed;
+      - timings logged per step, to re-quote P2.
+    - Optional: the same smoke on one L4 to measure GPU s/sample (≈ 0.5 units; the user's go).
+  - **P2 full training on ALL available data:**
+    - Available data: the whole S train pool usable under the exclusions, 4,917 frames (5,500 − dev583 incl.
+      dev150/subset150/S50). Not usable:
+      - the S-test 640 (sealed);
+      - V1 / GyroVD-Syn local subset (0 usable videos, all V1-linked);
+      - GyroBlur-Real (no training on real data);
+      - drone captures (qualitative only);
+      - B6 outputs (no distillation).
+      An out-of-union GyroVD-Syn stream (second phone) is the only further source; it is a separate quote.
+    - **Splits:** a new committed id list replacing the 600+60 pilot list (SHA committed before any run):
+      - σ* fit: the 20 frames [150:170];
+      - held-out: 5% ≈ 245 frames (including the committed 60);
+      - train: ≈ 4,652 frames.
+      Each frame gets 2 draws (≈ 20% clean), so ≈ 9,300 train + 490 held-out samples.
+    - **Precompute:**
+      - storage: ≈ 24 s and ≈ 13.5 MB per sample on MPS, so ≈ 65 h and ≈ 132 GB (SSD has 721 GB free);
+      - GPU: rate unmeasured. The fair path is partly CPU-bound (memory note), so the L4 speed-up is uncertain. The
+        input frames are ≈ 25 GB, a slow upload at ≈ 1 MB/s unless staged on Drive or fetched from the source.
+    - **Training (fixed; the last checkpoint ships):** same net and loss, 20,000 steps, 256² crops, batch 16, AdamW
+      1e-3 / wd 1e-4 cosine, seed 0. ≈ 3 h on MPS. Logged every 1,000 steps: train MSE, held-out MSE, and the clean
+      held-out fraction w < 0.5.
+    - **Then, unchanged:**
+      - the σ* fit on the w1 pipeline (≈ 1 h);
+      - S50, V1 and R20;
+      - the blind gallery (single / T4 / E1 / w1, B6 reference; both raters blind; the two pre-registered readings).
+    - **Staging note:** the auditor's earlier rule bought the full run only after a pilot passes. Whether P2 replaces
+      the pilot is for the auditor and the user.

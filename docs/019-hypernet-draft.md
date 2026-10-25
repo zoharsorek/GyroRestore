@@ -4165,3 +4165,17 @@ approval, and after the user's GPU go.
     so this is a post-hoc proposal, flagged as such.
 - **User direction (25 Oct, verbatim):** "I think our next step is digging into the denoiser's architecture, and find
   out how to enhance it".
+- **Correction (auditor on 1a2e8c3):** the inference "E1 < T4 on blob/ripple 20/20, so not smoothing alone" is
+  WITHDRAWN. T4 is the less smooth arm (gradient 644 vs E1's 505), so fewer blobs and less ripple in the smoother arm
+  are what smoothing predicts. Separating them needs a control matched at gradient ≈ 505 (not run).
+- **§29 E1 synthetic gates (25 Oct; reports/s29/e1_gates.json).** The gates are those pre-registered in 2a301ed/a3af197
+  (CI low > −0.1 dB, rng 0), unchanged. Disclosure: the results were computed seconds before the auditor's message
+  fixing the post-hoc base conditions was read. That message only re-states these existing gates, and the user stated
+  no numeric tolerance.
+  - **S50, E1 − gB: FAIL** (as predicted). −1.08 dB mean, median −0.94, CI [−1.49, −0.75]; better on 14% of cases;
+    min −7.76 dB; SSIM −0.076. E1 mean PSNR 20.83 vs gB 21.91.
+  - **V1 9–20, E1 − single: FAIL on the CI.** −0.05 dB mean, median +0.005, CI [−0.56, +0.42], range −1.73…+1.22.
+    Ripple median 3.32 vs 4.87.
+  - **Consequence (auditor ruling):** x_1 cannot be the default base under the one-method rule. A user override would
+    concede S and needs explicit confirmation, like the old α = 0 question. Recorded as a post-hoc user proposal after
+    (i) failed, now also failed on the gates. The refiner keeps x_8 + x_1 inputs.

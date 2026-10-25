@@ -4566,3 +4566,13 @@ approval, and after the user's GPU go.
     | 20 | 19.356 | 19.350 | 19.319 | — | — | — |
 
     Best so far 19.356 (σ 20, c 0.25, at the c edge) vs w1's 19.462 at σ 20. Not a C3 result.
+- **Audit of the pilot (thesis_auditor, 25 Oct): C2a FAIL CONFIRMED by independent CPU recompute from the SSD tars;
+  the stop stands.** Shard SHAs match; w30_pilot.pt b87e5f28…; C1 / C2a / C2b match the JSON to ≤ 1e-6 (CPU = L4).
+  - Extra (not a gate): AUC over ALL support pixels: w 0.751 vs proxy 0.708 (w* < 0.5 on 18.7%) → the net adds only
+    +0.04 over the L·|∇y| location prior; most of what it learned is location.
+  - Overfitting at 360 samples makes "data-limited" a hypothesis, not a licence to rerun.
+  - The uniform-weight control's partial best (19.356) is within 0.11 dB of w1 (19.462) on the fit frames: uniform
+    down-weighting already captures most of w1's level there (incomplete grid, edge unresolved).
+  - Options for the user: (a) close W as a data-limited negative at pilot scale (auditor's default); (b) ONE
+    pre-registered learning-curve point, ≈ 1,000 train samples, gates unchanged; if C2a fails there, W is closed
+    for good with no further scaling. Finishing the uniform c fit only if it is wanted as a standalone candidate.

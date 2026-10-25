@@ -3916,3 +3916,8 @@ approval, and after the user's GPU go.
     cannot tell weighting from smoothing; NR metrics are not evidence (gallery gate).
   - **Status: NOT ADOPTED.** Gates 1–2 pass. Adoption needs a visible improvement in the blind s26t5 gallery,
     shown only after the §24/§25 judgments.
+- **s26t5 blind gallery built, NOT shown (25 Oct):** arms single / T4 / T5 (seed s26t5; 43 strips;
+  [blurry | B6 | A | B | C]). T4 (σ ×1.4 smoothing) is included because the aggregates cannot separate T5's
+  weighting from plain smoothing; s2a is left out because it matches single on every aggregate. Arms chosen
+  after the aggregates (disclosed). Key sealed at s24-r20/blind_key_s26t5.json, sha256
+  0ac35fa6a4d87acf392c2e736fc4662fdcd5877f677d01d93d8ef446ca526598. Shown only after the §24/§25 judgments.

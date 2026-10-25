@@ -4297,3 +4297,30 @@ approval, and after the user's GPU go.
     - **Gates:** constant-σ no-harm vs released DRUNet on CBSD68 at σ 15/25/50 (within −0.1 dB); the gB S50/V1
       no-harm gates; then the R20 blind gallery.
     - **Cost:** quoted per T4/L4 with expected and worst case; fixed schedule; the last checkpoint ships.
+- **§30 amendment, user choice (25 Oct, verbatim): "1-stage only, as it showed better results on almost every of the
+  20 images".** This is DRAFTED here, pending the auditor; no runs.
+  - **Basis:** the user's unblinded view of all 20 E1 outputs. The auditor's blind E1 rating was 10/20 (bar 12), and
+    E1 failed S50 (−1.08 dB) and V1 (CI). Recorded as such.
+  - **Pipeline (arm "w1"):**
+    - pass 1: one gB stage at 49/255 → x_1, r_1 → w (the §30 net, unchanged);
+    - pass 2: ONE gB stage with data_weight = w and start level σ* (restore_pnp stages=1, start_sigma=σ*);
+    - DRUNet frozen; the 8-stage pass is dropped.
+  - **σ* learned (user: "should be learn as well"):**
+    - a 1-D fit after W is trained, on 20 S train frames from the committed list NOT used by the pilot (train ids
+      [150:170]);
+    - clean S-fair H (the S50 evaluation path);
+    - grid {10, 15, 20, 25, 35, 49, 70}/255; objective: mean PSNR (S convention); argmax; fixed before any real-data
+      run.
+  - **Gates (unchanged in form):**
+    1. W's clean held-out gate;
+    2. S50: w1 − gB, CI low > −0.1 dB, plus mean, median and ±5442;
+    3. V1 9–20: w1 − single, CI low > −0.1;
+    4. R20 blind gallery: single / T4 / E1 / w1, B6 as a labelled reference. E1 is included to separate the trust
+       weight's contribution from the 1-stage change. Bar for w1: ≥ 12/20 by both raters vs single (ties not
+       better); its softer-than-B6 count ≤ single's.
+  - **If S50 fails:** adopting w1 concedes the S-test score under the one-method rule. That needs the user's explicit
+    written confirmation, which is NOT given yet.
+  - **Cost (local MPS, 0 units; the user's compute OK still pending):**
+    - precompute ≈ 2.4 h; training ≈ 20 min; σ* fit ≈ 1 h (20 frames × 7 levels × ≈ 25 s);
+    - S50 ≈ 20 min; V1 ≈ 10 min; R20 ≈ 10 min;
+    - total ≈ 4.5 h, worst case ≈ 6 h.

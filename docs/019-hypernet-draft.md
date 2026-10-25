@@ -4435,3 +4435,10 @@ approval, and after the user's GPU go.
     the bottleneck, so 1 worker locally.
   - L4: GPU idle ≈ 2/3, so multiple workers per VM (--part i/n, threads split) plus parallel VMs. Smoke #2
     measures 1 vs 3 workers.
+- **§30 L4 smoke #2 (session s30l4b; 1.15 units, balance 279.10 → 277.95) — mostly LOST to a job-script bug.**
+  - The VM has 12 vCPUs and a 23 GB L4. One worker: 9 samples in 138 s (≈ 15 s/sample, including model load).
+  - The 3-worker step then hung: `wait` with no arguments also waited for the background nvidia-smi logger, which
+    never exits. The VM idled until the watcher's 44-min deadline stopped it.
+  - The worker logs, kill/resume, check0 and fit-sigma results were not obtained.
+  - Fix for any rerun: wait on the worker PIDs only; download the per-worker logs; a watcher check that fails fast if
+    no new log line appears for 5 min.

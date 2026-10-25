@@ -4529,3 +4529,14 @@ approval, and after the user's GPU go.
   - Job: check0 ×2 (plumbing gate, and a fault sentinel); samples 360 + 60; target-report; train 2,000 steps;
     pilot-eval; fit w1; fit uniform; results tar; JOB_DONE.
   - Sample shards are NOT downloaded (≈ 5.7 GB); the full run regenerates or Drive-stages them.
+- **Audit of the pilot code (thesis_auditor, 25 Oct): APPROVED, with caveats recorded while the pilot runs (gates unchanged):**
+  - (a) C2a's proxy AUC is computed inside the proxy's own top decile, so range restriction deflates the baseline;
+    "beat the proxy by 0.05" is lenient. The absolute 0.70 bar and C2b carry the weight.
+  - (b) select()'s tie-break (larger σ, then larger c) leans the uniform-weight control toward weaker
+    down-weighting and can leave up to 0.05 dB unused. Any w1-over-control claim on S50 / V1 must exceed 0.05 dB
+    beyond its CI, not only CI > 0.
+  - MPS faults: a −14.69 dB swing and a non-PD CG are impossible in exact arithmetic (AᵀWA + ρI, ρ > 0), so MPS can
+    silently corrupt results. Until a CPU spot re-run (5 seeded cases each from S50, V1 and R20, gB base and 1-step
+    early stop, |Δ| ≤ 1e-3 dB) passes, MPS stays out of every evaluation path; MPS smokes are mechanics only. The
+    list of §24–§30 headline numbers computed on MPS is to be compiled; the CPU re-run needs the user's OK.
+  - The held shards (60 samples) are downloaded at JOB_DONE so the auditor can recompute C1 / C2a / C2b.

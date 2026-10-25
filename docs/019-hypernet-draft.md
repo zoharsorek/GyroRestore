@@ -4442,3 +4442,17 @@ approval, and after the user's GPU go.
   - The worker logs, kill/resume, check0 and fit-sigma results were not obtained.
   - Fix for any rerun: wait on the worker PIDs only; download the per-worker logs; a watcher check that fails fast if
     no new log line appears for 5 min.
+- **§30 L4 smoke #3 (session s30l4c; ≈ 0.26 units, balance 277.95 → 277.69; job.sh = smoke #2 + PID wait + worker
+  log tails; stall watcher released the VM at JOB_DONE):**
+  - **Workers:** 1 worker 9 samples in 139 s; 3 workers 9 samples in 128 s (≈ 40 s/sample each). No gain: with the
+    job running, the GPU was busy (> 5%) 84% of logged seconds, mean utilisation 82%. Smoke #1's 33% was dominated by
+    setup. Conclusion: 1 worker per L4; extra throughput only from parallel VMs.
+  - **Kill/resume PASS:** killed at 75 s with 1 shard written; the resumed run wrote shards 1–2 only; max |Δ| vs the
+    uninterrupted run 0.0039 over 9 samples (< 1e-2).
+  - target-report: as smoke #1 (clean w* < 0.5 on 4.8%, max 7.9%). Held shard 10.9 s/sample. Train 20 steps
+    0.24–0.27 s/step, held MSE 0.076 → 0.054.
+  - **check0 FAIL:** case 7, step-0 w ≡ 0.982, Δ PSNR = +0.200 dB vs gB (bar ±0.05 dB, amendment 2).
+    In restore_pnp a uniform w scales only the data term, so it is exactly ρ_k × 1/0.982 (+1.8%) in all 8 stages: the
+    plumbing cannot be told from ρ sensitivity by this check. A local diagnostic (w ≡ 1 vs base; w ≡ 0.982;
+    8 and 1 stages, same case) is running before any amendment. The pilot does NOT start on this result.
+  - fit-sigma ran (2 frames, grid {15, 49}): σ* = 49 (19.87 vs 19.54 dB). Mechanics only; 20-step weights.

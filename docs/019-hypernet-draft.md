@@ -4835,3 +4835,6 @@ approval, and after the user's GPU go.
     reported next to the gallery and adopting the adapter needs the user's written confirmation.
   - (D) "Overfitting gap" defined now: held loss reaches its minimum before 50% of steps AND train loss falls ≥ 20%
     after that point. A pilot null meeting it reads "data-limited"; otherwise a null for that arm.
+- **User (26 Oct): OK to fetch CBSD68.** Fetched to the SSD at `datasets/CBSD68`: 68 RGB PNGs (481×321 / 321×481)
+  from cszn/FFDNet `testsets/CBSD68` at commit e787f46, SHA256SUMS and SOURCE.txt alongside. Used only for the
+  adapter's prior-preservation flag (C); never for training or selection.

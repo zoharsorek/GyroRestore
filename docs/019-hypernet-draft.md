@@ -4618,3 +4618,20 @@ approval, and after the user's GPU go.
     frames. A ridge of near-equal cells runs from (10, 0.85) to (25, 0.25): roughly constant ρ₁/c.
   - w1 (learned trust weight, closed) at its σ* 20: 19.462, +0.15 over the selected uniform setting, +0.11 over the top.
     Same frames; descriptive only.
+- **Audit of step 1 (thesis_auditor, 26 Oct): ACCEPTED; edge ruling and a MAJOR attribution edit.**
+  - 10 cells lie within 0.05 dB of the top; ids_sha matches P2.
+  - Edge: accepted as run, no post-hoc extension (it would be selection after seeing). Limitation: c < 0.25 at σ 20 is
+    unexplored; the column flattens (0.5 → 0.35 → 0.25: +0.031, +0.006), so the gain is bounded at ≈ ≤ 0.01 dB.
+  - **Attribution: the +1.58 dB is almost entirely σ, not the weight.** At c = 1, σ 15 already scores 19.284
+    (+1.55 over σ 49). c ≠ 1 adds +0.07 at the top and +0.03 for the selected cell vs σ 15 / c 1 — both inside the
+    0.05 tie tolerance. The candidate is the "1-step early stop with σ re-tuned"; the uniform weight is not shown to
+    add anything. σ 49 was never tuned for one stage.
+  - Edits for the evaluation plan:
+    - (A) New arm "σ-only" = 1-step early stop at σ 15, c 1 (the best c = 1 cell; already fitted, no new fit).
+      Evaluate both σ-only and the selected cell (σ 25, c 0.35). A uniform-weight claim needs selected − σ-only
+      > 0.05 dB beyond its S50 CI (caveat b).
+    - (B) Name it honestly: the main gain is re-tuning the denoiser strength for one stage.
+    - (C) R20 risk: σ 15–25 is far weaker denoising than σ 49; §23 showed ghosting / ringing returning there on
+      real H-error. The user's visual preference for the 1-step early stop may come partly from σ 49's smoothing.
+      The gallery includes the most-clipped and max-ghost windows.
+    - Report every arm vs gB too: does σ re-tuning close the 1-step early stop's −1.08 dB S50 gap?

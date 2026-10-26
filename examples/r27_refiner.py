@@ -73,7 +73,7 @@ ARCH = {"width": 16, "encoder": (1, 1, 2), "decoder": (1, 1, 1), "middle": 2, "c
 FEATURES = RefineHead(**ARCH)  # only its parameter-free `features` is used here
 E1 = {"stages": 1, "start_sigma": 49 / 255}  # §29 1-step early stop (r_t1.s2_terms "e1")
 ARCH1 = ARCH | {"channels": 11}  # e1 refiner: s1^γ, z1^γ (3 + 3), r1 (3), light_y, valid
-RANK = 4  # e1 adapter (auditor A); stem width = gyrorestore.adapter's default (parameter match)
+RANK = 7  # e1 adapter; stem 96 = gyrorestore.adapter default (auditor (b), 573,462 vs 571,571)
 
 
 def committed_ids(split):

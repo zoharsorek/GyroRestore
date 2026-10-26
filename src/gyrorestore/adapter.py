@@ -49,7 +49,7 @@ def _separable(cin, cout):
 
 
 class AdaptedDRUNet(nn.Module):
-    def __init__(self, drunet: DRUNet, rank: int = 4, stem_width: int = 464, cond_channels=4):
+    def __init__(self, drunet: DRUNet, rank: int = 7, stem_width: int = 96, cond_channels=4):
         super().__init__()
         drunet = self.net = copy.deepcopy(drunet).requires_grad_(False)  # caller's stays plain
         for name in ENCODER:

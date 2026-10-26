@@ -4838,3 +4838,28 @@ approval, and after the user's GPU go.
 - **User (26 Oct): OK to fetch CBSD68.** Fetched to the SSD at `datasets/CBSD68`: 68 RGB PNGs (481×321 / 321×481)
   from cszn/FFDNet `testsets/CBSD68` at commit e787f46, SHA256SUMS and SOURCE.txt alongside. Used only for the
   adapter's prior-preservation flag (C); never for training or selection.
+- **§27 + adapter pre-registration, DRAFT (26 Oct; pending code, parameter counts and auditor review; no runs).**
+  Two arms, one base, one sample set, one gallery; the only variable is where the correction lives.
+  - **Base:** the 1-step early stop (1 stage, σ 49/255, data weight 1). If step 2 is adopted later, both arms
+    retrain on the new base together.
+  - **Hypothesis (stated before the run):** a correction trained on S-only data with perturbed H removes ghosts /
+    ringing on R20 without the §18 loss of real-image quality. No paper shows synthetic-only parameter-efficient
+    adaptation preserves real quality better than full fine-tuning; both arms rely on r, which localised H-error
+    only slightly beyond edges in the W pilot (+0.04 AUC). A null for both arms is a plausible outcome.
+  - **Samples (§27 spec, re-based):** S train ids only (committed lists, exclusion asserts), r27 perturbation with
+    20% clean draws, y = S's own observation. Per sample: s1 (stage-1 CG solve), z1 (the 1-step output), r1 =
+    Hᵀ(H s1 − y), light_y, valid, y, sharp.
+  - **Refiner arm:** RefineHead (width 16, encoder (1, 1, 2), decoder (1, 1, 1), middle 2), inputs
+    [s1, z1, r1, light_y (+ valid)], output z1 + correction, zero-init last conv.
+  - **Adapter arm:** frozen DRUNet; zero-init side stem on [s̃1, σ, r1, light_y] added at m_head's output; LoRA
+    (B = 0) on m_down1–3 + m_body; m_up / m_tail frozen; β ≡ 1. Trainable parameters matched to the refiner (the
+    rank, stem width and per-module counts are filled in from the code).
+  - **Matched training:** the same steps (pilot 2,000 / full 6,000), AdamW lr 5e-4, wd 1e-4, cosine, batch 16,
+    256² crops, seed 0, the same crop stream, L1 vs sharp in the S metric space; the last checkpoint ships.
+    Logged: train loss, held-out PSNR on clean AND perturbed draws, wall-clock per step, inference time.
+  - **Gates, per arm independently:** clean held-out no-harm (CI low > −0.1 dB), S50 no-harm vs the base,
+    V1 9–20 no-harm; then the R20 blind gallery (single / base / refiner / adapter, GyroDeblurNet as reference, new
+    seed, sealed key): ADOPT an arm only if both raters prefer it to single on ≥ 12/20 scenes and it is not
+    softer. If both pass: a head-to-head preference is recorded; a tie or split goes to the refiner.
+  - **Flags (not gates):** the adapter's CBSD68 prior-preservation check (|Δ PSNR| ≤ 0.05 dB at σ 15 / 25 / 50; a
+    trip means adoption needs the user's written confirmation); the overfitting-gap reading of a pilot null.

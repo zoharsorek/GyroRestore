@@ -4665,3 +4665,15 @@ approval, and after the user's GPU go.
   train/held gap that is not overfitting). Write-up notes: Gemini's error formula drops the ρ_k·z_{k−1} term; its
   clip-at-τ ∈ [1, 3] augmentation needs HDR ground truth S lacks (a data change needing its own pre-registration);
   perturbed-H training is already in r27; the FFT loss and ‖Δz‖² penalty are added knobs, only on a pre-registered need.
+- **Per-frame oracle (λ, σ) ceiling for step 2: auditor AGREES with edits (26 Oct); decision rule fixed now, before
+  any run (the run itself awaits the user's go):**
+  - Frames: P2 held (never used by any fit or gate), NOT S50 (kept clean for the candidate's no-harm gates).
+  - Grid: the same c {0.25, 0.35, 0.5, 0.7, 0.85, 1.0} × σ {10, 15, 20, 25, 35, 49, 70}, 1 stage, one perturbed draw
+    per frame (seed "r30-fit-{case}", as in fit).
+  - Gap per frame = PSNR at that frame's best cell − PSNR at a global cell. Two global references: the selected
+    (σ 25, c 0.35) and σ-only (σ 15, c 1).
+  - Decision: mean gap ≥ 0.5 dB AND frame-bootstrap CI low > 0.3 dB (both references) → step 2 is worth building.
+    Otherwise step 2 is shelved and §27 goes next. The median and p90 gaps are reported too.
+  - Scope: this bounds step 2 only; it does not rank step 2 against the §27 refiner.
+  - Cost note: the fit took ≈ 11 s per frame-cell on an L4, so all 246 held frames × 42 cells ≈ 32 L4-hours. The frame
+    count is the user's choice (see the next entry); a subset is the seeded first N of p2_ids("held").

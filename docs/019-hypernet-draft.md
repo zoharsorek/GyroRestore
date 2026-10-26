@@ -4597,3 +4597,24 @@ approval, and after the user's GPU go.
     step 2 is reconsidered before any spend.
   - Bounds: VM backstop 5 h (expected ≈ 3–4 h, ≈ 5–6 units; worst 5 × 1.7 + 0.25 ≈ 9 units). If the edge rule's
     extensions run past the deadline, the log's FIT rows are the result and the edge is reported unresolved.
+- **§30 step 1 RESULT: uniform-weight c × σ fit (L4, session s30unif, commit f3925c3; ≈ 3.98 units, balance
+  272.06 → 268.08).** check0 sentinel PASS. Full grid ran; reports/s30/fit_uniform.json; SSD benchmarks/s30-uniform/.
+  Mean PSNR on the 20 P2 fit frames (one perturbed draw each):
+
+  | σ \ c | 0.25 | 0.35 | 0.5 | 0.7 | 0.85 | 1.0 |
+  |---|---|---|---|---|---|---|
+  | 10 | 19.170 | 19.207 | 19.241 | 19.263 | 19.269 | 19.267 |
+  | 15 | 19.319 | 19.341 | 19.347 | 19.332 | 19.311 | 19.284 |
+  | 20 | **19.356** | 19.350 | 19.319 | 19.261 | 19.210 | 19.154 |
+  | 25 | 19.346 | *19.310* | 19.242 | 19.142 | 19.060 | 18.969 |
+  | 35 | 19.251 | 19.159 | 19.023 | 18.836 | 18.680 | 18.506 |
+  | 49 | 19.038 | 18.877 | 18.651 | 18.309 | 18.023 | 17.732 |
+  | 70 | 18.658 | 18.386 | 17.938 | 17.317 | 16.879 | 16.433 |
+
+  - Selected (pre-registered tie-break: within 0.05 dB of the top → larger σ, then larger c): **σ = 25, c = 0.35,
+    19.310 dB** (0.046 below the top 19.356 at σ 20, c 0.25). Not on an edge → no extension ran.
+    Audit caveat (b) applies: the tie-break left 0.046 dB on the table.
+  - The 1-step early stop's setting (σ 49, c 1) = 17.732 → the selected setting is +1.58 dB on these (in-sample)
+    frames. A ridge of near-equal cells runs from (10, 0.85) to (25, 0.25): roughly constant ρ₁/c.
+  - w1 (learned trust weight, closed) at its σ* 20: 19.462, +0.15 over the selected uniform setting, +0.11 over the top.
+    Same frames; descriptive only.

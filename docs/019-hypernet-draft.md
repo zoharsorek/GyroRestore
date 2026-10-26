@@ -4871,3 +4871,9 @@ approval, and after the user's GPU go.
   adapter backprops through all of DRUNet (≈ 9× slower per step on CPU), recorded as a cost, not a confound.
   Next: an L4 timing smoke per arm, then a pilot quote (2,000 steps × 2 arms); samples stay on the SSD (≈ 10 GB
   pilot, ≈ 35 GB full). No run before the user's go.
+- **Two-arm timing smoke (L4, CUDA, eaf7186; 2 train + 1 held frames × 2 draws, 20 steps per arm).** All steps
+  ran; TRAIN_DONE for both arms. Samples 15 s (train) / 10.5 s (held) per sample. Refiner 571,571 parameters,
+  ≈ 0.29 s/step, 107 ms per full frame. Adapter 573,672 (stem 17,256; LoRA 38,528 / 77,056 / 154,112 / 286,720),
+  ≈ 1.3 s/step (4.6× the refiner), 420 ms per frame. Mechanics only: the 20-step held-out deltas mean nothing.
+  Pilot estimate on one L4: 360 samples ≈ 1.5 h, refiner 2,000 steps ≈ 15 min, adapter ≈ 50 min (+ held-out
+  logging), so ≈ 2.8 h including setup.

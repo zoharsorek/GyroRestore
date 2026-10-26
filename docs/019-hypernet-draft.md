@@ -4896,3 +4896,21 @@ approval, and after the user's GPU go.
   - Per-frame σ-only (c = 1) vs (15, 1.0): +0.666 mean.
   - Caveats: the global cell is chosen in sample on the same 30 frames (slightly optimistic for the global); σ 70 is
     the grid edge, so the global optimum may lie above it.
+- **Auditor ruling on the fair-regime oracle: RECOMPUTED, reading CONFIRMED.** Recorded as a deviation: "Rule a4d1619
+  PASSES by the letter. Its references were fitted in the r27 regime and are far from this regime's optimum, so the
+  pass measures a global shift. The per-image component is about +0.1 dB over the best global cell (median +0.03;
+  both oracles in-sample)." Shelving step 2 (the per-image predictor) overrides the pre-registered PASS action and
+  needs the user's explicit OK.
+- **Pre-registration: global (σ, c) re-fit in the evaluation regime** (auditor spec; awaiting the user's OK and go).
+  - Fit frames: the 20 P2 fit ids, built on the S50 evaluation path (`fit --arm uniform --regime fair`); never
+    held[:30] (now in-sample).
+  - Grid σ {35, 49, 70, 100, 140} × c {0.1, 0.15, 0.25, 0.35, 0.5, 1.0}, 1 stage; objective mean PSNR; the same
+    select() tie-break (within 0.05 dB → larger σ, then larger c) and edge rule (σ by the grid's end ratio, c ×0.7,
+    floor 0.05, ≤ 4 extensions). Note: DRUNet was trained on σ ≤ 50/255, so σ ≥ 70 already extrapolates its
+    noise-level input.
+  - Gates as in 3b9c38f: G1 vs the 1-step early stop, X − e1 CI low ≥ −0.05 dB on S50 AND V1, reported vs the
+    8-stage output. If G1 passes: the R20 blind gallery vs e1 (≥ 12/20 by both raters), with the σ×1.4 smoothing
+    control as an extra arm, so that heavy smoothing alone cannot pass as a win.
+  - Two-arm pilot: the e1-base samples are finished and kept (`benchmarks/s27-e1-samples`). Nothing trains until
+    the base is fixed. Re-fit passes → regenerate the 360 + 60 samples on the new base (user's go). Re-fit fails →
+    use the e1-base set as is.

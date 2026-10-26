@@ -387,15 +387,12 @@ def fit(args):
     out = guard(args.record)
     frames = []
     for case in ids:
-        p = perturb.sample(random.Random(f"r30-fit-{case}"), SHAPE[1], SHAPE[0])
-        noisy, ref = r27.observed(case, p, mats)
-        op = r27.operator(case, p, starts, st, 0, device)
-        support = op.mask.cpu().numpy() & ~light_y(noisy)
+        noisy, ref, op, support = oracle_case(case, args.regime, starts, st, mats, device)
         y = noisy.permute(2, 0, 1).float().contiguous().to(device)
         w = weight(y, op, support, dru) if args.arm == "w1" else torch.ones_like(y[:1])
         frames.append((case, y, op, support, ref, w))
     sigmas = list(args.grid or GRID)
-    cs = list(C_GRID) if args.arm == "uniform" else [None]
+    cs = list(args.c_grid or C_GRID) if args.arm == "uniform" else [None]
     scores = {}
     for _ in range(MAX_EXTEND + 1):
         for s in sigmas:
@@ -644,6 +641,8 @@ def main():
     f.add_argument("--ckpt", type=Path, default=CKPT)
     f.add_argument("--frames", type=int, default=20)
     f.add_argument("--grid", type=int, nargs="*")
+    f.add_argument("--c-grid", type=float, nargs="*")
+    f.add_argument("--regime", choices=("r27", "fair"), default="r27")
     f.add_argument("--record", type=Path, default=SIGMA_STAR)
     o = sub.add_parser("oracle")
     o.add_argument("--frames", type=int, required=True)

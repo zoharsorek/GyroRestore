@@ -4587,3 +4587,13 @@ approval, and after the user's GPU go.
   - Next decision, auditor leaning yes: finish the uniform-weight c × σ fit (≈ 2.8 h L4), full pre-registered grid
     and edge rule. At 1 stage it is the 1-step early stop with ρ and σ tuned. If adopted: S50 / V1 no-harm and
     blind R20 gallery vs the 1-step early stop, ≥ 12/20 by both raters.
+- **User (26 Oct): "why not training to learn these via some training? why you prefere calibration over learning
+  from the data? it's more robust IMHO"; then "lets go with step 1 first then".**
+  - Step 1 (now): finish the uniform-weight c × σ fit, full pre-registered grid (c {0.25 … 1.0} × σ {10 … 70}) and
+    edge rule, on the 20 P2 fit frames, one L4. A fresh full run: the 15 halted pilot points are not reused.
+  - Step 2 (later, separate pre-registration): learn c and σ per image with a small predictor trained by
+    unrolling the single stage on many P2 train frames; credited only if it beats step 1's global fit on held-out
+    frames, then S50 / V1 no-harm and the blind R20 gallery. If step 1 shows little gain over the 1-step early stop,
+    step 2 is reconsidered before any spend.
+  - Bounds: VM backstop 5 h (expected ≈ 3–4 h, ≈ 5–6 units; worst 5 × 1.7 + 0.25 ≈ 9 units). If the edge rule's
+    extensions run past the deadline, the log's FIT rows are the result and the edge is reported unresolved.

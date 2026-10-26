@@ -4790,3 +4790,22 @@ approval, and after the user's GPU go.
     step 2's first form is the simplest learned rule (log σ and c as a linear / monotone function of log PSF length
     + blind σ, fitted on fair-regime fit frames); a network only if that rule leaves a pre-registered share of the
     oracle gap.
+- **User (26 Oct): plan a denoiser adapter (LoRA) as another arm, following Gemini.** Plan (planning only): frozen
+  DRUNet + a zero-init side stem [x̃1, σ, r1, light_y] injected at m_head + rank-4 LoRA on m_body (decoder frozen),
+  parameters matched to the §27 refiner (0.57 M), 1-step base, §27 samples / loss / schedule / gates, β ≡ 1. Dropped
+  from Gemini: τ-clipping (no HDR ground truth), FFT loss and ‖Δz‖² penalty (only on a pre-registered need),
+  2-stage option B, its gain estimate.
+- **Auditor ruling on the adapter plan: APPROVED as a placement-controlled experiment, run in parallel with §27**
+  (the adapter never delays or changes §27; if the shared-sample pilot stops on data grounds, both arms stop). Edits:
+  1. Zero-init on BOTH the 1×1 injection and the LoRA B matrices; unit test: output ≡ plain 1-step bit for bit on
+     CUDA and CPU.
+  2. Identical information: the refiner gets [x1, z1 = DRUNet(x1), r1, light_y]; the adapter [x̃1, σ, r1, light_y]
+     + DRUNet's internal features. Both input lists written in the pre-registration.
+  3. Multiplicity: each arm must pass every no-harm gate and get ≥ 12/20 vs single from both raters on its own; if
+     both pass, a head-to-head preference is recorded; a tie or split goes to the refiner (DRUNet untouched).
+  4. Side stem + LoRA only; pure LoRA dropped (it sees only x and σ, the §18 failure mode).
+  5. Shared risk stated before the run: both arms rely on r, which localised H-error only slightly beyond edges in
+     the W pilot (+0.04 AUC); a null for both arms is plausible.
+  - Controls: match parameters, steps, optimizer, batch, crops and seeds; report wall-clock per step and inference
+    time per arm. Note: DRUNet's m_head→m_tail skip carries the head injection to full resolution, so the frozen
+    decoder does not block high-frequency corrections.

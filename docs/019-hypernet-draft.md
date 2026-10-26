@@ -4863,3 +4863,11 @@ approval, and after the user's GPU go.
     softer. If both pass: a head-to-head preference is recorded; a tie or split goes to the refiner.
   - **Flags (not gates):** the adapter's CBSD68 prior-preservation check (|Δ PSNR| ≤ 0.05 dB at σ 15 / 25 / 50; a
     trip means adoption needs the user's written confirmation); the overfitting-gap reading of a pilot null.
+- **Auditor ruling on the two-arm pre-registration (537b8b3, code 5d4c4e3): APPROVED.** Adapter rank 7, stem 96
+  (573,462 trainable vs the refiner's 571,571; LoRA down1 38,528 / down2 77,056 / down3 154,112 / body 286,720,
+  stem 17,046), set in 5364682; the wide-stem option was rejected as "a second refiner" that blurs the placement
+  question. Interpretations accepted: full-frame σ_u on crops (step-0 identity holds on full frames only);
+  unweighted r1 for both arms; the overfit rule on full-frame held-out L1. Steps are matched, FLOPs are not: the
+  adapter backprops through all of DRUNet (≈ 9× slower per step on CPU), recorded as a cost, not a confound.
+  Next: an L4 timing smoke per arm, then a pilot quote (2,000 steps × 2 arms); samples stay on the SSD (≈ 10 GB
+  pilot, ≈ 35 GB full). No run before the user's go.

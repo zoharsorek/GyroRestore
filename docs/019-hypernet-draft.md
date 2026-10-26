@@ -4825,3 +4825,13 @@ approval, and after the user's GPU go.
     specifically. Correction-size penalty: Guan et al. (TMLR 2024) τ‖f‖², τ = 0.1.
   - Sample budget: the W pilot overfit at 360 samples; the adapter likely needs more than the §27 pilot's 360.
   - Unverified: Gilton TCI venue, DiffBIR ECCV listing, AdaptSR venue, Shoushtari's adapted layers.
+- **Auditor ruling on the adapter amendments (491aacd): A, B, D APPROVED; C APPROVED with edits.**
+  - (A) Side stem at m_head; LoRA (B = 0) on m_down1–3 + m_body; m_up / m_tail frozen. The pre-registration records
+    the final rank and the parameter count per module. The bit-exact identity test stays.
+  - (B) Descriptive: each arm reported on the held-out perturbed draws next to the clean no-harm gate.
+  - (C) Prior-preservation flag (not a gate): the adapter with r = 0 and an empty light_y (measures LoRA's encoder
+    drift) vs plain DRUNet on AWGN denoising, two-sided |Δ PSNR| ≤ 0.05 dB at σ 15 / 25 / 50. Data: CBSD68
+    fetched to the SSD (needs the user's OK); fallback S P2 held[30:] crops, never train ids. If it trips, it is
+    reported next to the gallery and adopting the adapter needs the user's written confirmation.
+  - (D) "Overfitting gap" defined now: held loss reaches its minimum before 50% of steps AND train loss falls ≥ 20%
+    after that point. A pilot null meeting it reads "data-limited"; otherwise a null for that arm.

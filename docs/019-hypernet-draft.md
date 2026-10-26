@@ -4752,3 +4752,16 @@ approval, and after the user's GPU go.
     blind σ), Spearman. If step 2 is built, it trains and fits in the evaluation's regime (the fair field on S train
     ids, r27 perturbation as augmentation only), gated on S50 G1 as here.
   - **Lesson:** fit frames must use the same H-error regime as the evaluation they are meant to predict.
+- **Oracle ceiling (rule a4d1619), 30 P2-held frames, L4, CUDA, 42 cells each** (record `reports/s30/oracle.json`,
+  rows on the SSD at `benchmarks/s30-oracle`). Per-frame best cell − reference cell:
+  | reference | mean | median | p90 | frame-bootstrap CI low |
+  |---|---|---|---|---|
+  | selected (σ 25, c 0.35) | +0.636 | +0.489 | +1.283 | +0.416 |
+  | σ-only (σ 15, c 1.0) | +0.665 | +0.541 | +1.306 | +0.437 |
+  - **PASS for both references → step 2 (per-image learned σ / c) is worth building** by the pre-registered rule.
+  - Best cells pile up at the grid edges: 20 of 30 at c 0.25 (the smallest c), 10 of 30 at σ 10 (the smallest σ),
+    while others prefer σ 49–70. The ceiling is therefore a lower bound on the grid, and the spread is real.
+  - Caveat carried from the evaluation audit: these frames use the r27 perturbed-H regime, not S50's
+    GyroDeblurNet-fair field, so the ceiling may overstate step 2 on S50. Step 2, if built, trains in the
+    evaluation's regime and is gated on S50 G1.
+  - Pending descriptive line: Spearman of per-frame best σ vs PSF length and blind σ.

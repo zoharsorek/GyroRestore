@@ -4650,3 +4650,11 @@ approval, and after the user's GPU go.
     pnp.py already has via `saturated` / clip_level). Its DWDN repo URL is likely wrong. Verify before citing.
   - Not new or contradicted: perturbed-H refiner training (r27 already, 80/20); the feature-space refiner (§13 head
     −0.01 dB; S-training hurt R20, §18); stage-1 ringing (§28).
+- **Auditor view on the user's three directions (26 Oct, after Gemini's second answer); planning only.**
+  - Corrections to Gemini: "018 A-unrolled +2.0 dB" is the S-fine-tuned DRUNet (s13A) that hurt R20 (§18), not
+    independent evidence for unfolding. Its +2.5–4 dB refiner estimate has no basis (§13 estimated +0.5–1.5; the §13
+    head after A gave −0.01; the §16 x_K-only refiner +0.06 over identity on train).
+  - Ranking: (1) the §27 refiner (approved, never run), run as written ON TOP of the re-tuned 1-step candidate and
+    judged against it; (2) unfolding with DRUNet frozen: per-image (λ, σ) from y / H statistics (step 2), not in
+    the same arm as the refiner; (3) a residual-conditioned denoiser adapter last (the W pilot showed the residual
+    signal barely beats a location prior; highest §18 risk; zero-init with a β dial, only if 1 and 2 stall).

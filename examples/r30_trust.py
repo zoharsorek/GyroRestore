@@ -432,6 +432,41 @@ def fit(args):
 ORACLE_REFS = {"selected": (25, 0.35), "sigma_only": (15, 1.0)}  # §30 pre-registered references
 
 
+def oracle_case(case, regime, starts, st, mats, device):
+    """(noisy, ref, op, support). "r27": one perturbed draw (seed "r30-fit-{case}"); "fair": the
+    S50 evaluation path (gamma_wrap.run_s: u018_pilot.dev_case + the GyroDeblurNet-fair field)."""
+    if regime == "fair":
+        from gamma_wrap import MotionBlur, converted, fair_field, u018_pilot, window
+
+        noisy, ref, _, _, _ = u018_pilot.dev_case(ROOT, case, starts, st, mats)
+        h, w = converted(fair_field(case, *window(case, starts, st))[0], "unshift")
+        op = MotionBlur(h.float().to(device), w.float().to(device), SHAPE)
+    else:
+        p = perturb.sample(random.Random(f"r30-fit-{case}"), SHAPE[1], SHAPE[0])
+        noisy, ref = r27.observed(case, p, mats)
+        op = r27.operator(case, p, starts, st, 0, device)
+    noisy = torch.as_tensor(noisy)
+    return noisy, ref, op, op.mask.cpu().numpy() & ~light_y(noisy)
+
+
+def describe(noisy, op, support):
+    """Descriptive predictors (auditor, §30): median PSF length over the support, blind σ."""
+    length = psf_length(op.homographies.cpu().double(), support.shape)
+    sigma = max(blind_sigma(noisy.numpy(), support), FLOOR)
+    return {"psf_len": float(np.median(length[support])), "blind_sigma": float(sigma)}
+
+
+def oracle_desc(args):
+    """Descriptors only (no restoration, CPU), for rows written before `describe` existed."""
+    starts, st = stream(ROOT)
+    mats = rsblur.matrices()
+    out = guard(args.out)
+    for case in p2_ids("held")[: args.frames]:
+        noisy, _, op, support = oracle_case(case, args.regime, starts, st, mats, "cpu")
+        with out.open("a") as f:
+            f.write(json.dumps({"case": case} | describe(noisy, op, support)) + "\n")
+
+
 def oracle(args):
     """§30 per-frame oracle ceiling (pre-registered a4d1619): P2 held[:N], one perturbed draw each
     (seed "r30-fit-{case}"), uniform weight c × σ full grid, 1 stage. Resumable jsonl, one row per
@@ -448,10 +483,7 @@ def oracle(args):
     for case in p2_ids("held")[: args.frames]:
         if case in done:
             continue
-        p = perturb.sample(random.Random(f"r30-fit-{case}"), SHAPE[1], SHAPE[0])
-        noisy, ref = r27.observed(case, p, mats)
-        op = r27.operator(case, p, starts, st, 0, device)
-        support = op.mask.cpu().numpy() & ~light_y(noisy)
+        noisy, ref, op, support = oracle_case(case, args.regime, starts, st, mats, device)
         y = noisy.permute(2, 0, 1).float().contiguous().to(device)
         psnr = {}
         for s in GRID:
@@ -463,7 +495,7 @@ def oracle(args):
                 psnr[f"{s}_{c}"] = gyroblur_metrics(x.cpu(), ref)["psnr_db"]
             print("ORACLE_SIGMA", case, s, flush=True)  # liveness for the stall watcher
         with out.open("a") as f:
-            f.write(json.dumps({"case": case, "psnr": psnr}) + "\n")
+            f.write(json.dumps({"case": case, "psnr": psnr} | describe(noisy, op, support)) + "\n")
         print("ORACLE", case, f"{max(psnr.values()):.3f}", flush=True)
 
 
@@ -485,8 +517,18 @@ def oracle_stats(rows, resamples=1000):
 
 
 def oracle_report(args):
+    from scipy.stats import spearmanr
+
     rows = [json.loads(x) for x in args.rows.read_text().splitlines()]
     print("ORACLE_STATS", json.dumps(oracle_stats(rows)), flush=True)
+    if args.desc:
+        extra = {r["case"]: r for r in map(json.loads, args.desc.read_text().splitlines())}
+        rows = [extra[r["case"]] | r for r in rows]
+    if all("psf_len" in r for r in rows):  # descriptive only (auditor): best σ vs predictors
+        best = [int(max(r["psnr"], key=r["psnr"].get).split("_")[0]) for r in rows]
+        keys = ("psf_len", "blind_sigma")
+        rho = {k: float(spearmanr(best, [r[k] for r in rows])[0]) for k in keys}
+        print("ORACLE_SPEARMAN", json.dumps(rho), flush=True)
 
 
 def auc(pos, neg):
@@ -606,8 +648,14 @@ def main():
     o = sub.add_parser("oracle")
     o.add_argument("--frames", type=int, required=True)
     o.add_argument("--out", type=Path, required=True)
+    o.add_argument("--regime", choices=("r27", "fair"), default="r27")
+    d = sub.add_parser("oracle-desc")
+    d.add_argument("--frames", type=int, required=True)
+    d.add_argument("--out", type=Path, required=True)
+    d.add_argument("--regime", choices=("r27", "fair"), default="r27")
     q = sub.add_parser("oracle-report")
     q.add_argument("--rows", type=Path, required=True)
+    q.add_argument("--desc", type=Path)
     e = sub.add_parser("pilot-eval")
     e.add_argument("--data", type=Path, required=True)
     e.add_argument("--ckpt", type=Path, default=CKPT)
@@ -622,6 +670,7 @@ def main():
         "pilot-eval": pilot_eval,
         "oracle": oracle,
         "oracle-report": oracle_report,
+        "oracle-desc": oracle_desc,
     }[args.cmd](args)
 
 

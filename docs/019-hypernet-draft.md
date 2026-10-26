@@ -4765,3 +4765,19 @@ approval, and after the user's GPU go.
     GyroDeblurNet-fair field, so the ceiling may overstate step 2 on S50. Step 2, if built, trains in the
     evaluation's regime and is gated on S50 G1.
   - Pending descriptive line: Spearman of per-frame best σ vs PSF length and blind σ.
+- **Audit of the oracle (thesis_auditor): PASS CONFIRMED** (recomputed; means and quantiles exact, CI lows +0.406 /
+  +0.427 with their bootstrap stream). Wording: it **passes on the pre-registered mean; the median vs the selected
+  setting is +0.49, so the gain is concentrated in a subset of frames (p90 +1.28)**. Auditor finding: a per-frame
+  σ-only oracle (c fixed at 1) vs σ 15 gives only +0.436 mean / +0.359 median, below the 0.5 bar: about a third of
+  the ceiling needs per-frame c, although a global c lost on S50.
+- **Descriptive, perturbed-H regime (30 frames):** Spearman of per-frame best σ vs median PSF length over the
+  support = **−0.78**; vs blind σ = −0.12. Longer blur → smaller best σ. (`oracle-desc`, CPU; rows
+  `benchmarks/s30-oracle/desc_r27.jsonl`.)
+- **Pre-registration: the oracle in the evaluation's regime** (auditor ruling, before step 2 is built). Same 30
+  P2-held frames (held[:30]), same 42-cell grid, 1 stage, same a4d1619 rule and references, but each frame is built
+  on the S50 evaluation path (`oracle --regime fair`: u018_pilot.dev_case observation + the GyroDeblurNet-fair field,
+  unshift; code identical to gamma_wrap.run_s). One L4, CUDA.
+  - PASS (both references: mean ≥ 0.5 dB AND CI low > 0.3) → build step 2, trained in this regime, gated on S50 G1.
+  - FAIL → the per-frame ceiling is an artefact of the perturbed-H regime; step 2 is shelved and §27 goes next.
+  - Reported alongside, descriptive only: median, p90, best-cell counts, the σ-only (c = 1) per-frame oracle, and
+    Spearman of best σ vs PSF length and blind σ.

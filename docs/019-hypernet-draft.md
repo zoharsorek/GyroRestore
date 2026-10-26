@@ -4882,3 +4882,17 @@ approval, and after the user's GPU go.
   = 360 samples, split as --part 0/1/2 of 3 (12 shards each) over one L4 + two T4s (a third L4 was refused while
   the fair-regime oracle holds one). Each shard (10 samples, about 270 MB) is downloaded with its .sha256 sidecar
   and checked locally into `benchmarks/s27-e1-samples` on the SSD. VM backstop 2 h, watcher deadline 23:38.
+- **Oracle in the evaluation regime (pre-registered 95ebb46): PASS by rule a4d1619** (30 frames, L4, CUDA; record
+  `reports/s30/oracle_fair.json`, rows `benchmarks/s30-oracle-fair`). Per-frame best − reference: selected (25, 0.35)
+  mean +0.819, median +0.864, p90 +1.359, CI low +0.652; σ-only (15, 1.0) mean +0.810, median +0.882, p90 +1.333,
+  CI low +0.652. Frame 17 matches the MPS smoke (19.399).
+  - **Descriptive, and decisive for what step 2 should be:** the best cells sit at σ 70 on 22/30 frames (the grid's
+    top edge) and c 0.35 on 15/30. The best single global cell in sample is (70, 0.35); the per-frame oracle beats
+    it by only +0.117 mean, +0.034 median (p90 +0.38, CI low +0.049). The pre-registered references came from the
+    perturbed-H fit and sit far from this regime's optimum, so the rule's pass is mostly a global re-tune, not
+    per-image adaptivity. vs the 1-step early stop (49, 1.0): +0.576 mean, +0.373 median.
+  - Spearman of best σ vs PSF length +0.30, vs blind σ +0.26 (vs −0.78 / −0.12 under perturbed H): the
+    perturbed-H relation does not carry over.
+  - Per-frame σ-only (c = 1) vs (15, 1.0): +0.666 mean.
+  - Caveats: the global cell is chosen in sample on the same 30 frames (slightly optimistic for the global); σ 70 is
+    the grid edge, so the global optimum may lie above it.

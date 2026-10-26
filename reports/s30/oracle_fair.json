@@ -1,0 +1,56 @@
+{
+ "rule": "a4d1619 (fair regime, pre-registered 95ebb46)",
+ "rows": "benchmarks/s30-oracle-fair/out/oracle_cells.jsonl",
+ "stats": {
+  "selected_25_0.35": {
+   "mean": 0.819,
+   "median": 0.864,
+   "p90": 1.359,
+   "ci95_low": 0.652,
+   "pass": true
+  },
+  "sigma_only_15_1.0": {
+   "mean": 0.81,
+   "median": 0.882,
+   "p90": 1.333,
+   "ci95_low": 0.652,
+   "pass": true
+  },
+  "step2_worth_building": true
+ },
+ "descriptive": {
+  "spearman_best_sigma": {
+   "psf_len": 0.303,
+   "blind_sigma": 0.259
+  },
+  "best_sigma_counts": {
+   "70": 22,
+   "49": 4,
+   "35": 4
+  },
+  "best_c_counts": {
+   "0.35": 15,
+   "0.5": 7,
+   "0.25": 5,
+   "1.0": 2,
+   "0.7": 1
+  },
+  "per_frame_sigma_only_c1_vs_15_1.0": {
+   "mean": 0.666,
+   "median": 0.666
+  },
+  "global_best_cell_in_sample": "70_0.35 (mean 18.174)",
+  "per_frame_vs_global_best_70_0.35": {
+   "mean": 0.117,
+   "median": 0.034,
+   "p90": 0.38,
+   "ci95_low": 0.049
+  },
+  "per_frame_vs_e1_49_1.0": {
+   "mean": 0.576,
+   "median": 0.373,
+   "p90": 1.504,
+   "ci95_low": 0.384
+  }
+ }
+}

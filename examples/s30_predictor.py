@@ -139,6 +139,9 @@ def fixed(args):
 def gate1(args):
     train_rows = in_band(load(args.data, "train"), args.fold, inside=False)
     held = in_band(load(args.data, "held"), args.fold, inside=True)
+    if not held:
+        print("GATE1_EMPTY_BAND", args.fold, flush=True)
+        return None
     fs, fc = fixed_point(stack(train_rows, "table_l1"))
     os_, oc = fixed_point(stack(held, "table_l1"))  # the held band's own (in-sample) fixed
     psnr, l1 = stack(held, "table_psnr").double(), stack(held, "table_l1").double()

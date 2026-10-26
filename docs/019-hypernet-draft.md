@@ -4981,3 +4981,12 @@ approval, and after the user's GPU go.
   GATE_UNPASSABLE pre-check). Interpretation to note: crop-mode DRUNet σ_u per node comes from the full-frame e1
   solve (a per-node full solve would cost 35×); --full mode is exact. Full suite: 514 pass (the repository test now
   includes adapter.py / predictor.py code-map rows).
+- **Step-2 L4 timing smoke (91b6631): mechanics PASS.** Tables for 4 train + 3 held crop samples + 1 held full
+  frame; predictor 20 steps (it moved off (49, 1) toward (28, 0.58)); fixed; gate1 fold b ran end to end (2
+  samples; numbers meaningless). Fold a had an empty held band and crashed; fixed with a GATE1_EMPTY_BAND guard.
+  - **Cost driver: table time per sample varies 21–186 s on L4 (mean ≈ 80 s; full frame 284 s)**, by blur length and
+    CG conditioning. At L4 ≈ 1.7 units/h that is ≈ 0.04 units per crop sample: 1,000 train + 200 held + V1 ≈ 45–50
+    units. The 35 nodes are independent CG solves on small 384² crops, so the GPU is likely underused. Batching
+    nodes into one solve is the obvious speed-up, to be built and verified bit-for-bit vs per-node before any quote.
+  - Cost-quote correction: my expected-unit quotes for L4 runs today used ≈ 0.7 units/h; the balance shows ≈ 1.7
+    units/h (the fair-regime oracle, 2.55 h, cost ≈ 4.3 against a quoted ≈ 3; inside its worst case).

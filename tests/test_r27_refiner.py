@@ -71,3 +71,80 @@ def test_clean_draw_is_the_s_fair_path_and_ids_are_committed():
     noisy, ref = r27.observed(case, clean, mats)
     want, want_ref, *_ = u018_pilot.dev_case(r27.ROOT, case, starts, st, mats)
     assert torch.equal(noisy, want) and np.array_equal(ref, want_ref)
+
+
+def _e1_rows(n=2, h=48, w=64):
+    g = torch.Generator().manual_seed(1)
+    return [
+        {
+            "s1": (torch.rand(3, h, w, generator=g) * 1.3 - 0.1).half(),
+            "z1": torch.rand(3, h, w, generator=g).half(),
+            "r1": (torch.randn(3, h, w, generator=g) * 0.01).half(),
+            "light": torch.rand(h, w, generator=g) > 0.9,
+            "valid": torch.rand(h, w, generator=g) > 0.1,
+            "sharp": (torch.rand(h, w, 3, generator=g) * 255).to(torch.uint8),
+            "sigma_u": 0.05 + 0.01 * i,
+            "clean": i == 0,
+            "base_psnr": 20.0,
+        }
+        for i in range(n)
+    ]
+
+
+def test_e1_refiner_channels_and_step0_is_z1_bit_exact():
+    rows = _e1_rows()
+    b = r27.batch_e1(rows, [0, 1], [(0, 0, 0)] * 2, torch.device("cpu"))
+    assert r27.ARCH1["channels"] == 3 + 3 + 3 + 1 + 1  # s1^γ, z1^γ, r1, light_y, valid
+    with torch.no_grad():
+        assert torch.equal(r27.Refiner1()(b), b["z1"])
+
+
+def test_denoise_e1_matches_gamma_denoise_bit_exact():
+    from gyrorestore.drunet import DRUNet, gamma_denoise
+
+    torch.manual_seed(0)
+    dru = DRUNet(channels=3, widths=(4, 8, 8, 8), blocks=2).eval()
+    s1 = torch.rand(3, 40, 52) * 1.2 - 0.1  # not a multiple of 8: the pad path
+    sigma = 49 / 255
+    with torch.no_grad():
+        want = gamma_denoise(dru, s1, sigma, sigma_map=False)
+        got = r27.denoise_e1(dru, s1[None], [r27.scalar_sigma_u(s1, sigma)])[0]
+    assert torch.equal(got, want)
+
+
+def test_e1_adapter_step0_is_plain_denoiser_bit_exact():
+    pytest.importorskip("gyrorestore.adapter")
+    from gyrorestore.adapter import AdaptedDRUNet
+    from gyrorestore.drunet import DRUNet
+
+    torch.manual_seed(0)
+    dru = DRUNet(channels=3, widths=(4, 8, 8, 8), blocks=2).eval()
+    rows = _e1_rows()
+    b = r27.batch_e1(rows, [0, 1], [(8, 8, 32)] * 2, torch.device("cpu"))
+    model = r27.Adapter1.__new__(r27.Adapter1)
+    torch.nn.Module.__init__(model)
+    model.net = AdaptedDRUNet(dru, rank=r27.RANK)
+    with torch.no_grad():
+        got = model(b)
+        want = r27.denoise_e1(dru, b["s1"], b["sigma_u"])
+    assert torch.equal(got, want)
+
+
+def test_overfit_gap_definition():
+    steps = [200, 400, 600, 800, 1000]
+    # held minimum at 400 (< 50%), train falls 1.0 → 0.7 after it: gap
+    assert r27.overfit_gap(steps, [1.2, 1.0, 0.9, 0.8, 0.7], [0.5, 0.4, 0.45, 0.5, 0.55], 1000)
+    # train falls only 10% after the minimum: no gap
+    assert not r27.overfit_gap(steps, [1.2, 1.0, 0.95, 0.92, 0.9], [0.5, 0.4, 0.45, 0.5, 0.5], 1000)
+    # held keeps improving (minimum at the end): no gap
+    assert not r27.overfit_gap(steps, [1.2, 1.0, 0.8, 0.6, 0.5], [0.5, 0.45, 0.4, 0.35, 0.3], 1000)
+
+
+def test_e1_crops_draw_like_the_8stage_crops():
+    rows = _e1_rows(3, 300, 320)
+    for r in rows:
+        r["features"] = torch.zeros(1, 300, 320)
+    a, b = torch.Generator().manual_seed(0), torch.Generator().manual_seed(0)
+    r27.crops(rows, a, torch.device("cpu"))
+    r27.crops_e1(rows, b, torch.device("cpu"))
+    assert torch.equal(a.get_state(), b.get_state())

@@ -4970,3 +4970,14 @@ approval, and after the user's GPU go.
   - The two-arm pilot waits for the base (the predictor, or the fair global re-fit if gate 1 fails); the e1-base
     samples are kept. Order: unit tests → CPU smoke → L4 timing smoke + quote → the user's go. Never tune on R20;
     per-scene (σ, c) is logged only.
+- **e1-base two-arm samples complete:** 36 shards (300 train + 60 held samples, 2 draws of the first 150 train /
+  30 held committed frames) on the SSD at `benchmarks/s27-e1-samples`, every shard SHA-verified locally; all three
+  VMs released.
+- **Step-2 code (commit after this entry's parent):** `perturb.scale(p, k)` (k = 0 ≡ the S50 fair path bit for bit,
+  operator and observation; k = 1 ≡ p); `examples/s30_table.py` (full-frame predictor inputs ×4 downsampled + a
+  7σ × 5c crop loss table, (49, 1) node ≡ e1 bit for bit; ≈ 1 MB/sample; CPU 156 s/sample, 3.6 s/node);
+  `gyrorestore.predictor.ParamPredictor` (217,858 parameters, no normalisation layers so global magnitudes
+  survive; zero-init → exactly (49, 1)) and `examples/s30_predictor.py` (train / fixed / gate1 with the
+  GATE_UNPASSABLE pre-check). Interpretation to note: crop-mode DRUNet σ_u per node comes from the full-frame e1
+  solve (a per-node full solve would cost 35×); --full mode is exact. Full suite: 514 pass (the repository test now
+  includes adapter.py / predictor.py code-map rows).

@@ -4699,3 +4699,9 @@ approval, and after the user's GPU go.
     reproduces within 0.02 dB, and any per-case |ΔPSNR| > 0.1 dB is flagged as a fault and that result is re-cited
     from CUDA only. Sent to the auditor for confirmation before the rows are compared.
   - VM "oracle" (one L4): `r30_trust.py oracle --frames 30` (P2 held[:30]), then `oracle-report`; rule a4d1619.
+- **§30 evaluation + oracle launched (26 Oct ≈ 13:33; sessions s30eval-1333, s30orac-1334; commit 3b9c38f).**
+  - Slip: my first launch passed the file list as one zsh word, so nothing was uploaded and the empty checksum lists
+    "matched"; both L4s sat idle ≈ 15–20 min (≈ 1 unit) until I re-uploaded with a bash script that also requires
+    the checksum count to equal the file count. The 80 MB S50 tar then failed upload 3× (the known > 40 MB limit) and
+    went up in 35 MB parts with a VM-side SHA check. The first (empty) launch.py armed the VM backstops early:
+    eval releases at ≈ 17:35, oracle at ≈ 18:35; watcher deadlines 17:23 / 18:24.

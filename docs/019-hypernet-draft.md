@@ -4781,3 +4781,12 @@ approval, and after the user's GPU go.
   - FAIL → the per-frame ceiling is an artefact of the perturbed-H regime; step 2 is shelved and §27 goes next.
   - Reported alongside, descriptive only: median, p90, best-cell counts, the σ-only (c = 1) per-frame oracle, and
     Spearman of best σ vs PSF length and blind σ.
+- **Audit of the fair-regime pre-registration (thesis_auditor): APPROVED** (oracle_case "fair" matches
+  gamma_wrap.run_s line for line; r27 branch unchanged). MPS 1-frame smoke, mechanics only: case 17, 42 cells,
+  PSF length 72.7, blind σ 0.031.
+  - Transfer lesson, example: case 30 has median PSF length 66 in the fair regime vs 216 under the r27 perturbation,
+    which is why the r27 fit did not carry over to S50.
+  - Forward note (no change to this run): if the fair regime also shows a strong best-σ vs PSF-length relation,
+    step 2's first form is the simplest learned rule (log σ and c as a linear / monotone function of log PSF length
+    + blind σ, fitted on fair-regime fit frames); a network only if that rule leaves a pre-registered share of the
+    oracle gap.

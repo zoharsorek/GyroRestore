@@ -4738,3 +4738,17 @@ approval, and after the user's GPU go.
   - **MPS re-check: ALL PASS.** S50 gB / e1 aggregates within 0.0005 dB (max per case 0.024 / 0.010); V1 single /
     e1 within 0.0002 (max 0.0008); R20 single / e1 ripple and grad energy ≤ 0.03% relative, blob ≤ 0.0007 pp.
     The cited §24–§29 MPS numbers stand.
+- **Audit of the evaluation (thesis_auditor): recomputed from out.tar, all S50 / V1 numbers match to 3 decimals; G1
+  FAIL (both), G2 FAIL, no gallery, MPS re-check PASS — CONFIRMED.** Correction to the reading above:
+  - The S50 positive mean is one outlier: case 5442 (8-stage 24.40, e1 20.98, e1s 32.76, +11.78). Without it
+    e1s − e1 = +0.028; the median over all 50 is +0.089. On S50, σ re-tuning is a **neutral median; one +11.8 dB
+    case dominates the mean**, with large swings both ways (−1.63 … +3.25). Per case, ρ(e1s − e1, e1 − 8-stage) =
+    −0.005: the swings are not explained by how badly e1 does.
+  - Heterogeneity raises the oracle's relevance (per-frame optimal σ varies; 5442 looks like a frame where gentle
+    denoising wins massively), but flags a transfer problem the oracle cannot see: the fit frames and the P2-held
+    oracle use the r27 perturbed-H regime, S50 the GyroDeblurNet-fair field; the +1.55 fit-frame gain mostly
+    vanished on S50, so the oracle may overstate step 2's ceiling on S50.
+  - Ruling: a4d1619's rule unchanged. One added descriptive line: per-frame best σ vs simple predictors (PSF length,
+    blind σ), Spearman. If step 2 is built, it trains and fits in the evaluation's regime (the fair field on S train
+    ids, r27 perturbation as augmentation only), gated on S50 G1 as here.
+  - **Lesson:** fit frames must use the same H-error regime as the evaluation they are meant to predict.

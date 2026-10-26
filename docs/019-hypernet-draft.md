@@ -4809,3 +4809,19 @@ approval, and after the user's GPU go.
   - Controls: match parameters, steps, optimizer, batch, crops and seeds; report wall-clock per step and inference
     time per arm. Note: DRUNet's m_head→m_tail skip carries the head injection to full resolution, so the frozen
     decoder does not block high-frequency corrections.
+- **Literature review on the adapter (literature_reviewer, 26 Oct; numbers read in the papers unless marked).**
+  - No paper puts an adapter or LoRA on DRUNet or any PnP / unfolding prior. No paper compares, at matched
+    capacity, a post-hoc refiner with an in-denoiser adapter for deblurring. Both are novel.
+  - No paper shows that synthetic-only parameter-efficient adaptation keeps real-image quality better than full
+    fine-tuning; every such result adapted on real data. Hypothesis, not expectation.
+  - Placement: CoLoRA (ECCV 2024, NAFNet / Restormer) attributes most of the adaptation to the encoder and decoder
+    ends (≈ 18% of parameters), not the middle; ControlNet / DiffBIR inject a zero-init copy of the encoder into the
+    skips with the decoder locked; AdaptIR finds parallel > sequential adapters. Rank 1–8 suffices everywhere.
+  - Mixed clean / perturbed training (DWDN, Table 5): perturbed-only loses 2.2 dB on accurate kernels for no gain;
+    a mix keeps both. (§27 already has 20% clean draws.)
+  - Under operator mismatch an in-loop network degraded more than a post-hoc one (Gilton et al., arXiv
+    2012.00139): compare the arms under perturbed H, not only clean H.
+  - Losses: L1 + L1-on-FFT (λ 0.1) gave +0.27 dB on GoPro (MIMO-UNet); no evidence that it reduces ringing
+    specifically. Correction-size penalty: Guan et al. (TMLR 2024) τ‖f‖², τ = 0.1.
+  - Sample budget: the W pilot overfit at 360 samples; the adapter likely needs more than the §27 pilot's 360.
+  - Unverified: Gilton TCI venue, DiffBIR ECCV listing, AdaptSR venue, Shoushtari's adapted layers.

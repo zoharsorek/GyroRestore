@@ -4877,3 +4877,8 @@ approval, and after the user's GPU go.
   ≈ 1.3 s/step (4.6× the refiner), 420 ms per frame. Mechanics only: the 20-step held-out deltas mean nothing.
   Pilot estimate on one L4: 360 samples ≈ 1.5 h, refiner 2,000 steps ≈ 15 min, adapter ≈ 50 min (+ held-out
   logging), so ≈ 2.8 h including setup.
+- **User (26 Oct): generate the two-arm pilot samples now on several machines in parallel and save them on the SSD
+  for later use.** Launched 21:53 from e6c1aef (base e1): the first 150 train + 30 held committed frames × 2 draws
+  = 360 samples, split as --part 0/1/2 of 3 (12 shards each) over one L4 + two T4s (a third L4 was refused while
+  the fair-regime oracle holds one). Each shard (10 samples, about 270 MB) is downloaded with its .sha256 sidecar
+  and checked locally into `benchmarks/s27-e1-samples` on the SSD. VM backstop 2 h, watcher deadline 23:38.

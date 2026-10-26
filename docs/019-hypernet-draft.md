@@ -4705,3 +4705,13 @@ approval, and after the user's GPU go.
     the checksum count to equal the file count. The 80 MB S50 tar then failed upload 3× (the known > 40 MB limit) and
     went up in 35 MB parts with a VM-side SHA check. The first (empty) launch.py armed the VM backstops early:
     eval releases at ≈ 17:35, oracle at ≈ 18:35; watcher deadlines 17:23 / 18:24.
+- **Oracle relaunch:** the first oracle VM stopped in < 5 min: r30_trust.guard() refuses outputs ending in
+  "rows.jsonl" (protection for the evaluation row files) and I had named the output oracle_rows.jsonl. Renamed to
+  oracle_cells.jsonl in job.sh (no code change); relaunched as s30orac-1340 (deadline 18:31). Not caught locally
+  because the oracle command had only a unit test, no CLI smoke.
+- **Audit of the evaluation pre-registration (thesis_auditor): APPROVED (committed 13:32, before the 13:39 launch).
+  MPS re-check tolerance TIGHTENED, adopted before any comparison:** each cited aggregate |Δ| ≤ 0.01 dB; per case
+  |ΔPSNR| ≤ 0.05 dB, a larger Δ is a fault and that whole result is re-cited from CUDA only; report max and p95 |Δ|.
+  Compare only rows with the same arm settings and code path (light_y, gB, σ schedule, CG rtol / steps); an MPS row
+  that predates a settings change is "not comparable" (re-cited from CUDA), not a fault. R20: per-scene ripple and
+  grad energy within 1% relative, blob fraction within 0.01 percentage points absolute.

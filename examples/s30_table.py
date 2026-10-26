@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""019 §30 step 2 (learned parameter predictor), data side: per-sample (σ, c) loss tables.
+
+One sample = (case, draw): seeded k ~ U[0, 1.5] and a frozen-range draw from
+random.Random("s30-tab-{case}-{draw}") (clean=False), scaled by perturb.scale(p, k) and applied on
+the fair field (r27.observed / r27.operator; k = 0 is the S50 evaluation path).
+
+inputs   full frame, no grad, ×4 area-downsampled (180×320), fp16: y in display gamma (3),
+         r0 = Hᵀ(H s0 − y) with s0 the stage-1 CG solve at the 1-step early stop (σ 49/255, c 1)
+         (3), PSF length in px (1), light_y (1), valid (1); scalars: blind noise σ, the e1 σ_u.
+table    the frozen 1-stage pipeline at every (σ, c) node of GRID_SIGMA × GRID_C: L1 vs sharp/255
+         (the r27 training loss) and gyroblur PSNR. Default on a seeded 384² crop (crop operator,
+         r1_train redraws): the noise σ is the full frame's, and DRUNet's σ_u is the full frame's
+         from s0 at the node's σ (r27.scalar_sigma_u; ponytail: s0 is the e1 solve, not the node's
+         own, which shifts σ_u slightly at other c; a full-frame solve per node would cost 35×).
+         --full: the full frame, exactly gamma_wrap.dpir at every node (held test frames).
+
+    python examples/s30_table.py --split train|held --frames N --draws D --out DIR [--part i/n]
+        [--full] [--limit L]
+"""
+
+import argparse
+import random
+import sys
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch.nn import functional as F
+
+sys.path.insert(0, str(Path(__file__).parent))
+import r27_refiner as r27  # noqa: E402
+from gamma_wrap import FLOOR  # noqa: E402
+from head_cache import valid, write  # noqa: E402
+from r1_train import crop_homographies  # noqa: E402
+from r30_trust import drunet_on, guard, p2_ids  # noqa: E402
+from s26_feasibility2 import psf_length  # noqa: E402
+from s_fair_eval import SHAPE, light_y, stream  # noqa: E402
+from s_solver_check import ROOT  # noqa: E402
+from u018_pilot import REDRAWS  # noqa: E402
+
+from gyrorestore import perturb, rsblur  # noqa: E402
+from gyrorestore.benchmark import gyroblur_metrics  # noqa: E402
+from gyrorestore.drunet import gamma_denoise  # noqa: E402
+from gyrorestore.operator import MotionBlur  # noqa: E402
+from gyrorestore.pnp import blind_sigma, restore_pnp  # noqa: E402
+
+GRID_SIGMA = (10, 20, 35, 49, 70, 100, 140)  # ×1/255
+GRID_C = (0.1, 0.2, 0.35, 0.6, 1.0)
+K_MAX, CROP, DOWN, SHARD, HELD_SKIP = 1.5, 384, 4, 10, 30
+assert 49 in GRID_SIGMA and 1.0 in GRID_C  # the step-0 node (1-step early stop)
+
+
+def table_ids(split):
+    """P2 "train" (sample order) or P2 "held" minus held[:30] (in-sample for the §30 oracles)."""
+    held = p2_ids("held")
+    ids = p2_ids("train") if split == "train" else held[HELD_SKIP:]
+    assert not set(ids) & (set(p2_ids("fit")) | set(held[:HELD_SKIP]))
+    return ids
+
+
+def draw_of(case, draw):
+    """(k, perturbation, crop rng): all from one seeded stream."""
+    rng = random.Random(f"s30-tab-{case}-{draw}")
+    k = rng.uniform(0, K_MAX)
+    p = perturb.scale(perturb.sample(rng, SHAPE[1], SHAPE[0], clean=False), k)
+    return k, p, np.random.default_rng(rng.getrandbits(63))
+
+
+def node(y, op, support, dru, sigma_n, s, c, s0=None):
+    """The frozen 1-stage pipeline at start σ s/255 and uniform data weight c. s0=None: DRUNet's σ_u
+    from the solve itself (gamma_wrap.dpir exactly); else the scalar σ_u of s0 at σ s/255."""
+    mask = torch.from_numpy(support).to(y.device)[None].expand(3, -1, -1)
+    weight = None if c == 1.0 else torch.full_like(y[:1], c)
+    if s0 is None:
+
+        def den(x, sig):
+            return gamma_denoise(dru, x, sig, sigma_map=False)
+    else:
+        sigma_u = r27.scalar_sigma_u(s0, s / 255)
+
+        def den(x, _sig):
+            return r27.denoise_e1(dru, x[None], sigma_u)[0]
+
+    with torch.no_grad():
+        return restore_pnp(y, op.forward, op.adjoint, den, noise_sigma=sigma_n, mask=mask,
+                           stages=1, start_sigma=s / 255, data_weight=weight).image  # fmt: skip
+
+
+def table(y, op, support, sharp, dru, sigma_n, s0=None):
+    """[len(GRID_SIGMA) × len(GRID_C)] L1 vs sharp/255 and PSNR."""
+    target = torch.from_numpy(sharp).permute(2, 0, 1).float().div(255).to(y.device)
+    l1, psnr = torch.zeros(len(GRID_SIGMA), len(GRID_C)), torch.zeros(len(GRID_SIGMA), len(GRID_C))
+    for i, s in enumerate(GRID_SIGMA):
+        for j, c in enumerate(GRID_C):
+            x = node(y, op, support, dru, sigma_n, s, c, s0)
+            l1[i, j] = float(F.l1_loss(x, target))
+            psnr[i, j] = gyroblur_metrics(x.cpu(), sharp)["psnr_db"]
+    return l1, psnr
+
+
+def crop_of(op, rng):
+    """A seeded CROP² window and its crop operator (r1_train redraws); None if all redraws fail."""
+    h = op.homographies.double().cpu()
+    for _ in range(REDRAWS + 1):
+        top, left = int(rng.integers(SHAPE[0] - CROP + 1)), int(rng.integers(SHAPE[1] - CROP + 1))
+        hc = crop_homographies(h, left, top).float().to(op.weights.device)
+        try:
+            return top, left, MotionBlur(hc, op.weights, (CROP, CROP))
+        except ValueError:  # the motion left the crop: a new position from the same stream
+            continue
+    return None
+
+
+def make_sample(case, draw, dru, starts, st, mats, device, full=False):
+    tick = time.perf_counter()
+    k, p, crop_rng = draw_of(case, draw)
+    noisy, sharp = r27.observed(case, p, mats)
+    op = r27.operator(case, p, starts, st, draw, device)
+    light = light_y(noisy)
+    support = op.mask.cpu().numpy() & ~light
+    y = noisy.permute(2, 0, 1).float().contiguous().to(device)
+    sigma_n = max(blind_sigma(noisy.numpy(), support), FLOOR)  # == gamma_wrap.dpir's
+    _, _, s0, _ = r27.e1_solve(y, op, support, dru)
+    with torch.no_grad():
+        r0 = op.adjoint(op.forward(s0) - y)
+    length = torch.from_numpy(psf_length(op.homographies.cpu().double(), SHAPE)).float()
+    masks = [torch.from_numpy(light)[None].float(), op.mask.cpu()[None].float()]
+    maps = torch.cat([y.clamp(0, 1).cpu() ** (1 / 2.2), r0.cpu(), length[None], *masks])
+    inputs = F.avg_pool2d(maps[None], DOWN)[0].half()
+    if full:
+        box = (0, 0, *SHAPE)
+        l1, psnr = table(y, op, support, sharp, dru, sigma_n)
+    else:
+        got = crop_of(op, crop_rng)
+        if got is None:
+            return None
+        top, left, cop = got
+        box = (top, left, CROP, CROP)
+        window = (slice(top, top + CROP), slice(left, left + CROP))
+        cs = cop.mask.cpu().numpy() & ~light[window]
+        yc = y[:, window[0], window[1]].contiguous()
+        l1, psnr = table(yc, cop, cs, sharp[window], dru, sigma_n, s0)
+    return {
+        "case": case,
+        "draw": draw,
+        "k": k,
+        "perturbation": asdict(p),
+        "inputs": inputs,
+        "sigma_n": sigma_n,
+        "sigma_u_e1": r27.scalar_sigma_u(s0, 49 / 255),
+        "box": box,
+        "grid_sigma": GRID_SIGMA,
+        "grid_c": GRID_C,
+        "table_l1": l1,
+        "table_psnr": psnr,
+        "seconds": time.perf_counter() - tick,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--split", choices=("train", "held"), required=True)
+    parser.add_argument("--frames", type=int, required=True)
+    parser.add_argument("--draws", type=int, default=1)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--part", default="0/1")
+    parser.add_argument("--full", action="store_true")
+    parser.add_argument("--limit", type=int, default=SHARD, help="smoke: samples per shard")
+    args = parser.parse_args()
+    device = torch.device(args.device)
+    work = [(c, d) for c in table_ids(args.split)[: args.frames] for d in range(args.draws)]
+    shards = [work[i : i + SHARD] for i in range(0, len(work), SHARD)]
+    part, parts = map(int, args.part.split("/"))
+    dru = drunet_on(device)
+    starts, st = stream(ROOT)
+    mats = rsblur.matrices()
+    out = guard(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    tag = f"{args.split}{'_full' if args.full else ''}"
+    for i in range(part, len(shards), parts):
+        path = out / f"{tag}_{i:03d}.pt"
+        if valid(path):
+            continue
+        tick = time.perf_counter()
+        rows = [make_sample(c, d, dru, starts, st, mats, device, args.full)
+                for c, d in shards[i][: args.limit]]  # fmt: skip
+        rows = [r for r in rows if r is not None]
+        write(rows, path)
+        per = (time.perf_counter() - tick) / max(len(rows), 1)
+        print("SHARD", path.name, len(rows), f"{per:.1f}s/sample", flush=True)
+    print("TABLES_DONE", flush=True)
+
+
+if __name__ == "__main__":
+    main()

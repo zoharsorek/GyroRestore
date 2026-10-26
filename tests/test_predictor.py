@@ -1,0 +1,106 @@
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
+import s30_predictor as sp  # noqa: E402
+
+from gyrorestore.predictor import LOG_C, LOG_S, ParamPredictor, c_map, interp_table, sigma_map
+
+
+def test_zero_init_is_e1_exactly():
+    model = ParamPredictor()
+    assert sum(p.numel() for p in model.parameters()) <= 300_000
+    ls, lc = model(torch.randn(3, 9, 36, 64), torch.rand(3) * 0.05)
+    assert torch.equal(ls, torch.full_like(ls, math.log(49)))
+    assert torch.equal(lc, torch.zeros_like(lc))
+
+
+def test_output_maps_stay_in_grid_and_are_smooth_at_zero():
+    u = torch.linspace(-50, 50, 1001)
+    s, c = sigma_map(u), c_map(u)
+    assert s.min() >= LOG_S[0] - 1e-6 and s.max() <= LOG_S[-1] + 1e-6
+    assert c.min() >= LOG_C[0] - 1e-6 and c.max() <= math.log(2) / 20 + 1e-6
+    z = torch.zeros(1, requires_grad=True)
+    (gs,) = torch.autograd.grad(sigma_map(z).sum(), z)
+    (gc,) = torch.autograd.grad(c_map(z).sum(), z)
+    assert abs(float(gs) - 1) < 1e-6 and abs(float(gc) - 0.5) < 1e-6
+
+
+def test_interp_nodes_linearity_and_gradient():
+    torch.manual_seed(0)
+    table = torch.rand(2, 7, 5, dtype=torch.float64)
+    for i in range(7):
+        for j in range(5):
+            v = interp_table(table, LOG_S[i].expand(2), LOG_C[j].expand(2))
+            assert torch.allclose(v, table[:, i, j])
+    mid = (LOG_S[2] + LOG_S[3]) / 2
+    v = interp_table(table, mid.expand(2), LOG_C[1].expand(2))
+    assert torch.allclose(v, (table[:, 2, 1] + table[:, 3, 1]) / 2)
+    s = torch.tensor([3.1, 4.0], dtype=torch.float64, requires_grad=True)
+    c = torch.tensor([-1.3, -0.4], dtype=torch.float64, requires_grad=True)
+    assert torch.autograd.gradcheck(lambda a, b: interp_table(table, a, b), (s, c))
+
+
+def _rows(n, k, seed=0, split_case=0):
+    """Synthetic records: the optimum σ index follows input channel 7 (light_y) level."""
+    g = torch.Generator().manual_seed(seed)
+    rows = []
+    for t in range(n):
+        level = float(torch.rand(1, generator=g))
+        inputs = torch.zeros(9, 12, 16)
+        inputs[7] = level
+        best = 1 + 4 * level  # fractional σ index in [1, 5]
+        si = torch.arange(7, dtype=torch.float64)[:, None]
+        table = (si - best) ** 2 / 10 + (torch.arange(5, dtype=torch.float64)[None] - 4) ** 2 / 50
+        rows.append({"case": split_case + t // 2, "k": k[t % len(k)], "inputs": inputs.half(),
+                     "sigma_n": 0.03, "table_l1": table.float(), "table_psnr": (-table).float(),
+                     "level": level})  # fmt: skip
+    return rows
+
+
+def test_training_moves_toward_the_input_dependent_optimum():
+    rows = _rows(64, [0.5])
+    torch.manual_seed(0)
+    model = ParamPredictor(widths=(8, 8, 8, 8), hidden=16)
+    opt = torch.optim.Adam(model.parameters(), lr=3e-3)
+    inp, sig, tab = sp.stack(rows, "inputs"), torch.full((64,), 0.03), sp.stack(rows, "table_l1")
+    start = float(interp_table(tab, *model(inp, sig)).mean().detach())
+    for _ in range(300):
+        loss = interp_table(tab, *model(inp, sig)).mean()
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+    ls, _ = model(inp, sig)
+    level = torch.tensor([r["level"] for r in rows])
+    assert float(loss.detach()) < start * 0.5
+    assert np.corrcoef(ls.detach().numpy(), level.numpy())[0, 1] > 0.8
+
+
+def test_fold_masks():
+    rows = [{"k": k} for k in (0.0, 0.1, 0.149, 0.15, 0.7, 1.25, 1.26, 1.5)]
+    for fold in ("a", "b"):
+        inside, outside = sp.in_band(rows, fold, True), sp.in_band(rows, fold, False)
+        assert len(inside) + len(outside) == len(rows)
+        assert not {id(r) for r in inside} & {id(r) for r in outside}
+    assert [r["k"] for r in sp.in_band(rows, "a", True)] == [0.0, 0.1, 0.149]
+    assert [r["k"] for r in sp.in_band(rows, "b", True)] == [1.26, 1.5]
+    assert sp.in_band(rows, "none", True) == []
+
+
+def test_bootstrap_deterministic_and_gate_logic():
+    gain, cases = np.linspace(-0.1, 0.5, 40), np.repeat(np.arange(20), 2)
+    assert sp.bootstrap(gain, cases) == sp.bootstrap(gain, cases)
+    assert sp.gate_unpassable(0.19) and not sp.gate_unpassable(0.2)
+
+
+def test_fixed_point_finds_the_mean_minimiser():
+    rows = _rows(16, [0.5])
+    for r in rows:  # same optimum everywhere: σ node 3 (49), c node 4 (1.0)
+        si = torch.arange(7, dtype=torch.float64)[:, None]
+        r["table_l1"] = ((si - 3) ** 2 + (torch.arange(5)[None] - 4) ** 2).float()
+    ls, lc = sp.fixed_point(sp.stack(rows, "table_l1"))
+    assert abs(ls - math.log(49)) < 1e-9 and abs(lc) < 1e-9

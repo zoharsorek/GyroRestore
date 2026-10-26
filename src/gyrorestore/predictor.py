@@ -1,0 +1,88 @@
+"""019 §30 step 2: a learned per-image (σ, c) predictor for the frozen 1-stage pipeline.
+
+Trained against a precomputed per-sample loss table over GRID_SIGMA × GRID_C (auditor f202e64):
+the loss is the table L1 bilinearly interpolated in (log σ, log c) at the predicted point.
+
+Output map, exact at init (zero-init last layer → u = v = 0 → (σ 49, c 1.0)):
+- log σ = m + w·tanh(u / w), w = (log 140 − m) for u ≥ 0 and (m − log 10) for u < 0; m = log 49.
+  Slope 1 at u = 0 on both sides, so the map is C¹ and stays inside [10, 140].
+- c: g = (softplus(0) − softplus(−β v)) / β (g(0) = 0 exactly, slope ½ at v = 0, g ≤ log 2 / β),
+  then log c = L·tanh(g / L) for g < 0 (L = log 10, floor c = 0.1). With β = 20,
+  c ≤ 2^(1/20) ≈ 1.035; interp_table clamps to the grid, so above c = 1 the table reads its c = 1
+  edge with zero c-gradient.
+"""
+
+import math
+
+import torch
+from torch import Tensor, nn
+from torch.nn import functional as F
+
+GRID_SIGMA = (10, 20, 35, 49, 70, 100, 140)  # ×1/255
+GRID_C = (0.1, 0.2, 0.35, 0.6, 1.0)
+LOG_S = torch.tensor(GRID_SIGMA, dtype=torch.float64).log()
+LOG_C = torch.tensor(GRID_C, dtype=torch.float64).log()
+S0, C0, BETA = 49.0, 1.0, 20.0
+
+
+def sigma_map(u: Tensor) -> Tensor:
+    m, lo, hi = math.log(S0), float(LOG_S[0]), float(LOG_S[-1])
+    up, down = hi - m, m - lo
+    return m + torch.where(u >= 0, up * torch.tanh(u / up), down * torch.tanh(u / down))
+
+
+def c_map(v: Tensor) -> Tensor:
+    zero = F.softplus(torch.zeros_like(v))
+    g = (zero - F.softplus(-BETA * v)) / BETA
+    span = math.log(C0) - float(LOG_C[0])
+    return math.log(C0) + torch.where(g < 0, span * torch.tanh(g / span), g)
+
+
+def interp_table(table: Tensor, log_sigma: Tensor, log_c: Tensor) -> Tensor:
+    """table B×S×C on (LOG_S, LOG_C) → batched bilinear value at (log σ, log c), clamped to grid."""
+    gs, gc = LOG_S.to(table), LOG_C.to(table)
+
+    def axis(x, g):
+        x = x.to(table).clamp(g[0], g[-1])
+        i = (torch.searchsorted(g, x.detach().contiguous(), right=True) - 1).clamp(0, len(g) - 2)
+        return i, (x - g[i]) / (g[i + 1] - g[i])
+
+    (i, t), (j, s) = axis(log_sigma, gs), axis(log_c, gc)
+    b = torch.arange(table.shape[0], device=table.device)
+    v00, v01 = table[b, i, j], table[b, i, j + 1]
+    v10, v11 = table[b, i + 1, j], table[b, i + 1, j + 1]
+    return (1 - t) * ((1 - s) * v00 + s * v01) + t * ((1 - s) * v10 + s * v11)
+
+
+def _block(cin, cout):
+    # No GroupNorm / BatchNorm: per-sample normalisation would erase global magnitudes (residual
+    # energy, σ_u level), which are exactly the signal the (σ, c) choice depends on.
+    return nn.Sequential(
+        nn.Conv2d(cin, cout, 3, stride=2, padding=1),
+        nn.ReLU(inplace=True),
+        nn.Conv2d(cout, cout, 3, padding=1),
+        nn.ReLU(inplace=True),
+    )
+
+
+class ParamPredictor(nn.Module):
+    """[9-ch full-frame map (y γ 3, r0 3, psf_len, light_y, valid), σ_u] → (log σ, log c)."""
+
+    def __init__(self, widths=(16, 32, 64, 96), hidden=64):
+        super().__init__()
+        chans = (10, *widths)
+        self.encoder = nn.Sequential(
+            *[_block(a, b) for a, b in zip(chans, chans[1:], strict=False)]
+        )
+        self.head = nn.Sequential(nn.Linear(widths[-1], hidden), nn.ReLU(inplace=True))
+        self.out = nn.Linear(hidden, 2)
+        nn.init.zeros_(self.out.weight)
+        nn.init.zeros_(self.out.bias)
+
+    def forward(self, inputs: Tensor, sigma_u: Tensor) -> tuple[Tensor, Tensor]:
+        x = inputs.float()
+        x = torch.cat([x[:, :6], torch.log1p(x[:, 6:7].clamp_min(0)) / 5, x[:, 7:]], 1)
+        s = torch.log(sigma_u.float().clamp_min(1e-4)).view(-1, 1, 1, 1) / 5
+        x = torch.cat([x, s.expand(-1, 1, *x.shape[-2:])], 1)
+        u, v = self.out(self.head(self.encoder(x).mean((2, 3)))).unbind(1)
+        return sigma_map(u), c_map(v)

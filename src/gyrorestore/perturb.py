@@ -69,6 +69,23 @@ def sample(rng, width, height, clean=None):
     )
 
 
+def scale(p: Perturbation, k: float) -> Perturbation:
+    """019 §30 step 2: error strength k scales every deviation from the identity linearly (t_d,
+    bias, pivot, focal − 1, OIS gain − 1, white-noise magnitude, object length; k = 0 drops the
+    object). k = 1 returns p itself; k = 0 equals Perturbation()."""
+    if k == 1:
+        return p
+    return Perturbation(
+        t_d=p.t_d * k,
+        bias=tuple(b * k for b in p.bias),
+        white=float(k) if p.white else False,  # magnitude; consumers multiply by float(white)
+        pivot=tuple(v * k for v in p.pivot),
+        focal=1 + (p.focal - 1) * k,
+        ois=1 + (p.ois - 1) * k,
+        obj={**p.obj, "length": p.obj["length"] * k} if p.obj and k else {},
+    )
+
+
 def world_rates(rates: Tensor, p: Perturbation) -> Tensor:
     return rates * p.ois
 
@@ -80,7 +97,8 @@ def model_inputs(rates: Tensor, k: Tensor, p: Perturbation, generator=None):
     if p.white:
         mean, std = rates.new_tensor(WHITE_MEAN), rates.new_tensor(WHITE_STD)
         noise = torch.randn(rates.shape, generator=generator, dtype=rates.dtype)
-        rates = rates + mean + noise.to(rates.device) * std
+        w = float(p.white)  # 1.0 for a frozen-range draw (exact), k for scale(p, k)
+        rates = rates + mean * w + noise.to(rates.device) * std * w
     k = k.clone()
     k[:2, :2] *= p.focal
     k[0, 2] += p.pivot[0]

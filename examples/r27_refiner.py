@@ -101,10 +101,11 @@ def model_rates(rates, p, case, draw):
     rates = rates + np.asarray(p.bias)
     if p.white:
         rng = np.random.default_rng(10 * case + draw)
+        w = float(p.white)  # 1.0 for a frozen-range draw (exact), k for perturb.scale(p, k)
         rates = (
             rates
-            + np.asarray(perturb.WHITE_MEAN)
-            + rng.standard_normal(rates.shape) * np.asarray(perturb.WHITE_STD)
+            + np.asarray(perturb.WHITE_MEAN) * w
+            + rng.standard_normal(rates.shape) * np.asarray(perturb.WHITE_STD) * w
         )
     return rates / p.ois
 
@@ -208,14 +209,9 @@ def scalar_sigma_u(z, sigma):
     return float(jac.clamp(max=GAMMA_SIGMA_CAP).mean())
 
 
-def make_sample_e1(case, draw, dru, starts, st, mats, device):
-    """1-step record: the same draw as make_sample; s1 hooked at gamma_denoise's input."""
-    p = perturb.sample(random.Random(f"r27-{case}-{draw}"), SHAPE[1], SHAPE[0])
-    noisy, ref = observed(case, p, mats)
-    op = operator(case, p, starts, st, draw, device)
-    light = light_y(noisy)
-    support = op.mask.cpu().numpy() & ~light
-    y = noisy.permute(2, 0, 1).float().contiguous().to(device)
+def e1_solve(y, op, support, dru):
+    """The 1-step early stop (gamma_wrap.dpir, E1) plus s1, the CG solve hooked at gamma_denoise's
+    input, and the σ it was denoised at: (z1, info, s1, sigma)."""
     seen, original = [], gamma_wrap.gamma_denoise
 
     def recording(model, z, s, **kw):
@@ -228,6 +224,18 @@ def make_sample_e1(case, draw, dru, starts, st, mats, device):
     finally:
         gamma_wrap.gamma_denoise = original
     ((s1, sigma),) = seen
+    return z1, info, s1, sigma
+
+
+def make_sample_e1(case, draw, dru, starts, st, mats, device):
+    """1-step record: the same draw as make_sample; s1 hooked at gamma_denoise's input."""
+    p = perturb.sample(random.Random(f"r27-{case}-{draw}"), SHAPE[1], SHAPE[0])
+    noisy, ref = observed(case, p, mats)
+    op = operator(case, p, starts, st, draw, device)
+    light = light_y(noisy)
+    support = op.mask.cpu().numpy() & ~light
+    y = noisy.permute(2, 0, 1).float().contiguous().to(device)
+    z1, info, s1, sigma = e1_solve(y, op, support, dru)
     with torch.no_grad():
         r1 = op.adjoint(op.forward(s1) - y)
     return {

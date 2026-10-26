@@ -28,6 +28,8 @@
 | `refine.py` | 019 §13: post-refinement head after the unrolled solver. | `test_refine.py`. |
 | `artefacts.py` | 019 §23: reference-free artefact statistics (echo ratio, ripple). | `test_artefacts.py`. |
 | `perturb.py` | 019 §26: H-error generator over the frozen ranges (world vs model). | `test_perturb.py`. |
+| `adapter.py` | 019 §27: LoRA + zero-init side-stem adapter on frozen DRUNet (placement arm vs the refiner). | `test_adapter.py`. |
+| `predictor.py` | 019 §30 step 2: learned per-image (σ, c) predictor and its loss-table interpolation. | `test_predictor.py`. |
 
 `__init__.py` is a package docstring only. The scalar dense reference in
 `tests/conftest.py` backs the analytic interpolation and dense-solver comparisons.

@@ -4715,3 +4715,26 @@ approval, and after the user's GPU go.
   Compare only rows with the same arm settings and code path (light_y, gB, σ schedule, CG rtol / steps); an MPS row
   that predates a settings change is "not comparable" (re-cited from CUDA), not a fault. R20: per-scene ripple and
   grad energy within 1% relative, blob fraction within 0.01 percentage points absolute.
+- **§30 EVALUATION RESULT (CUDA L4, s30eval-1333; reports/s30/eval_gates.json via s30_gates.py 94c9e04; rows and
+  PNGs on SSD benchmarks/s30-eval/). Paired case bootstrap, rng 0.**
+
+  | Δ (dB) | S50 mean [CI95] | S50 frac better | V1 mean [CI95] | V1 frac better |
+  |---|---|---|---|---|
+  | e1s − e1 | +0.263 [−0.195, +0.828] | 0.52 | +1.318 [+0.803, +1.851] | 0.92 |
+  | u1 − e1 | +0.246 [−0.218, +0.809] | 0.52 | +1.072 [+0.544, +1.632] | 0.92 |
+  | u1 − e1s | −0.017 [−0.032, −0.000] | 0.30 | −0.246 [−0.404, −0.117] | 0.00 |
+  | e1s − 8-stage | −0.820 [−1.331, −0.266] | 0.26 | +1.271 [+0.520, +2.051] | 0.83 |
+  | u1 − 8-stage | −0.837 [−1.354, −0.281] | 0.26 | +1.025 [+0.170, +1.920] | 0.67 |
+  | e1 − 8-stage | −1.083 [−1.461, −0.772] | 0.14 | −0.047 [−0.567, +0.414] | 0.50 |
+
+  Means: S50 8-stage 21.910, e1 20.827, e1s 21.091, u1 21.073; V1 8-stage 28.272, e1 28.225, e1s 29.543, u1 29.298.
+  - **G1 FAIL for both arms**: V1 passes clearly, but the S50 CI low (−0.195 / −0.218) is below −0.05; the S50
+    mean is positive (+0.26) with half the cases better and half worse. Per the pre-registration, no R20 gallery
+    is built for either arm.
+  - **G2 FAIL**: the uniform weight is worse than σ re-tuning alone (S50 −0.017, V1 −0.246). Closed.
+  - σ re-tuning closes only 0.26 of the 1-step early stop's 1.08 dB S50 gap to the 8-stage output (the fit frames'
+    +1.55 in-sample came from perturbed-H frames; S50 uses the GyroDeblurNet-fair field). On V1 it gives +1.27 dB
+    over the 8-stage output.
+  - **MPS re-check: ALL PASS.** S50 gB / e1 aggregates within 0.0005 dB (max per case 0.024 / 0.010); V1 single /
+    e1 within 0.0002 (max 0.0008); R20 single / e1 ripple and grad energy ≤ 0.03% relative, blob ≤ 0.0007 pp.
+    The cited §24–§29 MPS numbers stand.

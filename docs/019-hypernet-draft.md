@@ -4914,3 +4914,38 @@ approval, and after the user's GPU go.
   - Two-arm pilot: the e1-base samples are finished and kept (`benchmarks/s27-e1-samples`). Nothing trains until
     the base is fixed. Re-fit passes → regenerate the 360 + 60 samples on the new base (user's go). Re-fit fails →
     use the e1-base set as is.
+- **User (26 Oct) on the fair-regime oracle:** "we can train on S but we evaluate on R … finding a global fixed
+  parameter for S is most likely wont fit to R. but if we train a predictor, it may be a zero-shot for R", then
+  "the right approach is training a NN that generates these parameters". The per-image predictor is NOT shelved;
+  the global re-fit becomes a baseline arm. Evidence that the best fixed setting is dataset-dependent: perturbed-H
+  S ≈ (σ 10, c 0.25), fair-regime S ≈ (σ 70, c 0.35), and the S-fitted re-tune gained +1.27 dB on V1 vs ≈ 0 on S50.
+- **Learned parameter predictor (step 2), pre-registration DRAFT (26 Oct; for auditor review; no code, no runs).**
+  - **Hypothesis:** a small network trained on S under a MIX of H-error levels learns how the best (σ, c) moves
+    with the error, and transfers zero-shot to unseen error levels (and to R) better than any fixed setting fitted
+    on S. The within-regime oracle (+0.12 dB over the best global cell) bounds only the within-regime part; the
+    between-regime shift is the target.
+  - **Model:** frozen pipeline (1 stage, frozen DRUNet); predictor P_θ → (log σ, log c), initialised so its output
+    equals the 1-step early stop (σ 49/255, c 1) at step 0 (zero-init last layer + bias). Inputs: y (display gamma),
+    the data residual Hᵀ(H x₀ − y) of one cheap default solve, PSF length map, blind σ, light_y; a small CNN encoder
+    (strided, ≈ 4 levels) → global average pool → MLP (2 outputs); ≤ 0.3 M parameters. Outputs clamped to σ ∈ [5,
+    255]/255, c ∈ [0.02, 1] by a smooth map.
+  - **Training signal:** end to end through the 1-step pipeline. σ enters DRUNet's noise map and ρ; c enters the
+    CG weighting. Gradients through the CG solve by implicit differentiation (one adjoint CG solve), not by
+    unrolling 300 CG steps. L1 against sharp in the S metric space.
+  - **Data:** S train frames (P2 train list; exclusion asserts), 384² crops with crop operators (r1_train's
+    FairSamples machinery), and H-error regimes indexed by a strength k scaling the frozen gyrorestore.perturb
+    ranges: k ∈ {0 (the S50 evaluation path), 0.5, 1.0 (the r27 ranges), 1.5}. A strength scale is new code
+    (deviations scale linearly with k; the clean/object probabilities unchanged).
+  - **Gate 1, transfer (S only, decides whether to continue):** two leave-one-regime-out folds, (a) train k ∈
+    {0.5, 1, 1.5}, test k = 0; (b) train k ∈ {0, 0.5, 1}, test k = 1.5. Test frames: P2 held[30:] (never used in
+    any fit or oracle), full frames. Compared with the best fixed (σ, c) fitted (grid + edge rule) on the training
+    regimes of the same fold. PASS: in BOTH folds, predictor − fixed mean ≥ +0.2 dB with frame-bootstrap CI low > 0.
+    Descriptive: the in-sample per-frame oracle on the test regime as the ceiling.
+  - **Gate 2:** no-harm vs the 1-step early stop on S50 AND V1 (CI low ≥ −0.05 dB), reported vs the 8-stage output
+    and vs the fair-regime global re-fit.
+  - **Gate 3 (decisive):** R20 blind gallery vs e1, with the fair-regime global re-fit and the σ×1.4 smoothing
+    control as arms; ADOPT only if both raters prefer the predictor to e1 on ≥ 12/20 scenes and it is not softer.
+    The predictor's (σ, c) per R20 scene is logged and reported (descriptive).
+  - **Before any GPU go:** unit tests (step-0 ≡ e1 bit for bit; implicit-diff CG gradient vs finite differences on
+    a small operator; the k-scaling at k = 0 ≡ the S50 path and at k = 1 ≡ r27), a local CPU smoke, a T4/L4 timing
+    smoke, then a cost quote.

@@ -4949,3 +4949,24 @@ approval, and after the user's GPU go.
   - **Before any GPU go:** unit tests (step-0 ≡ e1 bit for bit; implicit-diff CG gradient vs finite differences on
     a small operator; the k-scaling at k = 0 ≡ the S50 path and at k = 1 ≡ r27), a local CPU smoke, a T4/L4 timing
     smoke, then a cost quote.
+- **Auditor ruling on the predictor draft (e13aae9): direction APPROVED**, with the evidence cited in the hypothesis:
+  the best fixed setting moves with the H-error regime (r27 (10, 0.25) vs fair (70, 0.35)); the S-fitted re-tune
+  gave V1 +1.27 vs S50 ≈ 0; the frame-level H-error magnitude is observable from r (§26 magnitude ρ 0.95, W pilot
+  C2b 0.51). Amendments (the draft stands except where changed here):
+  - **Training scheme: a loss table instead of implicit differentiation.** Precompute, per sample, the L1 of the
+    frozen 1-stage pipeline on a 384² crop (crop operator) over a log-spaced (σ, c) grid (≈ 6σ × 5c, with (49, 1) as
+    a node). The predictor minimises the bilinearly interpolated (in log σ, log c) table L1 at its output. No CG in
+    the loop; each sample's exact oracle gives "% of the oracle gap closed". Implicit differentiation only on a
+    pre-registered need (table interpolation error > 0.05 dB at interior optima). The step-0 ≡ e1 test stands.
+  - **Error regimes:** k ~ U[0, 1.5] continuous, scaling the frozen perturb ranges applied ON the fair field.
+    Unit tests: k = 0 ≡ the S50 path, k = 1 ≡ r27. Folds hold out bands: (a) k < 0.15, (b) k > 1.25.
+  - **Predictor inputs:** computed on the FULL frame (downsampled), offline, once per sample, without gradients;
+    only the loss uses the crop. No crops are fed to the predictor.
+  - **Gate 1:** (a)/(b) predictor − best fixed setting fitted on the fold's training band, mean ≥ +0.2 dB and CI
+    low > 0 in both folds. Descriptive: the held band's own in-sample best fixed setting and the share of that gap
+    closed. If that gap is < 0.2 dB the gate cannot pass by construction; check it before the run and report it.
+    **(c) V1 calibration 9–20:** predictor − best fixed setting fitted on all S regimes, CI low > 0 (the only
+    real-gyro transfer test with ground truth). V1 no-harm stays in gate 2; R20 stays decisive.
+  - The two-arm pilot waits for the base (the predictor, or the fair global re-fit if gate 1 fails); the e1-base
+    samples are kept. Order: unit tests → CPU smoke → L4 timing smoke + quote → the user's go. Never tune on R20;
+    per-scene (σ, c) is logged only.

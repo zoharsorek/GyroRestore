@@ -4658,3 +4658,10 @@ approval, and after the user's GPU go.
     judged against it; (2) unfolding with DRUNet frozen: per-image (λ, σ) from y / H statistics (step 2), not in
     the same arm as the refiner; (3) a residual-conditioned denoiser adapter last (the W pilot showed the residual
     signal barely beats a location prior; highest §18 risk; zero-init with a β dial, only if 1 and 2 stall).
+- **Auditor FYI on Gemini's denoiser-adapter (LoRA) objective (26 Oct).** At 1 stage, the adapter's stage-wise
+  target (x_gt − DRUNet(x1), conditioned on x1, r1, light_y, zero-init) is the same job as the §27 refiner, placed
+  inside DRUNet (shared features, plus the shared-weight §18 risk). Not a separate project: §27 first (cheaper,
+  switchable, prior untouched); the adapter only if §27 shows a learnable but capacity-limited correction (a
+  train/held gap that is not overfitting). Write-up notes: Gemini's error formula drops the ρ_k·z_{k−1} term; its
+  clip-at-τ ∈ [1, 3] augmentation needs HDR ground truth S lacks (a data change needing its own pre-registration);
+  perturbed-H training is already in r27; the FFT loss and ‖Δz‖² penalty are added knobs, only on a pre-registered need.

@@ -4635,3 +4635,18 @@ approval, and after the user's GPU go.
       real H-error. The user's visual preference for the 1-step early stop may come partly from σ 49's smoothing.
       The gallery includes the most-clipped and max-ghost windows.
     - Report every arm vs gB too: does σ re-tuning close the 1-step early stop's −1.08 dB S50 gap?
+- **Auditor note on a Gemini analysis the user shared (26 Oct); nothing runs without the user's go.**
+  - Caveat kept wherever the "−4.9 dB gap" is quoted: GyroDeblurNet's 26.83 dB on S50 is optimistic (it trained on
+    those dev ids).
+  - (1) Framing: DPIR's λ (ρ_k = λ·σn²/σ_k², λ = 0.23) is exactly the uniform weight: weight c ≡ effective
+    λ/c (selected cell: 0.23/0.35 ≈ 0.66). The candidate is "1-step with λ and σ re-tuned (DPIR's own trade-off
+    knobs)", not a new weighting idea. To cite DPIR (Zhang et al.) on tuning λ under model error — verify first.
+  - (2) Hypothesis: the saturation mask is too small. light_y is a fixed 7×7 box (radius 3, y ≥ 0.98), far smaller
+    than the blur path; unclipped pixels beside a clipped streak still carry radiance > 1 the linear model cannot
+    represent. Candidate: dilate light_y along H's support (e.g. by the PSF length). Ties to the blob / most-clipped
+    failures (014 / 027 / 082). If pursued: pre-register; fix the radius rule on the 10 calibration scenes or
+    synthetic only; score R20 blob fraction once, in the gallery; never tune on the 20 monitor scenes. Gemini's
+    attribution of a dilation rule to Whyte et al. 2011 is unverified (Whyte uses a clipped forward model, which
+    pnp.py already has via `saturated` / clip_level). Its DWDN repo URL is likely wrong. Verify before citing.
+  - Not new or contradicted: perturbed-H refiner training (r27 already, 80/20); the feature-space refiner (§13 head
+    −0.01 dB; S-training hurt R20, §18); stage-1 ringing (§28).

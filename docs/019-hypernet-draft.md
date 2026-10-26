@@ -4576,3 +4576,14 @@ approval, and after the user's GPU go.
   - Options for the user: (a) close W as a data-limited negative at pilot scale (auditor's default); (b) ONE
     pre-registered learning-curve point, ≈ 1,000 train samples, gates unchanged; if C2a fails there, W is closed
     for good with no further scaling. Finishing the uniform c fit only if it is wanted as a standalone candidate.
+- **Auditor AGREES (26 Oct) with: close W; scoped MPS check; then decide the uniform-weight fit.**
+  - **W (learned per-pixel data-term trust weight): closed — data-limited negative at pilot scale (360 samples).**
+    C2a AUC 0.661 < 0.70; over all support pixels AUC 0.751 vs the L·|∇y| proxy 0.708 (+0.04: mostly location);
+    held MSE plateaued from step 800 while train MSE kept falling. This does not show that a trust weight cannot
+    work in general. No learning-curve point is run.
+  - MPS check, scoped: first commit the list of cited §24–§30 headline numbers that came from MPS, each with its
+    source JSON; spot-check only those (seeds committed first), |Δ| ≤ 1e-3 dB per case; any miss → re-run that whole
+    result on CUDA before citing. If none came from MPS, record that and skip. CPU time needs the user's OK.
+  - Next decision, auditor leaning yes: finish the uniform-weight c × σ fit (≈ 2.8 h L4), full pre-registered grid
+    and edge rule. At 1 stage it is the 1-step early stop with ρ and σ tuned. If adopted: S50 / V1 no-harm and
+    blind R20 gallery vs the 1-step early stop, ≥ 12/20 by both raters.

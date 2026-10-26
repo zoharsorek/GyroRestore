@@ -146,6 +146,10 @@ def s2_terms(arm, y, op):
         return w1_terms(y, op)
     if arm == "e1":  # §29: early stop, one DPIR stage (σ = 49/255), output x_1
         return {"stages": 1}
+    if arm == "e1s":  # §30 σ-only: 1-step early stop, start level re-tuned (fit cell σ 15, c 1)
+        return {"stages": 1, "start_sigma": 15 / 255}
+    if arm == "u1":  # §30 selected uniform-weight cell (σ 25, c 0.35 ≡ DPIR λ 0.23/0.35)
+        return {"stages": 1, "start_sigma": 25 / 255, "data_weight": torch.full_like(y[:1], 0.35)}
     if arm == "gt5":  # §26 candidate (auditor 41b85fd ruling): gB + T5 weight, no S2a term
         return {"data_weight": t5_logged(op, y)}
     if arm not in S2:
@@ -180,7 +184,7 @@ def run(args):
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     dru = load_drunet(DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=device)
-    gdn = gyrodeblur.load_network(GDN, device=args.device)
+    gdn = gyrodeblur.load_network(GDN, device=args.device) if "b6" in args.arms else None
     metrics = nr_metrics(torch.device("cpu"))
     rows = args.out / "rows.jsonl"
     done = set()

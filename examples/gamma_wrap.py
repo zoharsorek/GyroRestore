@@ -53,6 +53,8 @@ ARMS = {
     "t5": (False, "high"),
     "gt5": False,  # §26 candidate: gB + T5 weight (r_t1.s2_terms)
     "e1": False,  # §29 early stop: gB, one stage (r_t1.s2_terms → stages=1)
+    "e1s": False,  # §30 σ-only: one stage at σ 15 (r_t1.s2_terms)
+    "u1": False,  # §30 uniform weight: one stage at σ 25, w ≡ 0.35 (r_t1.s2_terms)
     "w1": False,  # §30: gB, trust weight + one stage at σ* (r_t1.s2_terms → r30_trust.w1_terms)
 }  # §26: + r_t1.s2_terms
 

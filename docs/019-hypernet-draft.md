@@ -4677,3 +4677,25 @@ approval, and after the user's GPU go.
   - Scope: this bounds step 2 only; it does not rank step 2 against the §27 refiner.
   - Cost note: the fit took ≈ 11 s per frame-cell on an L4, so all 246 held frames × 42 cells ≈ 32 L4-hours. The frame
     count is the user's choice (see the next entry); a subset is the seeded first N of p2_ids("held").
+- **User (26 Oct): "Go"** — the re-tuned 1-step evaluation plus the 30-frame oracle ceiling, on two L4s in parallel
+  (≈ 4 h, expected ≈ 12 units, worst ≈ 18). No saturation-mask arm.
+- **§30 evaluation pre-registration (committed before any output; local MPS mechanics smokes only, numbers unused):**
+  - Arms (r_t1.s2_terms; gamma_wrap.ARMS): e1s "1-step early stop, σ re-tuned" = 1 stage, σ 15, c 1;
+    u1 "1-step with λ and σ re-tuned" = 1 stage, σ 25, data weight ≡ 0.35 (DPIR λ_eff = 0.23/0.35 ≈ 0.66).
+    Baselines re-run on CUDA: e1 (1-step early stop, σ 49) and the 8-stage output (gB on S50, single on V1/R20).
+  - VM "eval" (one L4): S50 (`gamma_wrap.py s --all50 --priors pre --arms gB e1 e1s u1`), V1 calibration 9–20
+    (`v1_t1.py --first 8 --count 12 --arms single e1 e1s u1`), R20 monitor 20 (`r_t1.py run --arms single e1 e1s
+    u1`, PNGs + NR rows).
+  - Gates (paired case bootstrap, 1,000 resamples, rng 0):
+    - G1 no-harm vs the 1-step early stop: for X ∈ {e1s, u1}, mean Δ(X − e1) CI low ≥ −0.05 dB on S50 AND V1.
+    - G2 uniform weight: claimed only if Δ(u1 − e1s) CI low > 0.05 dB on S50 (caveat b); V1 reported.
+    - Reported: X − gB on S50 (does re-tuning close the 1-step early stop's −1.08 dB?) and X − single on V1.
+    - R20: no metric gate. A blind gallery (e1, e1s, u1; GyroDeblurNet as labelled reference) follows only for arms
+      passing G1; its crop spec (incl. most-clipped and max-ghost windows) and sealed key are committed before it
+      is built; adoption over the 1-step early stop needs ≥ 12/20 by both raters, ties not better. The user is asked
+      not to view e1s / u1 outputs before rating.
+  - MPS re-check (folded in): the CUDA e1 / gB / single rows vs the cited MPS rows (reports/s29/s50_e1_rows.jsonl;
+    benchmarks/s24-t1/rows.jsonl; s24-r20/rows.jsonl). Proposed tolerance (CUDA ≠ MPS bitwise): every cited aggregate
+    reproduces within 0.02 dB, and any per-case |ΔPSNR| > 0.1 dB is flagged as a fault and that result is re-cited
+    from CUDA only. Sent to the auditor for confirmation before the rows are compared.
+  - VM "oracle" (one L4): `r30_trust.py oracle --frames 30` (P2 held[:30]), then `oracle-report`; rule a4d1619.

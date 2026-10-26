@@ -429,6 +429,66 @@ def fit(args):
     )
 
 
+ORACLE_REFS = {"selected": (25, 0.35), "sigma_only": (15, 1.0)}  # §30 pre-registered references
+
+
+def oracle(args):
+    """§30 per-frame oracle ceiling (pre-registered a4d1619): P2 held[:N], one perturbed draw each
+    (seed "r30-fit-{case}"), uniform weight c × σ full grid, 1 stage. Resumable jsonl, one row per
+    frame: {"case", "psnr": {"σ_c": dB}}."""
+    from gyrorestore.benchmark import gyroblur_metrics
+
+    device = torch.device(args.device)
+    dru = drunet_on(device)
+    starts, st = stream(ROOT)
+    mats = rsblur.matrices()
+    out = guard(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    done = {json.loads(x)["case"] for x in out.read_text().splitlines()} if out.exists() else set()
+    for case in p2_ids("held")[: args.frames]:
+        if case in done:
+            continue
+        p = perturb.sample(random.Random(f"r30-fit-{case}"), SHAPE[1], SHAPE[0])
+        noisy, ref = r27.observed(case, p, mats)
+        op = r27.operator(case, p, starts, st, 0, device)
+        support = op.mask.cpu().numpy() & ~light_y(noisy)
+        y = noisy.permute(2, 0, 1).float().contiguous().to(device)
+        psnr = {}
+        for s in GRID:
+            for c in C_GRID:
+                w = torch.full_like(y[:1], c)
+                x, _ = dpir(
+                    y, op, support, dru, False, data_weight=w, stages=1, start_sigma=s / 255
+                )
+                psnr[f"{s}_{c}"] = gyroblur_metrics(x.cpu(), ref)["psnr_db"]
+            print("ORACLE_SIGMA", case, s, flush=True)  # liveness for the stall watcher
+        with out.open("a") as f:
+            f.write(json.dumps({"case": case, "psnr": psnr}) + "\n")
+        print("ORACLE", case, f"{max(psnr.values()):.3f}", flush=True)
+
+
+def oracle_stats(rows, resamples=1000):
+    """Gap = per-frame best cell − the reference cell; decision (a4d1619): mean ≥ 0.5 dB AND
+    frame-bootstrap CI low > 0.3 dB, for BOTH references → step 2 is worth building."""
+    rng = np.random.default_rng(np.frombuffer(b"s30-orac", np.uint64))
+    out = {}
+    for name, (s, c) in ORACLE_REFS.items():
+        gap = np.array([max(r["psnr"].values()) - r["psnr"][f"{s}_{c}"] for r in rows])
+        boot = [gap[rng.integers(0, len(gap), len(gap))].mean() for _ in range(resamples)]
+        lo = float(np.quantile(boot, 0.025))
+        out[name] = {"mean": float(gap.mean()), "median": float(np.median(gap)),
+                     "p90": float(np.quantile(gap, 0.9)), "ci95_low": lo,
+                     "pass": bool(gap.mean() >= 0.5 and lo > 0.3)}  # fmt: skip
+    out["n_frames"] = len(rows)
+    out["step2_worth_building"] = all(out[k]["pass"] for k in ORACLE_REFS)
+    return out
+
+
+def oracle_report(args):
+    rows = [json.loads(x) for x in args.rows.read_text().splitlines()]
+    print("ORACLE_STATS", json.dumps(oracle_stats(rows)), flush=True)
+
+
 def auc(pos, neg):
     """P(score_pos > score_neg) + ½ P(=), by ranks (Mann–Whitney)."""
     from scipy.stats import rankdata
@@ -543,6 +603,11 @@ def main():
     f.add_argument("--frames", type=int, default=20)
     f.add_argument("--grid", type=int, nargs="*")
     f.add_argument("--record", type=Path, default=SIGMA_STAR)
+    o = sub.add_parser("oracle")
+    o.add_argument("--frames", type=int, required=True)
+    o.add_argument("--out", type=Path, required=True)
+    q = sub.add_parser("oracle-report")
+    q.add_argument("--rows", type=Path, required=True)
     e = sub.add_parser("pilot-eval")
     e.add_argument("--data", type=Path, required=True)
     e.add_argument("--ckpt", type=Path, default=CKPT)
@@ -555,6 +620,8 @@ def main():
         "check0": check0,
         "fit": fit,
         "pilot-eval": pilot_eval,
+        "oracle": oracle,
+        "oracle-report": oracle_report,
     }[args.cmd](args)
 
 

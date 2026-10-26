@@ -63,3 +63,18 @@ def test_pilot_stats_perfect_net_passes_and_constant_fails():
     assert good["C1"]["pass"] and good["C2a"]["pass"] and good["C2b"]["pass"]
     flat = r30.pilot_stats(rows, [np.full((40, 40), 0.9, np.float32)] * len(rows), 0.9)
     assert not flat["C1"]["pass"] and not flat["C2a"]["pass"]
+
+
+def test_oracle_stats_gap_and_decision():
+    cells = {f"{s}_{c}": 19.0 for s in r30.GRID for c in r30.C_GRID}
+    flat = [{"case": i, "psnr": dict(cells)} for i in range(10)]
+    st = r30.oracle_stats(flat, resamples=50)
+    assert st["selected"]["mean"] == 0 and not st["step2_worth_building"]
+    big = []
+    for i in range(10):
+        p = dict(cells)
+        p["10_1.0"] = 20.0  # each frame's own best is 1 dB above both references
+        big.append({"case": i, "psnr": p})
+    st = r30.oracle_stats(big, resamples=50)
+    assert abs(st["sigma_only"]["mean"] - 1.0) < 1e-9 and st["step2_worth_building"]
+    assert st["selected"]["p90"] == 1.0 and st["n_frames"] == 10

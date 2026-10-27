@@ -5187,3 +5187,12 @@ Worst case, by backstops:
   - Q6(c): cumulative arms reported numerically on S50 and V1. Q6(d): no per-parameter ablation (variance
     explained suffices).
   - Cost ≈ 43 expected, ≈ 54 worst (+ ≤ 1 idle): the user's go, after Q6(a) passes.
+- **dr range (27 Oct, per the audit; free read of reports/v1-transfer-ceiling/ceiling.rows.jsonl, fit
+  nuisance[4:7], frames ordered as reports/v1-a2-calibration.json):**
+  - V1 cal frames 1–8 only: per-axis SD (0.549, 0.231, 0.480)°, means (−0.06, −0.54, 0.06)°, max |·| 0.91°.
+  - Frozen: dr ~ isotropic N(0, 0.44°) per axis, i.e. the RMS of the three SDs (not per-axis, since 8 frames
+    can't pin axis structure), clipped at ±1.5°, scaled by k, zero-mean (a device-systematic mean is not
+    assumed).
+  - Frames 9–20 (SD 0.49 / 0.77 / 0.59°) were NOT read for this.
+  - Disclosure: the frozen §26 t_d range (±20 ms, then N(0, 6 ms)) was set from the V1 PSNR-argmax spread
+    −10…+20 ms of the calibration frames, so gate 1c is reported as "dev, range-informed", not zero-shot.

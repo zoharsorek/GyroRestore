@@ -46,10 +46,9 @@ from gyrorestore.benchmark import gyroblur_metrics  # noqa: E402
 from gyrorestore.drunet import gamma_denoise  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma, restore_pnp, schedule  # noqa: E402
+from gyrorestore.predictor import GRID_C, GRID_SIGMA  # noqa: E402
 from gyrorestore.solver import conjugate_gradient  # noqa: E402
 
-GRID_SIGMA = (10, 20, 35, 49, 70, 100, 140)  # ×1/255
-GRID_C = (0.1, 0.2, 0.35, 0.6, 1.0)
 K_MAX, CROP, DOWN, SHARD, HELD_SKIP = 1.5, 384, 4, 10, 30
 assert 49 in GRID_SIGMA and 1.0 in GRID_C  # the step-0 node (1-step early stop)
 

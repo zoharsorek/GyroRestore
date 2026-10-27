@@ -5025,3 +5025,15 @@ approval, and after the user's GPU go.
     grid in 13/20: c at the wide search's own floor 0.02 in 6/20, σ up to 221–255 in 3/20. All four > 0.03 dB gaps
     have c ≈ 0.02. The landscape is flat out there (gaps ≤ 0.07 dB), but the predictor cannot leave the grid.
     Proposal (not yet adopted): widen the grid rather than refine it.
+  - AMENDMENT (27 Oct, user-approved; to the auditor): widened step-2 grid. GRID_SIGMA = {10, 20, 35, 49, 70, 100,
+    140, 200, 255}/255 and GRID_C = {0.02, 0.05, 0.1, 0.2, 0.35, 0.6, 1.0}: 63 nodes, was 7 × 5 = 35. Defined once
+    in gyrorestore.predictor; s30_table imports it. The predictor's output map widens with it: log σ ∈ [log 10,
+    log 255] (tanh half-widths log 255 − log 49 and log 49 − log 10), c floor 0.02 (L = log 50). It is still exact
+    at init, (49, 1), with slopes 1 and ½. Unchanged: the c ≤ 1 cap (restore_pnp's data_weight range), the loss
+    (interpolated table L1), folds, gates and seeds. Reason: the quantisation check above, where the optimum lay
+    outside the 7 × 5 grid in 13/20 crops (c ≤ 0.02 in 6, σ > 140 in 3) and the grid argmax sat on an edge in
+    12/20. Not refined: the in-grid quantisation was 0.017 dB mean. Residual risk: σ 255 is the top of DRUNet's
+    noise-level range and c 0.02 may still be a floor for the worst draws. gate1 reports the share of
+    predictions within 1 % of either clamp, as a flag with no pass/fail. Cost: ≈ +4 s per crop sample (the
+    solve is shared; DRUNet ≈ 0.14 s per extra node on L4). The 26-27 Oct smoke and re-time shards use the
+    old 7 × 5 grid and are NOT training data.

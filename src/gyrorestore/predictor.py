@@ -4,10 +4,10 @@ Trained against a precomputed per-sample loss table over GRID_SIGMA × GRID_C (a
 the loss is the table L1 bilinearly interpolated in (log σ, log c) at the predicted point.
 
 Output map, exact at init (zero-init last layer → u = v = 0 → (σ 49, c 1.0)):
-- log σ = m + w·tanh(u / w), w = (log 140 − m) for u ≥ 0 and (m − log 10) for u < 0; m = log 49.
-  Slope 1 at u = 0 on both sides, so the map is C¹ and stays inside [10, 140].
+- log σ = m + w·tanh(u / w), w = (log 255 − m) for u ≥ 0 and (m − log 10) for u < 0; m = log 49.
+  Slope 1 at u = 0 on both sides, so the map is C¹ and stays inside [10, 255].
 - c: g = (softplus(0) − softplus(−β v)) / β (g(0) = 0 exactly, slope ½ at v = 0, g ≤ log 2 / β),
-  then log c = L·tanh(g / L) for g < 0 (L = log 10, floor c = 0.1). With β = 20,
+  then log c = L·tanh(g / L) for g < 0 (L = log 50, floor c = 0.02). With β = 20,
   c ≤ 2^(1/20) ≈ 1.035; interp_table clamps to the grid, so above c = 1 the table reads its c = 1
   edge with zero c-gradient.
 """
@@ -18,8 +18,9 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-GRID_SIGMA = (10, 20, 35, 49, 70, 100, 140)  # ×1/255
-GRID_C = (0.1, 0.2, 0.35, 0.6, 1.0)
+# Widened 27 Oct (quantisation check: optima past σ 140 and below c 0.1 in 13/20 crops).
+GRID_SIGMA = (10, 20, 35, 49, 70, 100, 140, 200, 255)  # ×1/255
+GRID_C = (0.02, 0.05, 0.1, 0.2, 0.35, 0.6, 1.0)
 LOG_S = torch.tensor(GRID_SIGMA, dtype=torch.float64).log()
 LOG_C = torch.tensor(GRID_C, dtype=torch.float64).log()
 S0, C0, BETA = 49.0, 1.0, 20.0

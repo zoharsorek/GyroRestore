@@ -24,7 +24,14 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 from head_cache import valid  # noqa: E402
 
-from gyrorestore.predictor import LOG_C, LOG_S, ParamPredictor, interp_table  # noqa: E402
+from gyrorestore.predictor import (  # noqa: E402
+    GRID_C,
+    GRID_SIGMA,
+    LOG_C,
+    LOG_S,
+    ParamPredictor,
+    interp_table,
+)
 
 BANDS = {"a": lambda k: k < 0.15, "b": lambda k: k > 1.25, "none": lambda k: False}
 GATE_DB, FINE = 0.2, 61
@@ -136,6 +143,18 @@ def fixed(args):
     return ls, lc
 
 
+def clamp_share(log_sigma, log_c):
+    """Flag (amendment 27 Oct, no pass/fail): share of predictions within 1 % of each grid clamp."""
+    sig, c = log_sigma.exp(), log_c.exp()  # σ in ×1/255 units, as GRID_SIGMA
+    lo_s, hi_s, lo_c, hi_c = GRID_SIGMA[0], GRID_SIGMA[-1], GRID_C[0], GRID_C[-1]
+    return {
+        "sigma_low": float((sig <= lo_s * 1.01).double().mean()),
+        "sigma_high": float((sig >= hi_s * 0.99).double().mean()),
+        "c_low": float((c <= lo_c * 1.01).double().mean()),
+        "c_high": float((c >= hi_c * 0.99).double().mean()),
+    }
+
+
 def gate1(args):
     train_rows = in_band(load(args.data, "train"), args.fold, inside=False)
     held = in_band(load(args.data, "held"), args.fold, inside=True)
@@ -171,6 +190,7 @@ def gate1(args):
         "gate_unpassable": gate_unpassable(own_gap),
         "pred_sigma255_mean": float(ps.exp().mean()),
         "pred_c_mean": float(pc.exp().mean()),
+        "clamp_share": clamp_share(ps, pc),
     }
     g = rec["gain_psnr"]
     rec["pass"] = g["mean_db"] >= GATE_DB and g["ci95"][0] > 0

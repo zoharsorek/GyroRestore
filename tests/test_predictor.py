@@ -8,7 +8,18 @@ import torch
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
 import s30_predictor as sp  # noqa: E402
 
-from gyrorestore.predictor import LOG_C, LOG_S, ParamPredictor, c_map, interp_table, sigma_map
+from gyrorestore.predictor import (  # noqa: E402
+    GRID_C,
+    GRID_SIGMA,
+    LOG_C,
+    LOG_S,
+    ParamPredictor,
+    c_map,
+    interp_table,
+    sigma_map,
+)
+
+NS, NC = len(GRID_SIGMA), len(GRID_C)
 
 
 def test_zero_init_is_e1_exactly():
@@ -32,9 +43,9 @@ def test_output_maps_stay_in_grid_and_are_smooth_at_zero():
 
 def test_interp_nodes_linearity_and_gradient():
     torch.manual_seed(0)
-    table = torch.rand(2, 7, 5, dtype=torch.float64)
-    for i in range(7):
-        for j in range(5):
+    table = torch.rand(2, NS, NC, dtype=torch.float64)
+    for i in range(NS):
+        for j in range(NC):
             v = interp_table(table, LOG_S[i].expand(2), LOG_C[j].expand(2))
             assert torch.allclose(v, table[:, i, j])
     mid = (LOG_S[2] + LOG_S[3]) / 2
@@ -54,8 +65,9 @@ def _rows(n, k, seed=0, split_case=0):
         inputs = torch.zeros(9, 12, 16)
         inputs[7] = level
         best = 1 + 4 * level  # fractional σ index in [1, 5]
-        si = torch.arange(7, dtype=torch.float64)[:, None]
-        table = (si - best) ** 2 / 10 + (torch.arange(5, dtype=torch.float64)[None] - 4) ** 2 / 50
+        si = torch.arange(NS, dtype=torch.float64)[:, None]
+        ci = torch.arange(NC, dtype=torch.float64)[None]
+        table = (si - best) ** 2 / 10 + (ci - (NC - 1)) ** 2 / 50
         rows.append({"case": split_case + t // 2, "k": k[t % len(k)], "inputs": inputs.half(),
                      "sigma_n": 0.03, "table_l1": table.float(), "table_psnr": (-table).float(),
                      "level": level})  # fmt: skip
@@ -99,8 +111,15 @@ def test_bootstrap_deterministic_and_gate_logic():
 
 def test_fixed_point_finds_the_mean_minimiser():
     rows = _rows(16, [0.5])
-    for r in rows:  # same optimum everywhere: σ node 3 (49), c node 4 (1.0)
-        si = torch.arange(7, dtype=torch.float64)[:, None]
-        r["table_l1"] = ((si - 3) ** 2 + (torch.arange(5)[None] - 4) ** 2).float()
+    for r in rows:  # same optimum everywhere: σ node 3 (49), the last c node (1.0)
+        si = torch.arange(NS, dtype=torch.float64)[:, None]
+        r["table_l1"] = ((si - 3) ** 2 + (torch.arange(NC)[None] - (NC - 1)) ** 2).float()
     ls, lc = sp.fixed_point(sp.stack(rows, "table_l1"))
     assert abs(ls - math.log(49)) < 1e-9 and abs(lc) < 1e-9
+
+
+def test_clamp_share_counts_each_edge():
+    ls = torch.tensor([math.log(10), math.log(255), math.log(49), math.log(49)])
+    lc = torch.tensor([math.log(0.02), 0.0, math.log(0.3), math.log(0.0201)])
+    want = {"sigma_low": 0.25, "sigma_high": 0.25, "c_low": 0.5, "c_high": 0.25}
+    assert sp.clamp_share(ls, lc) == want

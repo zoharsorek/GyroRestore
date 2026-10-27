@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
@@ -111,3 +112,24 @@ def test_run_one_frame_zero_init(tmp_path, dataset):
     assert abs(t["full"][key] - t["e1"][key]) <= 1e-3 * max(
         1.0, abs(t["e1"][key])
     )  # zero-init ≈ e1
+
+
+@pytest.mark.skipif(not Path("/Volumes/PortableSSD/Zohar Research/benchmarks").exists(),
+                    reason="needs the R20 data (SSD)")  # fmt: skip
+def test_r20_zero_correction_raw_stream_matches_the_frozen_operator():
+    from r_factorial import AXES
+    from r_gyroblur_real import load
+    from r_gyroblur_real import operator as own_operator
+    from r_t1 import PREP
+
+    from gyrorestore import perturb
+
+    meta, _ = load(PREP, "002", torch.device("cpu"))
+    from r_eval import SHAPE
+
+    want = own_operator(meta, AXES, SHAPE, "cpu")[0]
+    got = ev.raw_corrected("002", meta, perturb.no_correction(), torch.device("cpu"))
+    torch.testing.assert_close(got.homographies, want.homographies, atol=1e-5, rtol=0)
+    torch.testing.assert_close(got.weights, want.weights, atol=1e-6, rtol=0)
+    big = perturb.no_correction() | {"t_d": 0.02}  # past B6's 11 samples: must still build
+    assert ev.raw_corrected("002", meta, big, torch.device("cpu")).homographies.shape[0] > 0

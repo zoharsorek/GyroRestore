@@ -148,9 +148,10 @@ def frames(dataset, device, limit, v1_root=V1_ROOT):
             t = (np.asarray(meta["times_ns"], np.float64) - meta["times_ns"][0]) * 1e-9
             gyro = tab.resample(t, np.asarray(meta["raw_rates"]) @ np.asarray(AXES).T)
 
-            def build(corr, meta=meta):
-                scale = SHAPE[1] / 1280
-                return own_operator(meta, AXES, SHAPE, device, corr=corr, pivot_scale=scale)[0]
+            def build(corr, meta=meta, scene=scene):
+                if corr is None:  # the frozen path (B6's 11 samples), bit for bit
+                    return own_operator(meta, AXES, SHAPE, device)[0]
+                return raw_corrected(scene, meta, corr, device)
 
             yield (
                 scene,
@@ -239,6 +240,38 @@ def rows_of(path):
     return (
         [json.loads(x) for x in path.read_text().splitlines() if x.strip()] if path.exists() else []
     )
+
+
+def raw_corrected(scene, meta, corr, device):
+    """R20 H′: RecipeNet's correction on the raw gyro.txt stream (r_t1.raw_operator's window): a
+    corrected t_d moves the exposure past B6's 11 samples; at a zero correction this is r_t1's
+    offset-0 member, checked ≡ the single H (r_t1 check)."""
+    from r_eval import SHAPE
+    from r_factorial import AXES
+    from r_gyroblur_real import K_S22
+    from r_t1 import MARGIN_S, RAW
+
+    from gyrorestore import perturb
+    from gyrorestore.geometry import exposure_homographies, pose_count
+    from gyrorestore.operator import MotionBlur
+
+    rows = [r.split() for r in (RAW / scene / "gyro.txt").read_text().splitlines() if r.strip()]
+    origin = meta["times_ns"][0]
+    t_end = (meta["times_ns"][-1] - origin) * 1e-9
+    t = np.array([(int(r[0]) - origin) * 1e-9 for r in rows])
+    reach = abs(float(corr["t_d"])) + MARGIN_S
+    keep = (t >= -reach) & (t <= t_end + reach)
+    times = torch.tensor(t[keep], dtype=torch.float64)
+    rates = torch.tensor([[float(v) for v in r[1:4]] for r, k in zip(rows, keep, strict=True) if k],
+                         dtype=torch.float64)  # fmt: skip
+    k = torch.tensor(K_S22, dtype=torch.float64).clone()
+    k[:2] /= 4
+    align = torch.tensor(AXES, dtype=torch.float64)
+    rates, k, phi = perturb.geometry_correction(rates, k, align, corr, None, SHAPE[1] / 1280)
+    kw = {"camera_from_imu": align, "nuisance": phi}
+    n = pose_count(times, rates, k, 0.0, t_end, SHAPE, **kw)
+    h, w = exposure_homographies(times, rates, k, 0.0, t_end, samples=n, **kw)
+    return MotionBlur(h.float().to(device), w.float().to(device), SHAPE)
 
 
 def delta(t, x, y, key="psnr_db"):

@@ -214,9 +214,10 @@ def scalar_sigma_u(z, sigma):
     return float(jac.clamp(max=GAMMA_SIGMA_CAP).mean())
 
 
-def e1_solve(y, op, support, dru):
+def e1_solve(y, op, support, dru, start=49, c=1.0):
     """The 1-step early stop (gamma_wrap.dpir, E1) plus s1, the CG solve hooked at gamma_denoise's
-    input, and the σ it was denoised at: (z1, info, s1, sigma)."""
+    input, and the σ it was denoised at: (z1, info, s1, sigma). §31: `start` (×1/255) and the
+    uniform data weight `c` give the 1-stage pipeline at another (σ, c) (defaults: E1 exactly)."""
     seen, original = [], gamma_wrap.gamma_denoise
 
     def recording(model, z, s, **kw):
@@ -225,7 +226,10 @@ def e1_solve(y, op, support, dru):
 
     gamma_wrap.gamma_denoise = recording
     try:
-        z1, info = gamma_wrap.dpir(y, op, support, dru, False, **E1)
+        pnp = dict(E1) if (start, c) == (49, 1.0) else {"stages": 1, "start_sigma": start / 255}
+        if c != 1.0:
+            pnp["data_weight"] = torch.full_like(y[:1], float(c))
+        z1, info = gamma_wrap.dpir(y, op, support, dru, False, **pnp)
     finally:
         gamma_wrap.gamma_denoise = original
     ((s1, sigma),) = seen

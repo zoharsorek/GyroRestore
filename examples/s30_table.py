@@ -145,15 +145,15 @@ def shifted_solves(y, op, mask, shifts, scales, steps=300, rtol=1e-5, atol=1e-10
     return xs
 
 
-def table(y, op, support, sharp, dru, sigma_n, s0=None):
-    """[len(GRID_SIGMA) × len(GRID_C)] L1 vs sharp/255 and PSNR: node() at every grid node, the 35
-    CG solves shared (shifted_solves), then DRUNet per node."""
+def table(y, op, support, sharp, dru, sigma_n, s0=None, sigmas=GRID_SIGMA, cs=GRID_C):
+    """[len(sigmas) × len(cs)] L1 vs sharp/255 and PSNR: node() at every grid node, the CG solves
+    shared (shifted_solves), then DRUNet per node."""
     target = torch.from_numpy(sharp).permute(2, 0, 1).float().div(255).to(y.device)
     mask = torch.from_numpy(support).to(y.device)[None].expand(3, -1, -1).to(y.dtype)
-    nodes = [(s, c) for s in GRID_SIGMA for c in GRID_C]
-    rho = {s: float(schedule(sigma_n, 1, s / 255)[0][0]) for s in GRID_SIGMA}
+    nodes = [(s, c) for s in sigmas for c in cs]
+    rho = {s: float(schedule(sigma_n, 1, s / 255)[0][0]) for s in sigmas}
     solves = shifted_solves(y, op, mask, [rho[s] / c for s, c in nodes], [c for _, c in nodes])
-    l1, psnr = torch.zeros(len(GRID_SIGMA), len(GRID_C)), torch.zeros(len(GRID_SIGMA), len(GRID_C))
+    l1, psnr = torch.zeros(len(sigmas), len(cs)), torch.zeros(len(sigmas), len(cs))
     for (s, c), z in zip(nodes, solves, strict=True):
         level = float(schedule(sigma_n, 1, s / 255)[1][0])
         with torch.no_grad():
@@ -161,10 +161,46 @@ def table(y, op, support, sharp, dru, sigma_n, s0=None):
                 x = gamma_denoise(dru, z, level, sigma_map=False)
             else:
                 x = r27.denoise_e1(dru, z[None], r27.scalar_sigma_u(s0, s / 255))[0]
-        i, j = GRID_SIGMA.index(s), GRID_C.index(c)
+        i, j = sigmas.index(s), cs.index(c)
         l1[i, j] = float(F.l1_loss(x, target))
         psnr[i, j] = gyroblur_metrics(x.cpu(), sharp)["psnr_db"]
     return l1, psnr
+
+
+WIDE_SIGMA = tuple(np.geomspace(5, 255, 25).tolist())  # quantisation check: past the grid both ways
+WIDE_C = tuple(np.geomspace(0.02, 1, 15).tolist())  # c ≤ 1: restore_pnp's data_weight range
+
+
+def quant(y, op, support, sharp, dru, sigma_n, s0, grid_psnr):
+    """Grid quantisation check (literature-review flag, 27 Oct): the continuous per-sample PSNR
+    optimum, approximated by a 25 × 15 wide grid plus a 9 × 9 refinement between the wide argmax's
+    neighbours, vs the best of the 35 GRID nodes."""
+    _, wide = table(y, op, support, sharp, dru, sigma_n, s0, WIDE_SIGMA, WIDE_C)
+    i, j = divmod(int(wide.argmax()), len(WIDE_C))
+    lo_s, hi_s = WIDE_SIGMA[max(i - 1, 0)], WIDE_SIGMA[min(i + 1, len(WIDE_SIGMA) - 1)]
+    lo_c, hi_c = WIDE_C[max(j - 1, 0)], WIDE_C[min(j + 1, len(WIDE_C) - 1)]
+    fs, fc = (
+        tuple(np.geomspace(lo_s, hi_s, 9).tolist()),
+        tuple(np.geomspace(lo_c, hi_c, 9).tolist()),
+    )
+    _, fine = table(y, op, support, sharp, dru, sigma_n, s0, fs, fc)
+    a, b = divmod(int(fine.argmax()), len(fc))
+    best = max(float(fine.max()), float(wide.max()))
+    sigma, c = (
+        (fs[a], fc[b]) if float(fine.max()) >= float(wide.max()) else (WIDE_SIGMA[i], WIDE_C[j])
+    )
+    gi, gj = divmod(int(grid_psnr.argmax()), len(GRID_C))
+    return {
+        "continuous_psnr": best,
+        "continuous_at": (sigma, c),
+        "grid_psnr": float(grid_psnr.max()),
+        "gap_db": best - float(grid_psnr.max()),
+        "grid_argmax_on_edge": gi in (0, len(GRID_SIGMA) - 1) or gj == 0,  # c = 1 is the c cap
+        "continuous_outside_grid": not (
+            GRID_SIGMA[0] <= sigma <= GRID_SIGMA[-1] and c >= GRID_C[0]
+        ),
+        "wide_psnr": wide,
+    }
 
 
 def crop_of(op, rng):
@@ -180,8 +216,8 @@ def crop_of(op, rng):
     return None
 
 
-def make_sample(case, draw, dru, starts, st, mats, device, full=False):
-    tick = time.perf_counter()
+def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=False):
+    tick, extra = time.perf_counter(), {}
     k, p, crop_rng = draw_of(case, draw)
     noisy, sharp = r27.observed(case, p, mats)
     op = r27.operator(case, p, starts, st, draw, device)
@@ -209,7 +245,9 @@ def make_sample(case, draw, dru, starts, st, mats, device, full=False):
         cs = cop.mask.cpu().numpy() & ~light[window]
         yc = y[:, window[0], window[1]].contiguous()
         l1, psnr = table(yc, cop, cs, sharp[window], dru, sigma_n, s0)
-    return {
+        if check:
+            extra = {"quant": quant(yc, cop, cs, sharp[window], dru, sigma_n, s0, psnr)}
+    return extra | {
         "case": case,
         "draw": draw,
         "k": k,
@@ -236,6 +274,7 @@ def main():
     parser.add_argument("--part", default="0/1")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--limit", type=int, default=SHARD, help="smoke: samples per shard")
+    parser.add_argument("--quant", action="store_true", help="add the grid quantisation check")
     args = parser.parse_args()
     device = torch.device(args.device)
     work = [(c, d) for c in table_ids(args.split)[: args.frames] for d in range(args.draws)]
@@ -246,13 +285,13 @@ def main():
     mats = rsblur.matrices()
     out = guard(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = f"{args.split}{'_full' if args.full else ''}"
+    tag = f"{args.split}{'_full' if args.full else ''}{'_quant' if args.quant else ''}"
     for i in range(part, len(shards), parts):
         path = out / f"{tag}_{i:03d}.pt"
         if valid(path):
             continue
         tick = time.perf_counter()
-        rows = [make_sample(c, d, dru, starts, st, mats, device, args.full)
+        rows = [make_sample(c, d, dru, starts, st, mats, device, args.full, args.quant)
                 for c, d in shards[i][: args.limit]]  # fmt: skip
         rows = [r for r in rows if r is not None]
         write(rows, path)

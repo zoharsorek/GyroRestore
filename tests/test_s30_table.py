@@ -132,3 +132,17 @@ def test_shifted_solves_match_cg_per_shift():
         want = tab.conjugate_gradient(lambda v, mu=mu: op.adjoint(op.forward(v) * mask) + mu * v,
                                       b, initial=y, steps=300, rtol=1e-5).image  # fmt: skip
         assert (x - want).abs().max() < 1e-4
+
+
+def test_quant_check_finds_at_least_the_grid_optimum():
+    y, op, support, dru = _toy(6)
+    sharp = (torch.rand(64, 64, 3, generator=torch.Generator().manual_seed(7)) * 255).numpy()
+    sharp = sharp.astype(np.uint8)
+    sigma_n = _sigma_n(y, support)
+    s0 = r27.e1_solve(y, op, support, dru)[2]
+    _, psnr = tab.table(y, op, support, sharp, dru, sigma_n, s0)
+    q = tab.quant(y, op, support, sharp, dru, sigma_n, s0, psnr)
+    assert q["grid_psnr"] == float(psnr.max()) and q["wide_psnr"].shape == (25, 15)
+    assert q["gap_db"] > -0.05  # the wide grid brackets the 35 nodes
+    s, c = q["continuous_at"]
+    assert tab.WIDE_SIGMA[0] <= s <= tab.WIDE_SIGMA[-1] and tab.WIDE_C[0] <= c <= 1

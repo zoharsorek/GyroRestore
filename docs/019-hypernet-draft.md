@@ -4987,7 +4987,7 @@ approval, and after the user's GPU go.
   - **Cost driver: table time per sample varies 21–186 s on L4 (mean ≈ 80 s; full frame 284 s)**, by blur length and
     CG conditioning. At L4 ≈ 1.7 units/h that is ≈ 0.04 units per crop sample: 1,000 train + 200 held + V1 ≈ 45–50
     units. The 35 nodes are independent CG solves on small 384² crops, so the GPU is likely underused. Batching
-    nodes into one solve is the obvious speed-up, to be built and verified bit-for-bit vs per-node before any quote.
+    nodes into one solve is the obvious speed-up, to be built and verified bit-for-bit vs per-node before any quote. [27 Oct: promise replaced by agreement to float rounding, auditor-accepted: the shared solve reorders float ops, and CUDA scatter_add is not bit-reproducible run to run even node by node; see the table speed-up entry below.]
   - Cost-quote correction: my expected-unit quotes for L4 runs today used ≈ 0.7 units/h; the balance shows ≈ 1.7
     units/h (the fair-regime oracle, 2.55 h, cost ≈ 4.3 against a quoted ≈ 3; inside its worst case).
   - Table speed-up (27 Oct): the 35 node solves share one Krylov space. Each node's system divided by its c is
@@ -5037,3 +5037,19 @@ approval, and after the user's GPU go.
     predictions within 1 % of either clamp, as a flag with no pass/fail. Cost: ≈ +4 s per crop sample (the
     solve is shared; DRUNet ≈ 0.14 s per extra node on L4). The 26-27 Oct smoke and re-time shards use the
     old 7 × 5 grid and are NOT training data.
+  - AUDIT of ac4bc10 (27 Oct, thesis auditor): APPROVED. (a) widening, not refining: yes. (b) choosing from
+    train crops is acceptable. The 20 ids are the first 20 P2 train ids in sample order, draw 0, seed string
+    "s30-tab-{case}-0": 4577, 5236, 1720, 852, 2011, 2370, 182, 2999, 5434, 1412, 3616, 2083, 4585, 134, 5257,
+    4620, 1958, 1905, 4287, 861. (c) multi-shift accepted in place of bit-for-bit, on condition that the table is
+    a TRAINING target only: every gate (1, 1c, 2, 3) and the step-0 ≡ e1 bit-exact test run through restore_pnp,
+    never the multi-shift path. (d) gate 1 stays +0.2 dB (pre-registered; moving it now would be post hoc). The
+    +0.68 dB is the in-sample per-sample oracle over one fixed node on mixed k. The GATE_UNPASSABLE pre-check
+    and the "% of oracle gap closed" are kept.
+    Corrections recorded:
+    1. My "σ 255 is the top of DRUNet's noise-level range" was WRONG. DRUNet/DPIR was trained on σ ∈ [0, 50]/255,
+       so every node above 50 (70, 100, 140, 200, 255) extrapolates the denoiser. Hypothesis note: σ > 50 is
+       out-of-range use of the prior (the fair optimum, 70, already is). R20: log the per-scene predicted σ;
+       the gallery's fixed crops must include the scene with the highest predicted σ.
+    2. c = 0.02 (ρ/c ≈ 50×) nearly drops the data term: "denoise y, don't deblur", the soft, safe, degenerate
+       solution. Descriptive (no pass/fail) at gate 1 and on R20: share of predictions with c < 0.05, and
+       mean gradient energy vs e1. The gallery's "not softer" clause remains the guard.

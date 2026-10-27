@@ -4999,3 +4999,16 @@ approval, and after the user's GPU go.
     real S train crop (case 4577, CPU): |ΔPSNR| ≤ 4.3e-6 dB at 6 nodes; 23 s vs 75 s for the table (3.2×). On CPU
     DRUNet's 35 passes now dominate (solves 6 s of 23 s); the GPU split is unmeasured, so the quote needs an L4
     re-time first.
+  - Literature check (27 Oct, literature reviewer), table-trained (A) vs end-to-end (B) predictor: my claim to
+    the user that A is "the cheaper and more reliable route" is withdrawn as stated. No paper compares A and B
+    directly. The closest precedent, Wei et al. ICML 2020 (tuning-free PnP), trains the denoiser σ and penalty
+    µ by gradient through the PnP iterations and beats a grid-searched fixed setting (CS-MRI; oracle − fixed only
+    +0.2–0.3 dB there too). Afkham, Chung & Chung (Inverse Problems 2021) regress offline per-sample optimal λ,
+    which supports A in spirit. Bilevel work (Kunisch & Pock 2013; De los Reyes et al. 2017; Ochs et al. 2016)
+    documents flat, non-convex, boundary-optimum landscapes, but not for PnP σ specifically. Training on an
+    interpolated loss table is not a cited practice. Corrected wording: A is cheaper given the gates need the
+    tables anyway, and sidesteps the known flat-landscape and boundary issues of bilevel learning. B is what
+    the closest precedent used, and is equally viable for one stage. Reviewer's recommendation: A first;
+    optionally fine-tune with B (box-constrained, initialised from A); adopt B only if it beats A on held-out
+    frames. Their quantisation flag: with ≈ 0.12 dB headroom, measure the continuous per-image oracle vs the
+    7×5 grid oracle on ~20 frames, and count edge argmins, before training.

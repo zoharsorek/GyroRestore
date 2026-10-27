@@ -5162,3 +5162,28 @@ Worst case, by backstops:
 6. V1 gate-1c inputs.
 7. Refiner samples on the chain.
 8. Phase drivers with abort rules.
+- **AUDIT of §31 (27 Oct, thesis auditor): APPROVED IN PRINCIPLE**, with one blocking fix and these conditions
+  (all adopted):
+  - Q1 dr: OK as augmentation, but its SD comes from the §7 fits of V1 cal frames 1–8 only (gate 1c uses 9–20,
+    so it stays zero-shot for dr). Any frozen §26 range that also came from those 20 fits makes gate 1c
+    "dev, range-informed" (to check and disclose). V1 gate-1c inputs = cal frames 9–20 (the "20 calibration
+    frames" above is corrected). Tests: dr = 0 ≡ the old path bit-exact; k = 0 ≡ the S50 path with dr.
+  - Q2: automatic adoption of RecipeNet on S held is OK. The gate R JSON (with SHAs) is written before step 2
+    reads it.
+  - Q3 BLOCKING, fixed: the predictor trains on CONSISTENT pairs: inputs (r0, PSF length, …) on H with the table
+    on H, and is applied on H′ at inference. The "r0 recomputed on H′ for train/held" line above is
+    withdrawn. Gate 1 is scored on held with H′ (if R passed) vs a fold-fitted fixed setting also on H′.
+  - Q4: the §27 refiner approval carries (base-agnostic recipe, loss, gates and overfit rule; samples
+    regenerated on the adopted chain). Pilot scale (360 samples); the overfit-gap reading applies.
+  - Q5: fallbacks fire ONLY on pre-registered gate fails; any error stops the run; each decision record is
+    saved to the SSD before the next phase reads it. Held reuse across gate R and gate 1 is disclosed (gate 1
+    compares predictor vs fixed, both on H′, so the selection cancels).
+  - Q6(a): a local CPU end-to-end smoke of the WHOLE chain (Phase A shard write, then Phase B all four steps,
+    ~2 samples, a few steps each, every gate path exercised) before the GPU go. Not on MPS.
+  - Q6(b) gallery: blind arms = full chain, 1-step early stop, fair global re-fit, σ×1.4 smoothing control;
+    GyroDeblurNet is the labelled reference. Adoption: full chain vs 1-step early stop, ≥ 12/20 by both
+    raters, not softer. The +RecipeNet and +predictor arms are unblinded descriptive panels after the
+    judgments are committed.
+  - Q6(c): cumulative arms reported numerically on S50 and V1. Q6(d): no per-parameter ablation (variance
+    explained suffices).
+  - Cost ≈ 43 expected, ≈ 54 worst (+ ≤ 1 idle): the user's go, after Q6(a) passes.

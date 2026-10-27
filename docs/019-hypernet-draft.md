@@ -5014,3 +5014,14 @@ approval, and after the user's GPU go.
     7×5 grid oracle on ~20 frames, and count edge argmins, before training.
   - Rule (27 Oct, user): every run's output, including smokes and timing runs, is saved to the SSD
     (benchmarks/<run>, with SHA sidecars) for reuse by later runs; never only on the VM or in the scratchpad.
+  - L4 re-time + grid quantisation check (27 Oct, commit 4f57dc1, session s30rt-1251, ≈ 38 min ≈ 1.1 units;
+    output on the SSD at benchmarks/s30-retime). Shared solve vs the 26 Oct node-by-node shards, same samples:
+    train crops 71.5 → 27.1 s (2.6×), held crops 119.6 → 35.7 s (3.3×), full frame 283.8 → 65.7 s (4.3×); tables
+    agree to |ΔPSNR| ≤ 1.6e-4 dB, rel ΔL1 ≤ 5.5e-6. Quantisation on 20 train crops (k ~ U[0, 1.5]): continuous
+    optimum (wide 25 × 15 + local 9 × 9) − best 7 × 5 node: mean 0.017 dB, median 0.012, max 0.073, 4/20 > 0.03.
+    The per-image headroom here is large: grid oracle − best fixed node (20, 0.6) = +0.68 dB (vs ≈ +0.12 in the
+    fair regime; the gyro-error range drives it), so quantisation costs ≈ 2.5 % of it. But the range is too narrow.
+    The 7 × 5 argmax is on an edge in 12/20 (c = 0.1 floor or σ 10/140), and the continuous optimum is outside the
+    grid in 13/20: c at the wide search's own floor 0.02 in 6/20, σ up to 221–255 in 3/20. All four > 0.03 dB gaps
+    have c ≈ 0.02. The landscape is flat out there (gaps ≤ 0.07 dB), but the predictor cannot leave the grid.
+    Proposal (not yet adopted): widen the grid rather than refine it.

@@ -151,7 +151,8 @@ class Run:
             py("s31_recipe.py", "train", "--data", self.a.data, "--out", ckpt.parent,
                "--steps", self.steps("recipe"), "--batch", BATCH[self.size]),
             py("s31_recipe.py", "gate-r", "--data", self.a.data, "--ckpt", ckpt, "--record", rec,
-               "--restore", "--device", self.a.device, *self.limit()),
+               "--restore", "--device", self.a.device, *self.limit(),
+               *(["--s50-limit", "1"] if self.a.smoke else [])),
         ])  # fmt: skip
         ok, why = self.gate(rec, "recipe" in self.a.force_fail)
         rec_ = {"R_pass": ok, "why": why, "recipe": str(ckpt) if ok else None}
@@ -183,6 +184,7 @@ class Run:
                 "--device",
                 self.a.device,
                 *on_h,
+                *self.limit(),
             )
         )
         self.run("predictor", cmds)  # fmt: skip
@@ -237,7 +239,7 @@ class Run:
         ev = self.out / "eval"
         common = [*self.chain_args(recipe, pred, fixed, refiner), "--refit",
                   self.out / "refit.json", "--device", self.a.device, "--root", self.a.v1_root,
-                  *self.limit()]  # fmt: skip
+                  *self.limit(1)]  # fmt: skip
         cmds = [py("s31_eval.py", "run", "--dataset", d, "--out", ev, *common)
                 for d in ("s50", "v1", "r20")]  # fmt: skip
         cmds.append(py("s31_eval.py", "gates", "--out", ev, "--record", self.out / "eval.json"))

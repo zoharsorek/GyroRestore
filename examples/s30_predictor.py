@@ -318,7 +318,7 @@ def gate1c(args):
     bootstrap of the PSNR gain, pass iff CI low > 0."""
     import s30_v1_inputs as v1
 
-    rows = load(args.v1, "v1cal", tags=("",))
+    rows, picks = load(args.v1, "v1cal", tags=("",)), v1.picks()[: args.limit]
     fs, fc = fixed_point(stack(load(args.data, "train"), "table_l1"))
     model = ParamPredictor()
     model.load_state_dict(torch.load(args.ckpt, weights_only=True))
@@ -329,7 +329,7 @@ def gate1c(args):
     if args.recipe:  # §31: H′ from RecipeNet's correction on the frame's stored inputs (on A2)
         for r, corr in zip(rows, corrections(recipe_model(args.recipe), rows), strict=True):
             ops[r["case"]] = v1_corrected(corr)
-    for pick in v1.picks():
+    for pick in picks:
         name = f"{pick['video']}:{pick['index']}"
         cases[name] = v1.v1_case(pick, args.root, dru, device, ops.get(name))
         if args.recipe:  # predictor inputs on H′
@@ -338,7 +338,7 @@ def gate1c(args):
     rows = [by_case[r["case"]] for r in rows]
     ps, pc = predict(model, rows)
     pred, base = [], []
-    for pick in v1.picks():
+    for pick in picks:
         r = by_case[f"{pick['video']}:{pick['index']}"]
         i = rows.index(r)
         case = cases[r["case"]]
@@ -383,6 +383,7 @@ def main():
         g.add_argument("--recipe", type=Path, help="§31: RecipeNet ckpt (R passed): score on H′")
     sub.choices["gate1c"].add_argument("--v1", type=Path, required=True, help="v1cal_*.pt dir")
     sub.choices["gate1c"].add_argument("--root", type=Path, required=True, help="V1 cal root")
+    sub.choices["gate1c"].add_argument("--limit", type=int, default=None, help="smoke: frames")
     args = parser.parse_args()
     {"train": train, "fixed": fixed, "gate1": gate1, "gate1c": gate1c}[args.cmd](args)
 

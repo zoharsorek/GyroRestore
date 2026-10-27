@@ -5053,3 +5053,112 @@ approval, and after the user's GPU go.
     2. c = 0.02 (ρ/c ≈ 50×) nearly drops the data term: "denoise y, don't deblur", the soft, safe, degenerate
        solution. Descriptive (no pass/fail) at gate 1 and on R20: share of predictions with c < 0.05, and
        mean gradient energy vs e1. The gallery's "not softer" clause remains the guard.
+
+## 31. End-to-end run: RecipeNet + parameter predictor + refiner (PLAN, user 27 Oct; for audit)
+
+**User direction (27 Oct):**
+- "too many small tests rather than run with something end-to-end";
+- "I want in the same run to train also RecipeNet and the refiner";
+- RecipeNet outputs only the hand-tuned recipe numbers, never the camera intrinsics;
+- planar translation is out: it can't be estimated from a single image (gyro is rotation-only, image
+  motion f·t/Z is depth-dependent).
+
+One build, local CPU tests, then one GPU go for the whole chain. There are no separate GPU smokes; the
+first minutes of each phase act as the smoke under the abort rules below.
+
+**Chain at inference:**
+1. (IMU window, ×4 frame inputs) → RecipeNet → corrected recipe → H′.
+2. On H′: 1-step early stop s0 and r0, then the parameter predictor → (σ, c).
+3. restore_pnp 1-stage on H′ at (σ, c) → z1.
+4. §27 refiner (571k, zero-init): z1 + f(s1, z1, r1, light, valid) → x̂.
+
+Every block is zero-init/identity at step 0, so the chain starts as the 1-step early stop on H.
+
+**RecipeNet v2 (recipe-parameter head):**
+- Outputs, each = tanh-bounded ±3 SD of its training draw, zero-init:
+  - t_d (gyro–frame offset);
+  - gyro bias b (3);
+  - OIS gain g;
+  - rotation-pivot / centre shift Δd (2);
+  - gyro–camera rotation alignment dr (3, NEW perturbation, below).
+- NOT outputs:
+  - intrinsics (focal, principal point as calibration); focal-scale and principal-point errors stay in
+    the training draws as uncorrected nuisance, left to predictor/refiner;
+  - planar translation w;
+  - moving objects;
+  - gyro white noise.
+- t_r (rolling-shutter readout) is EXCLUDED: MotionBlur cannot represent RS (perturb.py, disclosed), so
+  there is nothing to learn or apply.
+- Δd vs the pivot draw: pivot_focal shifts K's principal point to move the rotation pivot. RecipeNet's
+  Δd corrects that pivot in H; K itself stays fixed.
+- Inputs:
+  - the gyro window (existing 016 IMU encoder trunk, pooled);
+  - an image embedding: a predictor-style CNN on the ×4 maps [y γ, r0 at e1 on H, PSF length, light_y,
+    valid] + blind σ_n. The auditor (019 §5) found IMU-only can't observe zero-mean/device error.
+- Training: decoupled (019 §5 rule). MSE on the SD-normalised known perturbation; no restorer in the loop.
+  Joint fine-tuning is a later arm, only after a gain.
+- NEW perturbation dr: per-axis Gaussian, SD 0.55°, clip ±1.5°, from the §9 V1-fit label spread (SD
+  0.50–0.60°). Applied in model_rates as rates ← R(dr) rates, scaled by k with the rest. This extends the
+  frozen §26 ranges and needs the auditor's OK.
+
+**Data (Phase A, 4 L4/T4 in parallel, shards → SSD as they finish):**
+- 1,000 train + 200 held crop tables (63-node grid). Records also store the gyro window and the
+  recipe labels.
+- +2,000 train inputs-only records (no table) for RecipeNet: e1 solve + r0 + labels, ≈ 6 s each.
+- V1 gate-1c inputs: the 20 calibration frames.
+
+**Phase B (one machine, sequential; decisions automatic by the pre-registered rules):**
+1. Train RecipeNet. Gate R (S held, 200, restore_pnp):
+   - R-a: 1-step early stop on H′ − on H, PSNR, CI low > 0 on k > 0.15;
+   - R-b: no-harm, CI low ≥ −0.05 on k < 0.15 and on S50;
+   - descriptive: per-parameter share of label variance explained.
+   - Fail → RecipeNet = identity downstream.
+2. Train the predictor on H′ inputs if R passed (r0 recomputed on H′ for train/held; tables stay on the
+   perturbed H, which spans small residual error at k ≈ 0), else on H.
+   - Gate 1 (folds a/b, +0.2 dB, CI low > 0, scored via restore_pnp at the predicted and fold-fitted
+     fixed points, option A) and gate 1c (V1 cal).
+   - Fail → (σ, c) = the fair global re-fit.
+3. Refiner samples on the adopted chain: 300 train + 60 held (same ids/draws as s27-e1-samples), then
+   train the refiner under the §27 approved recipe and gates (537b8b3/eaf7186).
+   - The adapter (LoRA) arm is DEFERRED (user named the refiner only).
+4. Gate 2 + 3:
+   - S50 and V1 no-harm vs the 1-step early stop for the full chain;
+   - R20 outputs for cumulative arms: 1-step early stop | + RecipeNet | + predictor | + refiner;
+   - baselines: GyroDeblurNet, fair global re-fit, σ×1.4 smoothing control;
+   - blind gallery (user + auditor, ≥ 12/20, "not softer").
+   - Descriptive flags: clamp share, share c < 0.05, gradient energy vs e1, per-scene σ (gallery includes
+     the max-σ scene), RecipeNet's per-scene recipe vs identity.
+
+**Abort rules:**
+- Phase A: any shard < 50 % of its expected rate after 20 min, or any error → stop that VM and report.
+- Phase B: each step has a time cap at 1.5 × its estimate; a cap hit stops the run with everything so
+  far on the SSD.
+
+**Cost (expected, L4 1.7 units/h):**
+
+| Item | Units |
+|---|---|
+| Tables | ≈ 22 |
+| RecipeNet inputs | ≈ 6 |
+| V1 inputs | ≈ 0.5 |
+| RecipeNet train | ≈ 2 |
+| Predictor train | ≈ 2 |
+| Refiner samples | ≈ 3.5 |
+| Refiner train | ≈ 3.5 |
+| Gates / R20 | ≈ 3.5 |
+| **Total** | **≈ 43** |
+
+Worst case, by backstops:
+- Phase A: 4 × (5 h + 0.25) × 1.7 ≈ 36;
+- Phase B: (10 h + 0.25) × 1.7 ≈ 17.5;
+- **≈ 54 total (+ pre-start idle ≤ 1).**
+
+**Build (local, with tests):**
+1. perturb: dr.
+2. Recipe-corrected operator.
+3. RecipeNet v2 + its training.
+4. s30_table: gyro + labels + inputs-only mode.
+5. Gate scoring through restore_pnp.
+6. V1 gate-1c inputs.
+7. Refiner samples on the chain.
+8. Phase drivers with abort rules.

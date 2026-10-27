@@ -112,6 +112,8 @@ def train(args):
     torch.manual_seed(0)
     rows = in_band(load(args.data, "train"), args.fold, inside=False)
     held = in_band(load(args.data, "held"), args.fold, inside=True) if args.fold != "none" else []
+    if not rows:
+        raise SystemExit(f"TRAIN_EMPTY_BAND fold {args.fold}: no training rows outside its band")
     model = ParamPredictor()
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)

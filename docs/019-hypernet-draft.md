@@ -4990,3 +4990,12 @@ approval, and after the user's GPU go.
     nodes into one solve is the obvious speed-up, to be built and verified bit-for-bit vs per-node before any quote.
   - Cost-quote correction: my expected-unit quotes for L4 runs today used ≈ 0.7 units/h; the balance shows ≈ 1.7
     units/h (the fair-regime oracle, 2.55 h, cost ≈ 4.3 against a quoted ≈ 3; inside its worst case).
+  - Table speed-up (27 Oct): the 35 node solves share one Krylov space. Each node's system divided by its c is
+    (HᵀMH + ρ/c) x = HᵀMy + (ρ/c) y from x = y, so every node starts from the same residual Hᵀ M (y − H y);
+    multi-shift CG (Jegerlehner 1996) then solves all 35 with one H/Hᵀ pair per step (`s30_table.shifted_solves`;
+    per-node stop rule as restore_pnp; a node failing the final true-residual check finishes with plain CG). Not
+    bit-for-bit (different float order; CUDA scatter_add is not bit-reproducible run to run anyway): verified to
+    float rounding instead. Toy tests: |ΔPSNR| ≤ 1e-5 dB vs node-by-node at all 35 nodes (full and crop modes). One
+    real S train crop (case 4577, CPU): |ΔPSNR| ≤ 4.3e-6 dB at 6 nodes; 23 s vs 75 s for the table (3.2×). On CPU
+    DRUNet's 35 passes now dominate (solves 6 s of 23 s); the GPU split is unmeasured, so the quote needs an L4
+    re-time first.

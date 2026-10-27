@@ -45,7 +45,8 @@ from gyrorestore import perturb, rsblur  # noqa: E402
 from gyrorestore.benchmark import gyroblur_metrics  # noqa: E402
 from gyrorestore.drunet import gamma_denoise  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
-from gyrorestore.pnp import blind_sigma, restore_pnp  # noqa: E402
+from gyrorestore.pnp import blind_sigma, restore_pnp, schedule  # noqa: E402
+from gyrorestore.solver import conjugate_gradient  # noqa: E402
 
 GRID_SIGMA = (10, 20, 35, 49, 70, 100, 140)  # ×1/255
 GRID_C = (0.1, 0.2, 0.35, 0.6, 1.0)
@@ -89,15 +90,80 @@ def node(y, op, support, dru, sigma_n, s, c, s0=None):
                            stages=1, start_sigma=s / 255, data_weight=weight).image  # fmt: skip
 
 
+@torch.no_grad()
+def shifted_solves(y, op, mask, shifts, scales, steps=300, rtol=1e-5, atol=1e-10):
+    """All of node()'s CG solves at once. Node n's system divided by its c is
+    (HᵀMH + μ_n) x = HᵀMy + μ_n y, μ = ρ/c, started at x = y as restore_pnp does, so every node's
+    initial residual is the same Hᵀ M (y − H y): one Krylov space, one H/Hᵀ pair per step for all
+    nodes (multi-shift CG, Jegerlehner 1996, hep-lat/9612014). Node n freezes at
+    restore_pnp's stop ‖r‖ ≤ max(atol, rtol‖rhs‖) of its unscaled system (residual × c); a node the
+    final true-residual check rejects finishes with conjugate_gradient from its iterate (as
+    restore_pnp's restart). Returns the N solves."""
+    base = min(shifts)
+    delta = [mu - base for mu in shifts]
+
+    def apply(x, mu):
+        return op.adjoint(op.forward(x) * mask) + mu * x
+
+    hty = op.adjoint(y * mask)
+    rhs = [hty + mu * y for mu in shifts]
+    thr = [max(atol, rtol * c * float(b.norm())) / c for b, c in zip(rhs, scales, strict=True)]
+    r = rhs[0] - apply(y, shifts[0])  # the same for every node
+    p, rr = r.clone(), float(r.square().sum())
+    xs, ps = [y.clone() for _ in shifts], [r.clone() for _ in shifts]
+    zeta, zeta_old = [1.0] * len(shifts), [1.0] * len(shifts)
+    alpha_old, beta_old, alive = 1.0, 0.0, [True] * len(shifts)
+    for _ in range(steps):  # a frozen node stays frozen (its ζ, x, p are no longer updated)
+        alive = [a and abs(z) * rr**0.5 > t for a, z, t in zip(alive, zeta, thr, strict=True)]
+        if not any(alive):
+            break
+        q = apply(p, base)
+        alpha = rr / float((p * q).sum())
+        zeta_new = list(zeta)
+        for i in (i for i, a in enumerate(alive) if a):
+            den = alpha * beta_old * (zeta_old[i] - zeta[i]) + zeta_old[i] * alpha_old * (
+                1 + delta[i] * alpha
+            )
+            zeta_new[i] = zeta[i] * zeta_old[i] * alpha_old / den
+            xs[i] = xs[i] + (alpha * zeta_new[i] / zeta[i]) * ps[i]
+        r = r - alpha * q
+        rr_new = float(r.square().sum())
+        beta = rr_new / rr
+        for i in (i for i, a in enumerate(alive) if a):
+            ps[i] = zeta_new[i] * r + beta * (zeta_new[i] / zeta[i]) ** 2 * ps[i]
+        p = r + beta * p
+        zeta_old = [zn if a else zo for zn, zo, a in zip(zeta, zeta_old, alive, strict=True)]
+        zeta = zeta_new
+        alpha_old, beta_old, rr = alpha, beta, rr_new
+    for i, (mu, b) in enumerate(zip(shifts, rhs, strict=True)):
+        if float((b - apply(xs[i], mu)).norm()) > thr[i]:  # round-off: finish as restore_pnp would
+            solve = conjugate_gradient(
+                lambda x, mu=mu: apply(x, mu), b, initial=xs[i], steps=steps, rtol=rtol,
+                atol=atol / scales[i],
+            )  # fmt: skip
+            xs[i] = solve.image
+    return xs
+
+
 def table(y, op, support, sharp, dru, sigma_n, s0=None):
-    """[len(GRID_SIGMA) × len(GRID_C)] L1 vs sharp/255 and PSNR."""
+    """[len(GRID_SIGMA) × len(GRID_C)] L1 vs sharp/255 and PSNR: node() at every grid node, the 35
+    CG solves shared (shifted_solves), then DRUNet per node."""
     target = torch.from_numpy(sharp).permute(2, 0, 1).float().div(255).to(y.device)
+    mask = torch.from_numpy(support).to(y.device)[None].expand(3, -1, -1).to(y.dtype)
+    nodes = [(s, c) for s in GRID_SIGMA for c in GRID_C]
+    rho = {s: float(schedule(sigma_n, 1, s / 255)[0][0]) for s in GRID_SIGMA}
+    solves = shifted_solves(y, op, mask, [rho[s] / c for s, c in nodes], [c for _, c in nodes])
     l1, psnr = torch.zeros(len(GRID_SIGMA), len(GRID_C)), torch.zeros(len(GRID_SIGMA), len(GRID_C))
-    for i, s in enumerate(GRID_SIGMA):
-        for j, c in enumerate(GRID_C):
-            x = node(y, op, support, dru, sigma_n, s, c, s0)
-            l1[i, j] = float(F.l1_loss(x, target))
-            psnr[i, j] = gyroblur_metrics(x.cpu(), sharp)["psnr_db"]
+    for (s, c), z in zip(nodes, solves, strict=True):
+        level = float(schedule(sigma_n, 1, s / 255)[1][0])
+        with torch.no_grad():
+            if s0 is None:
+                x = gamma_denoise(dru, z, level, sigma_map=False)
+            else:
+                x = r27.denoise_e1(dru, z[None], r27.scalar_sigma_u(s0, s / 255))[0]
+        i, j = GRID_SIGMA.index(s), GRID_C.index(c)
+        l1[i, j] = float(F.l1_loss(x, target))
+        psnr[i, j] = gyroblur_metrics(x.cpu(), sharp)["psnr_db"]
     return l1, psnr
 
 

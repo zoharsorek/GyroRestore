@@ -94,3 +94,41 @@ def test_k0_is_the_s50_fair_path():
     noisy, ref = r27.observed(case, p, mats)
     want, want_ref, *_ = u018_pilot.dev_case(r27.ROOT, case, starts, st, mats)
     assert torch.equal(noisy, want) and np.array_equal(ref, want_ref)
+
+
+def _reference_table(y, op, support, sharp, dru, sigma_n, s0=None):
+    """The pre-batching table: node() one at a time."""
+    target = torch.from_numpy(sharp).permute(2, 0, 1).float().div(255)
+    l1 = torch.zeros(len(tab.GRID_SIGMA), len(tab.GRID_C))
+    psnr = torch.zeros_like(l1)
+    for i, s in enumerate(tab.GRID_SIGMA):
+        for j, c in enumerate(tab.GRID_C):
+            x = tab.node(y, op, support, dru, sigma_n, s, c, s0)
+            l1[i, j] = float(torch.nn.functional.l1_loss(x, target))
+            psnr[i, j] = tab.gyroblur_metrics(x, sharp)["psnr_db"]
+    return l1, psnr
+
+
+@pytest.mark.parametrize("crop", [False, True])
+def test_shared_solve_table_matches_node_by_node(crop):
+    y, op, support, dru = _toy(2)
+    sharp = (torch.rand(64, 64, 3, generator=torch.Generator().manual_seed(5)) * 255).numpy()
+    sharp = sharp.astype(np.uint8)
+    sigma_n = _sigma_n(y, support)
+    s0 = r27.e1_solve(y, op, support, dru)[2] if crop else None
+    want_l1, want_psnr = _reference_table(y, op, support, sharp, dru, sigma_n, s0)
+    l1, psnr = tab.table(y, op, support, sharp, dru, sigma_n, s0)
+    np.testing.assert_allclose(l1, want_l1, rtol=1e-4)
+    assert (psnr - want_psnr).abs().max() < 1e-3  # dB
+
+
+def test_shifted_solves_match_cg_per_shift():
+    y, op, support, _ = _toy(4)
+    mask = torch.from_numpy(support)[None].expand(3, -1, -1).float()
+    shifts, scales = [1e-3, 0.02, 0.5, 4.0], [0.1, 1.0, 0.35, 1.0]
+    got = tab.shifted_solves(y, op, mask, shifts, scales)
+    for mu, x in zip(shifts, got, strict=True):
+        b = op.adjoint(y * mask) + mu * y
+        want = tab.conjugate_gradient(lambda v, mu=mu: op.adjoint(op.forward(v) * mask) + mu * v,
+                                      b, initial=y, steps=300, rtol=1e-5).image  # fmt: skip
+        assert (x - want).abs().max() < 1e-4

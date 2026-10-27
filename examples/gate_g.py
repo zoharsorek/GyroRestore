@@ -46,6 +46,7 @@ import torch
 from scipy import stats
 from torch.utils.checkpoint import checkpoint
 
+from gyrorestore import perturb
 from gyrorestore.benchmark import (
     V1_CAMERA_FROM_IMU,
     V1_GAMMA,
@@ -99,6 +100,18 @@ class Frame:
 
     def operator(self, nuisance, w, mask=None):
         h, weights = self.homographies(nuisance, w)
+        return MotionBlur(h.float().to(self.device), weights.float().to(self.device),
+                          self.shape, mask=mask, cache_entries=CACHE)  # fmt: skip
+
+    def corrected_operator(self, corr, nuisance, mask=None, pivot_scale=1.0):
+        """§31: operator(nuisance, None) after RecipeNet's correction (perturb.geometry_correction;
+        pose count kept at the frame's A2 count). A zero correction is operator() exactly."""
+        rates, k, phi = perturb.geometry_correction(self.rates, self.k, self.align, corr, nuisance,
+                                                    pivot_scale)  # fmt: skip
+        h, weights = exposure_homographies(
+            self.times, rates, k, self.start, self.end, samples=self.poses,
+            camera_from_imu=self.align, nuisance=phi,
+        )  # fmt: skip
         return MotionBlur(h.float().to(self.device), weights.float().to(self.device),
                           self.shape, mask=mask, cache_entries=CACHE)  # fmt: skip
 

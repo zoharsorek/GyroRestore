@@ -1,5 +1,7 @@
+import json
 import random
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -20,12 +22,13 @@ def _draw():
     return perturb.sample(random.Random(3), 1280, 720, clean=False)
 
 
-def test_scale_identity_clean_and_linear():
+def test_scale_identity_clean_and_linear():  # OIS: log-linear
     p = _draw()
     assert perturb.scale(p, 1) is p
     assert perturb.scale(p, 0) == perturb.Perturbation()
     half = perturb.scale(p, 0.5)
     assert half.t_d == p.t_d * 0.5 and half.white == 0.5 and half.focal == 1 + (p.focal - 1) / 2
+    assert half.ois == p.ois**0.5  # log-linear OIS gain (linear went <= 0 for k > 1.43)
     obj = perturb.Perturbation(obj={"length": 40.0, "centre": (0.0, 0.0)})
     assert perturb.scale(obj, 0.5).obj["length"] == 20.0 and perturb.scale(obj, 0).obj == {}
 
@@ -39,6 +42,17 @@ def test_white_noise_unchanged_at_k1_and_scaled_at_k():
     q = perturb.scale(p, 0.5)
     want = (rates + np.asarray(q.bias) + (np.asarray(perturb.WHITE_MEAN) + noise) * 0.5) / q.ois
     np.testing.assert_allclose(r27.model_rates(rates, q, 7, 0), want, rtol=1e-12)
+
+
+def test_draw_keeps_pre_dr_fields_and_crop():
+    for case in (17, 852):
+        k, p, crop = tab.draw_of(case, 0)
+        rng = random.Random(f"s30-tab-{case}-0")
+        k0 = rng.uniform(0, tab.K_MAX)
+        old = perturb.sample(rng, tab.SHAPE[1], tab.SHAPE[0], clean=False)
+        old_crop = np.random.default_rng(rng.getrandbits(63))
+        assert k == k0 and replace(p, dr=(0.0, 0.0, 0.0)) == perturb.scale(old, k)
+        assert any(p.dr) and crop.integers(1 << 30) == old_crop.integers(1 << 30)
 
 
 def test_draw_is_deterministic_and_in_range():
@@ -146,3 +160,72 @@ def test_quant_check_finds_at_least_the_grid_optimum():
     assert q["gap_db"] > -0.05  # the wide grid brackets the 35 nodes
     s, c = q["continuous_at"]
     assert tab.WIDE_SIGMA[0] <= s <= tab.WIDE_SIGMA[-1] and tab.WIDE_C[0] <= c <= 1
+
+
+def test_resample_is_linear_over_the_window():
+    t = np.array([0.0, 1.0, 3.0])
+    rates = np.array([[0.0, 1.0, 2.0], [1.0, 1.0, 2.0], [3.0, 1.0, 2.0]])
+    g = tab.resample(t, rates)
+    assert g.shape == (3, tab.GYRO_STEPS) and g.dtype == np.float32
+    np.testing.assert_allclose(g[0], np.linspace(0, 3, tab.GYRO_STEPS), atol=1e-6)  # rate = t
+    assert np.all(g[1] == 1) and np.all(g[2] == 2)
+
+
+def _needs_s():
+    return pytest.mark.skipif(not (r27.ROOT / "train").exists(), reason="needs S train (SSD)")
+
+
+@_needs_s()
+def test_crop_case_reproduces_make_sample(monkeypatch):
+    from s_fair_eval import stream
+
+    monkeypatch.setattr(tab, "table", lambda *a, **k: (torch.zeros(9, 7), torch.zeros(9, 7)))
+    dev = torch.device("cpu")
+    dru = DRUNet(channels=3, widths=(4, 8, 8, 8), blocks=2).eval()  # inputs need only the e1 path
+    starts, st = stream(r27.ROOT)
+    mats = rsblur.matrices()
+    case = tab.table_ids("train")[1]
+    rec = tab.make_sample(case, 0, dru, starts, st, mats, dev)
+    yc, cop, cs, sc, sigma_n, s0, p = tab.crop_case(case, 0, dru, starts, st, mats, dev)
+    top, left = rec["box"][:2]
+    assert sigma_n == rec["sigma_n"] and tuple(yc.shape[-2:]) == (tab.CROP, tab.CROP)
+    window = (slice(top, top + tab.CROP), slice(left, left + tab.CROP))
+    assert np.array_equal(sc, tab.r27.observed(case, p, mats)[1][window])
+    again = tab.crop_case(case, 0, dru, starts, st, mats, dev, box=rec["box"])
+    assert torch.equal(again[0], yc) and torch.equal(again[1].homographies, cop.homographies)
+    assert rec["gyro"].shape == (3, tab.GYRO_STEPS) and "table_l1" in rec
+
+
+V1ROOT = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/v1cal/x")
+
+
+@pytest.mark.skipif(not V1ROOT.exists(), reason="needs the V1 calibration frames (SSD)")
+def test_v1_restore_at_49_1_is_the_v1_t1_e1_arm():
+    import gate_g
+    import s30_v1_inputs as v1
+    from r_gyroblur_real import FLOOR
+    from r_t1 import s2_terms
+
+    from gyrorestore.benchmark import gyrodvd_metrics
+    from gyrorestore.drunet import gamma_denoise
+    from gyrorestore.pnp import restore_pnp
+
+    torch.manual_seed(0)
+    dru = DRUNet(channels=3, widths=(4, 8, 8, 8), blocks=2).eval()
+    pick = v1.picks()[0]
+    case = v1.v1_case(pick, V1ROOT, dru, torch.device("cpu"))
+    frame, op = case.frame, case.op
+    sigma = max(tab.blind_sigma(frame.y_np, case.support), FLOOR)  # v1_t1's e1 arm, line for line
+    mask = torch.from_numpy(case.support)[None].expand(3, -1, -1)
+    terms = s2_terms("e1", frame.y, op)
+
+    def den(z, s):
+        return gamma_denoise(dru, z, s, sigma_map=False)
+
+    with torch.no_grad():
+        x = restore_pnp(frame.y, op.forward, op.adjoint, den, noise_sigma=sigma, mask=mask, **terms)
+    reference = gate_g.stored_reference(case.folder, pick["index"])
+    want = gyrodvd_metrics(gate_g.srgb_bytes(x.image), reference)["psnr_db"]
+    assert v1.restore(case, dru, 49, 1.0) == want
+    assert v1.gyro_v1(frame).shape == (3, tab.GYRO_STEPS)
+    assert pick in json.loads(v1.PICKS.read_text())["frames"][8:20]

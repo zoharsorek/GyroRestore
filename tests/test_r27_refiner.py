@@ -148,3 +148,34 @@ def test_e1_crops_draw_like_the_8stage_crops():
     r27.crops(rows, a, torch.device("cpu"))
     r27.crops_e1(rows, b, torch.device("cpu"))
     assert torch.equal(a.get_state(), b.get_state())
+
+
+def test_model_rates_dr_rotates_camera_rates_and_zero_is_exact():
+    rates = np.random.default_rng(0).standard_normal((11, 3))
+    p = perturb.Perturbation(bias=(0.01, 0.0, -0.02), ois=0.8)
+    assert np.array_equal(r27.model_rates(rates, p, 3, 0), (rates + np.asarray(p.bias)) / 0.8)
+    q = perturb.Perturbation(bias=p.bias, ois=0.8, dr=(0.01, -0.02, 0.005))
+    from scipy.spatial.transform import Rotation
+
+    want = (rates + np.asarray(p.bias)) @ Rotation.from_rotvec(q.dr).as_matrix().T / 0.8
+    np.testing.assert_allclose(r27.model_rates(rates, q, 3, 0), want, rtol=1e-12)
+
+
+@pytest.mark.skipif(not (r27.ROOT / "train").exists(), reason="needs the S train data (SSD)")
+def test_true_correction_gives_the_operator_without_those_errors():
+    import random
+
+    from s_fair_eval import stream
+
+    case = r27.committed_ids("train")[0]
+    starts, st = stream(r27.ROOT)
+    p = perturb.sample(random.Random(11), r27.SHAPE[1], r27.SHAPE[0], clean=False, dr=True)
+    q = perturb.corrected(p, perturb.labels(p))
+    bare = perturb.Perturbation(white=p.white, focal=p.focal, obj=p.obj)
+    got = r27.operator(case, q, starts, st, 0, torch.device("cpu"))
+    want = r27.operator(case, bare, starts, st, 0, torch.device("cpu"))
+    torch.testing.assert_close(got.homographies, want.homographies, rtol=1e-5, atol=1e-5)
+    zero = perturb.corrected(p, perturb.no_correction())
+    cpu = torch.device("cpu")
+    torch.testing.assert_close(r27.operator(case, zero, starts, st, 0, cpu).homographies,
+                               r27.operator(case, p, starts, st, 0, cpu).homographies)  # fmt: skip

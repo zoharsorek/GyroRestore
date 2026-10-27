@@ -123,3 +123,43 @@ def test_clamp_share_counts_each_edge():
     lc = torch.tensor([math.log(0.02), 0.0, math.log(0.3), math.log(0.0201)])
     want = {"sigma_low": 0.25, "sigma_high": 0.25, "c_low": 0.5, "c_high": 0.25}
     assert sp.clamp_share(ls, lc) == want
+
+
+def test_load_reads_table_shards_only(tmp_path):
+    from head_cache import write
+
+    for name in ("train_000", "train_quant_000", "train_inputs_000", "held_000", "held_full_000"):
+        write([{"name": name}], tmp_path / f"{name}.pt")
+    assert [r["name"] for r in sp.load(tmp_path, "train")] == ["train_000"]
+    assert sorted(r["name"] for r in sp.load(tmp_path, "held")) == ["held_000", "held_full_000"]
+
+
+def test_gate_scoring_runs_restore_pnp_never_the_shared_solve(monkeypatch):
+    import s30_table as tab
+    import test_s30_table as tt
+
+    y, op, support, dru = tt._toy(3)
+    sharp = (torch.rand(64, 64, 3, generator=torch.Generator().manual_seed(1)) * 255).numpy()
+    sharp = sharp.astype(np.uint8)
+    sigma_n = tt._sigma_n(y, support)
+
+    def boom(*a, **k):
+        raise AssertionError("gate scoring must not use shifted_solves")
+
+    monkeypatch.setattr(tab, "shifted_solves", boom)
+    monkeypatch.setattr(
+        tab, "crop_case", lambda *a, **k: (y, op, support, sharp, sigma_n, None, None)
+    )
+    rows = [
+        {"case": 1, "draw": 0, "box": (0, 0, 9, 9)},
+        {"case": 2, "draw": 0, "box": (0, 0, 9, 9)},
+    ]
+    ps = torch.tensor([math.log(49.0), math.log(300.0)])  # 300 → clamped to 255
+    pc = torch.tensor([0.0, math.log(0.001)])  # 0.001 → clamped to 0.02
+    pred, base = sp.score_restore_pnp(
+        rows, ps, pc, (math.log(49.0), 0.0), (dru, None, None, None, None)
+    )
+    want = tab.gyroblur_metrics(tab.node(y, op, support, dru, sigma_n, 49, 1.0), sharp)["psnr_db"]
+    assert pred[0] == base[0] == base[1] == want
+    clamped = tab.node(y, op, support, dru, sigma_n, 255, 0.02)
+    assert pred[1] == tab.gyroblur_metrics(clamped, sharp)["psnr_db"]

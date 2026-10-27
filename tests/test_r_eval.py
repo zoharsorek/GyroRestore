@@ -63,3 +63,17 @@ def test_splits_are_10_20_69_disjoint():
 
 def test_unshift_gate_rule():
     assert r_eval.decide(20.0) == "unshift" and r_eval.decide(20.01) == "dense2px"
+
+
+@needs_data
+def test_r20_zero_recipe_correction_is_the_frozen_operator():
+    from r_gyroblur_real import operator
+
+    from gyrorestore import perturb
+
+    meta = json.loads((DATA / "003.json").read_text())
+    axes, cpu = np.diag([1.0, -1.0, -1.0]), torch.device("cpu")
+    base, n = operator(meta, axes, r_eval.SHAPE, cpu)
+    got, m = operator(meta, axes, r_eval.SHAPE, cpu, corr=perturb.no_correction())
+    assert n == m and torch.equal(got.homographies, base.homographies)
+    assert torch.equal(got.weights, base.weights)

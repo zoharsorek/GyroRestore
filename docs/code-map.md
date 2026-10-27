@@ -27,9 +27,10 @@
 | `saturation.py` | 019 §13: input-derived saturation mask (never the dataset's sat_mask). | `test_saturation.py`. |
 | `refine.py` | 019 §13: post-refinement head after the unrolled solver. | `test_refine.py`. |
 | `artefacts.py` | 019 §23: reference-free artefact statistics (echo ratio, ripple). | `test_artefacts.py`. |
-| `perturb.py` | 019 §26: H-error generator over the frozen ranges (world vs model). | `test_perturb.py`. |
+| `perturb.py` | 019 §26: H-error generator over the frozen ranges (world vs model); §31 alignment error dr, RecipeNet labels/correction (S path and exposure_homographies path). | `test_perturb.py`. |
 | `adapter.py` | 019 §27: LoRA + zero-init side-stem adapter on frozen DRUNet (placement arm vs the refiner). | `test_adapter.py`. |
 | `predictor.py` | 019 §30 step 2: learned per-image (σ, c) predictor and its loss-table interpolation. | `test_predictor.py`. |
+| `recipe_head.py` | 019 §31 RecipeNet v2: per-image hand-tuned H recipe numbers (t_d, bias, OIS gain, pivot, dr) from the ×4 maps + gyro; never intrinsics. | `test_recipe_head.py`. |
 
 `__init__.py` is a package docstring only. The scalar dense reference in
 `tests/conftest.py` backs the analytic interpolation and dense-solver comparisons.

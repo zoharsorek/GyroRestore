@@ -42,6 +42,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from scipy.spatial.transform import Rotation
 from torch.nn import functional as F
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -97,7 +98,9 @@ def shifted_rates(st, s, t_d):
 
 
 def model_rates(rates, p, case, draw):
-    """Bias + GDN white noise (seeded per draw), then ÷ OIS gain (y fixed: world gain → model)."""
+    """Bias + GDN white noise (seeded per draw), then the §31 alignment error R(dr) (camera-frame
+    rates, left-multiplied as exposure_homographies' nuisance[4:7]), then ÷ OIS gain (y fixed:
+    world gain → model). dr = 0 skips the rotation (bit-exact pre-§31 path)."""
     rates = rates + np.asarray(p.bias)
     if p.white:
         rng = np.random.default_rng(10 * case + draw)
@@ -107,6 +110,8 @@ def model_rates(rates, p, case, draw):
             + np.asarray(perturb.WHITE_MEAN) * w
             + rng.standard_normal(rates.shape) * np.asarray(perturb.WHITE_STD) * w
         )
+    if any(p.dr):
+        rates = rates @ Rotation.from_rotvec(p.dr).as_matrix().T
     return rates / p.ois
 
 

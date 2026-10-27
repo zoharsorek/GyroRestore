@@ -10,6 +10,10 @@ outside the band; the held-band loss and gate 1 use the held shards inside it.
     python examples/s30_predictor.py train --data DIR --fold a --steps 3000 --out DIR
     python examples/s30_predictor.py fixed --data DIR --fold a
     python examples/s30_predictor.py gate1 --data DIR --fold a --ckpt DIR/predictor.pt --record F
+    python examples/s30_predictor.py gate1c --data DIR --v1 DIR --root V1CAL --ckpt P --record F
+
+Gates are scored through restore_pnp (s30_table.node / gamma_wrap.dpir), never the shared-solve
+tables (auditor, 27 Oct); table-interpolated numbers are descriptive.
 """
 
 import argparse
@@ -37,9 +41,11 @@ BANDS = {"a": lambda k: k < 0.15, "b": lambda k: k > 1.25, "none": lambda k: Fal
 GATE_DB, FINE = 0.2, 61
 
 
-def load(folder, split):
+def load(folder, split, tags=("", "_full")):
+    """Table shards only ({split}_NNN / {split}_full_NNN); _quant and _inputs shards are not."""
     rows = []
-    for path in sorted(Path(folder).glob(f"{split}_*.pt")):
+    paths = [p for t in tags for p in Path(folder).glob(f"{split}{t}_[0-9][0-9][0-9].pt")]
+    for path in sorted(paths):
         assert valid(path), path
         rows += torch.load(path, weights_only=False)
     return rows
@@ -155,6 +161,39 @@ def clamp_share(log_sigma, log_c):
     }
 
 
+def clamp_point(ls, lc):
+    """(log σ, log c) → (σ ×1/255, c) inside the grid range (c ≤ 1: restore_pnp's weight)."""
+    sig = min(max(math.exp(float(ls)), GRID_SIGMA[0]), GRID_SIGMA[-1])
+    return sig, min(max(math.exp(float(lc)), GRID_C[0]), GRID_C[-1])
+
+
+def score_restore_pnp(rows, ps, pc, fixed, ctx, op_fn=None):
+    """Gate scoring (auditor, 27 Oct): each held row's crop rebuilt (s30_table.crop_case, at its
+    stored box) and restored by s30_table.node, the restore_pnp path, never the shared solve, at the
+    predicted (σ, c) and at the fixed (log σ, log c). `op_fn(case, p)` swaps H for H′. Returns PSNR
+    arrays (pred, fixed), via clamp_point."""
+    import s30_table as tab
+
+    pred, base = [], []
+    for r, ls, lc in zip(rows, ps.tolist(), pc.tolist(), strict=True):
+        got = tab.crop_case(r["case"], r["draw"], *ctx, op_fn=op_fn, box=r["box"])
+        assert got is not None, (r["case"], r["draw"])
+        yc, cop, cs, sc, sigma_n, s0, _ = got
+        s0 = None if tuple(r["box"]) == (0, 0, *tab.SHAPE) else s0  # full rows: dpir exactly
+        for out, (s, c) in ((pred, clamp_point(ls, lc)), (base, clamp_point(*fixed))):
+            x = tab.node(yc, cop, cs, ctx[0], sigma_n, s, c, s0)
+            out.append(tab.gyroblur_metrics(x.cpu(), sc)["psnr_db"])
+    return np.array(pred), np.array(base)
+
+
+def context(device):
+    """(dru, starts, st, mats, device) for crop_case."""
+    import s30_table as tab
+
+    starts, st = tab.stream(tab.ROOT)
+    return tab.drunet_on(device), starts, st, tab.rsblur.matrices(), device
+
+
 def gate1(args):
     train_rows = in_band(load(args.data, "train"), args.fold, inside=False)
     held = in_band(load(args.data, "held"), args.fold, inside=True)
@@ -174,23 +213,28 @@ def gate1(args):
     ps, pc = predict(model, held)
     pred, base, own = at(psnr, ps.double(), pc.double()), at(psnr, fs, fc), at(psnr, os_, oc)
     oracle = psnr.flatten(1).max(1).values
-    gain = (pred - base).numpy()
+    table_gain = (pred - base).numpy()  # descriptive only
+    exact_pred, exact_base = score_restore_pnp(held, ps, pc, (fs, fc), context(args.device))
+    gain = exact_pred - exact_base  # the pre-registered decision (restore_pnp)
     cases = [r["case"] for r in held]
     own_gap = float((own - base).mean())
     rec = {
         "fold": args.fold,
         "fixed_train_band": {"sigma255": math.exp(fs), "c": math.exp(fc)},
         "fixed_held_band_in_sample": {"sigma255": math.exp(os_), "c": math.exp(oc)},
+        "scoring": "restore_pnp at the predicted and fold-fitted fixed points (option A)",
         "gain_psnr": bootstrap(gain, cases),
+        "table_gain_psnr_descriptive": bootstrap(table_gain, cases),
         "gain_l1": float((at(l1, ps.double(), pc.double()) - at(l1, fs, fc)).mean()),
         "own_fixed_gap_db": own_gap,
-        "share_of_own_gap_closed": float(gain.mean() / own_gap) if own_gap else None,
+        "share_of_own_gap_closed": float(table_gain.mean() / own_gap) if own_gap else None,
         "oracle_gap_db": float((oracle - base).mean()),
-        "share_of_oracle_gap_closed": float(gain.mean() / float((oracle - base).mean())),
+        "share_of_oracle_gap_closed": float(table_gain.mean() / float((oracle - base).mean())),
         "gate_unpassable": gate_unpassable(own_gap),
         "pred_sigma255_mean": float(ps.exp().mean()),
         "pred_c_mean": float(pc.exp().mean()),
         "clamp_share": clamp_share(ps, pc),
+        "share_c_below_0.05": float((pc.exp() < 0.05).double().mean()),
     }
     g = rec["gain_psnr"]
     rec["pass"] = g["mean_db"] >= GATE_DB and g["ci95"][0] > 0
@@ -203,22 +247,66 @@ def gate1(args):
     return rec
 
 
+def gate1c(args):
+    """V1 cal frames 9–20 (dev, range-informed): predictor vs the best fixed point fitted on ALL S
+    train tables; restore_pnp 1-stage on the A2 operator (or H′ via a later hook); paired frame
+    bootstrap of the PSNR gain, pass iff CI low > 0."""
+    import s30_v1_inputs as v1
+
+    rows = load(args.v1, "v1cal", tags=("",))
+    fs, fc = fixed_point(stack(load(args.data, "train"), "table_l1"))
+    model = ParamPredictor()
+    model.load_state_dict(torch.load(args.ckpt, weights_only=True))
+    ps, pc = predict(model, rows)
+    device = torch.device(args.device)
+    dru = context(device)[0]
+    by_case = {r["case"]: r for r in rows}
+    pred, base = [], []
+    for pick in v1.picks():
+        r = by_case[f"{pick['video']}:{pick['index']}"]
+        i = rows.index(r)
+        case = v1.v1_case(pick, args.root, dru, device)
+        pred.append(v1.restore(case, dru, *clamp_point(ps[i], pc[i])))
+        base.append(v1.restore(case, dru, *clamp_point(fs, fc)))
+    gain = np.array(pred) - np.array(base)
+    rec = {
+        "label": "dev, range-informed (frames 9-20 informed A2 and the t_d range)",
+        "scoring": "restore_pnp 1-stage (gamma_wrap.dpir), V1 PSNR on sRGB bytes",
+        "fixed_all_s_train": {"sigma255": math.exp(fs), "c": math.exp(fc)},
+        "gain_psnr": bootstrap(gain, list(range(len(gain)))),
+        "pred_sigma255": ps.exp().tolist(),
+        "pred_c": pc.exp().tolist(),
+        "share_c_below_0.05": float((pc.exp() < 0.05).double().mean()),
+        "clamp_share": clamp_share(ps, pc),
+    }
+    rec["pass"] = rec["gain_psnr"]["ci95"][0] > 0
+    print("GATE1C", json.dumps(rec), flush=True)
+    if args.record:
+        args.record.parent.mkdir(parents=True, exist_ok=True)
+        args.record.write_text(json.dumps(rec, indent=1) + "\n")
+    return rec
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name in ("train", "fixed", "gate1"):
+    for name in ("train", "fixed", "gate1", "gate1c"):
         p = sub.add_parser(name)
         p.add_argument("--data", type=Path, required=True)
-        p.add_argument("--fold", choices=tuple(BANDS), required=True)
+        p.add_argument("--fold", choices=tuple(BANDS), required=name != "gate1c", default="none")
     t = sub.choices["train"]
     t.add_argument("--steps", type=int, required=True)
     t.add_argument("--out", type=Path, required=True)
     t.add_argument("--batch", type=int, default=32)
-    g = sub.choices["gate1"]
-    g.add_argument("--ckpt", type=Path, required=True)
-    g.add_argument("--record", type=Path)
+    for name in ("gate1", "gate1c"):
+        g = sub.choices[name]
+        g.add_argument("--ckpt", type=Path, required=True)
+        g.add_argument("--record", type=Path)
+        g.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    sub.choices["gate1c"].add_argument("--v1", type=Path, required=True, help="v1cal_*.pt dir")
+    sub.choices["gate1c"].add_argument("--root", type=Path, required=True, help="V1 cal root")
     args = parser.parse_args()
-    {"train": train, "fixed": fixed, "gate1": gate1}[args.cmd](args)
+    {"train": train, "fixed": fixed, "gate1": gate1, "gate1c": gate1c}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -16,15 +16,20 @@ table    the frozen 1-stage pipeline at every (σ, c) node of GRID_SIGMA × GRID
          --full: the full frame, exactly gamma_wrap.dpir at every node (held test frames).
 
     python examples/s30_table.py --split train|held --frames N --draws D --out DIR [--part i/n]
-        [--full] [--limit L]
+        [--full] [--limit L] [--offset O] [--inputs-only]
+
+Every record also stores "gyro" (3×64, the model rates H is built from, resampled over the
+window). --inputs-only (RecipeNet data): no table, box None, shards "{split}_inputs_NNN";
+--offset skips the table frames. crop_case rebuilds a record's exact crop (gate scoring).
 """
 
 import argparse
 import random
 import sys
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import torch
@@ -49,7 +54,7 @@ from gyrorestore.pnp import blind_sigma, restore_pnp, schedule  # noqa: E402
 from gyrorestore.predictor import GRID_C, GRID_SIGMA  # noqa: E402
 from gyrorestore.solver import conjugate_gradient  # noqa: E402
 
-K_MAX, CROP, DOWN, SHARD, HELD_SKIP = 1.5, 384, 4, 10, 30
+K_MAX, CROP, DOWN, SHARD, HELD_SKIP, GYRO_STEPS = 1.5, 384, 4, 10, 30, 64
 assert 49 in GRID_SIGMA and 1.0 in GRID_C  # the step-0 node (1-step early stop)
 
 
@@ -62,11 +67,13 @@ def table_ids(split):
 
 
 def draw_of(case, draw):
-    """(k, perturbation, crop rng): all from one seeded stream."""
+    """(k, perturbation, crop rng): all from one seeded stream. The §31 alignment error dr is drawn
+    AFTER the crop seed: k, every pre-§31 field and the crop are those of the 26-27 Oct shards."""
     rng = random.Random(f"s30-tab-{case}-{draw}")
     k = rng.uniform(0, K_MAX)
-    p = perturb.scale(perturb.sample(rng, SHAPE[1], SHAPE[0], clean=False), k)
-    return k, p, np.random.default_rng(rng.getrandbits(63))
+    p = perturb.sample(rng, SHAPE[1], SHAPE[0], clean=False)
+    crop = np.random.default_rng(rng.getrandbits(63))
+    return k, perturb.scale(replace(p, dr=perturb.draw_dr(rng)), k), crop
 
 
 def node(y, op, support, dru, sigma_n, s, c, s0=None):
@@ -202,63 +209,116 @@ def quant(y, op, support, sharp, dru, sigma_n, s0, grid_psnr):
     }
 
 
+def crop_op(op, top, left):
+    """The CROP² crop operator at (top, left); ValueError if the motion leaves the crop."""
+    hc = crop_homographies(op.homographies.double().cpu(), left, top).float().to(op.weights.device)
+    return MotionBlur(hc, op.weights, (CROP, CROP))
+
+
 def crop_of(op, rng):
     """A seeded CROP² window and its crop operator (r1_train redraws); None if all redraws fail."""
-    h = op.homographies.double().cpu()
     for _ in range(REDRAWS + 1):
         top, left = int(rng.integers(SHAPE[0] - CROP + 1)), int(rng.integers(SHAPE[1] - CROP + 1))
-        hc = crop_homographies(h, left, top).float().to(op.weights.device)
         try:
-            return top, left, MotionBlur(hc, op.weights, (CROP, CROP))
+            return top, left, crop_op(op, top, left)
         except ValueError:  # the motion left the crop: a new position from the same stream
             continue
     return None
 
 
-def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=False):
-    tick, extra = time.perf_counter(), {}
+def resample(t, rates, n=GYRO_STEPS):
+    """N×3 rates at times t → 3×n float32, linear, over [t[0], t[-1]]."""
+    t = np.asarray(t, np.float64)
+    q = np.linspace(t[0], t[-1], n)
+    return np.stack([np.interp(q, t, np.asarray(rates)[:, a]) for a in range(3)]).astype(np.float32)
+
+
+def gyro_of(case, p, starts, st, draw):
+    """The model (recorded) rates r27.operator builds H from, over the exposure window."""
+    t_ns, rates = r27.shifted_rates(st, starts[case - 1], p.t_d)
+    return resample(t_ns, r27.model_rates(rates, p, case, draw))
+
+
+def frame_case(case, draw, dru, starts, st, mats, device, op_fn=None):
+    """The full-frame draw; `op_fn(case, p)` replaces r27.operator (e.g. a corrected H′)."""
     k, p, crop_rng = draw_of(case, draw)
     noisy, sharp = r27.observed(case, p, mats)
-    op = r27.operator(case, p, starts, st, draw, device)
+    op = r27.operator(case, p, starts, st, draw, device) if op_fn is None else op_fn(case, p)
     light = light_y(noisy)
     support = op.mask.cpu().numpy() & ~light
     y = noisy.permute(2, 0, 1).float().contiguous().to(device)
     sigma_n = max(blind_sigma(noisy.numpy(), support), FLOOR)  # == gamma_wrap.dpir's
     _, _, s0, _ = r27.e1_solve(y, op, support, dru)
+    return SimpleNamespace(k=k, p=p, rng=crop_rng, sharp=sharp, op=op, light=light,
+                           support=support, y=y, sigma_n=sigma_n, s0=s0)  # fmt: skip
+
+
+def inputs_of(f):
+    """×4 maps [y γ, r0 = Hᵀ(H s0 − y), PSF length, light_y, valid], fp16."""
     with torch.no_grad():
-        r0 = op.adjoint(op.forward(s0) - y)
-    length = torch.from_numpy(psf_length(op.homographies.cpu().double(), SHAPE)).float()
-    masks = [torch.from_numpy(light)[None].float(), op.mask.cpu()[None].float()]
-    maps = torch.cat([y.clamp(0, 1).cpu() ** (1 / 2.2), r0.cpu(), length[None], *masks])
-    inputs = F.avg_pool2d(maps[None], DOWN)[0].half()
-    if full:
-        box = (0, 0, *SHAPE)
-        l1, psnr = table(y, op, support, sharp, dru, sigma_n)
-    else:
-        got = crop_of(op, crop_rng)
+        r0 = f.op.adjoint(f.op.forward(f.s0) - f.y)
+    shape = tuple(f.y.shape[-2:])
+    length = torch.from_numpy(psf_length(f.op.homographies.cpu().double(), shape)).float()
+    masks = [torch.from_numpy(f.light)[None].float(), f.op.mask.cpu()[None].float()]
+    maps = torch.cat([f.y.clamp(0, 1).cpu() ** (1 / 2.2), r0.cpu(), length[None], *masks])
+    return F.avg_pool2d(maps[None], DOWN)[0].half()
+
+
+def window_of(f, box=None):
+    """(y, op, support, sharp, box) of the seeded crop (box None), or of a stored box (a full-frame
+    box gives the frame itself); None if no seeded crop fits."""
+    if box is not None and tuple(box) == (0, 0, *SHAPE):
+        return f.y, f.op, f.support, f.sharp, tuple(box)
+    if box is None:
+        got = crop_of(f.op, f.rng)
         if got is None:
             return None
         top, left, cop = got
-        box = (top, left, CROP, CROP)
-        window = (slice(top, top + CROP), slice(left, left + CROP))
-        cs = cop.mask.cpu().numpy() & ~light[window]
-        yc = y[:, window[0], window[1]].contiguous()
-        l1, psnr = table(yc, cop, cs, sharp[window], dru, sigma_n, s0)
+    else:
+        top, left = box[:2]
+        cop = crop_op(f.op, top, left)
+    window = (slice(top, top + CROP), slice(left, left + CROP))
+    cs = cop.mask.cpu().numpy() & ~f.light[window]
+    yc = f.y[:, window[0], window[1]].contiguous()
+    return yc, cop, cs, f.sharp[window], (top, left, CROP, CROP)
+
+
+def crop_case(case, draw, dru, starts, st, mats, device, op_fn=None, box=None):
+    """make_sample's exact crop: (yc, cop, cs, sharp crop, sigma_n, s0, p), None if none fits."""
+    f = frame_case(case, draw, dru, starts, st, mats, device, op_fn)
+    w = window_of(f, box)
+    return None if w is None else (*w[:4], f.sigma_n, f.s0, f.p)
+
+
+def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=False, only=False):
+    """One record; `only` (--inputs-only): inputs, scalars, gyro and labels, no table."""
+    tick, extra = time.perf_counter(), {}
+    f = frame_case(case, draw, dru, starts, st, mats, device)
+    if only:
+        box = None
+    elif full:
+        box = (0, 0, *SHAPE)
+        l1, psnr = table(f.y, f.op, f.support, f.sharp, dru, f.sigma_n)
+    else:
+        w = window_of(f)
+        if w is None:
+            return None
+        yc, cop, cs, sc, box = w
+        l1, psnr = table(yc, cop, cs, sc, dru, f.sigma_n, f.s0)
         if check:
-            extra = {"quant": quant(yc, cop, cs, sharp[window], dru, sigma_n, s0, psnr)}
+            extra = {"quant": quant(yc, cop, cs, sc, dru, f.sigma_n, f.s0, psnr)}
+    if not only:
+        extra |= {"grid_sigma": GRID_SIGMA, "grid_c": GRID_C, "table_l1": l1, "table_psnr": psnr}
     return extra | {
         "case": case,
         "draw": draw,
-        "k": k,
-        "perturbation": asdict(p),
-        "inputs": inputs,
-        "sigma_n": sigma_n,
-        "sigma_u_e1": r27.scalar_sigma_u(s0, 49 / 255),
+        "k": f.k,
+        "perturbation": asdict(f.p),
+        "inputs": inputs_of(f),
+        "gyro": gyro_of(case, f.p, starts, st, draw),
+        "sigma_n": f.sigma_n,
+        "sigma_u_e1": r27.scalar_sigma_u(f.s0, 49 / 255),
         "box": box,
-        "grid_sigma": GRID_SIGMA,
-        "grid_c": GRID_C,
-        "table_l1": l1,
-        "table_psnr": psnr,
         "seconds": time.perf_counter() - tick,
     }
 
@@ -274,9 +334,15 @@ def main():
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--limit", type=int, default=SHARD, help="smoke: samples per shard")
     parser.add_argument("--quant", action="store_true", help="add the grid quantisation check")
+    parser.add_argument("--inputs-only", action="store_true", help="RecipeNet records, no table")
+    parser.add_argument(
+        "--offset", type=int, default=0, help="first frame (inputs-only past tables)"
+    )
     args = parser.parse_args()
     device = torch.device(args.device)
-    work = [(c, d) for c in table_ids(args.split)[: args.frames] for d in range(args.draws)]
+    ids = table_ids(args.split)[args.offset : args.offset + args.frames]
+    assert len(ids) == args.frames, f"only {len(ids)} {args.split} frames from offset {args.offset}"
+    work = [(c, d) for c in ids for d in range(args.draws)]
     shards = [work[i : i + SHARD] for i in range(0, len(work), SHARD)]
     part, parts = map(int, args.part.split("/"))
     dru = drunet_on(device)
@@ -284,13 +350,15 @@ def main():
     mats = rsblur.matrices()
     out = guard(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = f"{args.split}{'_full' if args.full else ''}{'_quant' if args.quant else ''}"
+    flags = (("_full", args.full), ("_quant", args.quant), ("_inputs", args.inputs_only))
+    tag = args.split + "".join(name for name, on in flags if on)
     for i in range(part, len(shards), parts):
         path = out / f"{tag}_{i:03d}.pt"
         if valid(path):
             continue
         tick = time.perf_counter()
-        rows = [make_sample(c, d, dru, starts, st, mats, device, args.full, args.quant)
+        rows = [make_sample(c, d, dru, starts, st, mats, device, args.full, args.quant,
+                            args.inputs_only)
                 for c, d in shards[i][: args.limit]]  # fmt: skip
         rows = [r for r in rows if r is not None]
         write(rows, path)

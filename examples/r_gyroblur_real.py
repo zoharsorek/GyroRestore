@@ -41,7 +41,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from gyrorestore import gyrodeblur
+from gyrorestore import gyrodeblur, perturb
 from gyrorestore.data import listing
 from gyrorestore.geometry import exposure_homographies, pose_count
 from gyrorestore.operator import MotionBlur
@@ -142,15 +142,21 @@ def load(data, scene, device):
     return meta, torch.from_numpy(y).permute(2, 0, 1).contiguous().to(device)
 
 
-def operator(meta, axes, shape, device, mask=None, cache=None):
+def operator(meta, axes, shape, device, mask=None, cache=None, corr=None, pivot_scale=1.0):
+    """`corr` (§31): RecipeNet's correction via perturb.geometry_correction (None = the frozen path,
+    bit for bit; the pose count is recomputed under the correction)."""
     t = torch.tensor(meta["times_ns"], dtype=torch.float64)
     t = (t - t[0]) * 1e-9
     rates = torch.tensor(meta["raw_rates"], dtype=torch.float64)
     k = torch.tensor(K_S22, dtype=torch.float64).clone()
     k[:2] /= 4  # B6's own /4 mapping of the 4000 x 3040 crop to 1000 x 760
     align = torch.tensor(axes, dtype=torch.float64)
-    n = pose_count(t, rates, k, 0.0, float(t[-1]), shape, camera_from_imu=align)
-    h, w = exposure_homographies(t, rates, k, 0.0, float(t[-1]), samples=n, camera_from_imu=align)
+    kw = {"camera_from_imu": align}
+    if corr is not None:
+        rates, k, phi = perturb.geometry_correction(rates, k, align, corr, None, pivot_scale)
+        kw["nuisance"] = phi
+    n = pose_count(t, rates, k, 0.0, float(t[-1]), shape, **kw)
+    h, w = exposure_homographies(t, rates, k, 0.0, float(t[-1]), samples=n, **kw)
     return MotionBlur(h.float().to(device), w.float().to(device), shape, mask=mask,
                       cache_entries=cache), n  # fmt: skip
 
@@ -189,9 +195,10 @@ def calibrate(args):
             floors[c] += float(((op.forward(x) - y * mask).square()).sum() / (3 * mask.sum()))
     best = int(np.argmin(floors))
     ident = next(i for i, m in enumerate(candidates) if np.allclose(m, np.eye(3)))
+    by_axes = {str(m.astype(int).tolist()): f for m, f in zip(candidates, floors, strict=True)}
     result = {"calibration_scenes": cal, "axes": candidates[best].astype(int).tolist(),
               "floor_ratio_best_vs_identity_axes": floors[best] / floors[ident],
-              "floors": {str(m.astype(int).tolist()): f for m, f in zip(candidates, floors, strict=True)}}  # fmt: skip
+              "floors": by_axes}  # fmt: skip
     REPORT.mkdir(parents=True, exist_ok=True)
     (REPORT / "calibration.json").write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps({k: result[k] for k in ("axes", "floor_ratio_best_vs_identity_axes")}))

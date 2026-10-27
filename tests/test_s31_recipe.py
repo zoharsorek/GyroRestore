@@ -51,3 +51,27 @@ def test_loader_skips_old_grid_quant_shards(tmp_path):
     _shard(tmp_path / "train_000.pt", 2, 0)
     _shard(tmp_path / "train_quant_000.pt", 3, 0)
     assert len(sr.load(tmp_path, "train")) == 2
+
+
+def test_restoration_gate_with_zero_init_recipe_is_zero():
+    import r27_refiner as r27
+
+    if not (r27.ROOT / "train").exists():
+        import pytest
+
+        pytest.skip("needs the S train data (SSD)")
+    import s30_table as tab
+    from monitor_cache import smoke_dev
+    from s30_predictor import context
+
+    ctx = context(torch.device("cpu"))
+    case = tab.table_ids("held")[0]
+    f = tab.frame_case(case, 0, *ctx)  # one frame solve builds the row (make_sample's fields)
+    row = {"case": case, "draw": 0, "k": f.k, "perturbation": asdict(f.p),
+           "inputs": tab.inputs_of(f), "sigma_n": f.sigma_n, "box": tab.window_of(f)[4],
+           "gyro": torch.as_tensor(tab.gyro_of(case, f.p, ctx[1], ctx[2], 0))}  # fmt: skip
+    rec = sr.restoration_gate([row], RecipeHead().eval(), ctx, smoke_dev(50)[:1])
+    band = "R_a" if row["k"] > sr.GATE_K else "R_b"
+    assert abs(rec[band]["mean_db"]) < 1e-3  # dr's rotvec round trip only
+    assert rec["S50"]["mean_db"] == 0.0  # k = 0: the corrected Perturbation() is Perturbation()
+    assert set(rec) >= {"R_a", "R_b", "S50", "R_pass"}

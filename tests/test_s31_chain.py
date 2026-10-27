@@ -1,6 +1,9 @@
+import json
 import sys
+from argparse import Namespace
 from pathlib import Path
 
+import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
@@ -39,3 +42,55 @@ def test_zero_init_blocks_start_at_the_1_step_early_stop():
     assert abs(info["sigma255"] - 49) < 1e-4 and abs(info["c"] - 1) < 1e-6
     torch.testing.assert_close(out["predictor"], out["e1"], atol=1e-5, rtol=0)
     assert torch.equal(out["full"], out["predictor"])  # zero-init refiner adds exactly 0
+
+
+_DATA = pytest.mark.skipif(not (r27.ROOT / "train").exists(), reason="needs the S train data (SSD)")
+
+
+@pytest.fixture(scope="module")
+def chain_shard(tmp_path_factory):
+    """One train case, draw 0, dr forced 0: the chain record (no models, fixed (49, 1)) and the e1
+    record, written as a train and a held shard."""
+    from head_cache import write
+    from s_fair_eval import stream
+
+    from gyrorestore import perturb, rsblur
+
+    case = r27.committed_ids("train")[0]
+    starts, st = stream(r27.ROOT)
+    mats, dev = rsblur.matrices(), torch.device("cpu")
+    dru = r27.load_drunet(r27.DRUNET, expected_sha256=r27.COLOR_CHECKPOINT_SHA256, channels=3,
+                          device=dev)  # fmt: skip
+    keep = perturb.draw_dr
+    perturb.draw_dr = lambda rng: (0.0, 0.0, 0.0)
+    try:
+        got = s31_chain.make_sample_chain(case, 0, dru, starts, st, mats, dev)
+    finally:
+        perturb.draw_dr = keep
+    want = r27.make_sample_e1(case, 0, dru, starts, st, mats, dev)
+    folder = tmp_path_factory.mktemp("chain")
+    write([got], folder / "train_000.pt")
+    write([got], folder / "held_000.pt")
+    return got, want, folder
+
+
+@_DATA
+def test_chain_sample_with_blocks_off_is_the_e1_sample(chain_shard):
+    got, want, _ = chain_shard
+    for k in ("s1", "z1", "r1", "y", "light", "valid", "sharp"):
+        assert torch.equal(got[k], want[k]), k
+    for k in ("sigma_u", "base_psnr", "clean", "perturbation", "case", "draw"):
+        assert got[k] == want[k], k
+    assert (got["sigma255"], got["c"], got["corr"]) == (49, 1.0, None)
+
+
+@_DATA
+def test_refiner_trains_and_gates_on_chain_shards(chain_shard, tmp_path):
+    _, _, folder = chain_shard
+    out = tmp_path / "ref"
+    args = Namespace(data=folder, steps=1, out=out, log_every=1, base="e1", arm="refiner",
+                     device="cpu")  # fmt: skip
+    r27.train_e1(args)
+    rec = r27.gate(Namespace(data=folder, ckpt=out / "last.pt", record=tmp_path / "g.json",
+                             device="cpu"))  # fmt: skip
+    assert rec["n"] == 1 and json.loads((tmp_path / "g.json").read_text())["n"] == 1

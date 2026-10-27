@@ -3,9 +3,19 @@
 → parameter predictor (σ, c) → the frozen 1-stage pipeline (restore_pnp via gamma_wrap.dpir) →
 refiner. Every block may be absent (None): RecipeNet off = H, predictor off = `fixed` (σ, c),
 refiner off = z1. Arms are cumulative: e1 | recipe | predictor | full.
+
+Refiner samples on the adopted chain, in make_sample_e1's record format, so `r27_refiner.py train
+--base e1 --arm refiner --data DIR` and `r27_refiner.py gate` read them unchanged:
+
+    python examples/s31_chain.py samples --split train --frames 150 --out DIR \
+        --recipe CKPT|none --predictor CKPT|none [--fixed 49,1] [--part i/n] [--limit L]
 """
 
+import argparse
+import random
 import sys
+import time
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,10 +24,16 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 import r27_refiner as r27  # noqa: E402
 from gamma_wrap import FLOOR  # noqa: E402
-from s30_table import inputs_of  # noqa: E402
+from head_cache import valid, write  # noqa: E402
+from s30_table import gyro_of, inputs_of  # noqa: E402
+from s_fair_eval import SHAPE, light_y, stream  # noqa: E402
+from s_solver_check import ROOT  # noqa: E402
 
+from gyrorestore import perturb, rsblur  # noqa: E402
+from gyrorestore.benchmark import gyroblur_metrics  # noqa: E402
 from gyrorestore.pnp import blind_sigma  # noqa: E402
-from gyrorestore.recipe_head import to_correction  # noqa: E402
+from gyrorestore.predictor import ParamPredictor  # noqa: E402
+from gyrorestore.recipe_head import RecipeHead, to_correction  # noqa: E402
 
 
 def frame(y, light, op, dru):
@@ -58,3 +74,103 @@ def chain(y, light, build_op, gyro, dru, recipe=None, predictor=None, fixed=(49,
         out["full"] = refiner(b)[0]
     info["op"], info["s1"], info["sigma_u"] = f.op, s1, r27.scalar_sigma_u(s1, sigma_u)
     return out, info
+
+
+def make_sample_chain(case, draw, dru, starts, st, mats, device, recipe=None, predictor=None,
+                      fixed=(49, 1.0)):  # fmt: skip
+    """make_sample_e1's record on the chain: the r27 draw with dr (drawn last, so every other field
+    is the e1 samples' draw), RecipeNet H′ → (σ, c) → the 1-stage pipeline; s1, z1, r1 on H′."""
+    tick = time.perf_counter()
+    p = perturb.sample(random.Random(f"r27-{case}-{draw}"), SHAPE[1], SHAPE[0], dr=True)
+    noisy, ref = r27.observed(case, p, mats)
+    light = light_y(noisy)
+    y = noisy.permute(2, 0, 1).float().contiguous().to(device)
+
+    def build(corr):
+        q = p if corr is None else perturb.corrected(p, corr)
+        return r27.operator(case, q, starts, st, draw, device)
+
+    gyro = gyro_of(case, p, starts, st, draw)
+    out, info = chain(y, light, build, gyro, dru, recipe, predictor, fixed)
+    op, s1, z1 = info["op"], info["s1"], out["predictor"]
+    with torch.no_grad():
+        r1 = op.adjoint(op.forward(s1) - y)
+    return {
+        "case": case,
+        "draw": draw,
+        "clean": p == perturb.Perturbation(),
+        "perturbation": asdict(p),
+        "s1": s1.half().cpu(),
+        "z1": z1.half().cpu(),
+        "r1": r1.half().cpu(),
+        "y": y.half().cpu(),
+        "light": torch.from_numpy(light),
+        "valid": op.mask.cpu(),
+        "sigma_u": info["sigma_u"],
+        "sharp": torch.from_numpy(ref),
+        "base_psnr": gyroblur_metrics(z1.cpu(), ref)["psnr_db"],
+        "sigma255": info["sigma255"],
+        "c": info["c"],
+        "corr": info["corr"],
+        "seconds": time.perf_counter() - tick,
+    }
+
+
+def load_models(recipe, predictor, device):
+    """CKPT paths or "none" → (RecipeHead | None, ParamPredictor | None), eval mode on device."""
+    out = []
+    for path, cls in ((recipe, RecipeHead), (predictor, ParamPredictor)):
+        if path in (None, "none"):
+            out.append(None)
+            continue
+        model = cls()
+        model.load_state_dict(torch.load(path, weights_only=True))
+        out.append(model.eval().to(device))
+    return out
+
+
+def samples(args):
+    device = torch.device(args.device)
+    ids = r27.committed_ids(args.split)[: args.frames]
+    work = [(c, d) for c in ids for d in range(r27.DRAWS)]
+    shards = [work[i : i + r27.SHARD] for i in range(0, len(work), r27.SHARD)]
+    part, parts = map(int, args.part.split("/"))
+    recipe, predictor = load_models(args.recipe, args.predictor, device)
+    fixed = tuple(float(v) for v in args.fixed.split(","))
+    dru = r27.load_drunet(r27.DRUNET, expected_sha256=r27.COLOR_CHECKPOINT_SHA256, channels=3,
+                          device=device)  # fmt: skip
+    starts, st = stream(ROOT)
+    mats = rsblur.matrices()
+    args.out.mkdir(parents=True, exist_ok=True)
+    for k in range(part, len(shards), parts):
+        path = args.out / f"{args.split}_{k:03d}.pt"
+        if valid(path):
+            continue
+        tick = time.perf_counter()
+        rows = [make_sample_chain(c, d, dru, starts, st, mats, device, recipe, predictor, fixed)
+                for c, d in shards[k][: args.limit]]  # fmt: skip
+        write(rows, path)
+        per = (time.perf_counter() - tick) / len(rows)
+        print("SHARD", path.name, len(rows), f"{per:.1f}s/sample", flush=True)
+    print("SAMPLES_DONE", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("samples")
+    s.add_argument("--split", choices=("train", "held"), required=True)
+    s.add_argument("--frames", type=int, required=True)
+    s.add_argument("--out", type=Path, required=True)
+    s.add_argument("--recipe", default="none")
+    s.add_argument("--predictor", default="none")
+    s.add_argument("--fixed", default="49,1", help="(σ×255, c) when --predictor none")
+    s.add_argument("--part", default="0/1")
+    s.add_argument("--limit", type=int, default=r27.SHARD, help="smoke: samples per shard")
+    args = parser.parse_args()
+    samples(args)
+
+
+if __name__ == "__main__":
+    main()

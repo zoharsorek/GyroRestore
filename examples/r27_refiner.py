@@ -28,6 +28,7 @@ train    RefineHead(width 16, encoder (1, 1, 2)); x̂ and y channels enter as cl
         [--base e1|gB8]
     python examples/r27_refiner.py train --data DIR --steps 2000 --out DIR [--base e1|gB8]
         [--arm refiner|adapter]
+    python examples/r27_refiner.py gate --data DIR --ckpt DIR/last.pt --record F.json  # §27 no-harm
 """
 
 import argparse
@@ -467,6 +468,43 @@ def train_e1(args):
     print("TRAIN_DONE", flush=True)
 
 
+CLEAN_NO_HARM_DB = -0.1  # §27 gate (537b8b3): clean held-out no-harm, CI low > −0.1 dB
+
+
+def gate(args):
+    """§27 refiner gate, per arm (537b8b3): on the held samples (e1 or §31 chain base), Δ = refined
+    − base PSNR; clean draws: paired case bootstrap, pass iff CI low > CLEAN_NO_HARM_DB; perturbed
+    draws descriptive. S50 / V1 9–20 no-harm and the R20 gallery run in s31_eval (full vs base)."""
+    from s30_predictor import bootstrap
+
+    device = torch.device(args.device)
+    record = torch.load(args.ckpt, weights_only=False)
+    assert record["arm"] == "refiner", record["arm"]  # the adapter arm is deferred (§31)
+    model = Refiner1().to(device)
+    model.load_state_dict(record["state"])
+    model.eval()
+    held = load(args.data, "held")
+    delta = {True: [], False: []}
+    cases = {True: [], False: []}
+    with torch.no_grad():
+        for i, r in enumerate(held):
+            pred = model(batch_e1(held, [i], [(0, 0, 0)], device))
+            refined = gyroblur_metrics(pred[0].cpu(), r["sharp"].numpy())["psnr_db"]
+            delta[r["clean"]].append(refined - r["base_psnr"])
+            cases[r["clean"]].append(r["case"])
+    rec = {"n": len(held), "steps": record["steps"]}
+    for kind, clean in (("clean", True), ("perturbed", False)):
+        rec[kind] = bootstrap(delta[clean], cases[clean]) if delta[clean] else None
+    rec["clean_no_harm_pass"] = rec["clean"] is not None and (
+        rec["clean"]["ci95"][0] > CLEAN_NO_HARM_DB
+    )
+    print("GATE_REFINER", json.dumps(rec), flush=True)
+    if args.record:
+        args.record.parent.mkdir(parents=True, exist_ok=True)
+        args.record.write_text(json.dumps(rec, indent=1) + "\n")
+    return rec
+
+
 def load(folder, split):
     rows = []
     for path in sorted(Path(folder).glob(f"{split}_*.pt")):
@@ -555,9 +593,15 @@ def main():
     t.add_argument("--log-every", type=int, default=LOG_EVERY)
     t.add_argument("--base", choices=("e1", "gB8"), default="e1")
     t.add_argument("--arm", choices=("refiner", "adapter"), default="refiner")
+    g = sub.add_parser("gate")
+    g.add_argument("--data", type=Path, required=True)
+    g.add_argument("--ckpt", type=Path, required=True)
+    g.add_argument("--record", type=Path)
     args = parser.parse_args()
     if args.cmd == "samples":
         samples(args)
+    elif args.cmd == "gate":
+        gate(args)
     else:
         train_e1(args) if args.base == "e1" else train(args)
 

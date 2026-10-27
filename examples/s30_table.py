@@ -16,7 +16,7 @@ table    the frozen 1-stage pipeline at every (σ, c) node of GRID_SIGMA × GRID
          --full: the full frame, exactly gamma_wrap.dpir at every node (held test frames).
 
     python examples/s30_table.py --split train|held --frames N --draws D --out DIR [--part i/n]
-        [--full] [--limit L] [--offset O] [--inputs-only]
+        [--full] [--limit L] [--offset O] [--first-draw F] [--inputs-only]
 
 Every record also stores "gyro" (3×64, the model rates H is built from, resampled over the
 window). --inputs-only (RecipeNet data): no table, box None, shards "{split}_inputs_NNN";
@@ -329,6 +329,7 @@ def main():
     parser.add_argument("--split", choices=("train", "held"), required=True)
     parser.add_argument("--frames", type=int, required=True)
     parser.add_argument("--draws", type=int, default=1)
+    parser.add_argument("--first-draw", type=int, default=0, help="draws first..first+D-1")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--part", default="0/1")
     parser.add_argument("--full", action="store_true")
@@ -342,7 +343,7 @@ def main():
     device = torch.device(args.device)
     ids = table_ids(args.split)[args.offset : args.offset + args.frames]
     assert len(ids) == args.frames, f"only {len(ids)} {args.split} frames from offset {args.offset}"
-    work = [(c, d) for c in ids for d in range(args.draws)]
+    work = [(c, d) for c in ids for d in range(args.first_draw, args.first_draw + args.draws)]
     shards = [work[i : i + SHARD] for i in range(0, len(work), SHARD)]
     part, parts = map(int, args.part.split("/"))
     dru = drunet_on(device)

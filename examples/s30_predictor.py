@@ -194,6 +194,54 @@ def context(device):
     return tab.drunet_on(device), starts, st, tab.rsblur.matrices(), device
 
 
+def recipe_model(ckpt):
+    from gyrorestore.recipe_head import RecipeHead
+
+    model = RecipeHead().eval()
+    model.load_state_dict(torch.load(ckpt, weights_only=True))
+    return model
+
+
+def corrections(model, rows):
+    """RecipeNet's correction per row, from the row's stored inputs on H (no labels needed)."""
+    from gyrorestore.recipe_head import to_correction
+
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(rows), 32):
+            part = rows[i : i + 32]
+            gyro = torch.stack([torch.as_tensor(r["gyro"]).float() for r in part])
+            sigma = torch.tensor([float(r["sigma_n"]) for r in part])
+            out += [to_correction(v) for v in model(stack(part, "inputs"), sigma, gyro)]
+    return out
+
+
+def recipe_on_s(rows, ckpt, ctx):
+    """§31 gate 1 on H′ (auditor Q3): op_fn(case, p) builds H′ from RecipeNet's correction, and the
+    rows' predictor inputs are recomputed on H′ (the predictor is applied on H′ at inference).
+    Returns (op_fn, rows on H′). ponytail: each held frame's e1 solve runs twice (here and in
+    crop_case); fine at 200 frames."""
+    import r27_refiner as r27
+    import s30_table as tab
+
+    from gyrorestore import perturb
+
+    dru, starts, st, mats, device = ctx
+    corr = corrections(recipe_model(ckpt), rows)
+    by_case = {r["case"]: (r["draw"], c) for r, c in zip(rows, corr, strict=True)}
+    assert len(by_case) == len(rows), "one draw per held case"
+
+    def op_fn(case, p):
+        draw, corr = by_case[case]
+        return r27.operator(case, perturb.corrected(p, corr), starts, st, draw, device)
+
+    moved = []
+    for r in rows:
+        f = tab.frame_case(r["case"], r["draw"], *ctx, op_fn=op_fn)
+        moved.append(r | {"inputs": tab.inputs_of(f), "sigma_n": f.sigma_n})
+    return op_fn, moved
+
+
 def gate1(args):
     train_rows = in_band(load(args.data, "train"), args.fold, inside=False)
     held = in_band(load(args.data, "held"), args.fold, inside=True)
@@ -210,11 +258,14 @@ def gate1(args):
 
     model = ParamPredictor()
     model.load_state_dict(torch.load(args.ckpt, weights_only=True))
-    ps, pc = predict(model, held)
+    ctx, op_fn = context(args.device), None
+    if args.recipe:  # §31: RecipeNet passed gate R, so gate 1 is scored on H′
+        op_fn, held_on = recipe_on_s(held, args.recipe, ctx)
+    ps, pc = predict(model, held_on if args.recipe else held)
     pred, base, own = at(psnr, ps.double(), pc.double()), at(psnr, fs, fc), at(psnr, os_, oc)
     oracle = psnr.flatten(1).max(1).values
     table_gain = (pred - base).numpy()  # descriptive only
-    exact_pred, exact_base = score_restore_pnp(held, ps, pc, (fs, fc), context(args.device))
+    exact_pred, exact_base = score_restore_pnp(held, ps, pc, (fs, fc), ctx, op_fn)
     gain = exact_pred - exact_base  # the pre-registered decision (restore_pnp)
     cases = [r["case"] for r in held]
     own_gap = float((own - base).mean())
@@ -223,6 +274,7 @@ def gate1(args):
         "fixed_train_band": {"sigma255": math.exp(fs), "c": math.exp(fc)},
         "fixed_held_band_in_sample": {"sigma255": math.exp(os_), "c": math.exp(oc)},
         "scoring": "restore_pnp at the predicted and fold-fitted fixed points (option A)",
+        "operator": "H′ (RecipeNet " + str(args.recipe) + ")" if args.recipe else "H",
         "gain_psnr": bootstrap(gain, cases),
         "table_gain_psnr_descriptive": bootstrap(table_gain, cases),
         "gain_l1": float((at(l1, ps.double(), pc.double()) - at(l1, fs, fc)).mean()),
@@ -247,6 +299,19 @@ def gate1(args):
     return rec
 
 
+def v1_corrected(corr):
+    """op_fn(frame) for v1_case: the A2 operator (t_d +5 ms, A2 pose count) after the correction."""
+    from v1_t1 import CENTRE_MS, operator_at
+
+    def op_fn(frame):
+        operator_at(frame, CENTRE_MS)  # sets the frame's A2 pose count
+        phi = torch.zeros(7, dtype=torch.float64)
+        phi[0] = CENTRE_MS / 1000
+        return frame.corrected_operator(corr, phi, pivot_scale=frame.shape[1] / 1280)
+
+    return op_fn
+
+
 def gate1c(args):
     """V1 cal frames 9–20 (dev, range-informed): predictor vs the best fixed point fitted on ALL S
     train tables; restore_pnp 1-stage on the A2 operator (or H′ via a later hook); paired frame
@@ -257,21 +322,33 @@ def gate1c(args):
     fs, fc = fixed_point(stack(load(args.data, "train"), "table_l1"))
     model = ParamPredictor()
     model.load_state_dict(torch.load(args.ckpt, weights_only=True))
-    ps, pc = predict(model, rows)
     device = torch.device(args.device)
     dru = context(device)[0]
     by_case = {r["case"]: r for r in rows}
+    ops, cases = {}, {}
+    if args.recipe:  # §31: H′ from RecipeNet's correction on the frame's stored inputs (on A2)
+        for r, corr in zip(rows, corrections(recipe_model(args.recipe), rows), strict=True):
+            ops[r["case"]] = v1_corrected(corr)
+    for pick in v1.picks():
+        name = f"{pick['video']}:{pick['index']}"
+        cases[name] = v1.v1_case(pick, args.root, dru, device, ops.get(name))
+        if args.recipe:  # predictor inputs on H′
+            c = cases[name]
+            by_case[name] = by_case[name] | {"inputs": v1.tab.inputs_of(c), "sigma_n": c.sigma_n}
+    rows = [by_case[r["case"]] for r in rows]
+    ps, pc = predict(model, rows)
     pred, base = [], []
     for pick in v1.picks():
         r = by_case[f"{pick['video']}:{pick['index']}"]
         i = rows.index(r)
-        case = v1.v1_case(pick, args.root, dru, device)
+        case = cases[r["case"]]
         pred.append(v1.restore(case, dru, *clamp_point(ps[i], pc[i])))
         base.append(v1.restore(case, dru, *clamp_point(fs, fc)))
     gain = np.array(pred) - np.array(base)
     rec = {
         "label": "dev, range-informed (frames 9-20 informed A2 and the t_d range)",
         "scoring": "restore_pnp 1-stage (gamma_wrap.dpir), V1 PSNR on sRGB bytes",
+        "operator": "H′ (RecipeNet " + str(args.recipe) + ")" if args.recipe else "A2",
         "fixed_all_s_train": {"sigma255": math.exp(fs), "c": math.exp(fc)},
         "gain_psnr": bootstrap(gain, list(range(len(gain)))),
         "pred_sigma255": ps.exp().tolist(),
@@ -303,6 +380,7 @@ def main():
         g.add_argument("--ckpt", type=Path, required=True)
         g.add_argument("--record", type=Path)
         g.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+        g.add_argument("--recipe", type=Path, help="§31: RecipeNet ckpt (R passed): score on H′")
     sub.choices["gate1c"].add_argument("--v1", type=Path, required=True, help="v1cal_*.pt dir")
     sub.choices["gate1c"].add_argument("--root", type=Path, required=True, help="V1 cal root")
     args = parser.parse_args()

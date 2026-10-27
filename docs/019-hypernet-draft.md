@@ -5012,3 +5012,5 @@ approval, and after the user's GPU go.
     optionally fine-tune with B (box-constrained, initialised from A); adopt B only if it beats A on held-out
     frames. Their quantisation flag: with ≈ 0.12 dB headroom, measure the continuous per-image oracle vs the
     7×5 grid oracle on ~20 frames, and count edge argmins, before training.
+  - Rule (27 Oct, user): every run's output, including smokes and timing runs, is saved to the SSD
+    (benchmarks/<run>, with SHA sidecars) for reuse by later runs; never only on the VM or in the scratchpad.

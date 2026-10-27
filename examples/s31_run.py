@@ -43,6 +43,7 @@ STEPS = {  # (full, smoke): RecipeNet / predictor / refiner training steps
 }
 BATCH = (32, 2)
 REFIT_GRID = (["35", "49", "70", "100", "140"], ["0.1", "0.15", "0.25", "0.35", "0.5", "1.0"])
+SMOKE_GRID = (["49", "70"], ["0.35", "1.0"])  # mechanics only: 2 × 2 on 1 frame
 
 # PLACEHOLDER (fork F, to confirm): the refiner's train and gate commands on the chain samples. They
 # match r27_refiner.py's CLI as of 27 Oct (train --arm refiner, base e1 = train_e1; gate writes
@@ -132,13 +133,13 @@ class Run:
             "--regime",
             "fair",
             "--grid",
-            *REFIT_GRID[0],
+            *(SMOKE_GRID if self.a.smoke else REFIT_GRID)[0],
             "--c-grid",
-            *REFIT_GRID[1],
+            *(SMOKE_GRID if self.a.smoke else REFIT_GRID)[1],
             "--record",
             rec,
         )
-        self.run("refit", [cmd + (["--frames", "2"] if self.a.smoke else [])])  # fmt: skip
+        self.run("refit", [cmd + (["--frames", "1"] if self.a.smoke else [])])  # fmt: skip
         r = json.loads(rec.read_text())
         point = [r["sigma_star_255"], r["c"]]
         return self.decide("refit", {"fixed": point, "edges_unresolved": r["edges_unresolved"]},

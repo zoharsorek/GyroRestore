@@ -382,8 +382,8 @@ def gallery(args):
     site, later = args.out / "gallery_site", args.out / "gallery_unblinded"
     (site / "strips").mkdir(parents=True, exist_ok=True)
     (later / "strips").mkdir(parents=True, exist_ok=True)
+    blind_arms = tuple(args.chain_arm if a == "full" else a for a in BLIND)
     for scene, windows in record["yx"].items():
-        blind_arms = tuple(args.chain_arm if a == "full" else a for a in BLIND)
         if not all((runs / f"{scene}_{a}.png").exists() for a in blind_arms):
             continue
         order = list(blind_arms)
@@ -411,6 +411,8 @@ def gallery(args):
             )
             strip(open_panels, y, x, size).save(later / f"strips/{scene}_{name}.png")
             open_items.append({"scene": scene, "crop": name, "panels": ["blurry", *shown]})
+    if not items:  # every scene skipped (a missing arm PNG): fail loudly, never an empty gallery
+        raise SystemExit(f"GALLERY_EMPTY: no scene has all of {blind_arms} in {runs}")
     (site / "items.json").write_text(json.dumps(items, indent=1) + "\n")
     (later / "items.json").write_text(json.dumps(open_items, indent=1) + "\n")
     (later / "README.txt").write_text(

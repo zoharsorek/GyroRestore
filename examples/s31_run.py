@@ -248,9 +248,9 @@ class Run:
         self.run("eval", cmds)
         # §27: a refiner failing S50/V1 no-harm vs its base leaves the blind gallery
         no_harm = json.loads((self.out / "eval.json").read_text()).get("refiner_no_harm")
-        arm = "predictor" if no_harm is False else "full"
+        arm = "full" if refiner is not None and no_harm is not False else "predictor"
         self.run("gallery", [py("s31_eval.py", "gallery", "--out", ev, "--gallery",
-                                self.out / "gallery", "--chain-arm", arm)])  # fmt: skip
+                                self.a.gallery_src, "--chain-arm", arm)])  # fmt: skip
         return self.decide("eval", {"record": str(self.out / "eval.json")},
                            [self.out / "eval.json"])  # fmt: skip
 
@@ -270,6 +270,12 @@ def parse(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--v1-root", type=Path, required=True)
+    parser.add_argument(
+        "--gallery-src",
+        type=Path,
+        default=Path("/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery"),
+        help="{scene}_blurry.png and {scene}_b6.png (GyroDeblurNet, labelled)",
+    )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--smoke", action="store_true")

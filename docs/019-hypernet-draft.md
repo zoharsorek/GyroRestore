@@ -5275,3 +5275,6 @@ Worst case, by backstops:
 - Autograd through the 1-stage CG uses a FIXED iteration count in training (no rtol exit inside autograd),
   recorded. Gates still run restore_pnp with its normal stop rule.
 - Phase A records grow to ≈ 2 MB/sample (crop y, sharp, poses), kept on the SSD.
+- **ADOPTED (28 Oct, user "go ahead. use the help of @thesis_auditor for approvals"):** §32 is built under the
+  auditor's conditions above. The auditor approves each stage (core, equivalence smoke, joint timing, quote)
+  before the user's GPU go.

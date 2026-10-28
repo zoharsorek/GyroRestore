@@ -1,0 +1,209 @@
+"""019 §32 chain model: RecipeNet, (σ, c) predictor and e1 refiner around a frozen DRUNet."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+import torch
+from torch import Tensor, nn
+from torch.nn import functional as F
+
+from gyrorestore.drunet import (
+    COLOR_CHECKPOINT_SHA256,
+    GAMMA,
+    GAMMA_EPS,
+    GAMMA_SIGMA_CAP,
+    DRUNet,
+    load_drunet,
+)
+from gyrorestore.operator import MotionBlur
+from gyrorestore.predictor import ParamPredictor
+from gyrorestore.recipe_head import RecipeHead
+from gyrorestore.refine import RefineHead
+from gyrorestore.solver import conjugate_gradient
+
+LAMBDA = 0.23  # DPIR's ρ = λ σ_n² / σ² (gyrorestore.pnp.schedule)
+
+
+def shown(t: Tensor) -> Tensor:
+    """Display gamma of linear light clipped to [0, 1] (the refiner's image inputs).
+
+    t: linear image.
+    Returns: t clamped to [0, 1], to the power 1/2.2.
+    """
+    return t.clamp(0, 1) ** (1 / 2.2)
+
+
+def sigma_u_of(sigma255: Tensor, quantiles: Tensor) -> Tensor:
+    """DRUNet's scalar σ_u (r27.scalar_sigma_u) from quantiles of the frame's z^(1/γ − 1) map.
+
+    sigma255: start σ in ×1/255 units (scalar tensor).
+    quantiles: the full-frame map's quantiles (equal mass each), Q values.
+    Returns: σ_u, differentiable in sigma255.
+    """
+    jac = sigma255 / 255 / GAMMA * quantiles
+    return jac.clamp(max=GAMMA_SIGMA_CAP).mean()
+
+
+class ChainModel(nn.Module):
+    """RecipeNet → H′; predictor → (σ, c); 1-stage pipeline with a frozen DRUNet; refiner on top."""
+
+    def __init__(
+        self,
+        recipe: Mapping[str, Any],
+        predictor: Mapping[str, Any],
+        refiner: Mapping[str, Any],
+        drunet: Mapping[str, Any],
+    ) -> None:
+        """Build the heads and load the frozen denoiser.
+
+        recipe: RecipeHead kwargs.
+        predictor: ParamPredictor kwargs.
+        refiner: RefineHead kwargs (the §27 e1 arch: 11 channels).
+        drunet: {"checkpoint", "sha256"} for the colour checkpoint, or DRUNet kwargs (fixtures).
+        """
+        super().__init__()
+        self.recipe = RecipeHead(**recipe)
+        self.predictor = ParamPredictor(**predictor)
+        self.refiner = RefineHead(**refiner)
+        d = dict(drunet)
+        if d.get("checkpoint"):
+            sha = d.get("sha256") or COLOR_CHECKPOINT_SHA256
+            self.drunet = load_drunet(d["checkpoint"], expected_sha256=sha, channels=3)
+        else:
+            self.drunet = DRUNet(channels=3, **d).eval().requires_grad_(False)
+
+    @classmethod
+    def from_config(cls, cfg: Mapping[str, Any]) -> ChainModel:
+        """Build from config.model.
+
+        cfg: mapping with recipe, predictor, refiner and drunet entries.
+        Returns: the model.
+        """
+        return cls(**{k: dict(cfg[k]) for k in ("recipe", "predictor", "refiner", "drunet")})
+
+    def train(self, mode: bool = True) -> ChainModel:
+        super().train(mode)
+        self.drunet.eval()
+        return self
+
+    def predict_recipe(self, inputs: Tensor, sigma_n: Tensor, gyro: Tensor) -> Tensor:
+        """SD-normalised recipe corrections.
+
+        inputs: B×9×h×w maps on H.
+        sigma_n: B blind noise σ.
+        gyro: B×3×64 recorded rates.
+        Returns: B×10.
+        """
+        return self.recipe(inputs, sigma_n, gyro)
+
+    def predict_params(self, inputs: Tensor, sigma_n: Tensor) -> tuple[Tensor, Tensor]:
+        """Per-image (log σ ×1/255, log c), inside the predictor's clamps.
+
+        inputs: B×9×h×w maps.
+        sigma_n: B blind noise σ.
+        Returns: (log σ, log c), each B.
+        """
+        return self.predictor(inputs, sigma_n)
+
+    def restore(
+        self,
+        y: Tensor,
+        op: MotionBlur,
+        support: Tensor,
+        sigma_n: Tensor,
+        sigma255: Tensor,
+        c: Tensor,
+        sigma_u_q: Tensor,
+        cg_steps: int,
+    ) -> tuple[Tensor, Tensor]:
+        """The 1-stage pipeline on one crop, differentiable in σ and c (fixed CG iterations).
+
+        y: 3×S×S linear observation.
+        op: the crop's MotionBlur.
+        support: S×S bool data mask.
+        sigma_n: blind noise σ (scalar tensor).
+        sigma255: start σ, ×1/255 (scalar tensor).
+        c: uniform data weight (scalar tensor).
+        sigma_u_q: Q quantiles of the full frame's z^(1/γ − 1) at the 1-step early stop.
+        cg_steps: CG iterations (fixed: converged directions freeze on device, no early exit).
+        Returns: (z1 the denoised output, s1 the CG solve), each 3×S×S.
+        """
+        mask = support[None].expand(3, -1, -1).to(y.dtype)
+        rho = LAMBDA * sigma_n.clamp_min(0.001) ** 2 / (sigma255 / 255) ** 2
+
+        def apply(x: Tensor) -> Tensor:
+            return c * op.adjoint(op.forward(x) * mask) + rho * x
+
+        rhs = c * op.adjoint(y * mask) + rho * y
+        solve = conjugate_gradient(apply, rhs, initial=y, steps=cg_steps, rtol=1e-5, check=False)
+        s1 = solve.image
+        return self.denoise(s1[None], sigma_u_of(sigma255, sigma_u_q))[0], s1
+
+    def denoise(self, s1: Tensor, sigma_u: Tensor) -> Tensor:
+        """DRUNet in display gamma at a scalar σ_u (r27.denoise_e1's ops).
+
+        s1: N×3×H×W linear solve.
+        sigma_u: scalar σ_u.
+        Returns: N×3×H×W linear output.
+        """
+        height, width = s1.shape[-2:]
+        pad = (0, -width % 8, 0, -height % 8)
+        u = F.pad(s1.clamp(min=GAMMA_EPS) ** (1 / GAMMA), pad, mode="replicate")
+        s = sigma_u.to(u).reshape(1, 1, 1, 1).expand(len(u), 1, *u.shape[-2:])
+        out = self.drunet(torch.cat((u, s), dim=1))
+        return out[:, :, :height, :width].clamp(min=0) ** GAMMA
+
+    def restore_batch(
+        self,
+        y: Tensor,
+        ops: Sequence[MotionBlur],
+        support: Tensor,
+        sigma_n: Tensor,
+        log_sigma: Tensor,
+        log_c: Tensor,
+        sigma_u_q: Tensor,
+        cg_steps: int,
+    ) -> tuple[Tensor, Tensor, Tensor]:
+        """restore() per sample (each crop has its own operator), plus r1 = Hᵀ(H s1 − y).
+
+        y: B×3×S×S.
+        ops: B operators.
+        support: B×S×S bool.
+        sigma_n: B.
+        log_sigma: B, from predict_params.
+        log_c: B; c is capped at 1, restore_pnp's data-weight range.
+        sigma_u_q: B×Q.
+        cg_steps: CG iterations.
+        Returns: (z1, s1, r1), each B×3×S×S.
+        """
+        z1, s1, r1 = [], [], []
+        for i, op in enumerate(ops):
+            z, s = self.restore(
+                y[i],
+                op,
+                support[i],
+                sigma_n[i],
+                log_sigma[i].exp(),
+                log_c[i].exp().clamp(max=1.0),
+                sigma_u_q[i],
+                cg_steps,
+            )
+            z1.append(z)
+            s1.append(s)
+            r1.append(op.adjoint(op.forward(s) - y[i]))
+        return torch.stack(z1), torch.stack(s1), torch.stack(r1)
+
+    def refine(self, s1: Tensor, z1: Tensor, r1: Tensor, light: Tensor, valid: Tensor) -> Tensor:
+        """z1 + the refiner's correction (r27 Refiner1, the §27 e1 arm).
+
+        s1: B×3×S×S CG solve.
+        z1: B×3×S×S 1-stage output.
+        r1: B×3×S×S Hᵀ(H s1 − y).
+        light: B×1×S×S light_y mask.
+        valid: B×1×S×S operator valid mask.
+        Returns: B×3×S×S.
+        """
+        parts = [shown(s1), shown(z1), r1, light, valid]
+        return z1 + self.refiner.correction(torch.cat(parts, 1))

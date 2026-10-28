@@ -24,11 +24,18 @@ def build_metrics(entries: Iterable[Mapping[str, Any]]) -> nn.ModuleDict:
     return out
 
 
-def build_stage_metrics(entries: Iterable[Mapping[str, Any]]) -> nn.ModuleDict:
+class StageMetrics(nn.ModuleDict):
+    """stage -> metric set, stored as "<stage>_metrics" ("train" would shadow nn.Module.train)."""
+
+    def __getitem__(self, stage: str) -> nn.ModuleDict:
+        return super().__getitem__(f"{stage}_metrics")
+
+
+def build_stage_metrics(entries: Iterable[Mapping[str, Any]]) -> StageMetrics:
     """A separate metric set per stage, so train, val and test never share state.
 
     entries: as build_metrics.
-    Returns: ModuleDict stage -> ModuleDict name -> metric.
+    Returns: StageMetrics; metrics[stage] is that stage's ModuleDict name -> metric.
     """
     entries = list(entries)
-    return nn.ModuleDict({stage: build_metrics(entries) for stage in STAGES})
+    return StageMetrics({f"{stage}_metrics": build_metrics(entries) for stage in STAGES})

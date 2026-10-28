@@ -137,3 +137,28 @@ def gamma_denoise(model, image, sigma, *, sigma_map, passthrough=None):
     s = F.pad(sigma_u[None], pad, mode="replicate")
     out = model(torch.cat((u, s), dim=1))[0, :, :height, :width].clamp(min=0) ** GAMMA
     return out if passthrough is None else out + rest
+
+
+def sigma_u_quantiles(z: torch.Tensor, q: int = 256) -> torch.Tensor:
+    """019 §32: `q` mid-point quantiles of gamma_denoise's per-pixel Jacobian factor
+    m = clamp(z, GAMMA_EPS).mean(0) ** (1/2.2 - 1), so the scalar σ_u can be re-evaluated (and
+    differentiated) at any σ without the frame: see sigma_u_from_quantiles.
+
+    z: the C×H×W linear image gamma_denoise would see (e.g. a 1-stage CG solve).
+    q: number of quantiles.
+    Returns: float32 tensor of `q` quantiles of m.
+    """
+    m = z.clamp(min=GAMMA_EPS).mean(0) ** (1 / GAMMA - 1)
+    probs = (torch.arange(q, dtype=torch.float64) + 0.5) / q
+    return torch.quantile(m.flatten().double(), probs.to(m.device)).float()
+
+
+def sigma_u_from_quantiles(quantiles: torch.Tensor, sigma: torch.Tensor) -> torch.Tensor:
+    """gamma_denoise's sigma_map=False σ_u at σ from stored quantiles: mean(clamp(σ/γ·m, cap)).
+
+    quantiles: (..., Q) from sigma_u_quantiles.
+    sigma: (...) unit-range denoiser σ; differentiable.
+    Returns: (...) σ_u.
+    """
+    jac = sigma[..., None] / GAMMA * quantiles
+    return jac.clamp(max=GAMMA_SIGMA_CAP).mean(-1)

@@ -24,6 +24,8 @@ window). --inputs-only (RecipeNet data): no table, box None, shards "{split}_inp
 """
 
 import argparse
+import hashlib
+import json
 import random
 import sys
 import time
@@ -48,7 +50,7 @@ from u018_pilot import REDRAWS  # noqa: E402
 
 from gyrorestore import perturb, rsblur  # noqa: E402
 from gyrorestore.benchmark import gyroblur_metrics  # noqa: E402
-from gyrorestore.drunet import gamma_denoise  # noqa: E402
+from gyrorestore.drunet import gamma_denoise, sigma_u_quantiles  # noqa: E402
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import blind_sigma, restore_pnp, schedule  # noqa: E402
 from gyrorestore.predictor import GRID_C, GRID_SIGMA  # noqa: E402
@@ -58,10 +60,26 @@ K_MAX, CROP, DOWN, SHARD, HELD_SKIP, GYRO_STEPS = 1.5, 384, 4, 10, 30, 64
 assert 49 in GRID_SIGMA and 1.0 in GRID_C  # the step-0 node (1-step early stop)
 
 
+VAL_SPLIT = Path("reports/s32/val_split.json")  # §32: early stopping / selection only
+
+
+def val_ids():
+    """§32 val ids (examples/s32_val_split.py), checked against their recorded SHA-256."""
+    record = json.loads(VAL_SPLIT.read_text())
+    blob = json.dumps(sorted(record["val_ids"])).encode()
+    assert hashlib.sha256(blob).hexdigest() == record["val_sha256"], "val_split.json changed"
+    return record["val_ids"]
+
+
 def table_ids(split):
-    """P2 "train" (sample order) or P2 "held" minus held[:30] (in-sample for the §30 oracles)."""
+    """P2 "train" minus the §32 val ids (sample order), "val" (the §32 val ids), or P2 "held" minus
+    held[:30] (in-sample for the §30 oracles)."""
     held = p2_ids("held")
-    ids = p2_ids("train") if split == "train" else held[HELD_SKIP:]
+    if split == "held":
+        ids = held[HELD_SKIP:]
+    else:
+        val = val_ids()
+        ids = val if split == "val" else [c for c in p2_ids("train") if c not in set(val)]
     assert not set(ids) & (set(p2_ids("fit")) | set(held[:HELD_SKIP]))
     return ids
 
@@ -290,8 +308,27 @@ def crop_case(case, draw, dru, starts, st, mats, device, op_fn=None, box=None):
     return None if w is None else (*w[:4], f.sigma_n, f.s0, f.p)
 
 
-def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=False, only=False):
-    """One record; `only` (--inputs-only): inputs, scalars, gyro and labels, no table."""
+def crop_record(f, yc, cop, cs, sc, box):
+    """§32 crop keys: what the joint image path needs to run the pipeline on this crop (≈ 2 MB):
+    y (fp16 linear), sharp (uint8), support and light (bool), the crop operator's poses on H, and
+    256 quantiles of the full frame's σ_u factor (s0 = the e1 solve, as node(s0=...) uses)."""
+    window = (slice(box[0], box[0] + box[2]), slice(box[1], box[1] + box[3]))
+    return {
+        "y_crop": yc.half().cpu(),
+        "sharp_crop": torch.from_numpy(np.ascontiguousarray(sc)),
+        "support_crop": torch.from_numpy(cs),
+        "light_crop": torch.from_numpy(f.light[window].copy()),
+        "crop_homographies": cop.homographies.float().cpu(),
+        "crop_weights": cop.weights.float().cpu(),
+        "crop_shape": (CROP, CROP),
+        "sigma_u_q": sigma_u_quantiles(f.s0).cpu(),
+    }
+
+
+def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=False, only=False,
+                crops=False):  # fmt: skip
+    """One record; `only` (--inputs-only): inputs, scalars, gyro and labels, no table; `crops`
+    (§32): also the crop itself (crop_record) for training through the pipeline."""
     tick, extra = time.perf_counter(), {}
     f = frame_case(case, draw, dru, starts, st, mats, device)
     if only:
@@ -307,6 +344,8 @@ def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=Fal
         l1, psnr = table(yc, cop, cs, sc, dru, f.sigma_n, f.s0)
         if check:
             extra = {"quant": quant(yc, cop, cs, sc, dru, f.sigma_n, f.s0, psnr)}
+        if crops:
+            extra |= crop_record(f, yc, cop, cs, sc, box)
     if not only:
         extra |= {"grid_sigma": GRID_SIGMA, "grid_c": GRID_C, "table_l1": l1, "table_psnr": psnr}
     return extra | {
@@ -326,7 +365,7 @@ def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=Fal
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--split", choices=("train", "held"), required=True)
+    parser.add_argument("--split", choices=("train", "val", "held"), required=True)
     parser.add_argument("--frames", type=int, required=True)
     parser.add_argument("--draws", type=int, default=1)
     parser.add_argument("--first-draw", type=int, default=0, help="draws first..first+D-1")
@@ -339,6 +378,7 @@ def main():
     parser.add_argument(
         "--offset", type=int, default=0, help="first frame (inputs-only past tables)"
     )
+    parser.add_argument("--crops", action="store_true", help="§32: store the crops (≈ 2 MB)")
     args = parser.parse_args()
     device = torch.device(args.device)
     ids = table_ids(args.split)[args.offset : args.offset + args.frames]
@@ -359,7 +399,7 @@ def main():
             continue
         tick = time.perf_counter()
         rows = [make_sample(c, d, dru, starts, st, mats, device, args.full, args.quant,
-                            args.inputs_only)
+                            args.inputs_only, args.crops)
                 for c, d in shards[i][: args.limit]]  # fmt: skip
         rows = [r for r in rows if r is not None]
         write(rows, path)

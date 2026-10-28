@@ -31,6 +31,7 @@
 | `adapter.py` | 019 §27: LoRA + zero-init side-stem adapter on frozen DRUNet (placement arm vs the refiner). | `test_adapter.py`. |
 | `predictor.py` | 019 §30 step 2: learned per-image (σ, c) predictor and its loss-table interpolation. | `test_predictor.py`. |
 | `recipe_head.py` | 019 §31 RecipeNet v2: per-image hand-tuned H recipe numbers (t_d, bias, OIS gain, pivot, dr) from the ×4 maps + gyro; never intrinsics. | `test_recipe_head.py`. |
+| `chain.py` | 019 §32: ChainModel, RecipeNet + (σ, c) predictor + e1 refiner around a frozen DRUNet; the 1-stage pipeline differentiable in (σ, c) with fixed CG iterations. | `test_chain.py`. |
 
 `__init__.py` is a package docstring only. The scalar dense reference in
 `tests/conftest.py` backs the analytic interpolation and dense-solver comparisons.

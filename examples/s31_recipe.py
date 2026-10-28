@@ -29,7 +29,7 @@ NO_HARM_DB = -0.05
 def load(folder, split):
     """All valid `{split}*.pt` shards (tables and inputs-only), minus the old-grid quant shards."""
     rows = []
-    for path in sorted(Path(folder).glob(f"{split}*.pt")):
+    for path in sorted(p for p in Path(folder).glob(f"{split}*.pt") if not p.stem.endswith("_hp")):
         if "quant" in path.name:
             continue
         assert valid(path), path

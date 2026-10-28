@@ -1,0 +1,119 @@
+"""019 §32 ChainLightningModule: one module for the decoupled warm-up heads and the joint run."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ml_collections import ConfigDict
+from torch import Tensor, nn
+
+from gyrorestore.chain import ChainModel
+from gyrorestore.training.base import BaseLightningModule
+from gyrorestore.training.losses.chain import ChainLoss
+from gyrorestore.training.metrics import build_stage_metrics
+
+MODES = ("recipe", "predictor", "refiner", "joint")
+
+
+class ChainLightningModule(BaseLightningModule):
+    """Trains the §32 chain heads; config.chain.mode picks the path, config.loss.weights the terms.
+
+    recipe: RecipeNet on maps on H (recipe_mse). predictor: (σ, c) on maps on H (table_l1).
+    refiner: the refiner on cached s1/z1/r1 (image_l1). joint: (σ, c) on maps on H′, the 1-stage
+    pipeline on H′ and the refiner (image_l1), plus the table_l1 anchor on maps on H.
+    """
+
+    def __init__(self, config: ConfigDict) -> None:
+        """Build the model, loss, per-stage metrics and optimizer config.
+
+        config: the experiment config (model, loss.weights, chain, finetune, metrics, training).
+        """
+        super().__init__()
+        self.config = config
+        self.mode = config.chain.mode
+        if self.mode not in MODES:
+            raise ValueError(f"chain.mode {self.mode!r} not in {MODES}")
+        self.cg_steps = int(config.chain.get("cg_steps", 300))
+        self.model = ChainModel.from_config(config.model)
+        loss = ChainLoss(dict(config.loss.weights))
+        self.loss_fns = nn.ModuleDict({"chain": loss})
+        self.loss_weights = loss.weights  # shared: AuxWeightCalibration updates both
+        self.metrics = build_stage_metrics(config.get("metrics", []))
+        self.optim_cfg = config.training.optim
+        self.scheduler_cfg = config.training.get("scheduler")
+        finetune = config.get("finetune", ConfigDict())
+        self.frozen = tuple(finetune.get("freeze_modules", ()))
+        for name in self.frozen:
+            getattr(self.model, name).requires_grad_(False)
+
+    def train(self, mode: bool = True) -> ChainLightningModule:
+        super().train(mode)
+        for name in self.frozen:
+            getattr(self.model, name).eval()
+        return self
+
+    def transfer_batch_to_device(self, batch: Any, device: Any, dataloader_idx: int) -> Any:
+        return batch.to(device) if hasattr(batch, "to") else batch
+
+    def outputs(self, batch: Any) -> dict[str, Any]:
+        """The configured path's predictions.
+
+        batch: a ChainBatch.
+        Returns: any of "recipe", "params_h", "params_hp", "z1", "x_hat".
+        """
+        m, out = self.model, {}
+        if self.mode == "recipe":
+            out["recipe"] = m.predict_recipe(batch.inputs_h, batch.sigma_n, batch.gyro)
+        if self.mode in ("predictor", "joint"):
+            out["params_h"] = m.predict_params(batch.inputs_h, batch.sigma_n)
+        if self.mode == "refiner":
+            out["z1"] = batch.z1
+            out["x_hat"] = m.refine(batch.s1, batch.z1, batch.r1, batch.light, batch.valid)
+        if self.mode == "joint":
+            log_sigma, log_c = m.predict_params(batch.inputs_hp, batch.sigma_n)
+            z1, s1, r1 = m.restore_batch(
+                batch.y,
+                batch.ops,
+                batch.support,
+                batch.sigma_n,
+                log_sigma,
+                log_c,
+                batch.sigma_u_q,
+                self.cg_steps,
+            )
+            out["params_hp"], out["z1"] = (log_sigma, log_c), z1
+            out["x_hat"] = m.refine(s1, z1, r1, batch.light, batch.valid)
+        return out
+
+    def _step(self, batch: Any, stage: str) -> Tensor:
+        out = self.outputs(batch)
+        terms = self.loss_fns["chain"](out, batch)
+        total = self.log_terms(terms, self.loss_weights, stage, len(batch.sigma_n))
+        for metric in self.metrics[stage].values():
+            metric.update(out, batch)
+        return total
+
+    def training_step(self, batch: Any, batch_idx: int) -> Tensor:
+        return self._step(batch, "train")
+
+    def validation_step(self, batch: Any, batch_idx: int) -> Tensor:
+        return self._step(batch, "val")
+
+    def _log_metrics(self, stage: str) -> None:
+        for name, metric in self.metrics[stage].items():
+            # chain metrics skip batches without their inputs, so update_count alone can mislead
+            if metric.update_count and getattr(metric, "n", 1):
+                value = metric.compute()
+                items = value.items() if isinstance(value, dict) else [(name, value)]
+                for key, v in items:
+                    self.log(f"{stage}/{key}", float(v))
+            metric.reset()
+
+    def on_train_epoch_end(self) -> None:
+        self._log_metrics("train")
+
+    def on_validation_epoch_end(self) -> None:
+        self._log_metrics("val")
+
+    def on_test_epoch_end(self) -> None:
+        self._log_metrics("test")

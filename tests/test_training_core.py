@@ -205,3 +205,12 @@ def test_run_record_has_git_state(tmp_path: Path):
     training_runner.run(toy_config(), tmp_path, device="cpu")
     run = json.loads((tmp_path / "run.json").read_text())
     assert "git_dirty" in run and run["git_commit"]
+
+
+def test_stage_metrics_are_separate_and_do_not_shadow_train():
+    from gyrorestore.training.metrics import build_stage_metrics
+
+    holder = nn.Module()
+    holder.metrics = build_stage_metrics([{"name": "m", "cls": "torchmetrics:MeanMetric"}])
+    holder.train()  # nn.Module.train must still be the method
+    assert holder.metrics["train"]["m"] is not holder.metrics["val"]["m"]

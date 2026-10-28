@@ -133,3 +133,24 @@ def test_gamma_denoise_passthrough_adds_back_out_of_range():
     torch.testing.assert_close(high, image.clamp(min=GAMMA_EPS), rtol=1e-4, atol=1e-6)
     torch.testing.assert_close(both, image, rtol=1e-4, atol=1e-6)
     torch.testing.assert_close(base[..., :3], high[..., :3])
+
+
+def test_sigma_u_quantiles_reproduce_the_scalar_sigma_u_and_differentiate():
+    from gyrorestore.drunet import (
+        GAMMA,
+        GAMMA_EPS,
+        GAMMA_SIGMA_CAP,
+        sigma_u_from_quantiles,
+        sigma_u_quantiles,
+    )
+
+    z = torch.rand(3, 120, 160, generator=torch.Generator().manual_seed(0)) ** 3
+    q = sigma_u_quantiles(z)
+    m = z.clamp(min=GAMMA_EPS).mean(0) ** (1 / GAMMA - 1)
+    for s in (10, 49, 140):
+        exact = float((s / 255 / GAMMA * m).clamp(max=GAMMA_SIGMA_CAP).mean())
+        got = float(sigma_u_from_quantiles(q, torch.tensor(s / 255)))
+        assert abs(got / exact - 1) < 1e-3
+    sigma = torch.tensor([0.1, 0.2], requires_grad=True)
+    sigma_u_from_quantiles(q.expand(2, -1), sigma).sum().backward()
+    assert sigma.grad.shape == (2,) and (sigma.grad >= 0).all()

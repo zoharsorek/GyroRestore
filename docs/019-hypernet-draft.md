@@ -5278,3 +5278,14 @@ Worst case, by backstops:
 - **ADOPTED (28 Oct, user "go ahead. use the help of @thesis_auditor for approvals"):** §32 is built under the
   auditor's conditions above. The auditor approves each stage (core, equivalence smoke, joint timing, quote)
   before the user's GPU go.
+- **§32 stage 1 (core, 47b6b5f): APPROVED by the auditor (28 Oct).**
+  - Added: git_dirty in run.json, and a GPU run refuses a dirty tree; a configured test loader may not use gate data
+    (held/S50/V1/R20). Gates run only as evaluators.
+  - Decision on the joint image path (auditor (c)): RecipeNet is FROZEN in run 2 (with recipe_image_grad off, training
+    it there would only repeat run 1's objective, a confound). H′ is precomputed ONCE per sample offline from the frozen
+    run-1 RecipeNet (identity if gate R failed). The joint image path trains on H′, so joint vs decoupled is not
+    also H vs H′. Records store both input sets: image_l1 batches use inputs on H′ with the restoration on H′;
+    table_l1 anchor batches use inputs on H with the table on H (Q3). The λ rule is unchanged.
+  - Equivalence (condition 7) for all three heads: replay the old trainers' index streams, same init seed,
+    WarmupCosine(warmup 0) ≡ CosineAnnealingLR, both stepped per optimizer step. Pass: max relative parameter
+    Δ ≤ 1e-6 and per-step losses equal to 1e-7 after N CPU steps. Any inexactness is explained before relaxing.

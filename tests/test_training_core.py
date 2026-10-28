@@ -190,3 +190,18 @@ def test_module_must_set_required_attributes():
 
     with pytest.raises(AttributeError, match="must set"):
         Broken().setup("fit")
+
+
+def test_gate_data_never_enters_a_test_loader():
+    cfg = toy_config()
+    cfg.data.test = {"cls": f"{__name__}:ToyData", "params": {"split": "held"}, "batch_size": 4}
+    with pytest.raises(ValueError, match="gate data"):
+        training_runner.check_test_split(cfg)
+    cfg.data.test["params"]["split"] = "val"
+    training_runner.check_test_split(cfg)
+
+
+def test_run_record_has_git_state(tmp_path: Path):
+    training_runner.run(toy_config(), tmp_path, device="cpu")
+    run = json.loads((tmp_path / "run.json").read_text())
+    assert "git_dirty" in run and run["git_commit"]

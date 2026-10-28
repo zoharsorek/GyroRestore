@@ -20,6 +20,7 @@ from gyrorestore.training.datasets import build_datasets
 from gyrorestore.training.factory import import_callable
 
 ACCELERATOR = {"cuda": "gpu", "cpu": "cpu", "mps": "mps"}
+GATE_SPLITS = ("held", "s50", "v1", "v1cal", "r20")  # pre-registered gate data
 
 
 class NoBestCheckpointError(RuntimeError):
@@ -71,6 +72,30 @@ def _git_commit() -> str | None:
         return out.stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return None
+
+
+def _git_dirty() -> bool | None:
+    try:
+        out = subprocess.run(
+            ["git", "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            cwd=Path(__file__).parent,
+            check=True,
+        )
+        return bool(out.stdout.strip())
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def check_test_split(config: ConfigDict) -> None:
+    """Gate data never enters a test loader: gates run only as config-declared evaluators.
+
+    config: the experiment config; raises if config.data.test names a gate split.
+    """
+    spec = config.data.get("test")
+    if spec is not None and str(spec.get("params", {}).get("split", "")).lower() in GATE_SPLITS:
+        raise ValueError(f"data.test uses gate data {spec['params']['split']!r}; use config.eval")
 
 
 def _trainer(config: ConfigDict, experiment_dir: Path, device: str) -> L.Trainer:
@@ -132,6 +157,14 @@ def run(
     """
     experiment_dir = Path(experiment_dir)
     experiment_dir.mkdir(parents=True, exist_ok=True)
+    check_test_split(config)
+    dirty = _git_dirty()
+    if (
+        dirty
+        and torch.device(device).type == "cuda"
+        and not config.training.get("allow_dirty", False)
+    ):
+        raise RuntimeError("uncommitted changes: a GPU run must come from a clean, committed tree")
     seed = int(config.get("seed", 0) if seed is None else seed)
     L.seed_everything(seed, workers=True)
     module = build_lightning_module(config)
@@ -144,6 +177,7 @@ def run(
         "seed": seed,
         "device": device,
         "git_commit": _git_commit(),
+        "git_dirty": dirty,
         "warm_start": None if resume else ckpt_path,
         "resume": ckpt_path if resume else None,
         "versions": {"torch": torch.__version__, "lightning": L.__version__},

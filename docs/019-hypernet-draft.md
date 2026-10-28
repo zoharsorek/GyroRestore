@@ -5322,3 +5322,27 @@ Worst case, by backstops:
     Research/, recorded verbatim. Pinning: the TRANSITIVE closure of each gate entry script (modulefinder, restricted
     to examples/ + src/gyrorestore/) as {path: sha} at the audited commit. Any change fails closed until an
     audit-noted commit updates it.
+- **§32 stage 3b (29 Oct; f4ce733, pins 2444663):**
+  - Implicit CG: the forward is restore_pnp's own solve (check=True, rtol 1e-5, cap 300), recording iterations;
+    backward is one adjoint solve at rtol 1e-5.
+  - DEVIATION (for audit): the gradient terms difference y against Hx*, and at x*'s rtol 1e-5 they were off by
+    ≈ 1e-3 relative (float64 toys 1.1e-3 / 1.0e-3 / 2.8e-3). So backward first refines x* (warm-started) to
+    GRAD_RTOL 1e-8 (≈ one extra solve). The forward output is unchanged: exactly the gates' solve.
+  - Gradient checks:
+    - (i) float64 toys, implicit vs a taped solve converged to 1e-12: max relative Δ ≤ 3.7e-5 at (35, 0.4),
+      (140, 0.05), (255, 1);
+    - (ii) real crop (case 4577), float64 central finite differences: (35, 0.35) dL/dc 1.2e-5, dL/dσ 7.2e-6;
+      (100, 0.05) 1.3e-4 / 1.3e-4;
+    - (iii) the forward ≡ s30_table.node within 1e-6.
+  - Bug fixed: shown() = clamp(0,1)^(1/2.2) had an infinite slope at exact zeros, so joint gradients went inf/NaN
+    (caught by the adjoint's finiteness check; the taped 786 s timing likely carried NaN). Values are bit-for-bit
+    r27; the gradient at 0 is now 0.
+  - Joint step re-timed on CPU at the worst crop (batch 1, P = 195, 384², real DRUNet): 490 s per sample-step (taped
+    786 s), peak 2.1 GB. CG dominates on CPU: one H+Hᵀ pair costs 0.98 s at P = 195, 0.44 s at P = 87 (p95), 0.027 s at
+    P = 37 (≈ median). The cost is heavy-tailed in pose count; the L4 timing decides the quote.
+  - Chain-sample ids (reports/s32/chain_sample_ids.json, SHA 49507a8d…): train 150 / val 30 / held 30 committed
+    frames × 2 draws, disjoint from val, P2 fit and P2 held. The old r27 lists overlapped val (59 train, 5 held), fit
+    (2) and P2 held (38 + 4). s27-e1-samples are historical only.
+  - {paths.*} must resolve under the SSD root, recorded verbatim. Transitive pinning: modulefinder closures over
+    examples/ + src/ (s31_recipe 52, s30_predictor 49, r27_refiner 49, s31_eval 54 files) in
+    training/evaluation/pins.json; any changed, missing or new file fails closed.

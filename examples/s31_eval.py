@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image
+from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).parent))
 import gamma_wrap  # noqa: E402
@@ -370,6 +370,24 @@ def strip(panels, y, x, size):
     return s
 
 
+def phase_shift(a, b):
+    """Integer (dy, dx) that best maps image b onto a (phase correlation on luminance)."""
+    a, b = (np.asarray(x.convert("L"), np.float64) for x in (a, b))
+    f = np.fft.fft2(a - a.mean()) * np.conj(np.fft.fft2(b - b.mean()))
+    r = np.fft.ifft2(f / (np.abs(f) + 1e-9)).real
+    y, x = np.unravel_index(r.argmax(), r.shape)
+    h, w = r.shape
+    return int(y if y <= h // 2 else y - h), int(x if x <= w // 2 else x - w)
+
+
+def align(img, ref, tolerance):
+    """(img shifted onto ref for display if |shift| > tolerance px, {"dy", "dx", "applied"})."""
+    dy, dx = phase_shift(img, ref)
+    applied = max(abs(dy), abs(dx)) > tolerance
+    shown = ImageChops.offset(img, -dx, -dy) if applied else img
+    return shown, {"dy": dy, "dx": dx, "applied": applied}
+
+
 def gallery(args):
     """Blind: [blurry | GyroDeblurNet (labelled) | A B C D] = seeded per-scene permutation of BLIND,
     at the committed crops (fixed before any output). Unblinded (open only after the judgments are
@@ -383,6 +401,7 @@ def gallery(args):
     (site / "strips").mkdir(parents=True, exist_ok=True)
     (later / "strips").mkdir(parents=True, exist_ok=True)
     blind_arms = tuple(args.chain_arm if a == "full" else a for a in BLIND)
+    shifts = {}
     for scene, windows in record["yx"].items():
         if not all((runs / f"{scene}_{a}.png").exists() for a in blind_arms):
             continue
@@ -390,10 +409,16 @@ def gallery(args):
         random.Random(f"s31-blind-key-{scene}").shuffle(order)
         key[scene] = dict(zip("ABCD", order, strict=True))
         blurry = Image.open(args.gallery / f"{scene}_blurry.png").convert("RGB")
-        gdn = Image.open(args.gallery / f"{scene}_b6.png").convert("RGB")
-        blind = [blurry, gdn] + [
-            Image.open(runs / f"{scene}_{a}.png").convert("RGB") for a in order
-        ]
+        e1 = Image.open(runs / f"{scene}_e1.png").convert("RGB")
+        # Display-only alignment to e1 (auditor, 28 Oct): GyroDeblurNet always; a blind arm only
+        # past 2 px (expected 0: H′ keeps the reference pose). Every shift is recorded.
+        ref = Image.open(args.gallery / f"{scene}_b6.png").convert("RGB")
+        gdn, shifts[scene] = align(ref, e1, 0)
+        arms = {}
+        for a in order:
+            img = Image.open(runs / f"{scene}_{a}.png").convert("RGB")
+            arms[a], shifts[f"{scene}/{a}"] = align(img, e1, 2)
+        blind = [blurry, gdn] + [arms[a] for a in order]
         shown = [a for a in CHAIN if (runs / f"{scene}_{a}.png").exists()]
         open_panels = [blurry] + [
             Image.open(runs / f"{scene}_{a}.png").convert("RGB") for a in shown
@@ -418,6 +443,7 @@ def gallery(args):
     (later / "README.txt").write_text(
         "UNBLINDED panels: open only after the blind judgments are committed.\n"
     )
+    (site / "display_shifts.json").write_text(json.dumps(shifts, indent=1, sort_keys=True) + "\n")
     blob_ = json.dumps(key, indent=1, sort_keys=True).encode()
     (runs / "blind_key_s31.json").write_bytes(blob_)
     print("strips", len(items), "key sha256", hashlib.sha256(blob_).hexdigest(), flush=True)

@@ -5193,7 +5193,8 @@ Worst case, by backstops:
   - Frozen: dr ~ isotropic N(0, 0.44°) per axis, i.e. the RMS of the three SDs (not per-axis, since 8 frames
     can't pin axis structure), clipped at ±1.5°, scaled by k, zero-mean (a device-systematic mean is not
     assumed).
-  - Frames 9–20 (SD 0.49 / 0.77 / 0.59°) were NOT read for this.
+  - Frames 9–20 (SD 0.49 / 0.77 / 0.59°) were not used to set the range (the §9 spread had already mixed all 20; the
+    "range-informed" disclosure covers it).
   - Disclosure: the frozen §26 t_d range (±20 ms, then N(0, 6 ms)) was set from the V1 PSNR-argmax spread
     −10…+20 ms of the calibration frames, so gate 1c is reported as "dev, range-informed", not zero-shot.
 - **§31 build + CPU end-to-end smoke (27–28 Oct; Q6(a)): PASS.** Code edbd2a7 … 592e954 (+ refiner steps fix below); suite
@@ -5211,7 +5212,16 @@ Worst case, by backstops:
     none of the 27 Oct samples were affected).
   - Refiner steps set to the §27 approved pilot, 2,000 (the driver had 4,000). RecipeNet 6,000 and predictor 4,000
     steps (batch 32) are NOT pre-registered: the user's call with the quote.
-  - Observation: on R20 scene 002 the 1-step early stop output (≡ the §30 CUDA e1 PNG within 1 grey level) is
-    offset ≈ 100 px from the blurry frame and GyroDeblurNet's output (a different reference time in the exposure),
-    with heavy ripple ghosting. The gallery shows GyroDeblurNet at the same crop coordinates, so its labelled
-    reference shows shifted content. Flagged, not changed.
+  - Observation, CORRECTED (28 Oct): I first reported a ≈ 100 px offset on R20 scene 002 between our outputs and the
+    blurry frame / GyroDeblurNet. That was my misreading of panel boundaries in a side-by-side. Phase correlation on
+    luminance gives (0, 0) px for blurry, GyroDeblurNet, the RecipeNet arm and the full chain, each vs the 1-step
+    early stop. H′ keeps the reference pose (the exposure midpoint, pose 10 = identity for H and for H′ under t_d
+    10 ms + bias + dr + pivot; mean centre displacement differs by 0.3 px). The strip that looked mismatched is the
+    same grass region, where the 1-step early stop ghosts heavily (as the §30 CUDA e1 PNG, ≡ within 1 grey level).
+    Earlier galleries (§24/§29) therefore had no reference offset; nothing to disclose there.
+- **Gallery guards (auditor, 28 Oct), added although no offset exists:** per scene, the gallery records the
+  phase-correlation shift (luminance, integer px) of GyroDeblurNet and of every blind arm vs the 1-step early stop
+  in gallery_site/display_shifts.json. GyroDeblurNet is aligned for display only. A blind arm is aligned (display
+  only, recorded) only if it is off by > 2 px. Tests: the shift estimator and alignment are exact on a synthetic
+  roll; the corrected R20 operator keeps the reference pose (identity at mid-exposure) under t_d 10 ms + bias + dr +
+  pivot. Smoke re-run on R20 002: every shift (0, 0), nothing applied.

@@ -133,3 +133,42 @@ def test_r20_zero_correction_raw_stream_matches_the_frozen_operator():
     torch.testing.assert_close(got.weights, want.weights, atol=1e-6, rtol=0)
     big = perturb.no_correction() | {"t_d": 0.02}  # past B6's 11 samples: must still build
     assert ev.raw_corrected("002", meta, big, torch.device("cpu")).homographies.shape[0] > 0
+
+
+def test_phase_shift_and_display_alignment():
+    rng = np.random.default_rng(0)
+    base = Image.fromarray((rng.random((64, 80, 3)) * 255).astype(np.uint8))
+    moved = Image.fromarray(np.roll(np.asarray(base), (3, -5), (0, 1)))
+    assert ev.phase_shift(moved, base) == (3, -5)
+    shown, rec = ev.align(moved, base, 2)
+    assert rec == {"dy": 3, "dx": -5, "applied": True} and ev.phase_shift(shown, base) == (0, 0)
+    same, rec = ev.align(base, base, 2)
+    assert same is base and not rec["applied"]
+
+
+@pytest.mark.skipif(not Path("/Volumes/PortableSSD/Zohar Research/benchmarks").exists(),
+                    reason="needs the R20 data (SSD)")  # fmt: skip
+def test_corrected_r20_operator_keeps_the_reference_pose():
+    """Auditor (28 Oct): H′ must not move the latent's reference pose (blinding, crops)."""
+    from r_factorial import AXES
+    from r_gyroblur_real import load
+    from r_gyroblur_real import operator as own_operator
+    from r_t1 import PREP
+
+    from gyrorestore import perturb
+
+    meta, _ = load(PREP, "002", torch.device("cpu"))
+    base = own_operator(meta, AXES, ev_shape(), "cpu")[0]
+    move = {"t_d": 0.010, "bias": (0.01, -0.01, 0.005), "dr": (0.008, 0.0, -0.008)}
+    move["pivot"] = (40.0, -30.0)
+    corr = perturb.no_correction() | move
+    hp = ev.raw_corrected("002", meta, corr, torch.device("cpu"))
+    for op in (base, hp):
+        dev = [float((h / h[2, 2] - torch.eye(3)).abs().max()) for h in op.homographies]
+        assert min(dev) < 1e-9 and dev.index(min(dev)) == len(dev) // 2  # identity at mid-exposure
+
+
+def ev_shape():
+    from r_eval import SHAPE
+
+    return SHAPE

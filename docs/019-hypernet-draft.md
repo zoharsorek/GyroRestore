@@ -5289,3 +5289,15 @@ Worst case, by backstops:
   - Equivalence (condition 7) for all three heads: replay the old trainers' index streams, same init seed,
     WarmupCosine(warmup 0) ≡ CosineAnnealingLR, both stepped per optimizer step. Pass: max relative parameter
     Δ ≤ 1e-6 and per-step losses equal to 1e-7 after N CPU steps. Any inexactness is explained before relaxing.
+- **§32 evaluators (auditor, 28 Oct): (A) ScriptEvaluator APPROVED.** The audited gate scripts in examples/ run
+  unchanged, declared in config.eval. Conditions:
+  1. Pinned code: eval/<name>.json records the gate script's SHA-256 and the git commit. A hard-coded allow-list
+     {script: sha} asserts the script is the audited version; it changes only in an audit-noted commit.
+  2. Fail closed: a non-zero exit, a timeout, a missing JSON or a missing pass flag is an ERROR that stops the run.
+     The gate's own pass/fail is read verbatim, never recomputed or overridden.
+  3. Same environment: sys.executable, the same device, an explicit per-gate timeout (1.5× estimate), and
+     stdout/stderr saved next to the record.
+  4. Exports come from the BEST checkpoint (selection.json path recorded). Round-trip test: the old gate loader
+     gives predictions identical to the module head, exact on CPU, for all three heads and the joint arm's exports.
+  5. Only {ckpt}/{out}/{device} placeholders are substituted; unknown placeholders or args not in the config are
+     rejected.

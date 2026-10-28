@@ -1,8 +1,9 @@
-"""019 §15/§16 training callbacks: the pace gate, the validation curve and the phase-2 trigger."""
+"""Training callbacks: the always-on checkpoint, the builder, and the 019 §15-§17 callbacks."""
 
 import json
 import time
 from pathlib import Path
+from typing import Any
 
 import lightning as L
 import numpy as np
@@ -133,3 +134,40 @@ class MonitorEval(L.Callback):
             except ImportError:
                 self.iqa = {}  # NR metrics need pyiqa (installed on the VM)
         return self.iqa
+
+
+def default_checkpoint(experiment_dir: Path, training: Any) -> L.Callback:
+    """The always-on checkpoint: best by `training.monitor` (min by default), plus last.
+
+    experiment_dir: run directory; checkpoints go to experiment_dir/checkpoints.
+    training: config.training (monitor, monitor_mode, save_top_k).
+    Returns: a ModelCheckpoint.
+    """
+    from lightning.pytorch.callbacks import ModelCheckpoint
+
+    return ModelCheckpoint(
+        dirpath=str(Path(experiment_dir) / "checkpoints"),
+        filename="best-{step:06d}",
+        save_last=True,
+        save_top_k=training.get("save_top_k", 1),
+        monitor=training.monitor,
+        mode=training.get("monitor_mode", "min"),
+    )
+
+
+def build_callbacks(config: Any, experiment_dir: Path) -> list[L.Callback]:
+    """The default checkpoint, then every config.callbacks entry {cls, params, enabled_if}.
+
+    config: the experiment config; `enabled_if` names a boolean in config.training.
+    experiment_dir: run directory.
+    Returns: callbacks in order.
+    """
+    from gyrorestore.training.factory import import_callable
+
+    out = [default_checkpoint(experiment_dir, config.training)]
+    for entry in config.get("callbacks", []):
+        flag = entry.get("enabled_if")
+        if flag is not None and not config.training.get(flag, False):
+            continue
+        out.append(import_callable(entry["cls"])(**dict(entry.get("params", {}))))
+    return out

@@ -106,10 +106,13 @@ class Run:
     def read(self, step):
         return json.loads((self.out / f"decision_{step}.json").read_text())
 
-    def gate(self, path, forced):
-        """A gate record's "pass" (missing record = fail, e.g. gate 1's empty band; recorded)."""
-        if forced:
+    def gate(self, path, step):
+        """A gate record's "pass" (missing record = fail, e.g. gate 1's empty band; recorded).
+        Smoke only: --force-fail / --force-pass override it to exercise both branches."""
+        if step in self.a.force_fail:
             return False, "forced (smoke)"
+        if step in self.a.force_pass:
+            return True, "forced pass (smoke)"
         if not Path(path).exists():
             return False, "no record (empty band or gate skipped)"
         rec = json.loads(Path(path).read_text())
@@ -154,7 +157,7 @@ class Run:
                "--restore", "--device", self.a.device, *self.limit(),
                *(["--s50-limit", "1"] if self.a.smoke else [])),
         ])  # fmt: skip
-        ok, why = self.gate(rec, "recipe" in self.a.force_fail)
+        ok, why = self.gate(rec, "recipe")
         rec_ = {"R_pass": ok, "why": why, "recipe": str(ckpt) if ok else None}
         return self.decide("recipe", rec_, [ckpt, rec])
 
@@ -188,8 +191,7 @@ class Run:
             )
         )
         self.run("predictor", cmds)  # fmt: skip
-        forced = "predictor" in self.a.force_fail
-        parts = {g: self.gate(self.out / f"{g}.json", forced) for g in ("gate1_a", "gate1_b",
+        parts = {g: self.gate(self.out / f"{g}.json", "predictor") for g in ("gate1_a", "gate1_b",
                                                                         "gate1c")}  # fmt: skip
         ok = all(p[0] for p in parts.values())
         files = [*ckpts.values(), *(self.out / f"{g}.json" for g in parts)]
@@ -229,7 +231,7 @@ class Run:
         ]  # fmt: skip
         cmds += [py(*(t.format(**fill) for t in tpl)) for tpl in (REFINER_TRAIN, REFINER_GATE)]
         self.run("refiner", cmds)
-        ok, why = self.gate(self.out / "refiner_gate.json", "refiner" in self.a.force_fail)
+        ok, why = self.gate(self.out / "refiner_gate.json", "refiner")
         ckpt = self.out / "refiner" / "last.pt"
         return self.decide("refiner", {"F_pass": ok, "why": why,
                                        "refiner": str(ckpt) if ok else None},
@@ -273,9 +275,11 @@ def parse(argv=None):
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--force-fail", nargs="*", default=[],
                         choices=("recipe", "predictor", "refiner"))  # fmt: skip
+    parser.add_argument("--force-pass", nargs="*", default=[],
+                        choices=("recipe", "predictor", "refiner"))  # fmt: skip
     args = parser.parse_args(argv)
-    if args.force_fail and not args.smoke:
-        parser.error("--force-fail exists only with --smoke")
+    if (args.force_fail or args.force_pass) and not args.smoke:
+        parser.error("--force-fail / --force-pass exist only with --smoke")
     return args
 
 

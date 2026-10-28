@@ -13,9 +13,9 @@ from gyrorestore.drunet import (
     COLOR_CHECKPOINT_SHA256,
     GAMMA,
     GAMMA_EPS,
-    GAMMA_SIGMA_CAP,
     DRUNet,
     load_drunet,
+    sigma_u_from_quantiles,
 )
 from gyrorestore.operator import MotionBlur
 from gyrorestore.predictor import ParamPredictor
@@ -35,15 +35,17 @@ def shown(t: Tensor) -> Tensor:
     return t.clamp(0, 1) ** (1 / 2.2)
 
 
-def sigma_u_of(sigma255: Tensor, quantiles: Tensor) -> Tensor:
-    """DRUNet's scalar σ_u (r27.scalar_sigma_u) from quantiles of the frame's z^(1/γ − 1) map.
+def _seeded(seed: int, cls: type[nn.Module], kwargs: Mapping[str, Any]) -> nn.Module:
+    """cls(**kwargs) built from a fresh generator state `seed`, leaving the global RNG untouched.
 
-    sigma255: start σ in ×1/255 units (scalar tensor).
-    quantiles: the full-frame map's quantiles (equal mass each), Q values.
-    Returns: σ_u, differentiable in sigma255.
+    seed: torch.manual_seed value for the construction.
+    cls: the head class.
+    kwargs: its constructor arguments.
+    Returns: the head.
     """
-    jac = sigma255 / 255 / GAMMA * quantiles
-    return jac.clamp(max=GAMMA_SIGMA_CAP).mean()
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(seed)
+        return cls(**kwargs)
 
 
 class ChainModel(nn.Module):
@@ -55,6 +57,7 @@ class ChainModel(nn.Module):
         predictor: Mapping[str, Any],
         refiner: Mapping[str, Any],
         drunet: Mapping[str, Any],
+        init_seed: int = 0,
     ) -> None:
         """Build the heads and load the frozen denoiser.
 
@@ -62,11 +65,13 @@ class ChainModel(nn.Module):
         predictor: ParamPredictor kwargs.
         refiner: RefineHead kwargs (the §27 e1 arch: 11 channels).
         drunet: {"checkpoint", "sha256"} for the colour checkpoint, or DRUNet kwargs (fixtures).
+        init_seed: each head is initialised as `torch.manual_seed(init_seed); Head(...)`, the
+            pre-§32 trainers' init, whichever other heads exist.
         """
         super().__init__()
-        self.recipe = RecipeHead(**recipe)
-        self.predictor = ParamPredictor(**predictor)
-        self.refiner = RefineHead(**refiner)
+        self.recipe = _seeded(init_seed, RecipeHead, recipe)
+        self.predictor = _seeded(init_seed, ParamPredictor, predictor)
+        self.refiner = _seeded(init_seed, RefineHead, refiner)
         d = dict(drunet)
         if d.get("checkpoint"):
             sha = d.get("sha256") or COLOR_CHECKPOINT_SHA256
@@ -81,7 +86,8 @@ class ChainModel(nn.Module):
         cfg: mapping with recipe, predictor, refiner and drunet entries.
         Returns: the model.
         """
-        return cls(**{k: dict(cfg[k]) for k in ("recipe", "predictor", "refiner", "drunet")})
+        heads = {k: dict(cfg[k]) for k in ("recipe", "predictor", "refiner", "drunet")}
+        return cls(**heads, init_seed=int(cfg.get("init_seed", 0)))
 
     def train(self, mode: bool = True) -> ChainModel:
         super().train(mode)
@@ -139,7 +145,7 @@ class ChainModel(nn.Module):
         rhs = c * op.adjoint(y * mask) + rho * y
         solve = conjugate_gradient(apply, rhs, initial=y, steps=cg_steps, rtol=1e-5, check=False)
         s1 = solve.image
-        return self.denoise(s1[None], sigma_u_of(sigma255, sigma_u_q))[0], s1
+        return self.denoise(s1[None], sigma_u_from_quantiles(sigma_u_q, sigma255 / 255))[0], s1
 
     def denoise(self, s1: Tensor, sigma_u: Tensor) -> Tensor:
         """DRUNet in display gamma at a scalar σ_u (r27.denoise_e1's ops).

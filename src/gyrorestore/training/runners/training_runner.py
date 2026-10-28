@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -107,6 +108,7 @@ def _trainer(config: ConfigDict, experiment_dir: Path, device: str) -> L.Trainer
         check_val_every_n_epoch=t.get("check_val_every_n_epoch", 1),
         limit_val_batches=t.get("limit_val_batches", 1.0),
         gradient_clip_val=t.get("gradient_clip"),
+        accumulate_grad_batches=t.get("accumulate_grad_batches", 1),
         precision=t.get("precision", "32-true"),
         log_every_n_steps=t.get("log_every_n_steps", 50),
         deterministic=t.get("deterministic", "warn"),
@@ -115,6 +117,21 @@ def _trainer(config: ConfigDict, experiment_dir: Path, device: str) -> L.Trainer
         logger=CSVLogger(str(experiment_dir), name="logs"),
         enable_progress_bar=False,
     )
+
+
+def _resources(config: ConfigDict, device: str) -> dict[str, Any]:
+    """Peak memory of the fit (CUDA allocator peak on GPU, process peak RSS) and the CG budget."""
+    import resource
+
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    rss *= 1 if sys.platform == "darwin" else 1024  # bytes on macOS, KiB on Linux
+    cuda = torch.device(device).type == "cuda"
+    chain = config.get("chain")
+    return {
+        "peak_cuda_bytes": torch.cuda.max_memory_allocated() if cuda else None,
+        "peak_rss_bytes": int(rss),
+        "cg_steps": None if chain is None else chain.get("cg_steps"),
+    }
 
 
 def _selection(trainer: L.Trainer) -> dict[str, Any]:
@@ -170,7 +187,8 @@ def run(
     module = build_lightning_module(config)
     if ckpt_path and not resume:
         state = torch.load(ckpt_path, map_location="cpu", weights_only=False)["state_dict"]
-        load_weights(module, state, config.training.get("fresh_prefixes", ()))
+        fresh = (*config.training.get("fresh_prefixes", ()), *module.checkpoint_excluded)
+        load_weights(module, state, fresh)
     loaders = build_dataloaders(build_datasets(config), config.data, seed)
     record: dict[str, Any] = {
         "config": config.to_dict(),
@@ -190,15 +208,16 @@ def run(
     trainer.fit(
         module, loaders["train"], loaders.get("val"), ckpt_path=ckpt_path if resume else None
     )
+    record["resources"] = _resources(config, device)
+    (experiment_dir / "run.json").write_text(json.dumps(record, indent=1, default=str) + "\n")
     record["selection"] = _selection(trainer)
     (experiment_dir / "selection.json").write_text(json.dumps(record["selection"], indent=1) + "\n")
     best = record["selection"]["best_path"]
     if "test" in loaders:
         record["test"] = trainer.test(module, loaders["test"], ckpt_path=best)
     if config.get("eval"):
-        module.load_state_dict(
-            torch.load(best, map_location="cpu", weights_only=False)["state_dict"]
-        )
+        state = torch.load(best, map_location="cpu", weights_only=False)["state_dict"]
+        load_weights(module, state, module.checkpoint_excluded)
         record["eval"] = run_evaluators(config, module.to(device).eval(), experiment_dir / "eval")
     return record
 

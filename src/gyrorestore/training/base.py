@@ -28,8 +28,10 @@ class WarmupCosine(torch.optim.lr_scheduler.LambdaLR):
             def f(step: int) -> float:
                 if step < warmup:
                     return (step + 1) / warmup
-                p = min(1.0, (step - warmup) / max(1, total - warmup))
-                return (floor + (peak - floor) * 0.5 * (1 + math.cos(math.pi * p))) / peak
+                angle = math.pi * min(step - warmup, total - warmup) / max(1, total - warmup)
+                if floor == 0:  # the pre-§32 trainers' exact expression (no ulp drift)
+                    return 0.5 * (1 + math.cos(angle))
+                return (floor + (peak - floor) * 0.5 * (1 + math.cos(angle))) / peak
 
             return f
 
@@ -71,6 +73,8 @@ class BaseLightningModule(L.LightningModule, ABC):
     optim_cfg: Any
     scheduler_cfg: Any = None
     _REQUIRED_ATTRS: tuple[str, ...] = ("model", "loss_fns", "optim_cfg")
+    # frozen, externally pinned weights (e.g. "model.drunet."): never saved, refilled on load
+    checkpoint_excluded: tuple[str, ...] = ()
 
     @abstractmethod
     def training_step(self, batch: Any, batch_idx: int) -> Tensor: ...
@@ -82,6 +86,23 @@ class BaseLightningModule(L.LightningModule, ABC):
         missing = [a for a in self._REQUIRED_ATTRS if not hasattr(self, a)]
         if missing:
             raise AttributeError(f"{type(self).__name__} must set self.{', self.'.join(missing)}")
+
+    def on_save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
+        if self.checkpoint_excluded:
+            state = checkpoint["state_dict"]
+            for key in [k for k in state if k.startswith(self.checkpoint_excluded)]:
+                del state[key]
+
+    def on_load_checkpoint(self, checkpoint: dict[str, Any]) -> None:
+        """Refill excluded weights from this module; any other missing or unknown key raises."""
+        state, own = checkpoint["state_dict"], self.state_dict()
+        missing = [k for k in own if k not in state]
+        unmet = [k for k in missing if not k.startswith(self.checkpoint_excluded or ("\0",))]
+        unknown = [k for k in state if k not in own]
+        if unmet or unknown:
+            raise RuntimeError(f"checkpoint mismatch: missing {unmet[:5]}, unknown {unknown[:5]}")
+        for key in missing:
+            state[key] = own[key]
 
     def configure_optimizers(self) -> Any:
         cfg = dict(self.optim_cfg)

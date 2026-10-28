@@ -23,6 +23,8 @@ class ChainLightningModule(BaseLightningModule):
     pipeline on H′ and the refiner (image_l1), plus the table_l1 anchor on maps on H.
     """
 
+    checkpoint_excluded = ("model.drunet.",)  # pinned by checkpoint SHA, loaded at construction
+
     def __init__(self, config: ConfigDict) -> None:
         """Build the model, loss, per-stage metrics and optimizer config.
 
@@ -70,12 +72,15 @@ class ChainLightningModule(BaseLightningModule):
             out["z1"] = batch.z1
             out["x_hat"] = m.refine(batch.s1, batch.z1, batch.r1, batch.light, batch.valid)
         if self.mode == "joint":
-            log_sigma, log_c = m.predict_params(batch.inputs_hp, batch.sigma_n)
+            # σ_n of the frame on H′ (its support differs from H's); H's if no companion
+            sigma_hp = getattr(batch, "sigma_n_hp", None)
+            sigma_hp = batch.sigma_n if sigma_hp is None else sigma_hp
+            log_sigma, log_c = m.predict_params(batch.inputs_hp, sigma_hp)
             z1, s1, r1 = m.restore_batch(
                 batch.y,
                 batch.ops,
                 batch.support,
-                batch.sigma_n,
+                sigma_hp,
                 log_sigma,
                 log_c,
                 batch.sigma_u_q,
@@ -88,7 +93,7 @@ class ChainLightningModule(BaseLightningModule):
     def _step(self, batch: Any, stage: str) -> Tensor:
         out = self.outputs(batch)
         terms = self.loss_fns["chain"](out, batch)
-        total = self.log_terms(terms, self.loss_weights, stage, len(batch.sigma_n))
+        total = self.log_terms(terms, self.loss_weights, stage, len(batch))
         for metric in self.metrics[stage].values():
             metric.update(out, batch)
         return total

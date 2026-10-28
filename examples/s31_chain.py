@@ -131,7 +131,7 @@ def load_models(recipe, predictor, device):
 
 def samples(args):
     device = torch.device(args.device)
-    ids = r27.committed_ids(args.split)[: args.frames]
+    ids = r27.committed_ids(args.split)[args.offset : args.offset + args.frames]
     work = [(c, d) for c in ids for d in range(r27.DRAWS)]
     shards = [work[i : i + r27.SHARD] for i in range(0, len(work), r27.SHARD)]
     part, parts = map(int, args.part.split("/"))
@@ -143,7 +143,7 @@ def samples(args):
     mats = rsblur.matrices()
     args.out.mkdir(parents=True, exist_ok=True)
     for k in range(part, len(shards), parts):
-        path = args.out / f"{args.split}_{k:03d}.pt"
+        path = args.out / f"{args.tag or args.split}_{k:03d}.pt"
         if valid(path):
             continue
         tick = time.perf_counter()
@@ -162,6 +162,8 @@ def main():
     s = sub.add_parser("samples")
     s.add_argument("--split", choices=("train", "held"), required=True)
     s.add_argument("--frames", type=int, required=True)
+    s.add_argument("--offset", type=int, default=0, help="first committed id (§32 val: 150)")
+    s.add_argument("--tag", help="shard name instead of the split (§32: val)")
     s.add_argument("--out", type=Path, required=True)
     s.add_argument("--recipe", default="none")
     s.add_argument("--predictor", default="none")

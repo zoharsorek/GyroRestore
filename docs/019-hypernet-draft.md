@@ -5301,3 +5301,24 @@ Worst case, by backstops:
      gives predictions identical to the module head, exact on CPU, for all three heads and the joint arm's exports.
   5. Only {ckpt}/{out}/{device} placeholders are substituted; unknown placeholders or args not in the config are
      rejected.
+- **§32 stage 3 (auditor, 29 Oct): ACCEPTED.**
+  - Bit-exact equivalence: 20 CPU steps vs the old trainers, max |Δ| 0 on params and per-step losses, all three heads.
+  - CG convergence: 24 real crops × 7 (σ, c) incl. the edges, rtol 1e-5: p50 37, p95 233, max 260 iterations; only
+    (σ 255, c 1) is slow. CG_STEPS = 270 converges all.
+  - Memory: peak RSS 4.0 GB at batch 1, P = 195 poses (the max of 200 crops).
+  - DECISION 1, implicit differentiation (taped CG measured 786 s per sample-step on CPU, infeasible):
+    - forward: the converged no_grad solve under restore_pnp's own stop rule, so training sees the gates' solve;
+    - backward: one adjoint CG, λ = A⁻¹ g (A = c·HᵀMH + ρI is symmetric), dL/dc = λᵀ HᵀM(y − H x*),
+      dL/dρ = λᵀ(y − x*); ρ(σ) chains by autograd, and σ's direct σ_u path stays on the tape;
+    - the adjoint uses the same rtol, and its iteration count is recorded;
+    - tests: vs autograd through a fully converged fixed-K solve on toy problems (relative Δ ≤ 1e-4), plus a float64
+      central finite difference on c and σ for one real crop; both reported here.
+    - Crops 384² by default (the decoupled predictor's input distribution). 256² only if the 384² joint quote
+      exceeds a cap stated to the user with the quote; then disclosed as a joint-arm difference.
+  - DECISION 2: chain samples are regenerated from non-val ids (first 150 non-val train / first 30 non-val held
+    committed frames, same 2 draws). The id lists are committed with SHA before generation, and asserted disjoint
+    from val, fit and the P2 held set used by gates 1/R. s27-e1-samples stay historical only.
+  - ScriptEvaluator {paths.<name>}: values only from config.paths, resolving under /Volumes/PortableSSD/Zohar
+    Research/, recorded verbatim. Pinning: the TRANSITIVE closure of each gate entry script (modulefinder, restricted
+    to examples/ + src/gyrorestore/) as {path: sha} at the audited commit. Any change fails closed until an
+    audit-noted commit updates it.

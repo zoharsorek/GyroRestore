@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""019 §32 Phase B: run 1 (decoupled warm-up, primary arm) then run 2 (joint challenger).
+
+    python examples/s32_run.py --data DIR --v1-root DIR --out DIR --device cuda [--smoke
+        [--force-fail ...] [--force-pass ...]]
+
+Steps (decision_<step>.json with SHA-256s, written before the next step reads it; fallbacks only
+on a pre-registered gate fail; any error or a step cap stops the run; s31_run's machinery):
+  refit      fair global re-fit (45f5c5f) → the fallback (σ, c)
+  recipe     warm-up recipe (Lightning, configs/s32) → gate R (config-declared ScriptEvaluator)
+  predictor  warm-up predictor folds none / a / b → gates 1a / 1b (on H′ if R passed) and 1c
+  hprime     H′ companions of the Phase A records from the frozen RecipeNet (identity if R failed)
+  refiner    chain samples on the adopted chain → warm-up refiner → refiner gate (evaluator)
+  eval       the decoupled arm: S50, V1, R20 → gates → blind gallery
+  joint      merged run-1 heads → joint run (RecipeNet frozen) → the joint arm's S50, V1, R20
+  h2h        joint − decoupled on S50 and V1 (paired bootstrap, CI low > 0): the head-to-head
+Gate scripts are pinned: each must match gyrorestore.training.evaluation.script.AUDITED.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import torch
+
+sys.path.insert(0, str(Path(__file__).parent))
+import s31_run  # noqa: E402
+from s31_run import EX, Stop, py  # noqa: E402
+
+from gyrorestore.training.evaluation import script as audited  # noqa: E402
+from gyrorestore.training.evaluation.export import export_heads  # noqa: E402
+from gyrorestore.training.merge import write_merged  # noqa: E402
+
+CONFIGS = "gyrorestore.training.configs.s32"
+s31_run.EST_H |= {"hprime": 1.5, "joint": 4.0, "h2h": 0.1}  # L4 h, capped at 1.5×
+GATE_SCRIPTS = ("s31_recipe.py", "s30_predictor.py", "r27_refiner.py", "s31_eval.py")
+SMOKE = [  # tiny budgets: every path runs on CPU (mechanics only)
+    "training.max_epochs=1",
+    "data.train.batches_per_epoch=2",
+    "data.train.batch_size=2",
+]
+
+
+def train_cmd(config: str, run_dir: Path, overrides: list[str], ckpt: Path | None = None,
+              device: str = "cuda") -> list[str]:  # fmt: skip
+    """`python -m gyrorestore.training.run` for one stage config.
+
+    config: "module[:func]" under configs/s32.
+    run_dir: experiment directory.
+    overrides: dotted.key=value overrides.
+    ckpt: warm start (weights only).
+    device: training device.
+    Returns: the command.
+    """
+    cmd = [sys.executable, "-u", "-m", "gyrorestore.training.run", "-c", f"{CONFIGS}.{config}",
+           "-d", str(run_dir), "--device", device]  # fmt: skip
+    if ckpt is not None:
+        cmd += ["--ckpt", str(ckpt)]
+    return cmd + ["--override", *overrides]
+
+
+def export_best(run_dir: Path, model_cfg: dict) -> Path:
+    """The run's best checkpoint exported for the gate scripts (recipe.pt, predictor.pt, refiner/).
+
+    run_dir: an experiment directory with selection.json.
+    model_cfg: config.model of that run.
+    Returns: the export directory.
+    """
+    sel = json.loads((run_dir / "selection.json").read_text())
+    state = torch.load(sel["best_path"], map_location="cpu", weights_only=False)["state_dict"]
+    export_heads(state, model_cfg, run_dir / "export", steps=sel["best_step"])
+    return run_dir / "export"
+
+
+class Run32(s31_run.Run):
+    """s31_run.Run with the training steps on the Lightning runner and the joint challenger."""
+
+    def __init__(self, args, runner=None, clock=None) -> None:  # noqa: ANN001
+        kw = {k: v for k, v in (("runner", runner), ("clock", clock)) if v is not None}
+        super().__init__(args, **kw)
+        for name in GATE_SCRIPTS:  # pinned before any gate runs
+            if audited.sha256(EX / name) != audited.AUDITED[f"examples/{name}"]:
+                raise Stop(f"{name} differs from its audited version")
+
+    def overrides(self, extra: list[str] = ()) -> list[str]:
+        out = [f"paths.tables={self.a.data}", f"paths.chain={self.out / 'chain'}", *extra]
+        if self.a.smoke:
+            out += SMOKE
+        return out
+
+    def recipe(self) -> dict:
+        run_dir = self.out / "run1_recipe"
+        extra = []
+        if self.a.smoke:
+            extra = ["data.train.batch_sampler.steps=2", "data.train.batch_sampler.batch=2",
+                     "eval.0.params.args=['gate-r', '--data', '{paths.tables}', '--ckpt', "
+                     "'{ckpt}/recipe.pt', '--record', '{out}/gate_r.json', '--restore', "
+                     "'--device', '{device}', '--limit', '2', '--s50-limit', '1']"]  # fmt: skip
+        self.run("recipe", [train_cmd("warmup_recipe", run_dir, self.overrides(extra),
+                                      device=self.a.device)])  # fmt: skip
+        rec = run_dir / "eval" / "gate_r.json"
+        ok, why = self.gate(rec, "recipe")
+        ckpt = run_dir / "eval" / "gate_r" / "export" / "recipe.pt"
+        return self.decide("recipe", {"R_pass": ok, "why": why, "recipe": str(ckpt) if ok else None,
+                                      "run": str(run_dir)}, [ckpt, rec])  # fmt: skip
+
+    def predictor(self, recipe: str | None, refit: list) -> dict:
+        from gyrorestore.training.config import load_config
+
+        model = load_config(f"{CONFIGS}.warmup_predictor").model.to_dict()
+        extra = ["data.train.batch_sampler.steps=2", "data.train.batch_sampler.batch=2"]
+        runs = {f: self.out / f"run1_pred_{f}" for f in ("none", "a", "b")}
+        fn = {"none": "warmup_predictor", "a": "warmup_predictor:get_config_fold_a",
+              "b": "warmup_predictor:get_config_fold_b"}  # fmt: skip
+        more = self.overrides(extra if self.a.smoke else [])
+        self.run("predictor", [train_cmd(fn[f], d, more, device=self.a.device)
+                               for f, d in runs.items()])  # fmt: skip
+        ckpts = {f: export_best(d, model) / "predictor.pt" for f, d in runs.items()}
+        on_h = ["--recipe", recipe] if recipe else []
+        cmds = [py("s30_predictor.py", "gate1", "--data", self.a.data, "--fold", f, "--ckpt",
+                   ckpts[f], "--record", self.out / f"gate1_{f}.json", "--device", self.a.device,
+                   *on_h) for f in ("a", "b")]  # fmt: skip
+        cmds.append(py("s30_predictor.py", "gate1c", "--data", self.a.data, "--ckpt",
+                       ckpts["none"], "--v1", Path(self.a.data) / "v1", "--root", self.a.v1_root,
+                       "--record", self.out / "gate1c.json", "--device", self.a.device, *on_h,
+                       *self.limit()))  # fmt: skip
+        self.run("predictor", cmds)
+        parts = {g: self.gate(self.out / f"{g}.json", "predictor")
+                 for g in ("gate1_a", "gate1_b", "gate1c")}  # fmt: skip
+        ok = all(p[0] for p in parts.values())
+        files = [*ckpts.values(), *(self.out / f"{g}.json" for g in parts)]
+        return self.decide("predictor", {
+            "P_pass": ok, "gates": {g: {"pass": p, "why": w} for g, (p, w) in parts.items()},
+            "predictor": str(ckpts["none"]) if ok else None, "fixed": None if ok else refit,
+            "run": str(runs["none"]),
+        }, [f for f in files if f.exists()])  # fmt: skip
+
+    def hprime(self, recipe: str | None) -> dict:
+        splits = ("train", "val")
+        self.run("hprime", [py("s32_hprime.py", "--data", self.a.data, "--split", s, "--recipe",
+                               recipe or "identity", "--device", self.a.device)
+                            for s in splits])  # fmt: skip
+        return self.decide("hprime", {"recipe": recipe or "identity", "splits": list(splits)})
+
+    def refiner(self, recipe: str | None, pred: str | None, fixed: list | None) -> dict:
+        chain, run_dir = self.out / "chain", self.out / "run1_refiner"
+        n = {"train": 1, "held": 1, "val": 1} if self.a.smoke else {"train": 150, "held": 30,
+                                                                    "val": 30}  # fmt: skip
+        samples = [("train", n["train"], []), ("held", n["held"], []),
+                   ("train", n["val"], ["--offset", "150", "--tag", "val"])]  # fmt: skip
+        cmds = [py("s31_chain.py", "--device", self.a.device, "samples", "--split", split,
+                   "--frames", k, "--out", chain, *self.chain_args(recipe, pred, fixed, False),
+                   *more, *self.limit()) for split, k, more in samples]  # fmt: skip
+        extra = []
+        if self.a.smoke:
+            extra = ["data.train.batch_sampler.steps=2", "data.train.batch_sampler.batch=2"]
+        cmds.append(train_cmd("warmup_refiner", run_dir, self.overrides(extra),
+                              device=self.a.device))  # fmt: skip
+        self.run("refiner", cmds)
+        rec = run_dir / "eval" / "refiner_gate.json"
+        ok, why = self.gate(rec, "refiner")
+        ckpt = run_dir / "eval" / "refiner_gate" / "export" / "refiner" / "last.pt"
+        return self.decide("refiner", {"F_pass": ok, "why": why,
+                                       "refiner": str(ckpt) if ok else None, "run": str(run_dir)},
+                           [ckpt, rec])  # fmt: skip
+
+    def joint(self) -> dict:
+        from gyrorestore.training.config import load_config
+
+        heads = {"recipe": self.read("recipe")["run"], "predictor": self.read("predictor")["run"],
+                 "refiner": self.read("refiner")["run"]}  # fmt: skip
+        best = {h: json.loads((Path(d) / "selection.json").read_text())["best_path"]
+                for h, d in heads.items()}  # fmt: skip
+        merged = write_merged(best, self.out / "joint_init.ckpt")
+        run_dir = self.out / "run2_joint"
+        smoke = ["callbacks.0.params.batches=1", "chain.cg_steps=5"] if self.a.smoke else []
+        self.run("joint", [train_cmd("joint", run_dir, self.overrides(smoke), ckpt=merged,
+                                     device=self.a.device)])  # fmt: skip
+        export = export_best(run_dir, load_config(f"{CONFIGS}.joint").model.to_dict())
+        ev = self.out / "eval_joint"
+        common = ["--recipe", self.read("recipe")["recipe"] or "none",
+                  "--predictor", export / "predictor.pt", "--fixed", "49,1",
+                  "--refiner", export / "refiner" / "last.pt", "--refit", self.out / "refit.json",
+                  "--device", self.a.device, "--root", self.a.v1_root, *self.limit(1)]  # fmt: skip
+        cmds = [py("s31_eval.py", "run", "--dataset", d, "--out", ev, *common)
+                for d in ("s50", "v1", "r20")]  # fmt: skip
+        cmds.append(py("s31_eval.py", "gates", "--out", ev, "--record",
+                       self.out / "eval_joint.json"))  # fmt: skip
+        self.run("joint", cmds)
+        return self.decide("joint", {"init": str(merged), "run": str(run_dir),
+                                     "export": str(export), "eval": str(ev)},
+                           [merged, self.out / "eval_joint.json"])  # fmt: skip
+
+    def h2h(self) -> dict:
+        """joint − decoupled per frame on S50 and V1 (the chain arm of each), paired bootstrap."""
+        from s30_gates import paired
+        from s31_eval import rows_of, table
+
+        out = {}
+        for ds in ("s50", "v1"):
+            arms = {}
+            for arm, ev in (("decoupled", self.out / "eval"), ("joint", self.out / "eval_joint")):
+                t = table(rows_of(ev / ds / "rows.jsonl"))
+                chain = "full" if any("full" in v for v in t.values()) else "predictor"
+                arms[arm] = {f: v[chain]["psnr_db"] for f, v in t.items() if chain in v}
+            keys = sorted(set(arms["decoupled"]) & set(arms["joint"]))
+            out[ds] = paired([arms["joint"][k] for k in keys], [arms["decoupled"][k] for k in keys])
+        ok = all(out[ds]["ci95"][0] > 0 for ds in ("s50", "v1"))
+        return self.decide(
+            "h2h",
+            {
+                "joint_beats_decoupled": bool(ok),
+                "deltas": out,
+                "rule": "S50 and V1 joint − decoupled CI low > 0; then the "
+                "blind R20 gallery ≥ 12/20 by both raters (pending)",
+            },
+        )
+
+    def all(self) -> None:
+        refit = self.refit()["fixed"]
+        recipe = self.recipe()["recipe"]
+        p = self.predictor(recipe, refit)
+        self.hprime(recipe)
+        f = self.refiner(recipe, p["predictor"], p["fixed"])
+        self.evaluate(recipe, p["predictor"], p["fixed"], f["refiner"])
+        self.joint()
+        self.h2h()
+        print("RUN_DONE", flush=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Parse s31_run's arguments and run the §32 sequence.
+
+    argv: command-line arguments.
+    Returns: 0 on RUN_DONE, 1 on a stop.
+    """
+    run = Run32(s31_run.parse(argv))
+    try:
+        run.all()
+    except Stop as e:
+        print("RUN_STOPPED", e, flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

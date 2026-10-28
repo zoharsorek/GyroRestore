@@ -46,6 +46,9 @@ class Batch:
     z1: Tensor
     r1: Tensor
 
+    def __len__(self) -> int:
+        return len(self.sigma_n)
+
     def to(self, device: torch.device) -> Batch:
         return Batch(
             **{
@@ -187,3 +190,56 @@ def test_runner_fits_the_joint_mode(tmp_path: Path):
     record = training_runner.run(config("joint"), tmp_path, device="cpu")
     assert record["selection"]["last_step"] == 2
     assert Path(record["selection"]["best_path"]).exists()
+
+
+def test_checkpoints_exclude_the_pinned_drunet_and_nothing_else(tmp_path: Path):
+    record = training_runner.run(config("predictor"), tmp_path, device="cpu")
+    ckpt = torch.load(record["selection"]["best_path"], map_location="cpu", weights_only=False)
+    state = ckpt["state_dict"]
+    assert state and not any(k.startswith("model.drunet.") for k in state)
+    m = ChainLightningModule(config("predictor"))
+    training_runner.load_weights(m, state, m.checkpoint_excluded)  # the runner's eval load
+    m.on_load_checkpoint({"state_dict": dict(state)})  # Lightning's ckpt_path load refills
+    torch.testing.assert_close(m.model.predictor.state_dict(), {
+        k[len("model.predictor."):]: v for k, v in state.items()
+        if k.startswith("model.predictor.")})  # fmt: skip
+    broken = {k: v for k, v in state.items() if not k.startswith("model.predictor.head")}
+    with pytest.raises(RuntimeError, match="lacks"):
+        training_runner.load_weights(ChainLightningModule(config("predictor")), broken,
+                                     ("model.drunet.",))  # fmt: skip
+    with pytest.raises(RuntimeError, match="mismatch"):
+        ChainLightningModule(config("predictor")).on_load_checkpoint({"state_dict": broken})
+
+
+def test_merged_heads_warm_start_the_joint_module(tmp_path: Path):
+    from gyrorestore.training.merge import merge_heads, write_merged
+
+    paths = {}
+    for i, (head, mode) in enumerate(
+        (("recipe", "recipe"), ("predictor", "predictor"), ("refiner", "refiner"))
+    ):
+        cfg = config(mode)
+        cfg.model.init_seed = 10 + i  # distinct weights per source
+        m = ChainLightningModule(cfg)
+        state = {k: v for k, v in m.state_dict().items() if not k.startswith("model.drunet.")}
+        torch.save({"state_dict": state}, tmp_path / f"{head}.ckpt")
+        paths[head] = tmp_path / f"{head}.ckpt"
+    out = write_merged(paths, tmp_path / "merged.ckpt")
+    joint = ChainLightningModule(config("joint"))
+    state = torch.load(out, weights_only=False)["state_dict"]
+    training_runner.load_weights(joint, state, joint.checkpoint_excluded)
+    for head, path in paths.items():
+        src = torch.load(path, weights_only=False)["state_dict"]
+        for k, v in src.items():
+            if k.startswith(f"model.{head}."):
+                assert torch.equal(joint.state_dict()[k], v), k
+    only = {k: v for k, v in state.items() if k.startswith("model.predictor.")}
+    torch.save({"state_dict": only}, tmp_path / "only.ckpt")
+    with pytest.raises(KeyError, match="model.recipe"):
+        merge_heads({"recipe": tmp_path / "only.ckpt"})
+
+
+def test_run_record_has_peak_memory_and_cg_steps(tmp_path: Path):
+    training_runner.run(config("joint"), tmp_path, device="cpu")
+    res = json.loads((tmp_path / "run.json").read_text())["resources"]
+    assert res["cg_steps"] == 5 and res["peak_rss_bytes"] > 0 and res["peak_cuda_bytes"] is None

@@ -5225,3 +5225,53 @@ Worst case, by backstops:
   only, recorded) only if it is off by > 2 px. Tests: the shift estimator and alignment are exact on a synthetic
   roll; the corrected R20 operator keeps the reference pose (identity at mid-exposure) under t_d 10 ms + bias + dr +
   pivot. Smoke re-run on R20 002: every shift (0, 0), nothing applied.
+
+## 32. Lightning module + joint training (PLAN, user 28 Oct; auditor opinion recorded, not yet adopted)
+
+**User direction:**
+- "an organized and clean lightning module and a config that we can control all loss terms, objectives,
+  evaluation and such ... not just another temp script" (positive example: psistar research psi_ml);
+- "one config or module that runs joint training of all modules ... do we have mechanism of early stopping?";
+- "learn from psi-ml how to have this correctly (both of them)".
+
+**Design (psi_ml pattern; surveys of psi_ml/training, psi_ml/core):**
+- ChainModel = RecipeHead + ParamPredictor + RefineHead (e1, 11 ch) + frozen DRUNet.
+- ChainLoss(weights) → {image_l1, recipe_mse, table_l1, total}.
+- ChainLightningModule on gyrorestore.training's base, with builders, a generic runner and get_config() configs.
+- Gates become config-declared evaluators.
+- Staging = two runs of the same module (psi_ml pretrain → finetune; psi_ml has no in-run staging):
+  - run 1 = the approved decoupled plan;
+  - run 2 = joint, warm-started from run 1's best checkpoint.
+
+**Auditor opinion (28 Oct): build now, with these conditions:**
+- (7) Equivalence first: on the CPU smoke, run 1 must reproduce the current decoupled trainers' outputs (same
+  seeds and data order) within float tolerance. Then a CPU + L4 timing of run 2, then a new quote, before any GPU go.
+- (1) Joint as an always-run arm is a USER DIRECTION overriding 019 §5's "joint only after a gain"; recorded so.
+  - Run 1 (decoupled) is the PRIMARY arm through all pre-registered gates.
+  - Run 2 (joint) is adopted only if it passes the same gates AND beats run 1 head-to-head: S50 and V1
+    (run2 − run1) CI low > 0, AND the blind R20 gallery ≥ 12/20 preferred over run 1 by both raters.
+  - A tie or split goes to decoupled.
+  - Stated risk: joint image_l1 on S can make the predictor and refiner co-adapt to S (the §18 pattern),
+    against the predictor's zero-shot-for-R purpose. The anchors stay; R20 decides.
+- (2) λ_R, λ_P by a fixed rule, never chosen on held: at run-2 step 0, over the first 50 TRAIN batches, each
+  auxiliary term contributes 10 % of image_l1. The values are recorded. No λ = 0 arm.
+- (3) recipe_image_grad OFF (RecipeNet learns only from recipe_mse).
+- (4) Val split: group-level 10 % of P2 TRAIN ids, disjoint from fit/held (asserted), grouped by gyro sequence,
+  seeded permutation, committed id list with SHA.
+  - Monitor: val/loss/image_l1 in run 2; each head's own term in run 1 (not total: the anchors can trade off
+    against the objective).
+  - Fixed patience; fixed batch budget per epoch.
+  - Best checkpoint replaces "last ships" (a §27 amendment, accepted because val is independent of held and the
+    gates). The best step is recorded and the last checkpoint is also reported.
+- (5) Gate 1 folds a/b test the DECOUPLED predictor only (the transfer claim). The joint arm gets gate 1c,
+  gates 2/3 and the head-to-head. The joint predictor's (σ, c) on held vs decoupled is reported descriptively.
+  No per-fold joint runs.
+- (6) Not copied from psi_ml:
+  - bare trainer.test: use ckpt_path="best" and fail if unresolved;
+  - manual_seed only: use seed_everything + a pinned sampler order, with seeds recorded;
+  - "absent weight = off": the config is validated so every weight key names a known term;
+  - keep raise-on-missing loads with an explicit fresh-prefix list;
+  - log each term's weighted contribution as well as its raw value.
+- Autograd through the 1-stage CG uses a FIXED iteration count in training (no rtol exit inside autograd),
+  recorded. Gates still run restore_pnp with its normal stop rule.
+- Phase A records grow to ≈ 2 MB/sample (crop y, sharp, poses), kept on the SSD.

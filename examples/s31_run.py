@@ -39,13 +39,13 @@ SMOKE_CAP_S = 3600
 STEPS = {  # (full, smoke): RecipeNet / predictor / refiner training steps
     "recipe": (6000, 3),
     "predictor": (4000, 3),
-    "refiner": (4000, 3),
+    "refiner": (2000, 3),  # §27 approved pilot (537b8b3/eaf7186): 2,000 steps, batch 16
 }
 BATCH = (32, 2)
 REFIT_GRID = (["35", "49", "70", "100", "140"], ["0.1", "0.15", "0.25", "0.35", "0.5", "1.0"])
 SMOKE_GRID = (["49", "70"], ["0.35", "1.0"])  # mechanics only: 2 × 2 on 1 frame
 
-# PLACEHOLDER (fork F, to confirm): the refiner's train and gate commands on the chain samples. They
+# Fork F confirmed (27 Oct): the refiner's train and gate commands on the chain samples. They
 # match r27_refiner.py's CLI as of 27 Oct (train --arm refiner, base e1 = train_e1; gate writes
 # "clean_no_harm_pass", §27 rules 537b8b3/eaf7186); replace if fork F reports otherwise.
 REFINER_TRAIN = ["r27_refiner.py", "--device", "{device}", "train", "--arm", "refiner",

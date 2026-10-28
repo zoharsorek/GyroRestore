@@ -5196,3 +5196,22 @@ Worst case, by backstops:
   - Frames 9–20 (SD 0.49 / 0.77 / 0.59°) were NOT read for this.
   - Disclosure: the frozen §26 t_d range (±20 ms, then N(0, 6 ms)) was set from the V1 PSNR-argmax spread
     −10…+20 ms of the calibration frames, so gate 1c is reported as "dev, range-informed", not zero-shot.
+- **§31 build + CPU end-to-end smoke (27–28 Oct; Q6(a)): PASS.** Code edbd2a7 … 592e954 (+ refiner steps fix below); suite
+  556 pass at 4123304. Smoke on CPU (never MPS), smoke-only sizes (2×2 re-fit grid on 1 frame, ≈ 3 table crops, 2
+  held, 2 inputs-only, 1–2 frames per eval/gate; outputs in the scratchpad smoke.1527):
+  - o1 gates as they fell: re-fit → RecipeNet (R_pass) → predictor (fail → re-fit point) → refiner (fail → off) →
+    eval + gates; o2 --force-fail all: every fallback; o3 --force-pass predictor refiner: the fully adopted chain,
+    refiner samples on RecipeNet + predictor, eval, blind gallery (2 strips, sealed key). Decision JSONs with SHAs
+    written before each next step in all three.
+  - Bugs the smoke found and fixed: S50 limit missing in gate R (ran all 50 frames, hit the cap); empty predictor
+    training band crashed (now TRAIN_EMPTY_BAND); R20 H′ with a corrected t_d left B6's 11 gyro samples (now the raw
+    gyro.txt stream; zero correction ≡ the frozen operator, tested); the gallery read its source images from its
+    own output dir and silently skipped every scene (now --gallery-src, chain arm = predictor unless the refiner is
+    adopted, an empty gallery fails loudly); perturb.scale's linear OIS gain went ≤ 0 for k > 1.43 (now ois**k;
+    none of the 27 Oct samples were affected).
+  - Refiner steps set to the §27 approved pilot, 2,000 (the driver had 4,000). RecipeNet 6,000 and predictor 4,000
+    steps (batch 32) are NOT pre-registered: the user's call with the quote.
+  - Observation: on R20 scene 002 the 1-step early stop output (≡ the §30 CUDA e1 PNG within 1 grey level) is
+    offset ≈ 100 px from the blurry frame and GyroDeblurNet's output (a different reference time in the exposure),
+    with heavy ripple ghosting. The gallery shows GyroDeblurNet at the same crop coordinates, so its labelled
+    reference shows shifted content. Flagged, not changed.

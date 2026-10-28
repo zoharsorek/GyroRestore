@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
@@ -15,6 +16,7 @@ from test_s30_table import _sigma_n, _toy  # noqa: E402
 
 from gyrorestore.chain import ChainModel  # noqa: E402
 from gyrorestore.drunet import GAMMA, GAMMA_EPS  # noqa: E402
+from gyrorestore.operator import MotionBlur  # noqa: E402
 
 TINY = {
     "recipe": {"widths": (4, 4, 4, 4), "gyro_width": 8, "hidden": 8},
@@ -96,3 +98,102 @@ def test_refine_is_the_r27_e1_refiner():
 def test_drunet_stays_eval_in_train_mode():
     m = ChainModel.from_config(TINY).train()
     assert m.recipe.training and not m.drunet.training
+
+
+def _float64_problem(seed: int):
+    y, op, support, _ = _toy(seed)
+    op = MotionBlur(op.homographies.double(), op.weights.double(), tuple(y.shape[-2:]))
+    mask = torch.from_numpy(support)[None].expand(3, -1, -1).double()
+    return y.double(), op, mask
+
+
+def test_implicit_gradient_matches_a_taped_converged_solve():
+    """Auditor (i): implicit (adjoint at rtol 1e-5) vs autograd through a fixed-K solve converged
+    to 1e-12, float64, on toy problems: rel Δ ≤ 1e-4 for dL/dc and dL/dσ."""
+    from gyrorestore.chain import LAMBDA, ImplicitSolve, _normal
+    from gyrorestore.solver import conjugate_gradient
+
+    for seed, (s0_, c0) in ((5, (35.0, 0.4)), (6, (140.0, 0.05)), (7, (255.0, 1.0))):
+        y, op, mask = _float64_problem(seed)
+        g = torch.randn(y.shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
+        grads = []
+        for taped in (False, True):
+            sigma = torch.tensor(s0_, dtype=torch.float64, requires_grad=True)
+            c = torch.tensor(c0, dtype=torch.float64, requires_grad=True)
+            rho = LAMBDA * 0.02**2 / (sigma / 255) ** 2
+            if taped:
+                rhs = c * op.adjoint(y * mask) + rho * y
+                apply = _normal(c, rho, op, mask)
+                x = conjugate_gradient(apply, rhs, initial=y, steps=3000, rtol=1e-12, atol=0.0,
+                                       check=False).image  # fmt: skip
+            else:
+                x = ImplicitSolve.apply(c, rho, y, mask, op, 300, {})
+            (g * x).sum().backward()
+            grads.append(torch.stack([sigma.grad, c.grad]))
+        rel = ((grads[0] - grads[1]).abs() / grads[1].abs()).max()
+        assert rel <= 1e-4, (seed, rel)
+
+
+def test_implicit_path_records_cg_iterations_and_reaches_sigma_and_c():
+    y, op, support, dru = _toy(5)
+    s0 = r27.e1_solve(y, op, support, dru)[2]
+    m = _model(dru)
+    sigma, c = torch.tensor(35.0, requires_grad=True), torch.tensor(0.4, requires_grad=True)
+    z1, _ = m.restore(y, op, torch.from_numpy(support), torch.tensor(0.02), sigma, c,
+                      _quantiles(s0), 300)  # fmt: skip
+    z1.sum().backward()
+    assert {"forward_iters", "adjoint_iters"} <= set(m.cg_stats[0])
+    assert torch.isfinite(sigma.grad) and torch.isfinite(c.grad) and c.grad != 0
+
+
+@pytest.mark.skipif(not tab.ROOT.exists(), reason="needs the S train data (SSD)")
+def test_implicit_gradient_matches_float64_finite_difference_on_a_real_crop(capsys):
+    """Auditor (ii): one real crop, float64 central differences on c and σ through the solve."""
+    from gyrorestore import rsblur
+    from gyrorestore.chain import LAMBDA, ImplicitSolve
+    from gyrorestore.solver import conjugate_gradient
+
+    starts, st = tab.stream(tab.ROOT)
+    dru = tab.drunet_on(torch.device("cpu"))
+    case = tab.table_ids("train")[0]
+    yc, cop, cs, _, sigma_n, _, _ = tab.crop_case(
+        case, 0, dru, starts, st, rsblur.matrices(), "cpu"
+    )
+    op = MotionBlur(cop.homographies.double(), cop.weights.double(), tuple(yc.shape[-2:]))
+    y = yc.double()
+    mask = torch.from_numpy(cs)[None].expand(3, -1, -1).double()
+    g = torch.randn(y.shape, generator=torch.Generator().manual_seed(4), dtype=torch.float64)
+
+    def rho_of(sigma):
+        return LAMBDA * max(sigma_n, 0.001) ** 2 / (sigma / 255) ** 2
+
+    def exact(c, sigma):
+        rho = rho_of(sigma)
+        rhs = c * op.adjoint(y * mask) + rho * y
+        apply = lambda x: c * op.adjoint(op.forward(x) * mask) + rho * x  # noqa: E731
+        x = conjugate_gradient(apply, rhs, initial=y, steps=5000, rtol=1e-13, atol=0.0).image
+        return float((g * x).sum())
+
+    report = {}
+    for s0_, c0 in ((35.0, 0.35), (100.0, 0.05)):
+        sigma = torch.tensor(s0_, dtype=torch.float64, requires_grad=True)
+        c = torch.tensor(c0, dtype=torch.float64, requires_grad=True)
+        x = ImplicitSolve.apply(c, rho_of(sigma), y, mask, op, 300, {})
+        (g * x).sum().backward()
+        hc, hs = 1e-4 * c0, 1e-4 * s0_
+        fd_c = (exact(c0 + hc, s0_) - exact(c0 - hc, s0_)) / (2 * hc)
+        fd_s = (exact(c0, s0_ + hs) - exact(c0, s0_ - hs)) / (2 * hs)
+        rel = (abs(float(c.grad) - fd_c) / abs(fd_c), abs(float(sigma.grad) - fd_s) / abs(fd_s))
+        report[f"sigma{s0_:.0f}_c{c0}"] = {"rel_dc": rel[0], "rel_dsigma": rel[1]}
+        assert max(rel) <= 1e-3, report
+    with capsys.disabled():
+        print("FD_REPORT", case, report)
+
+
+def test_shown_is_r27_bit_for_bit_with_finite_gradients_at_zero():
+    t = torch.tensor([-0.5, 0.0, 1e-30, 0.3, 1.0, 2.0], requires_grad=True)
+    from gyrorestore.chain import shown
+
+    assert torch.equal(shown(t), r27.shown(t.detach()))
+    shown(t).sum().backward()
+    assert torch.isfinite(t.grad).all() and t.grad[1] == 0

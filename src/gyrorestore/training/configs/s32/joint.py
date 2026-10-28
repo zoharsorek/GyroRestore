@@ -14,13 +14,12 @@ from gyrorestore.training.configs.s32 import base
 
 STEPS = 2000
 BATCH, BATCHES_PER_EPOCH = 8, 100
-# Fixed CG iterations inside autograd (auditor); gates keep restore_pnp's stop rule. Measured
-# 29 Oct on 24 real train crops (384², seeded crops of table_ids("train")[:24], draw 0) × 7 (σ, c)
-# nodes incl. the grid edges: restore_pnp's own iterations to rtol 1e-5 · ‖rhs‖ were p50 37,
-# p95 233, max 260 (0 unconverged at 300); share converged within K: 25 → 33 %, 50 → 74 %,
-# 100 → 86 %, 200 → 89 %, 300 → 100 %. Only (σ 255, c 1) is slow (p50 214, max 260); both c 0.02
-# edges converge by 45. K = 270 converges every measured crop with a 10-iteration margin.
-CG_STEPS = 270
+# CG iteration CAP: the training solve is restore_pnp's own (rtol 1e-5 · ‖rhs‖, cap 300, its
+# true-residual restart), differentiated implicitly (one adjoint solve; auditor decision 1, 29 Oct).
+# Measured 29 Oct on 24 real train crops (384², seeded crops of table_ids("train")[:24], draw 0) × 7
+# (σ, c) nodes incl. the grid edges: iterations to converge p50 37, p95 233, max 260, 0 unconverged
+# at 300; only (σ 255, c 1) is slow. The cap is restore_pnp's 300, so training and gates agree.
+CG_STEPS = 300
 # Memory (29 Oct, CPU peak RSS of one joint training step above the post-build baseline, real
 # DRUNet, real crops): K 10 → 2.4 GB, K 40 → 2.1 GB (batch 1, 37 poses); K 250 → 4.0 GB (batch 1,
 # 195 poses = the max of 200 crops; p95 is 87) and 3.3 GB (batch 2, 195 + 111 poses). DRUNet's

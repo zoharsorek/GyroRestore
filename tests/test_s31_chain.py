@@ -94,3 +94,16 @@ def test_refiner_trains_and_gates_on_chain_shards(chain_shard, tmp_path):
     rec = r27.gate(Namespace(data=folder, ckpt=out / "last.pt", record=tmp_path / "g.json",
                              device="cpu"))  # fmt: skip
     assert rec["n"] == 1 and json.loads((tmp_path / "g.json").read_text())["n"] == 1
+
+
+def test_chain_sample_ids_are_committed_and_disjoint_from_selection_and_gate_frames():
+    import s32_chain_ids
+
+    record = json.loads(s32_chain_ids.OUT.read_text())
+    assert record["ids"] == s32_chain_ids.lists() and record["sha256"] == s32_chain_ids.sha(
+        record["ids"]
+    )
+    used = [i for split in ("train", "val", "held") for i in record["ids"][split]]
+    assert len(used) == len(set(used)) == 210  # no frame in two splits
+    assert not set(used) & s32_chain_ids.banned()  # val, P2 fit, P2 held
+    assert s31_chain.chain_ids("val") == record["ids"]["val"]

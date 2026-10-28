@@ -14,13 +14,9 @@ from typing import Any
 from gyrorestore.training.evaluation.export import export_heads
 
 REPO = Path(__file__).resolve().parents[4]
-# the audited gate scripts (auditor, 28 Oct: changes only in an audit-noted commit)
-AUDITED = {
-    "examples/s31_recipe.py": "4b64a365f9659c03b9e37af6fac8ca9dc8170ac2cc50d2387193a9526c049908",
-    "examples/s30_predictor.py": "f31e8da882ec5c740819d388a80e52a4394e79d0b75c2cd8f876723aa41722ce",
-    "examples/r27_refiner.py": "a92f24776fa3cf815a74045940736a838eac981f794c8640d7836d2f13e53179",
-    "examples/s31_eval.py": "766d66ad59c6ce48323080d94416f4394d5cfa3f9df474e7ced630e037bad3df",
-}  # at 55f6a3c
+PINS = Path(__file__).with_name("pins.json")  # examples/s32_pin_gates.py, audit-noted commits only
+PATHS_ROOT = Path("/Volumes/PortableSSD/Zohar Research")  # {paths.*} must resolve under it
+SCOPES = ("examples", "src/gyrorestore")  # the repository files a gate's closure may contain
 
 
 def sha256(path: Path) -> str:
@@ -40,6 +36,52 @@ def git(*args: str) -> str:
     """
     return subprocess.run(["git", *args], capture_output=True, text=True, cwd=REPO,
                           check=True).stdout.strip()  # fmt: skip
+
+
+def closure(script: str) -> dict[str, str]:
+    """Repository files a gate script imports, transitively (modulefinder), with their SHA-256.
+
+    script: repository-relative entry script.
+    Returns: {relative path: sha256}, the entry script included.
+    """
+    from modulefinder import ModuleFinder
+
+    # repository roots only: third-party and stdlib imports stay unresolved, never scanned
+    finder = ModuleFinder(path=[str(REPO / scope.split("/")[0]) for scope in SCOPES])
+    finder.run_script(str(REPO / script))
+    files = {Path(m.__file__).resolve() for m in finder.modules.values() if m.__file__}
+    roots = [(REPO / scope).resolve() for scope in SCOPES]
+    keep = sorted(f for f in files if any(f.is_relative_to(r) for r in roots))
+    return {str(f.relative_to(REPO.resolve())): sha256(f) for f in keep}
+
+
+def check_pins(script: str) -> dict[str, str]:
+    """Fail closed unless the script's closure equals its pinned {path: sha} exactly.
+
+    script: repository-relative entry script.
+    Returns: the pinned closure.
+    """
+    pins = json.loads(PINS.read_text())["closures"]
+    if script not in pins:
+        raise ValueError(f"{script} is not a pinned gate script")
+    now, pinned = closure(script), pins[script]
+    bad = sorted(k for k in set(now) | set(pinned) if now.get(k) != pinned.get(k))
+    if bad:
+        raise RuntimeError(f"{script}: closure differs from its audited pins: {bad}")
+    return pinned
+
+
+def check_paths(paths: Mapping[str, Any]) -> dict[str, str]:
+    """config.paths values, each required to resolve under PATHS_ROOT.
+
+    paths: config.paths.
+    Returns: {"paths.<name>": value} verbatim.
+    """
+    root = PATHS_ROOT.resolve()
+    for name, value in paths.items():
+        if not Path(str(value)).resolve().is_relative_to(root):
+            raise ValueError(f"paths.{name} = {value!r} is outside {PATHS_ROOT}")
+    return {f"paths.{k}": str(v) for k, v in paths.items()}
 
 
 def fill(template: str, values: Mapping[str, str]) -> str:
@@ -67,11 +109,11 @@ class ScriptEvaluator:
 
     def __init__(self, script: str, args: Sequence[str], record: str, timeout_s: float,
                  pass_key: str, device_first: bool = False) -> None:  # fmt: skip
-        """script: repository-relative path in AUDITED; args: arguments with placeholders;
+        """script: repository-relative path pinned in pins.json; args: arguments with placeholders;
         record: the JSON the script writes (with placeholders); timeout_s: wall-clock limit
         (1.5× the gate's estimate); pass_key: the record's pass flag; device_first: the script
         takes --device before its subcommand (r27_refiner)."""
-        if script not in AUDITED:
+        if script not in json.loads(PINS.read_text())["closures"]:
             raise ValueError(f"{script} is not an audited gate script")
         self.script, self.args, self.record = script, list(args), record
         self.timeout_s, self.pass_key, self.device_first = timeout_s, pass_key, device_first
@@ -87,16 +129,15 @@ class ScriptEvaluator:
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
         script = REPO / self.script
-        digest = sha256(script)
-        if digest != AUDITED[self.script]:
-            raise RuntimeError(f"{self.script} differs from its audited version ({digest})")
+        pinned = check_pins(self.script)
+        digest = pinned[self.script]
         selection_file = out.parent.parent / "selection.json"
         selection = json.loads(selection_file.read_text()) if selection_file.exists() else None
         step = selection["best_step"] if selection else None
         export_heads(module.state_dict(), config.model, out / "export", steps=step)
         device = module.device.type
-        values = {"ckpt": str(out / "export"), "out": str(out), "device": device,
-                  **{f"paths.{k}": str(v) for k, v in config.paths.items()}}  # fmt: skip
+        paths = check_paths(config.get("paths", {}))
+        values = {"ckpt": str(out / "export"), "out": str(out), "device": device, **paths}
         args = [fill(a, values) for a in self.args]
         command = [sys.executable, str(script)]
         command += ["--device", device, *args] if self.device_first else args
@@ -120,4 +161,4 @@ class ScriptEvaluator:
         return {"pass": record[self.pass_key], "record": record, "script": self.script,
                 "script_sha256": digest, "git_commit": git("rev-parse", "HEAD"),
                 "git_dirty": bool(git("status", "--porcelain")), "selection": selection,
-                "command": command}  # fmt: skip
+                "command": command, "paths": paths, "closure": pinned}  # fmt: skip

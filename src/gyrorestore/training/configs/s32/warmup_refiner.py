@@ -2,8 +2,8 @@
 
 Run: python -m gyrorestore.training.run -c gyrorestore.training.configs.s32.warmup_refiner
      -d runs/s32/refiner --device cuda --override paths.chain=DIR
-The chain samples come from examples/s31_chain.py samples (train: committed ids [0:150]; val:
---offset 150 --frames 30 --tag val, never the §27 held-out gate frames).
+The chain samples come from examples/s31_chain.py samples --split train|val|held on the committed
+reports/s32/chain_sample_ids.json (non-val, non-fit, non-P2-held frames; §32 decision 2).
 """
 
 from __future__ import annotations

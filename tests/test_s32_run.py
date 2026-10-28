@@ -33,8 +33,12 @@ def test_overrides_point_every_stage_at_the_run_data(tmp_path: Path):
 
 
 def test_changed_gate_script_stops_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    pinned = dict(s32_run.audited.AUDITED, **{"examples/s30_predictor.py": "0" * 64})
-    monkeypatch.setattr(s32_run.audited, "AUDITED", pinned)
+    def check(script: str) -> dict:
+        if script.endswith("s30_predictor.py"):
+            raise RuntimeError(f"{script}: closure differs from its audited pins")
+        return {}
+
+    monkeypatch.setattr(s32_run.audited, "check_pins", check)
     with pytest.raises(Stop, match="s30_predictor"):
         s32_run.Run32(args(tmp_path))
 

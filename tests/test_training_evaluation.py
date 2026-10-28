@@ -40,8 +40,13 @@ def fake_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "examples").mkdir()
     gate = tmp_path / "examples" / "gate.py"
     gate.write_text(GATE)
+    (tmp_path / "examples" / "helper.py").write_text("X = 1\n")
+    gate.write_text("import helper\n" + GATE)
     monkeypatch.setattr(ev, "REPO", tmp_path)
-    monkeypatch.setattr(ev, "AUDITED", {"examples/gate.py": ev.sha256(gate)})
+    monkeypatch.setattr(ev, "PATHS_ROOT", tmp_path / "ssd")
+    pins = tmp_path / "pins.json"
+    monkeypatch.setattr(ev, "PINS", pins)
+    pins.write_text(json.dumps({"closures": {"examples/gate.py": ev.closure("examples/gate.py")}}))
     monkeypatch.setattr(ev, "git", lambda *a: "" if a[0] == "status" else "abc")
     return tmp_path
 
@@ -54,7 +59,7 @@ def small_module() -> ChainLightningModule:
 
 def run_gate(repo: Path, mode: str, timeout: float = 30.0, extra: str = "") -> dict:
     m = small_module()
-    m.config.paths = ConfigDict({"tables": "/t"})
+    m.config.paths = ConfigDict({"tables": str(repo / "ssd" / "t")})
     out = repo / "run" / "eval" / mode
     args = ["--mode", mode, "--record", "{out}/r.json", "--data", "{paths.tables}" + extra]
     gate = ev.ScriptEvaluator("examples/gate.py", args, "{out}/r.json", timeout, "verdict")
@@ -64,7 +69,10 @@ def run_gate(repo: Path, mode: str, timeout: float = 30.0, extra: str = "") -> d
 def test_pass_flag_read_verbatim_with_provenance(fake_repo: Path):
     res = run_gate(fake_repo, "pass")
     assert res["pass"] is True and res["record"]["n"] == 1 and res["script_sha256"]
-    assert res["git_commit"] == "abc" and "--data" in res["command"] and "/t" in res["command"]
+    tables = str(fake_repo / "ssd" / "t")
+    assert res["git_commit"] == "abc" and "--data" in res["command"] and tables in res["command"]
+    assert res["paths"] == {"paths.tables": tables}
+    assert set(res["closure"]) == {"examples/gate.py", "examples/helper.py"}
     out = fake_repo / "run" / "eval" / "pass"
     assert (out / "stdout.txt").read_text().strip() == "ran pass"
     assert (out / "export" / "predictor.pt").exists()
@@ -85,16 +93,41 @@ def test_timeout_stops_the_run(fake_repo: Path):
 def test_changed_script_and_unknown_placeholders_are_refused(fake_repo: Path):
     with pytest.raises(ValueError, match="not allowed"):
         run_gate(fake_repo, "pass", extra="{paths.other}")
-    (fake_repo / "examples" / "gate.py").write_text(GATE + "\n# edited\n")
-    with pytest.raises(RuntimeError, match="audited"):
-        run_gate(fake_repo, "pass")
     with pytest.raises(ValueError, match="not an audited"):
         ev.ScriptEvaluator("examples/other.py", [], "x", 1.0, "pass")
 
 
-def test_allow_list_pins_the_committed_gate_scripts():
-    for script, digest in ev.AUDITED.items():
-        assert ev.sha256(ev.REPO / script) == digest, script
+def test_a_changed_or_new_dependency_fails_closed(fake_repo: Path):
+    gate = fake_repo / "examples" / "gate.py"
+    original = gate.read_text()
+    gate.write_text(original + "\n# edited\n")  # the entry script itself
+    with pytest.raises(RuntimeError, match="gate.py"):
+        run_gate(fake_repo, "pass")
+    gate.write_text(original)
+    helper = fake_repo / "examples" / "helper.py"
+    helper.write_text("X = 2\n")  # a modified dependency, the entry script untouched
+    with pytest.raises(RuntimeError, match="helper.py"):
+        run_gate(fake_repo, "pass")
+    helper.write_text("X = 1\n")
+    (fake_repo / "examples" / "extra.py").write_text("Y = 1\n")
+    (fake_repo / "examples" / "helper.py").write_text("import extra\nX = 1\n")
+    with pytest.raises(RuntimeError, match="extra.py"):  # a new file in the closure
+        run_gate(fake_repo, "pass")
+
+
+def test_paths_outside_the_ssd_root_are_refused(fake_repo: Path):
+    with pytest.raises(ValueError, match="outside"):
+        ev.check_paths({"tables": "/tmp/elsewhere"})
+    with pytest.raises(ValueError, match="outside"):
+        ev.check_paths({"tables": str(fake_repo / "ssd" / ".." / "x")})
+
+
+def test_committed_pins_match_the_tree():
+    pins = json.loads(ev.PINS.read_text())["closures"]
+    assert set(pins) == {"examples/s31_recipe.py", "examples/s30_predictor.py",
+                         "examples/r27_refiner.py", "examples/s31_eval.py"}  # fmt: skip
+    for script in pins:
+        assert ev.check_pins(script) == pins[script]
 
 
 @pytest.mark.parametrize("mode", ["predictor", "joint"])

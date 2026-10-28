@@ -12,6 +12,7 @@ Refiner samples on the adopted chain, in make_sample_e1's record format, so `r27
 """
 
 import argparse
+import json
 import random
 import sys
 import time
@@ -129,9 +130,18 @@ def load_models(recipe, predictor, device):
     return out
 
 
+def chain_ids(split: str) -> list[int]:
+    """§32 decision 2: a split's committed chain-sample ids (train, val, held), SHA-checked."""
+    import s32_chain_ids
+
+    record = json.loads(s32_chain_ids.OUT.read_text())
+    assert s32_chain_ids.sha(record["ids"]) == record["sha256"], "chain_sample_ids.json changed"
+    return record["ids"][split]
+
+
 def samples(args):
     device = torch.device(args.device)
-    ids = r27.committed_ids(args.split)[args.offset : args.offset + args.frames]
+    ids = chain_ids(args.split)[: args.frames]
     work = [(c, d) for c in ids for d in range(r27.DRAWS)]
     shards = [work[i : i + r27.SHARD] for i in range(0, len(work), r27.SHARD)]
     part, parts = map(int, args.part.split("/"))
@@ -143,7 +153,7 @@ def samples(args):
     mats = rsblur.matrices()
     args.out.mkdir(parents=True, exist_ok=True)
     for k in range(part, len(shards), parts):
-        path = args.out / f"{args.tag or args.split}_{k:03d}.pt"
+        path = args.out / f"{args.split}_{k:03d}.pt"
         if valid(path):
             continue
         tick = time.perf_counter()
@@ -160,10 +170,8 @@ def main():
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     sub = parser.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("samples")
-    s.add_argument("--split", choices=("train", "held"), required=True)
-    s.add_argument("--frames", type=int, required=True)
-    s.add_argument("--offset", type=int, default=0, help="first committed id (§32 val: 150)")
-    s.add_argument("--tag", help="shard name instead of the split (§32: val)")
+    s.add_argument("--split", choices=("train", "val", "held"), required=True)
+    s.add_argument("--frames", type=int, required=True, help="the first N of the split's ids")
     s.add_argument("--out", type=Path, required=True)
     s.add_argument("--recipe", default="none")
     s.add_argument("--predictor", default="none")

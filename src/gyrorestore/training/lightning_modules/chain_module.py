@@ -91,12 +91,24 @@ class ChainLightningModule(BaseLightningModule):
         return out
 
     def _step(self, batch: Any, stage: str) -> Tensor:
+        self.model.cg_stats.clear()
         out = self.outputs(batch)
+        self._log_cg(stage, "forward_iters")
         terms = self.loss_fns["chain"](out, batch)
         total = self.log_terms(terms, self.loss_weights, stage, len(batch))
         for metric in self.metrics[stage].values():
             metric.update(out, batch)
         return total
+
+    def _log_cg(self, stage: str, key: str) -> None:
+        values = [st[key] for st in self.model.cg_stats if key in st]
+        if values:
+            self.log(f"{stage}/cg/{key}", sum(values) / len(values), on_step=stage == "train",
+                     on_epoch=True, batch_size=len(values))  # fmt: skip
+
+    def on_train_batch_end(self, outputs: Any, batch: Any, batch_idx: int) -> None:
+        for key in ("refine_iters", "adjoint_iters"):  # known only after backward
+            self._log_cg("train", key)
 
     def training_step(self, batch: Any, batch_idx: int) -> Tensor:
         return self._step(batch, "train")

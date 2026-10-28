@@ -14,7 +14,7 @@ on a pre-registered gate fail; any error or a step cap stops the run; s31_run's 
   eval       the decoupled arm: S50, V1, R20 → gates → blind gallery
   joint      merged run-1 heads → joint run (RecipeNet frozen) → the joint arm's S50, V1, R20
   h2h        joint − decoupled on S50 and V1 (paired bootstrap, CI low > 0): the head-to-head
-Gate scripts are pinned: each must match gyrorestore.training.evaluation.script.AUDITED.
+Gate scripts are pinned: each closure must match gyrorestore/training/evaluation/pins.json.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).parent))
 import s31_run  # noqa: E402
-from s31_run import EX, Stop, py  # noqa: E402
+from s31_run import Stop, py  # noqa: E402
 
 from gyrorestore.training.evaluation import script as audited  # noqa: E402
 from gyrorestore.training.evaluation.export import export_heads  # noqa: E402
@@ -80,9 +80,11 @@ class Run32(s31_run.Run):
     def __init__(self, args, runner=None, clock=None) -> None:  # noqa: ANN001
         kw = {k: v for k, v in (("runner", runner), ("clock", clock)) if v is not None}
         super().__init__(args, **kw)
-        for name in GATE_SCRIPTS:  # pinned before any gate runs
-            if audited.sha256(EX / name) != audited.AUDITED[f"examples/{name}"]:
-                raise Stop(f"{name} differs from its audited version")
+        for name in GATE_SCRIPTS:  # each gate's transitive closure is pinned before any gate runs
+            try:
+                audited.check_pins(f"examples/{name}")
+            except (RuntimeError, ValueError) as e:
+                raise Stop(str(e)) from e
 
     def overrides(self, extra: list[str] = ()) -> list[str]:
         out = [f"paths.tables={self.a.data}", f"paths.chain={self.out / 'chain'}", *extra]
@@ -148,8 +150,7 @@ class Run32(s31_run.Run):
         chain, run_dir = self.out / "chain", self.out / "run1_refiner"
         n = {"train": 1, "held": 1, "val": 1} if self.a.smoke else {"train": 150, "held": 30,
                                                                     "val": 30}  # fmt: skip
-        samples = [("train", n["train"], []), ("held", n["held"], []),
-                   ("train", n["val"], ["--offset", "150", "--tag", "val"])]  # fmt: skip
+        samples = [("train", n["train"], []), ("held", n["held"], []), ("val", n["val"], [])]
         cmds = [py("s31_chain.py", "--device", self.a.device, "samples", "--split", split,
                    "--frames", k, "--out", chain, *self.chain_args(recipe, pred, fixed, False),
                    *more, *self.limit()) for split, k, more in samples]  # fmt: skip

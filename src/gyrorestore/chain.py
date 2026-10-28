@@ -24,15 +24,19 @@ from gyrorestore.refine import RefineHead
 from gyrorestore.solver import conjugate_gradient
 
 LAMBDA = 0.23  # DPIR's ρ = λ σ_n² / σ² (gyrorestore.pnp.schedule)
+GRAD_RTOL = 1e-8  # x* accuracy for the implicit gradient terms (see ImplicitSolve)
 
 
 def shown(t: Tensor) -> Tensor:
     """Display gamma of linear light clipped to [0, 1] (the refiner's image inputs).
 
     t: linear image.
-    Returns: t clamped to [0, 1], to the power 1/2.2.
+    Returns: t clamped to [0, 1], to the power 1/2.2 (r27's values bit for bit).
     """
-    return t.clamp(0, 1) ** (1 / 2.2)
+    x = t.clamp(0, 1)
+    on = x > 0
+    # x ** (1/2.2) has an infinite slope at 0, so a zero pixel made NaN gradients in the joint run
+    return torch.where(on, x, 1.0) ** (1 / 2.2) * on
 
 
 def _seeded(seed: int, cls: type[nn.Module], kwargs: Mapping[str, Any]) -> nn.Module:
@@ -46,6 +50,49 @@ def _seeded(seed: int, cls: type[nn.Module], kwargs: Mapping[str, Any]) -> nn.Mo
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(seed)
         return cls(**kwargs)
+
+
+def _normal(c: Tensor, rho: Tensor, op: MotionBlur, mask: Tensor):
+    def apply(x: Tensor) -> Tensor:
+        return c * op.adjoint(op.forward(x) * mask) + rho * x
+
+    return apply
+
+
+class ImplicitSolve(torch.autograd.Function):
+    """x* = A⁻¹ b, A = c·HᵀMH + ρI, b = c·HᵀMy + ρy: restore_pnp's own converged solve forward
+    (from y, rtol 1e-5, its true-residual restart), implicit gradients backward from one adjoint
+    solve λ = A⁻¹ g (A symmetric, rtol 1e-5): dL/dc = λᵀ HᵀM(y − H x*), dL/dρ = λᵀ(y − x*).
+    The gradient terms difference y against H x*, so the backward evaluates them at x* refined
+    to GRAD_RTOL (warm-started; the forward output stays the gates' solve): at rtol 1e-5 alone
+    the gradient was off by ~1e-3 relative (29 Oct, float64 toy problems)."""
+
+    @staticmethod
+    def forward(ctx: Any, c: Tensor, rho: Tensor, y: Tensor, mask: Tensor, op: MotionBlur,
+                cap: int, stats: dict[str, int]) -> Tensor:  # fmt: skip
+        c0, r0 = c.detach(), rho.detach()
+        rhs = c0 * op.adjoint(y * mask) + r0 * y
+        solve = conjugate_gradient(_normal(c0, r0, op, mask), rhs, initial=y, steps=cap, rtol=1e-5)
+        stats["forward_iters"], stats["forward_converged"] = solve.iterations, solve.converged
+        ctx.save_for_backward(solve.image, y, mask, c0, r0)
+        ctx.op, ctx.cap, ctx.stats = op, cap, stats
+        return solve.image
+
+    @staticmethod
+    def backward(ctx: Any, grad: Tensor) -> tuple[Tensor | None, ...]:
+        x, y, mask, c, rho = ctx.saved_tensors
+        op = ctx.op
+        with torch.no_grad():
+            apply = _normal(c, rho, op, mask)
+            rhs = c * op.adjoint(y * mask) + rho * y
+            ref = conjugate_gradient(apply, rhs, initial=x, steps=ctx.cap, rtol=GRAD_RTOL)
+            x = ref.image
+            adj = conjugate_gradient(apply, grad.contiguous(), steps=ctx.cap, rtol=1e-5)
+            lam = adj.image
+            ctx.stats["refine_iters"], ctx.stats["adjoint_iters"] = ref.iterations, adj.iterations
+            grad_c = (lam * op.adjoint((y - op.forward(x)) * mask)).sum()
+            grad_rho = (lam * (y - x)).sum()
+        return grad_c, grad_rho, None, None, None, None, None
 
 
 class ChainModel(nn.Module):
@@ -78,6 +125,7 @@ class ChainModel(nn.Module):
             self.drunet = load_drunet(d["checkpoint"], expected_sha256=sha, channels=3)
         else:
             self.drunet = DRUNet(channels=3, **d).eval().requires_grad_(False)
+        self.cg_stats: list[dict[str, int]] = []  # per restore(): forward/adjoint CG iterations
 
     @classmethod
     def from_config(cls, cfg: Mapping[str, Any]) -> ChainModel:
@@ -123,8 +171,9 @@ class ChainModel(nn.Module):
         c: Tensor,
         sigma_u_q: Tensor,
         cg_steps: int,
+        taped: bool = False,
     ) -> tuple[Tensor, Tensor]:
-        """The 1-stage pipeline on one crop, differentiable in σ and c (fixed CG iterations).
+        """The 1-stage pipeline on one crop, differentiable in σ and c.
 
         y: 3×S×S linear observation.
         op: the crop's MotionBlur.
@@ -133,18 +182,24 @@ class ChainModel(nn.Module):
         sigma255: start σ, ×1/255 (scalar tensor).
         c: uniform data weight (scalar tensor).
         sigma_u_q: Q quantiles of the full frame's z^(1/γ − 1) at the 1-step early stop.
-        cg_steps: CG iterations (fixed: converged directions freeze on device, no early exit).
+        cg_steps: CG iteration cap (restore_pnp's 300); the solve stops at rtol 1e-5 · ‖rhs‖.
+        taped: tests only: autograd through exactly cg_steps iterations instead of implicit.
         Returns: (z1 the denoised output, s1 the CG solve), each 3×S×S.
         """
         mask = support[None].expand(3, -1, -1).to(y.dtype)
         rho = LAMBDA * sigma_n.clamp_min(0.001) ** 2 / (sigma255 / 255) ** 2
+        if taped:
 
-        def apply(x: Tensor) -> Tensor:
-            return c * op.adjoint(op.forward(x) * mask) + rho * x
+            def apply(x: Tensor) -> Tensor:
+                return c * op.adjoint(op.forward(x) * mask) + rho * x
 
-        rhs = c * op.adjoint(y * mask) + rho * y
-        solve = conjugate_gradient(apply, rhs, initial=y, steps=cg_steps, rtol=1e-5, check=False)
-        s1 = solve.image
+            rhs = c * op.adjoint(y * mask) + rho * y
+            s1 = conjugate_gradient(apply, rhs, initial=y, steps=cg_steps, rtol=1e-5, check=False)
+            s1 = s1.image
+        else:
+            stats: dict[str, int] = {}
+            self.cg_stats.append(stats)
+            s1 = ImplicitSolve.apply(c, rho, y, mask, op, cg_steps, stats)
         return self.denoise(s1[None], sigma_u_from_quantiles(sigma_u_q, sigma255 / 255))[0], s1
 
     def denoise(self, s1: Tensor, sigma_u: Tensor) -> Tensor:
@@ -181,7 +236,7 @@ class ChainModel(nn.Module):
         log_sigma: B, from predict_params.
         log_c: B; c is capped at 1, restore_pnp's data-weight range.
         sigma_u_q: B×Q.
-        cg_steps: CG iterations.
+        cg_steps: CG iteration cap.
         Returns: (z1, s1, r1), each B×3×S×S.
         """
         z1, s1, r1 = [], [], []

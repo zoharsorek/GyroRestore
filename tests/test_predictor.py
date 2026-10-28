@@ -163,3 +163,12 @@ def test_gate_scoring_runs_restore_pnp_never_the_shared_solve(monkeypatch):
     assert pred[0] == base[0] == base[1] == want
     clamped = tab.node(y, op, support, dru, sigma_n, 255, 0.02)
     assert pred[1] == tab.gyroblur_metrics(clamped, sharp)["psnr_db"]
+
+
+def test_log_every_and_descriptive_overfit_gap():
+    assert sp.log_every(6000) == 500 and sp.log_every(40) == 2 and sp.log_every(3) == 1
+    held = [1.0, 0.5, 0.6, 0.7, 0.8]  # minimum at step 200 of 1000, then train keeps falling 50 %
+    steps, train = (100, 200, 400, 700, 1000), (1.0, 0.8, 0.6, 0.5, 0.4)
+    log = [{"step": s, "tr": t, "hl": h} for s, t, h in zip(steps, train, held, strict=True)]
+    assert sp.overfit(log, "tr", "hl", 1000) is True
+    assert sp.overfit([{"step": 1, "tr": 1.0}], "tr", "hl", 10) is None  # no held curve

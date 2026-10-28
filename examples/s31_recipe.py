@@ -18,7 +18,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).parent))
 from head_cache import valid  # noqa: E402
-from s30_predictor import bootstrap  # noqa: E402
+from s30_predictor import bootstrap, log_every, overfit  # noqa: E402
 
 from gyrorestore.recipe_head import FIELDS, RecipeHead, labels, to_correction  # noqa: E402
 
@@ -66,7 +66,7 @@ def train(args):
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)
     gen = torch.Generator().manual_seed(0)
-    every, losses, log = max(1, args.steps // 20), [], []
+    every, losses, log = log_every(args.steps), [], []
     for step in range(1, args.steps + 1):  # no dihedral aug: a flip changes the recipe
         idx = torch.randint(len(rows), (min(args.batch, len(rows)),), generator=gen).tolist()
         inputs, sigma, gyro, target = batch([rows[i] for i in idx])
@@ -87,7 +87,10 @@ def train(args):
     args.out.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), args.out / "recipe.pt")
     params = sum(p.numel() for p in model.parameters())
-    (args.out / "recipe_log.json").write_text(json.dumps({"params": params, "log": log}, indent=1))
+    gap = overfit(log, "train_mse", "held_mse", args.steps)
+    print("OVERFIT_GAP", str(gap).lower(), flush=True)
+    rec = {"params": params, "overfit_gap": gap, "log": log}
+    (args.out / "recipe_log.json").write_text(json.dumps(rec, indent=1))
     print("PARAMS", params, "TRAIN_DONE", flush=True)
 
 

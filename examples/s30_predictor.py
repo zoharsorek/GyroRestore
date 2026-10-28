@@ -108,18 +108,35 @@ def predict(model, rows, batch=32):
     return torch.cat(out_s), torch.cat(out_c)
 
 
+def log_every(steps):
+    """Held loss every 500 steps on a full run (auditor, 28 Oct); ~20 points on a short one."""
+    return 500 if steps >= 1000 else max(1, steps // 20)
+
+
+def overfit(log, train_key, held_key, total):
+    """§27's overfit-gap rule (r27_refiner.overfit_gap), descriptive; None without a held curve."""
+    pts = [e for e in log if held_key in e]
+    if len(pts) < 2:
+        return None
+    import r27_refiner as r27
+
+    return r27.overfit_gap([e["step"] for e in pts], [e[train_key] for e in pts],
+                           [e[held_key] for e in pts], total)  # fmt: skip
+
+
 def train(args):
     torch.manual_seed(0)
     rows = in_band(load(args.data, "train"), args.fold, inside=False)
-    held = in_band(load(args.data, "held"), args.fold, inside=True) if args.fold != "none" else []
+    held = in_band(load(args.data, "held"), args.fold, inside=True)
+    if args.fold == "none":  # no band: the whole held split as a descriptive monitor
+        held = load(args.data, "held")
     if not rows:
         raise SystemExit(f"TRAIN_EMPTY_BAND fold {args.fold}: no training rows outside its band")
     model = ParamPredictor()
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)
     gen = torch.Generator().manual_seed(0)
-    log_every = max(1, args.steps // 10)
-    losses = []
+    every, losses, curve = log_every(args.steps), [], []
     for step in range(1, args.steps + 1):
         idx = torch.randint(len(rows), (min(args.batch, len(rows)),), generator=gen).tolist()
         part = [rows[i] for i in idx]
@@ -130,17 +147,22 @@ def train(args):
         opt.step()
         sched.step()
         losses.append(loss.item())
-        if step % log_every == 0 or step == args.steps:
+        if step % every == 0 or step == args.steps:
             ls, lc = ls.detach(), lc.detach()
-            log = {"step": step, "train_l1": float(np.mean(losses[-log_every:])),
+            log = {"step": step, "train_l1": float(np.mean(losses[-every:])),
                    "sigma255": float(ls.exp().mean()), "c": float(lc.exp().mean())}  # fmt: skip
             if held:
                 hs, hc = predict(model, held)
                 log["held_l1"] = float(interp_table(stack(held, "table_l1"), hs, hc).mean())
             print("LOG", json.dumps(log), flush=True)
+            curve.append(log)
     args.out.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), args.out / "predictor.pt")
     params = sum(p.numel() for p in model.parameters())
+    gap = overfit(curve, "train_l1", "held_l1", args.steps)
+    print("OVERFIT_GAP", str(gap).lower(), flush=True)
+    rec = {"fold": args.fold, "params": params, "overfit_gap": gap, "log": curve}
+    (args.out / "predictor_log.json").write_text(json.dumps(rec, indent=1))
     print("PARAMS", params, "TRAIN_DONE", flush=True)
 
 

@@ -34,7 +34,7 @@ def get_config() -> ConfigDict:
     cfg.runner = RUNNER
     cfg.lightning_module = MODULE
     cfg.seed = 0
-    cfg.paths = ConfigDict({"tables": "", "chain": ""})
+    cfg.paths = ConfigDict({"tables": "", "chain": "", "gyro": ""})  # gyro: GyroBlur-Synth dir
     cfg.model = ConfigDict(
         {
             "recipe": {},

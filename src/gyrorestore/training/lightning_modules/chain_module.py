@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import deque
 from typing import Any
 
+import torch
 from ml_collections import ConfigDict
 from torch import Tensor, nn
 
@@ -13,7 +14,7 @@ from gyrorestore.training.base import BaseLightningModule
 from gyrorestore.training.losses.chain import ChainLoss
 from gyrorestore.training.metrics import build_stage_metrics
 
-MODES = ("recipe", "predictor", "refiner", "joint")
+MODES = ("recipe", "predictor", "refiner", "joint", "full_joint")
 CG_WINDOW, CG_MAX_FAILED = 100, 1  # abort: > 1% of steps in any 100-step window had a failed solve
 
 
@@ -68,7 +69,8 @@ class ChainLightningModule(BaseLightningModule):
         """The configured path's predictions.
 
         batch: a ChainBatch.
-        Returns: any of "recipe", "params_h", "params_hp", "z1", "x_hat".
+        Returns: any of "recipe", "params_h", "params_hp", "z1", "x_hat"; full_joint also
+        "empty_support" (samples that fell back to H: the live H′ left no valid pixel).
         """
         m, out = self.model, {}
         if self.mode == "recipe":
@@ -78,6 +80,8 @@ class ChainLightningModule(BaseLightningModule):
         if self.mode == "refiner":
             out["z1"] = batch.z1
             out["x_hat"] = m.refine(batch.s1, batch.z1, batch.r1, batch.light, batch.valid)
+        if self.mode == "full_joint":
+            out |= self._full_joint(batch)
         if self.mode == "joint":
             # σ_n of the frame on H′ (its support differs from H's); H's if no companion
             sigma_hp = getattr(batch, "sigma_n_hp", None)
@@ -97,11 +101,73 @@ class ChainLightningModule(BaseLightningModule):
             out["x_hat"] = m.refine(s1, z1, r1, batch.light, batch.valid)
         return out
 
+    def _full_joint(self, batch: Any) -> dict[str, Any]:
+        """019 §32 fully joint (user decision 29 Oct): RecipeNet → live H′ (hprime, differentiable)
+        → predictor on the H maps + RecipeNet's outputs (user choice (a)) → implicit solve with the
+        pose gradient → DRUNet → refiner; r1's value on the live H′, its pose gradient cut (b)."""
+        m = self.model
+        recipe = m.predict_recipe(batch.inputs_h, batch.sigma_n, batch.gyro)
+        log_sigma, log_c = m.predict_params(batch.inputs_h, batch.sigma_n, recipe)
+        ops, poses, support, valid, empty = self._live_operators(batch, recipe)
+        z1, s1, r1 = m.restore_batch(batch.y, ops, support, batch.sigma_n, log_sigma, log_c,
+                                     batch.sigma_u_q, self.cg_steps, poses=poses)  # fmt: skip
+        return {"recipe": recipe, "params_h": (log_sigma, log_c), "z1": z1, "empty_support": empty,
+                "x_hat": m.refine(s1, z1, r1, batch.light, valid)}  # fmt: skip
+
+    def _live_operators(self, batch: Any, recipe: Tensor) -> tuple[list, list, Tensor, Tensor, int]:
+        """Per sample: H′ poses from hprime (graph to `recipe`), a cached crop operator on their
+        detached values, the support (valid ∧ ¬light, no grad). A sample whose H′ leaves no
+        valid pixel falls back to its H (no recipe gradient) and is counted."""
+        from gyrorestore import hprime
+        from gyrorestore.operator import MotionBlur, valid_mask
+        from gyrorestore.training.datasets.chain import CROP_CACHE_ENTRIES
+
+        size = tuple(batch.y.shape[-2:])
+        ops, poses, supports, valids, empty = [], [], [], [], 0
+        for i, g in enumerate(batch.geometry):
+            h, w = hprime.poses(g, recipe[i])
+            h, w = h.float().to(self.device), w.float().to(self.device)
+            valid = valid_mask(h.detach(), w, size)
+            support = valid & (batch.light[i, 0] == 0)
+            if not support.any():  # ponytail: fall back to H rather than drop the sample
+                empty += 1
+                ops.append(batch.ops[i])
+                poses.append(None)
+                supports.append(batch.support[i])
+                valids.append(batch.valid[i])
+                continue
+            op = MotionBlur(h.detach(), w, size, mask=valid, cache_entries=CROP_CACHE_ENTRIES,
+                            gather_adjoint=True)  # fmt: skip
+            ops.append(op)
+            poses.append(h)
+            supports.append(support)
+            valids.append(valid[None].float())
+        return ops, poses, torch.stack(supports), torch.stack(valids), empty
+
+    def configure_gradient_clipping(self, optimizer: Any, gradient_clip_val: Any = None,
+                                    gradient_clip_algorithm: Any = None) -> None:  # fmt: skip
+        """Per param group: a group spec's "clip" (max L2 norm) clips that group alone; the pre-clip
+        norm and whether it clipped are logged per group ("name"), so the clipped fraction is the
+        epoch mean. Groups without "clip" fall back to the trainer's global setting."""
+        for i, group in enumerate(optimizer.param_groups):
+            name = group.get("name", str(i))
+            params = [q for q in group["params"] if q.grad is not None]
+            if not params or group.get("clip") is None:
+                continue
+            norm = torch.nn.utils.clip_grad_norm_(params, group["clip"])
+            self.log(f"train/grad_norm/{name}", norm, on_step=True, on_epoch=True)
+            self.log(f"train/clipped/{name}", (norm > group["clip"]).float(), on_epoch=True)
+        if gradient_clip_val:
+            self.clip_gradients(optimizer, gradient_clip_val, gradient_clip_algorithm)
+
     def _step(self, batch: Any, stage: str) -> Tensor:
         self.model.cg_stats.clear()
         out = self.outputs(batch)
         if not all(st["forward_converged"] for st in self.model.cg_stats):
             raise CGConvergenceError(f"{stage}: a forward solve hit the {self.cg_steps} cap")
+        if "empty_support" in out:
+            self.log(f"{stage}/empty_support", float(out["empty_support"]), on_epoch=True,
+                     reduce_fx="sum", batch_size=len(batch))  # fmt: skip
         self._log_cg(stage, "forward_iters")
         self._log_cg(stage, "forward_converged")
         self._log_cg(stage, "forward_iters", reduce="max")

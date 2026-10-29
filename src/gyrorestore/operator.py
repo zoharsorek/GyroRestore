@@ -28,6 +28,7 @@ class MotionBlur:
         *,
         mask: Tensor | None = None,
         cache_entries: int | None = None,
+        gather_adjoint: bool = False,
     ):
         if homographies.ndim != 3 or homographies.shape[1:] != (3, 3):
             raise ValueError("homographies must have shape Q x 3 x 3")
@@ -66,6 +67,9 @@ class MotionBlur:
         self.calls = {"forward": 0, "adjoint": 0}
         self._cache = None
         self.cache_entries = CACHE_ENTRIES if cache_entries is None else cache_entries
+        # Cached adjoint as a padded per-target gather (no scatter_add: deterministic on CUDA
+        # without the sort-based fallback, 3.4-8.4x slower on the L4, 019 §32 smoke 2).
+        self.gather_adjoint, self._transpose = gather_adjoint, None
 
     def _stencil(self, pose: Tensor) -> tuple[Tensor, Tensor, Tensor]:
         h, w = self.shape
@@ -87,7 +91,7 @@ class MotionBlur:
     def drop_cache(self) -> None:
         """Free the cached stencils (rebuilt on the next call): bounds memory when many
         operators with large caches are alive at once."""
-        self._cache = None
+        self._cache = self._transpose = None
 
     def _check_image(self, image: Tensor):
         if image.ndim != 3 or tuple(image.shape[-2:]) != self.shape or image.shape[0] < 1:
@@ -129,6 +133,40 @@ class MotionBlur:
             self._cache = cache
         return self._cache
 
+    def _transposed(self):
+        """Per cache block, the adjoint as a padded gather: for target pixel j, slots k <
+        count[j] hold (observation pixel, coefficient) of the entries scattering into j, in
+        stable entry order; empty slots point at a zero pad pixel. Built with a stable sort,
+        searchsorted and gathers only (deterministic everywhere)."""
+        if self._transpose is None:
+            pixels = self._pixels.shape[1]
+            device = self.weights.device
+            blocks = []
+            for indices, coefficients in self._cache:
+                # zero-coefficient entries (off-support, clamped onto edge pixels) add nothing
+                # but would pile onto a few targets and blow up the padded width
+                keep = coefficients.flatten().nonzero().squeeze(1)
+                target = indices.flatten()[keep]
+                count = target.numel()
+                target, order = torch.sort(target, stable=True)
+                source = (keep[order] % pixels).to(torch.int32)
+                coefficient = coefficients.flatten()[keep[order]]
+                offsets = torch.searchsorted(target, torch.arange(pixels + 1, device=device))
+                counts = offsets[1:] - offsets[:-1]
+                slots = torch.arange(int(counts.max()), device=device)
+                entry = (offsets[:-1, None] + slots).clamp(max=count - 1)
+                valid = slots < counts[:, None]
+                pad = torch.full((), pixels, dtype=torch.int32, device=device)
+                blocks.append(
+                    (
+                        torch.where(valid, source[entry], pad),
+                        torch.where(valid, coefficient[entry], 0),
+                    )
+                )
+                del keep, target, order, source, coefficient, entry, valid
+            self._transpose = blocks
+        return self._transpose
+
     def _forward(self, image: Tensor) -> Tensor:
         cache = None if self._differentiable_poses() else self._cached()
         if cache is not None:
@@ -144,6 +182,13 @@ class MotionBlur:
 
     def _adjoint(self, residual: Tensor) -> Tensor:
         cache = None if self._differentiable_poses() else self._cached()
+        if cache is not None and self.gather_adjoint:
+            flat = (residual * self.mask).flatten(1)
+            padded = torch.cat((flat, flat.new_zeros(flat.shape[0], 1)), 1)
+            result = torch.zeros_like(flat)
+            for source, coefficients in self._transposed():
+                result = result + (padded[:, source] * coefficients).sum(-1)
+            return result.reshape_as(residual)
         if cache is not None:
             flat = (residual * self.mask).flatten(1)
             result = torch.zeros_like(flat)

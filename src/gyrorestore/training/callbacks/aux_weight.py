@@ -59,3 +59,29 @@ def calibrate(
             sums[t] += float(values[t])
         n += 1
     return {t: s / n for t, s in sums.items()}
+
+
+class TableAnchorSwitch(L.Callback):
+    """019 §32 user choice (c), pre-registered: the table_l1 weight goes to 0 (for the rest of the
+    run) once the median live-vs-table gap exceeds `threshold` for `epochs` consecutive val
+    epochs; recorded in table_anchor.json."""
+
+    def __init__(self, threshold: float = 0.1, epochs: int = 2,
+                 metric: str = "val/table_gap/median") -> None:  # fmt: skip
+        """threshold: median relative gap; epochs: consecutive val epochs; metric: logged key."""
+        self.threshold, self.epochs, self.metric = threshold, epochs, metric
+        self.streak, self.off_at = 0, None
+
+    def on_validation_end(self, trainer: L.Trainer, pl_module: L.LightningModule) -> None:
+        # after the module's epoch-end logging (callback epoch-end hooks run before it)
+        gap = trainer.callback_metrics.get(self.metric)
+        if gap is None or self.off_at is not None or trainer.sanity_checking:
+            return
+        self.streak = self.streak + 1 if float(gap) > self.threshold else 0
+        if self.streak >= self.epochs:
+            pl_module.loss_weights["table_l1"] = 0.0
+            self.off_at = int(trainer.global_step)
+            record = {"off_at_step": self.off_at, "gap": float(gap), "threshold": self.threshold}
+            out = Path(trainer.default_root_dir) / "table_anchor.json"
+            out.write_text(json.dumps(record, indent=1) + "\n")
+            print("TABLE_ANCHOR_OFF", json.dumps(record), flush=True)

@@ -278,3 +278,42 @@ def test_implicit_pair_savings_are_bit_exact(monkeypatch):
 def test_second_backward_rebuilds_the_dropped_cache():
     first, second, op = _implicit_grads(5, 35.0, 0.4, retain=True)
     assert torch.equal(first, second) and op._cache is None
+
+
+def test_pose_gradient_loop_equals_one_shot_autograd():
+    """Auditor condition 8: the per-pose loop's gradient ≡ one autograd pass (≤ 1e-10, float64)."""
+    from gyrorestore.chain import pose_gradient
+
+    y, op, mask = _float64_problem(5)
+    g = torch.Generator().manual_seed(1)
+    image, target = (torch.randn(y.shape, generator=g, dtype=torch.float64) for _ in range(2))
+    looped = pose_gradient(op, image, target)
+    poses = op.homographies.clone().requires_grad_(True)
+    live = MotionBlur(poses, op.weights, op.shape, mask=op.mask)
+    (shot,) = torch.autograd.grad((live.forward(image) * target).sum(), poses)
+    assert ((looped - shot).abs().max() / shot.abs().max()).item() <= 1e-10
+
+
+def test_implicit_pose_gradient_matches_a_taped_converged_solve():
+    """019 §32 fully joint step 2: dL/dθ from the implicit solve vs autograd through a fixed-K
+    solve converged to 1e-12 with differentiable poses (float64 toys; M fixed)."""
+    from gyrorestore.chain import LAMBDA, ImplicitSolve, _normal
+    from gyrorestore.solver import conjugate_gradient
+
+    for seed, (s0_, c0) in ((5, (35.0, 0.4)), (6, (140.0, 0.05))):
+        y, op, mask = _float64_problem(seed)
+        g = torch.randn(y.shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
+        c = torch.tensor(c0, dtype=torch.float64)
+        rho = LAMBDA * 0.02**2 / (torch.tensor(s0_, dtype=torch.float64) / 255) ** 2
+        poses = op.homographies.clone().requires_grad_(True)
+        fixed = MotionBlur(poses.detach(), op.weights, op.shape, mask=op.mask)
+        (g * ImplicitSolve.apply(c, rho, y, mask, fixed, 300, {}, poses)).sum().backward()
+        implicit = poses.grad
+        taped_poses = op.homographies.clone().requires_grad_(True)
+        live = MotionBlur(taped_poses, op.weights, op.shape, mask=op.mask)
+        rhs = c * live.adjoint(y * mask) + rho * y
+        x = conjugate_gradient(_normal(c, rho, live, mask), rhs, initial=y, steps=3000,
+                               rtol=1e-12, atol=0.0, check=False).image  # fmt: skip
+        (taped,) = torch.autograd.grad((g * x).sum(), taped_poses)
+        rel = ((implicit - taped).abs().max() / taped.abs().max()).item()
+        assert rel <= 1e-4, (seed, rel)

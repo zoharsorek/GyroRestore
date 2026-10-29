@@ -67,9 +67,12 @@ def _block(cin, cout):
 
 
 class ParamPredictor(nn.Module):
-    """[9-ch full-frame map (y γ 3, r0 3, psf_len, light_y, valid), σ_u] → (log σ, log c)."""
+    """[9-ch full-frame map (y γ 3, r0 3, psf_len, light_y, valid), σ_u] → (log σ, log c).
 
-    def __init__(self, widths=(16, 32, 64, 96), hidden=64):
+    recipe_dim > 0 (019 §32 fully joint): RecipeNet's outputs also enter the hidden layer through
+    a zero-initialised linear map, so at init the output is bit-identical to recipe_dim = 0."""
+
+    def __init__(self, widths=(16, 32, 64, 96), hidden=64, recipe_dim=0):
         super().__init__()
         chans = (10, *widths)
         self.encoder = nn.Sequential(
@@ -79,11 +82,22 @@ class ParamPredictor(nn.Module):
         self.out = nn.Linear(hidden, 2)
         nn.init.zeros_(self.out.weight)
         nn.init.zeros_(self.out.bias)
+        self.recipe = nn.Linear(recipe_dim, hidden) if recipe_dim else None
+        if self.recipe is not None:
+            nn.init.zeros_(self.recipe.weight)
+            nn.init.zeros_(self.recipe.bias)
 
-    def forward(self, inputs: Tensor, sigma_u: Tensor) -> tuple[Tensor, Tensor]:
+    def forward(
+        self, inputs: Tensor, sigma_u: Tensor, recipe: Tensor | None = None
+    ) -> tuple[Tensor, Tensor]:
         x = inputs.float()
         x = torch.cat([x[:, :6], torch.log1p(x[:, 6:7].clamp_min(0)) / 5, x[:, 7:]], 1)
         s = torch.log(sigma_u.float().clamp_min(1e-4)).view(-1, 1, 1, 1) / 5
         x = torch.cat([x, s.expand(-1, 1, *x.shape[-2:])], 1)
-        u, v = self.out(self.head(self.encoder(x).mean((2, 3)))).unbind(1)
+        features = self.encoder(x).mean((2, 3))
+        if self.recipe is None:
+            hidden = self.head(features)
+        else:
+            hidden = self.head[1](self.head[0](features) + self.recipe(recipe.float()))
+        u, v = self.out(hidden).unbind(1)
         return sigma_map(u), c_map(v)

@@ -64,6 +64,28 @@ def _normal(c: Tensor, rho: Tensor, op: MotionBlur, mask: Tensor):
     return apply
 
 
+def pose_gradient(op: MotionBlur, image: Tensor, target: Tensor) -> Tensor:
+    """d/dθ ⟨H_θ image, target⟩ for every pose, one pose at a time (bounded memory: one pose's
+    stencil graph alive; H_θ v = mask · Σ_p w_p S_p(θ_p) v, so pose p's gradient needs only S_p).
+
+    op: the operator (its homographies, weights and mask; poses are re-stenciled with grad).
+    image, target: C×H×W.
+    Returns: P×3×3, the gradient w.r.t. op.homographies.
+    """
+    flat = image.flatten(1)
+    weighted = (target * op.mask).flatten(1)
+    out = torch.zeros_like(op.homographies)
+    with torch.enable_grad():
+        for p, (pose, weight) in enumerate(zip(op.homographies, op.weights, strict=True)):
+            if weight == 0:
+                continue
+            pose = pose.detach().requires_grad_(True)
+            indices, coefficients, _ = op._stencil(pose)
+            value = weight * ((flat[:, indices] * coefficients).sum(1) * weighted).sum()
+            (out[p],) = torch.autograd.grad(value, pose)
+    return out
+
+
 class ImplicitSolve(torch.autograd.Function):
     """x* = A⁻¹ b, A = c·HᵀMH + ρI, b = c·HᵀMy + ρy: restore_pnp's own converged solve forward
     (from y, rtol 1e-5, its true-residual restart), implicit gradients backward from one adjoint
@@ -73,11 +95,15 @@ class ImplicitSolve(torch.autograd.Function):
     stays the gates' solve): at rtol 1e-5 alone the gradient was off by ~1e-3 relative (29 Oct,
     float64 toy problems). Float32 cannot reach float64's rtols (019 §32 float32 disclosure), so
     GRAD_RTOL is per dtype; the adjoint is capped at ADJOINT_CAP. stats gets each solve's
-    iterations and converged."""
+    iterations and converged.
+    poses (optional, P×3×3, may require grad): the homographies `op` was built from (detached);
+    their gradient is dL/dθ = c[(∂H λ)ᵀM r − (Hλ)ᵀM ∂H x*], r = y − Hx* (019 §32 fully joint;
+    M treated as fixed: piecewise constant), from one autograd pass per pose (pose_gradient)."""
 
     @staticmethod
     def forward(ctx: Any, c: Tensor, rho: Tensor, y: Tensor, mask: Tensor, op: MotionBlur,
-                cap: int, stats: dict[str, int]) -> Tensor:  # fmt: skip
+                cap: int, stats: dict[str, int],
+                poses: Tensor | None = None) -> Tensor:  # fmt: skip
         c0, r0 = c.detach(), rho.detach()
         rhs = c0 * op.adjoint(y * mask) + r0 * y
         solve = conjugate_gradient(_normal(c0, r0, op, mask), rhs, initial=y, steps=cap, rtol=1e-5)
@@ -107,10 +133,18 @@ class ImplicitSolve(torch.autograd.Function):
                 adj.iterations,
                 adj.converged,
             )
-            grad_c = (lam * op.adjoint((y - op.forward(x)) * mask)).sum()
+            residual = (y - op.forward(x)) * mask
+            grad_c = (lam * op.adjoint(residual)).sum()
             grad_rho = (lam * (y - x)).sum()
+            grad_poses = None
+            if len(ctx.needs_input_grad) > 7 and ctx.needs_input_grad[7]:
+                h_lam = op.forward(lam) * mask
+                grad_poses = c * pose_gradient(
+                    op, torch.cat((lam, x)), torch.cat((residual, -h_lam))
+                )
             op.drop_cache()
-        return grad_c, grad_rho, None, None, None, None, None
+        grads = (grad_c, grad_rho, None, None, None, None, None, grad_poses)
+        return grads[: len(ctx.needs_input_grad)]  # called with or without poses
 
 
 class ChainModel(nn.Module):
@@ -170,14 +204,19 @@ class ChainModel(nn.Module):
         """
         return self.recipe(inputs, sigma_n, gyro)
 
-    def predict_params(self, inputs: Tensor, sigma_n: Tensor) -> tuple[Tensor, Tensor]:
+    def predict_params(
+        self, inputs: Tensor, sigma_n: Tensor, recipe: Tensor | None = None
+    ) -> tuple[Tensor, Tensor]:
         """Per-image (log σ ×1/255, log c), inside the predictor's clamps.
 
         inputs: B×9×h×w maps.
         sigma_n: B blind noise σ.
+        recipe: B×10 RecipeNet outputs (a predictor built with recipe_dim = 10), or None.
         Returns: (log σ, log c), each B.
         """
-        return self.predictor(inputs, sigma_n)
+        if recipe is None:
+            return self.predictor(inputs, sigma_n)
+        return self.predictor(inputs, sigma_n, recipe)
 
     def restore(
         self,
@@ -190,6 +229,7 @@ class ChainModel(nn.Module):
         sigma_u_q: Tensor,
         cg_steps: int,
         taped: bool = False,
+        poses: Tensor | None = None,
     ) -> tuple[Tensor, Tensor]:
         """The 1-stage pipeline on one crop, differentiable in σ and c.
 
@@ -202,6 +242,8 @@ class ChainModel(nn.Module):
         sigma_u_q: Q quantiles of the full frame's z^(1/γ − 1) at the 1-step early stop.
         cg_steps: CG iteration cap (restore_pnp's 300); the solve stops at rtol 1e-5 · ‖rhs‖.
         taped: tests only: autograd through exactly cg_steps iterations instead of implicit.
+        poses: the homographies `op` was built from, carrying the graph to RecipeNet (fully joint):
+        the implicit solve returns their gradient.
         Returns: (z1 the denoised output, s1 the CG solve), each 3×S×S.
         """
         mask = support[None].expand(3, -1, -1).to(y.dtype)
@@ -217,7 +259,7 @@ class ChainModel(nn.Module):
         else:
             stats: dict[str, int] = {}
             self.cg_stats.append(stats)
-            s1 = ImplicitSolve.apply(c, rho, y, mask, op, cg_steps, stats)
+            s1 = ImplicitSolve.apply(c, rho, y, mask, op, cg_steps, stats, poses)
         return self.denoise(s1[None], sigma_u_from_quantiles(sigma_u_q, sigma255 / 255))[0], s1
 
     def denoise(self, s1: Tensor, sigma_u: Tensor) -> Tensor:
@@ -244,6 +286,7 @@ class ChainModel(nn.Module):
         log_c: Tensor,
         sigma_u_q: Tensor,
         cg_steps: int,
+        poses: Sequence[Tensor] | None = None,
     ) -> tuple[Tensor, Tensor, Tensor]:
         """restore() per sample (each crop has its own operator), plus r1 = Hᵀ(H s1 − y).
 
@@ -255,6 +298,8 @@ class ChainModel(nn.Module):
         log_c: B; c is capped at 1, restore_pnp's data-weight range.
         sigma_u_q: B×Q.
         cg_steps: CG iteration cap.
+        poses: per sample, the live homographies each op was built from (fully joint), or None.
+        r1's value uses the live operator; its pose gradient is cut (019 §32 user choice (b)).
         Returns: (z1, s1, r1), each B×3×S×S.
         """
         z1, s1, r1 = [], [], []
@@ -268,6 +313,7 @@ class ChainModel(nn.Module):
                 log_c[i].exp().clamp(max=1.0),
                 sigma_u_q[i],
                 cg_steps,
+                poses=None if poses is None else poses[i],
             )
             z1.append(z)
             s1.append(s)

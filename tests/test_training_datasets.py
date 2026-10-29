@@ -186,7 +186,7 @@ def test_crops_record_and_identity_hprime_on_a_real_crop():
 
 def _fake(rec: dict) -> TableShards:
     ds = TableShards.__new__(TableShards)
-    ds.rows, ds.hps, ds.image = [rec], None, True
+    ds.rows, ds.hps, ds.image, ds.geometry = [rec], None, True, None
     return ds
 
 
@@ -208,12 +208,23 @@ def _cache_vs_stream(h: torch.Tensor, w: torch.Tensor, seed: int) -> None:
     assert (abs(lhs - rhs) / abs(lhs)).item() <= 1e-5  # adjoint identity
     cached.drop_cache()
     assert cached._cache is None and torch.equal(cached.forward(x), hx)  # rebuilt identically
+    # the deterministic gather adjoint (training crop operators, 019 §32 item 1)
+    gather = MotionBlur(h, w, (384, 384), cache_entries=CROP_CACHE_ENTRIES, gather_adjoint=True)
+    hty_g = gather.adjoint(y)
+    assert ((hty_g - hty).abs().max() / hty.abs().max()).item() <= 1e-5
+    lhs, rhs = (gather.forward(x).double() * y).sum(), (x.double() * hty_g).sum()
+    assert (abs(lhs - rhs) / abs(lhs)).item() <= 1e-5
+    gather.drop_cache()
+    assert gather._transpose is None and torch.equal(
+        gather.adjoint(y), hty_g
+    )  # rebuilt identically
 
 
 @pytest.mark.skipif(not TIMING_CROPS.exists(), reason="needs the §32 timing crops (SSD)")
 def test_crop_cache_equals_streaming_on_the_timing_crops():
     """Auditor (019 §32 operator): cached vs streamed forward/adjoint ≤ 1e-5 relative, adjoint
-    identity ≤ 1e-5, on the tail (P 195), p95 (P 87) and median (P 37) crops."""
+    identity ≤ 1e-5, the gather adjoint ≡ the scatter adjoint ≤ 1e-5, on the tail (P 195), p95
+    (P 87) and median (P 37) crops."""
     items = torch.load(TIMING_CROPS, weights_only=False)["items"]
     for i, band in enumerate(("median", "p95", "tail")):
         _cache_vs_stream(*items[band]["poses"], seed=i)
@@ -260,3 +271,18 @@ def test_gate_paths_never_get_the_crop_cache_limit():
     files = {f for closure in pins["closures"].values() for f in closure}
     assert files and "src/gyrorestore/training/datasets/chain.py" not in files
     assert not [f for f in files if "CROP_CACHE_ENTRIES" in (root / f).read_text()]
+
+
+def test_crop_operators_use_the_gather_adjoint_and_it_runs_under_strict_determinism():
+    from gyrorestore.training.datasets.chain import ChainBatch
+
+    poses = [(torch.eye(3).repeat(3, 1, 1), torch.full((3,), 1 / 3))]
+    poses[0][0][:, 0, 2] = torch.tensor([-1.5, 0.0, 1.5])
+    op = ChainBatch(poses=poses, support=torch.ones(1, 24, 24, dtype=torch.bool)).to("cpu").ops[0]
+    assert op.gather_adjoint
+    previous = torch.are_deterministic_algorithms_enabled()
+    torch.use_deterministic_algorithms(True, warn_only=False)
+    try:
+        op.adjoint(torch.rand(3, 24, 24))  # must not hit a nondeterministic op
+    finally:
+        torch.use_deterministic_algorithms(previous)

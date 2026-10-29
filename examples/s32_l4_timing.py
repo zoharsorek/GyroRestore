@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 import torch
+from torch import Tensor
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -122,6 +123,33 @@ def build_full(crops: Path, out: Path) -> None:
             "sigma_u_q": sigma_u_quantiles(y),
         }  # fmt: skip
         print("FULL", band, case, len(op.weights), tuple(y.shape), flush=True)
+    torch.save({"items": items}, out)
+
+
+def build_geometry(crops: Path, out: Path) -> None:
+    """Smoke 3: each timing crop's hprime.Geometry (its seeded s30 crop box, recomputed), the
+    observed gyro RecipeNet reads (s30_table.gyro_of) and the true recipe labels."""
+    import r27_refiner as r27
+    import s30_table as tab
+
+    from gyrorestore import hprime
+    from gyrorestore.benchmark import K
+    from gyrorestore.recipe_head import labels
+
+    starts, st = tab.stream(tab.ROOT)
+    items = {}
+    for band, crop in torch.load(crops, weights_only=False)["items"].items():
+        case = int(crop["case"])
+        k, p, rng = tab.draw_of(case, 0)
+        op = r27.operator(case, p, starts, st, 0, torch.device("cpu"))
+        top, left, cop = tab.crop_of(op, rng)
+        if not torch.allclose(cop.homographies.float(), crop["poses"][0]):
+            raise RuntimeError(f"{band}: recomputed crop box disagrees with crops.pt")
+        g = hprime.geometry(case, 0, p, (top, left), len(cop.weights), starts, st, K)
+        items[band] = {"geometry": g, "box": (top, left),
+                       "gyro": torch.as_tensor(tab.gyro_of(case, p, starts, st, 0)),
+                       "recipe": labels(vars(p))}  # fmt: skip
+        print("GEOMETRY", band, case, (top, left), len(cop.weights), flush=True)
     torch.save({"items": items}, out)
 
 
@@ -225,6 +253,7 @@ def timing(
     drunet: str | None,
     commit_file: Path | None,
     full: Path | None = None,
+    geom: Path | None = None,
 ) -> None:
     from gyrorestore.training import datasets
     from gyrorestore.training.config import load_config
@@ -272,6 +301,10 @@ def timing(
         for r in range(BATCH8_STEPS):
             emit({"band": "median×8", "point": "refit", "repeat": r,
                   **step(m, batch8, POINTS["refit"], device)})  # fmt: skip
+    elif geom is not None:  # smoke 3 (019 §32: gather adjoint, reproducibility, fully joint)
+        smoke3(m, cfg, items, torch.load(geom, weights_only=False)["items"],
+               None if full is None else torch.load(full, weights_only=False)["items"],
+               device, emit)  # fmt: skip
     else:  # smoke 2: deterministic OFF/ON on crops, then full frames (deterministic ON)
         for det in (False, True):
             torch.use_deterministic_algorithms(det, warn_only=True)
@@ -302,6 +335,88 @@ def timing(
     print("TIMING_DONE", out / "timing.json", flush=True)
 
 
+def fingerprint(m, batch, point, device) -> tuple[Tensor, list[Tensor]]:
+    """One joint step at a pinned (σ, c): the loss and every gradient (pinned params included)."""
+    n = len(batch)
+    log_s = torch.full((n,), math.log(point[0]), device=device, requires_grad=True)
+    log_c = torch.full((n,), math.log(point[1]), device=device, requires_grad=True)
+    m.model.predict_params = lambda *_: (log_s, log_c)
+    m.zero_grad(set_to_none=True)
+    terms = m.loss_fns["chain"](m.outputs(batch), batch)
+    loss = terms["image_l1"] + 0.1 * terms["table_l1"]
+    loss.backward()
+    grads = [log_s.grad, log_c.grad] + [q.grad for q in m.parameters() if q.grad is not None]
+    return loss.detach().clone(), [gr.detach().clone() for gr in grads]
+
+
+def smoke3(m, cfg, items, geoms, frames, device, emit) -> None:
+    """Rows: crops × {corner, refit} + batch 8 with deterministic OFF and ON (the gather adjoint);
+    one step under warn_only=False (strict); the run-to-run pair (tail refit, deterministic ON,
+    torch.equal of the loss and every gradient); the pose-gradient pass per crop; one fully joint
+    step per crop at the refit point; the median full frame at the refit point (gather adjoint)."""
+    from gyrorestore.chain import pose_gradient
+    from gyrorestore.operator import MotionBlur
+    from gyrorestore.training.datasets.chain import collate
+    from gyrorestore.training.lightning_modules.chain_module import ChainLightningModule
+
+    for det in (False, True):
+        torch.use_deterministic_algorithms(det, warn_only=True)
+        for band, item in items.items():
+            for name, point in POINTS.items():
+                emit({"kind": "crop", "band": band, "point": name, "deterministic": det,
+                      **guarded(m, lambda i=item: collate([i]).to(device), point, device,
+                                ROW_TIMEOUT["crop"])})  # fmt: skip
+        emit({"kind": "crop", "band": "median×8", "point": "refit", "deterministic": det,
+              **guarded(m, lambda: collate([items["median"]] * 8).to(device), POINTS["refit"],
+                        device, ROW_TIMEOUT["crop"])})  # fmt: skip
+    torch.use_deterministic_algorithms(True, warn_only=False)
+    try:
+        step(m, collate([items["median"]]).to(device), POINTS["refit"], device)
+        strict = {"status": "ok"}
+    except RuntimeError as e:  # a nondeterministic op left on the training path
+        strict = {"status": "error", "error": str(e)[:400]}
+    emit({"kind": "strict", "band": "median", "point": "refit", **strict})
+    torch.use_deterministic_algorithms(True, warn_only=True)
+    batch = collate([items["tail"]]).to(device)
+    (l1, g1), (l2, g2) = (fingerprint(m, batch, POINTS["refit"], device) for _ in range(2))
+    same = all(torch.equal(a, b) for a, b in zip(g1, g2, strict=True))
+    emit({"kind": "repro", "band": "tail", "point": "refit", "grads": len(g1),
+          "loss_equal": bool(torch.equal(l1, l2)), "grads_equal": same})  # fmt: skip
+    for band, item in items.items():
+        h, w = (t.to(device) for t in item["poses"])
+        op = MotionBlur(h, w, tuple(item["y"].shape[-2:]), cache_entries=0)
+        gen = torch.Generator(device=device).manual_seed(0)
+        image, target = (torch.randn(6, *item["y"].shape[-2:], generator=gen, device=device)
+                         for _ in range(2))  # fmt: skip
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+            torch.cuda.reset_peak_memory_stats()
+        t = time.perf_counter()
+        grad = pose_gradient(op, image, target)
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        emit({"kind": "pose_gradient", "band": band, "seconds": time.perf_counter() - t,
+              "finite": bool(grad.isfinite().all()),
+              "peak_cuda_gb": torch.cuda.max_memory_allocated() / 2**30
+              if device.type == "cuda" else None})  # fmt: skip
+    from gyrorestore.training.config import load_config
+
+    fj = load_config("gyrorestore.training.configs.s32.full_joint")
+    fj.model.drunet.checkpoint = cfg.model.drunet.checkpoint
+    full_joint = ChainLightningModule(fj).to(device).train()
+    for band, item in items.items():
+        g = geoms[band]
+        extra = {"geometry": g["geometry"], "gyro": g["gyro"].float(), "recipe": g["recipe"]}
+        emit({"kind": "full_joint", "band": band, "point": "refit", "deterministic": True,
+              **guarded(full_joint, lambda i=item, e=extra: collate([{**i, **e}]).to(device),
+                        POINTS["refit"], device, ROW_TIMEOUT["crop"])})  # fmt: skip
+    if frames is not None:
+        emit({"kind": "full", "band": "median", "point": "refit", "operator": "gather",
+              "deterministic": True,
+              **guarded(m, lambda: collate([frames["median"]]).to(device), POINTS["refit"],
+                        device, ROW_TIMEOUT["full"])})  # fmt: skip
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -315,17 +430,23 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--drunet")
     t.add_argument("--commit-file", type=Path, help="default /content/commit.txt without .git")
     t.add_argument("--full", type=Path, help="full-frame items (smoke 2)")
+    t.add_argument("--geom", type=Path, help="crop geometry (smoke 3)")
     f = sub.add_parser("build-full")
     f.add_argument("--crops", type=Path, required=True)
     f.add_argument("--out", type=Path, required=True)
+    gb = sub.add_parser("build-geometry")
+    gb.add_argument("--crops", type=Path, required=True)
+    gb.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a.out, a.poses)
     elif a.cmd == "build-full":
         build_full(a.crops, a.out)
+    elif a.cmd == "build-geometry":
+        build_geometry(a.crops, a.out)
     else:
         os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # as Lightning's deterministic
-        timing(a.crops, a.out, torch.device(a.device), a.drunet, a.commit_file, a.full)
+        timing(a.crops, a.out, torch.device(a.device), a.drunet, a.commit_file, a.full, a.geom)
 
 
 if __name__ == "__main__":

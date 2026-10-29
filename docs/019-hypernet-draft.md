@@ -5553,3 +5553,68 @@ Worst case, by backstops:
   - crops, deterministic ON: re-fit ≈ 34 h ≈ 57 units; corner everywhere ≈ 293 h ≈ 499 units;
   - full frames, deterministic ON, re-fit ≈ 37 h ≈ 63 units; deterministic OFF ≈ 9 h ≈ 16 units (ESTIMATE: scaled by the
     crop OFF/ON ratio, not measured).
+
+### §32 deterministic gather adjoint (item 1) + fully joint steps 1–3 (29 Oct; auditor-approved)
+
+- Item 1: MotionBlur(gather_adjoint=True), used only by the training crop operators (ChainBatch and the live H′ ops;
+  gate default False; the pinned-closure test holds). Per cache block the adjoint is a padded per-target gather table
+  (observation pixel int32, coefficient), built with a stable sort, searchsorted and gathers only; zero-coefficient
+  (off-support, edge-clamped) entries are dropped first (otherwise the padded width blew up: the first CPU check was
+  OOM-killed). The adjoint = gather + sum over slots: no index_add_/scatter_add_/index_put_/cumsum. Padded width 44–56
+  vs mean 41–48. FLOAT-REORDER vs the scatter adjoint: ≤ 1.1e-6 relative on the 3 timing crops (tested ≤ 1e-5 on the
+  3 + 20 crops, adjoint identity ≤ 1e-5, rebuild after drop_cache bit-identical; runs under
+  use_deterministic_algorithms(True, warn_only=False) on CPU; the CUDA proof and the run-to-run torch.equal pair are
+  in smoke 3). CPU per adjoint P 37/87/195: scatter 16/78/118 ms, gather 25/55/105 ms. Transpose memory 170/410/945 MB
+  per crop operator (one alive at a time); ×6.25 on full frames (≈ 5.9 GB at P 195): noted for the full-frame decision.
+- Step 1 (src/gyrorestore/hprime.py): the crop operator H′ = f(RecipeNet outputs, record geometry) in torch, float64,
+  differentiable in all 10 fields. The port skips centre shift → encode → decode → fit_shift → unshift (an identity up
+  to fit_shift's miss) and cancels the shift exactly. FD per field (central, 1e-3 SD, off gyro kinks): 1.3e-10 …
+  1.6e-8. Reproduction (20 crops, zero / true-label / t_d = dr = 0 corrections): ≤ 1.16e-4 px vs the numpy path with
+  the exact shift; ≤ 2.27e-3 px vs the real numpy path. RULING (auditor): bounds 1e-3 px vs the exact-shift reference,
+  5e-3 px vs the stored/real numpy operators (also the dataset-init assert); fit_shift not ported. DISCLOSED: the
+  training H′ and the gate-time H′ (s32_hprime, numpy, fit_shift) differ by ≤ 2.3e-3 px on 29–37 px blurs (fit_shift's
+  d̂ is off by ~0.2 px at small corrected motion, e.g. case 13836).
+- Label leakage (auditor condition): d is fair_field's seeded encoding nuisance shift (supplement_corruption); the port
+  never reads or applies it, and Geometry holds no d, sharp frame or true-corrected H′. The true Perturbation p enters H′
+  ONLY as the miscalibration of the observed inputs (the simulator builds the observed gyro/recipe from the clean
+  stream + p), exactly as on the gate path operator(case, corrected(p, corr)). Tests: Geometry's field list; shifting p
+  and the prediction by the same δ (t_d, bias, pivot, log OIS) or left-multiplying both rotations by the same Q (dr)
+  leaves poses() unchanged ≤ 1e-12 while changing p alone moves it; the gate-path reproduction above; RecipeNet reads
+  inputs_h, sigma_n, gyro and the predictor inputs_h, sigma_n and RecipeNet's output (source-level test). The
+  true-corrected H′ = poses(g, labels(p)) is used only by the pose-error metric and the dataset assert.
+- Step 2 (chain.py): ImplicitSolve(…, poses) returns dL/dθ = c[(∂Hλ)ᵀM r − (Hλ)ᵀM ∂H x*] (M fixed: piecewise
+  constant) via pose_gradient: one autograd pass per pose of ⟨H_θ[λ; x*], [M r; −M Hλ]⟩, no extra CG. Tests: the loop ≡
+  one-shot autograd ≤ 1e-10 (float64); vs autograd through a taped solve converged to 1e-12 with differentiable poses
+  ≤ 1e-4 relative (toys 5, 6). P 195 crop on CPU: 1.1 s, +56 MB peak RSS (one-shot autograd would hold ≈ 4.5 GB).
+- Step 3: mode full_joint (configs/s32/full_joint.py): RecipeNet → hprime.poses (graph) → predictor on inputs_h +
+  sigma_n + RecipeNet's outputs (ParamPredictor recipe_dim 10, zero-initialised: bit-identical at init) → live cached
+  gather-adjoint operator per sample (support = valid ∧ ¬light, no grad) → implicit solve with the pose gradient →
+  DRUNet → refiner (r1's value on the live H′, its pose gradient cut). Terms image_l1 + recipe_mse + table_l1;
+  AuxWeightCalibration sets both anchors to 10 % of image_l1 at step 0; TableAnchorSwitch (pre-registered: weight → 0
+  when val/table_gap/median > 0.1 for 2 consecutive val epochs; table_anchor.json). Metrics: PSNR, gain, ParamStats,
+  VarianceExplained, PoseError (live vs true-corrected H′, px), TableGap. Per-group clipping (configure_gradient_clipping;
+  "clip" 1.0, not tuned; pre-clip norms and the clipped share logged per group); LRs recipe 5e-4, predictor 1e-4,
+  refiner 2.5e-4 (half of run 1); the predictor's recipe layer is a fresh prefix of the warm start. A sample whose live H′
+  leaves no valid pixel falls back to its H (no recipe gradient) and is counted (val/train empty_support).
+- Step 4 (dataset): TableShards(gyro_root=) builds each record's Geometry at init; fails on held/P2/S50 splits, on
+  records on the wrong side of the committed val split, and when the rebuilt uncorrected crop operator differs from the
+  stored one by > 5e-3 px.
+- Regression anchor (auditor condition 1): with RecipeNet frozen and recipe_mse 0, full_joint ≡ the joint mode fed the
+  same live H′, support and maps: loss and refiner grads bit-equal, predictor grads ≤ 1e-6 (one predictor call vs
+  joint's two: float reordering). Gradients of the image loss alone reach recipe, predictor and refiner, none DRUNet.
+- Full suite 670 passed, 9 skipped (slow/data). Pins regenerated (operator.py, solver.py, chain.py, predictor.py are in the
+  gate closures; gate defaults unchanged: gather_adjoint False, no recipe input).
+
+### §32 L4 timing smoke 3: pre-registration
+
+- examples/s32_l4_timing.py time --geom (this commit). Data: crops.pt, full.pt (smoke 2) and geom.pt (SHA in its
+  sidecar: each timing crop's Geometry with its recomputed seeded crop box, which matches crops.pt; the observed gyro
+  s30_table.gyro_of and the true labels).
+- Rows: crops × {corner, refit} + batch-8 median, deterministic OFF and ON, with the gather adjoint (compare to smoke 2's
+  scatter rows); one step under use_deterministic_algorithms(True, warn_only=False) (CUDA proof, auditor item 1.1); the
+  run-to-run pair (tail refit, deterministic ON: torch.equal of the loss and every gradient, item 1.2); the
+  pose-gradient pass per crop (time, peak CUDA, finite); one full_joint training step per crop at the refit point
+  (deterministic ON); the median full frame at refit with the gather adjoint. Per-row timeouts 300 s / 600 s, OOM
+  recorded, timing.json after every row; the step killed at 100 min; VM released at 2.0 h.
+- CPU mechanics check (short timeouts by design): 23 rows; strict ok; repro loss and 184 gradients equal; pose gradient
+  0.24 / 0.51 / 1.16 s at P 37 / 87 / 195; full_joint steps 7.8 / 18.6 / 29.3 s (CPU).

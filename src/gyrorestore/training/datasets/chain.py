@@ -59,6 +59,7 @@ class ChainBatch:
     light: Tensor | None = None
     valid: Tensor | None = None
     poses: list[tuple[Tensor, Tensor]] | None = None
+    geometry: list[Any] | None = None  # hprime.Geometry per sample (fully joint: live H′)
     ops: list[MotionBlur] | None = None
     sigma_u_q: Tensor | None = None
     s1: Tensor | None = None
@@ -82,7 +83,12 @@ class ChainBatch:
             size = tuple(self.support.shape[-2:]) if self.support is not None else None
             ops = [
                 MotionBlur(
-                    h, w, size, mask=valid_mask(h, w, size), cache_entries=CROP_CACHE_ENTRIES
+                    h,
+                    w,
+                    size,
+                    mask=valid_mask(h, w, size),
+                    cache_entries=CROP_CACHE_ENTRIES,
+                    gather_adjoint=True,
                 )
                 for h, w in ((h.to(device), w.to(device)) for h, w in self.poses)
             ]
@@ -108,7 +114,9 @@ def collate(items: Sequence[dict[str, Any]]) -> ChainBatch:
             raise ValueError(f"field {f.name!r} missing from some items")
         values = [it[f.name] for it in items]
         out[f.name] = (
-            values if f.name == "poses" else torch.stack([torch.as_tensor(v) for v in values])
+            values
+            if f.name in ("poses", "geometry")
+            else torch.stack([torch.as_tensor(v) for v in values])
         )
     return ChainBatch(**out)
 
@@ -162,15 +170,56 @@ def base_item(row: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
+VAL_SPLIT = Path(__file__).parents[4] / "reports/s32/val_split.json"
+GEOMETRY_TOL_PX = 5e-3  # torch H′ (exact centre shift) vs the stored numpy operator (auditor)
+
+
+def build_geometry(rows: Sequence[dict[str, Any]], split: str, gyro_root: str) -> list[Any]:
+    """Each record's hprime.Geometry; fails unless the split is train/val, the record ids sit on
+    the right side of the committed val split, and the rebuilt uncorrected crop operator matches
+    the stored one (sampled coordinates ≤ GEOMETRY_TOL_PX).
+
+    rows: Phase A records with crops; split: "train" or "val"; gyro_root: GyroBlur-Synth dir.
+    Returns: one Geometry per row.
+    """
+    import json
+
+    from gyrorestore import hprime
+    from gyrorestore.benchmark import K
+
+    if split not in ("train", "val"):
+        raise ValueError(f"fully joint geometry is for train/val records only, not {split!r}")
+    val = set(json.loads(VAL_SPLIT.read_text())["val_ids"])
+    wrong = [r["case"] for r in rows if (int(r["case"]) in val) != (split == "val")]
+    if wrong:
+        raise ValueError(f"{split} records outside the committed val split rule: {wrong[:5]}")
+    starts, st = hprime.stream(gyro_root)
+    out = []
+    for r in rows:
+        g = hprime.geometry(int(r["case"]), int(r["draw"]), r["perturbation"], r["box"],
+                            len(r["crop_weights"]), starts, st, K)  # fmt: skip
+        built = hprime.sampled(hprime.poses(g)[0])
+        stored = hprime.sampled(torch.as_tensor(r["crop_homographies"]).double())
+        gap = float((built - stored).abs().max())
+        if gap > GEOMETRY_TOL_PX:
+            raise ValueError(f"case {r['case']} draw {r['draw']}: rebuilt H off by {gap:.2e} px")
+        out.append(g)
+    return out
+
+
 class TableShards(Dataset):
     """Phase A table records (one 384² crop each), optionally with crops and H′ companions."""
 
     collate_fn = staticmethod(collate)
 
     def __init__(self, root: str, split: str, fold: str = "none", side: str = "outside",
-                 inputs: str = "h", image: bool = False) -> None:  # fmt: skip
+                 inputs: str = "h", image: bool = False,
+                 gyro_root: str | None = None) -> None:  # fmt: skip
         """root: shard directory; split: "train", "val" or "held"; fold, side: the gate-1 band
-        (see on_side); inputs: "h" or "hp" (also load `_hp` companions); image: crop fields."""
+        (see on_side); inputs: "h" or "hp" (also load `_hp` companions); image: crop fields;
+        gyro_root: the GyroBlur-Synth directory → each item carries its hprime.Geometry (fully
+        joint, train/val only; checked at init against the committed val split and the stored
+        crop operator, ≤ GEOMETRY_TOL_PX)."""
         paths = shard_paths(Path(root), split)
         rows = load_rows(paths)
         hps = load_rows([p.with_name(p.stem + "_hp.pt") for p in paths]) if inputs == "hp" else None
@@ -186,6 +235,7 @@ class TableShards(Dataset):
         self.image = image
         if image and any("y_crop" not in r for r in self.rows):
             raise ValueError("image=True needs records written with s30_table --crops")
+        self.geometry = None if gyro_root is None else build_geometry(self.rows, split, gyro_root)
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -207,6 +257,8 @@ class TableShards(Dataset):
                      "light": row["light_crop"][None].float(),
                      "poses": (src["crop_homographies"], src["crop_weights"]),
                      "sigma_u_q": src["sigma_u_q"].float()}  # fmt: skip
+        if self.geometry is not None:
+            item["geometry"] = self.geometry[i]
         return item
 
 

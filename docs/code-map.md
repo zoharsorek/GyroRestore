@@ -32,6 +32,7 @@
 | `predictor.py` | 019 §30 step 2: learned per-image (σ, c) predictor and its loss-table interpolation. | `test_predictor.py`. |
 | `recipe_head.py` | 019 §31 RecipeNet v2: per-image hand-tuned H recipe numbers (t_d, bias, OIS gain, pivot, dr) from the ×4 maps + gyro; never intrinsics. | `test_recipe_head.py`. |
 | `chain.py` | 019 §32: ChainModel, RecipeNet + (σ, c) predictor + e1 refiner around a frozen DRUNet; the 1-stage pipeline differentiable in (σ, c) with fixed CG iterations. | `test_chain.py`. |
+| `hprime.py` | 019 §32 joint training: the corrected crop operator H′ as a differentiable torch function of RecipeNet's 10 outputs (port of r27.operator → s30 crop_op, exact centre shift), plus its per-record Geometry. | `test_hprime.py`: numpy reproduction on 20 crops (zero, true and t_d = dr = 0 corrections), per-field finite differences, so3_log round trip. |
 
 `__init__.py` is a package docstring only. The scalar dense reference in
 `tests/conftest.py` backs the analytic interpolation and dense-solver comparisons.

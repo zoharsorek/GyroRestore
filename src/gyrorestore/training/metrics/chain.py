@@ -114,3 +114,58 @@ class PSNRGain(Metric):
     def compute(self) -> Tensor:
         """Returns: mean gain in dB."""
         return self.total / self.n
+
+
+class TableGap(Metric):
+    """Per sample |L1(z1, sharp) − table L1 at the predicted (σ, c)| / table: how far the (σ, c)
+    table (scored on the frozen-RecipeNet operator) is from the live solve; the median drives the
+    pre-registered table_l1 switch-off (019 §32 user choice (c))."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.add_state("gaps", [], "cat")
+        self.add_state("n", torch.zeros((), dtype=torch.float64), "sum")
+
+    def update(self, outputs: Mapping[str, Any], batch: Any) -> None:
+        """outputs: "z1", "params_h"; batch: sharp, table_l1."""
+        if "z1" not in outputs or "params_h" not in outputs or batch.table_l1 is None:
+            return
+        from gyrorestore.predictor import interp_table
+
+        log_sigma, log_c = (t.detach() for t in outputs["params_h"])
+        table = interp_table(batch.table_l1, log_sigma, log_c).detach().double()
+        live = (outputs["z1"].detach() - batch.sharp).abs().flatten(1).mean(1).double()
+        self.gaps.append((live - table).abs() / table.clamp_min(1e-12))
+        self.n += len(table)
+
+    def compute(self) -> dict[str, Tensor]:
+        """Returns: "table_gap/median", "table_gap/mean"."""
+        gaps = torch.cat(self.gaps) if isinstance(self.gaps, list) else self.gaps
+        return {"table_gap/median": gaps.median(), "table_gap/mean": gaps.mean()}
+
+
+class PoseError(Metric):
+    """Mean |sampled coordinate| error (px, 9×9 grid over the crop) of the live H′ vs the
+    true-corrected H′ (hprime.poses at the true labels): the pre-registered recipe guard."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.add_state("total", torch.zeros((), dtype=torch.float64), "sum")
+        self.add_state("n", torch.zeros((), dtype=torch.float64), "sum")
+
+    def update(self, outputs: Mapping[str, Any], batch: Any) -> None:
+        """outputs: "recipe"; batch: geometry, recipe labels."""
+        if "recipe" not in outputs or getattr(batch, "geometry", None) is None:
+            return
+        from gyrorestore import hprime
+
+        with torch.no_grad():
+            for g, pred, truth in zip(batch.geometry, outputs["recipe"], batch.recipe, strict=True):
+                live = hprime.sampled(hprime.poses(g, pred.detach())[0])
+                true = hprime.sampled(hprime.poses(g, truth)[0])
+                self.total += (live - true).norm(dim=1).mean()
+                self.n += 1
+
+    def compute(self) -> Tensor:
+        """Returns: mean pose error in px."""
+        return self.total / self.n

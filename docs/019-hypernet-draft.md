@@ -5624,3 +5624,9 @@ Worst case, by backstops:
   RecipeNet). Empty live support now fails closed: an epoch where more than 1 % of samples fall back to H aborts
   (EMPTY_SUPPORT_MAX); the per-epoch count stays in the CSV log (train/val empty_support). Tests: the module and full
   joint suites (20 passed).
+- PROCESS (auditor flag on the smoke-3 launch): the user's delegation, verbatim: "go ahead, get the auditor's approval"
+  (given for smoke 3 before its quote existed). The quote (expected ≈ 1.0, worst ≈ 4.2 units) was shown to the user
+  before launch with "your earlier go covers it, unless you'd rather confirm again", but the user gave no go on that
+  quote; the launch (22:37) followed the auditor's approval. Rule from now on: every GPU launch's quote (expected AND
+  worst case) goes to the user before launch; a delegated go applies only to the run it names and within the quote the
+  user saw; otherwise wait for the user's go.

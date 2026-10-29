@@ -5651,3 +5651,31 @@ Worst case, by backstops:
   (measured rows); (σ, c) at the (255, 1) corner everywhere ≈ 18.4 s/sample ≈ 99 h ≈ 169 units (estimate: the crop
   corner rows × the measured full_joint/joint refit ratio 1.09). Where the predictor puts (σ, c) sets the cost; the
   CostGuard cap (the user's) bounds it.
+- Auditor gaps on smoke 3 (fixed before any further GPU job): (1) the pull is now verified: examples/vm_sync.py
+  compares the VM listing (name + SHA-256) with the SSD and the standard "<sha256>  <name>" sidecars (test
+  tests/test_vm_sync.py; an empty listing never verifies); the watcher retries list → download → verify until verified
+  or the VM's own release time and only then stops the VM, printing PULL_UNVERIFIED otherwise. (2) Smoke 3's
+  convergence is UNVERIFIED: the timing script calls outputs() directly (no Trainer, so the module's CGConvergenceError
+  check did not run) and the per-solve counts were only in the lost timing.json; smoke 2 (all 21 rows converged) and the
+  CPU mechanics runs carry the convergence evidence. ROW lines now print each solve's [forward, refine, adjoint
+  iterations, all converged]. (3) New sidecars use the standard "<sha256>  <name>" format.
+
+### §32 fully joint: local MPS training smoke (29 Oct; user: "run a real smoke, a few epochs, locally on the Mac, on its MPS, and measure metrics and validate the piping")
+
+- The production path end to end through the Lightning Trainer (gyrorestore.training.run, configs/s32/full_joint,
+  device mps), warm-started from the smoke's merged run-1 heads (s32-smoke/o3/joint_init.ckpt; the predictor's recipe
+  layer fresh), on the smoke's Phase A records (3 train, 1 val crop); 4 epochs × 3 steps at batch 2, val every epoch.
+  Outputs + standard sidecars: benchmarks/s32-mps-smoke. MECHANICS ONLY (MPS rule; 1 val record).
+- Fixed on the way (MPS has no float64): chain metric accumulators are float32 (logged values only; gates use the pinned
+  scripts); hprime.correction moves the prediction to CPU before float64; PoseError adds a Python float.
+- Piping validated: AuxWeightCalibration (step 0 means image_l1 0.0607, recipe_mse 1.765, table_l1 0.0614 → weights
+  recipe_mse 0.0034, table_l1 0.0988; aux_weights.json); val every epoch with every metric (PSNR, gain, ParamStats,
+  VarianceExplained, PoseError, TableGap, empty_support, CG counts and convergence); per-group pre-clip norms and the
+  clipped share (recipe ≈ 0.02, predictor ≈ 0.01–0.02, refiner ≈ 0.24–0.46: CLIP 1.0 never bit); every solve
+  converged (val forward max 42 iterations); no empty support; best checkpoint selected on val/loss/image_l1 (step 12);
+  TableAnchorSwitch armed (gap ≈ 0.04 %, far below 10 %).
+- Trend over 4 epochs (val, 1 record; mechanics only): image_l1 0.0700 → 0.0687, PSNR 20.01 → 20.13 dB, gain over z1
+  0.22 → 0.31 dB, pose error vs the true-corrected H′ 0.139 → 0.108 px.
+- MPS spot check vs CPU (one full_joint forward, same weights, val record): image_l1, recipe_mse, table_l1 and the
+  output mean agree within 1.1e-7 relative.
+- Full suite 672 passed, 9 skipped (with the MPS fixes, vm_sync and the ROW CG counts); pins regenerated (hprime.py is in a gate closure).

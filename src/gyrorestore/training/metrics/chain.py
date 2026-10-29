@@ -1,4 +1,5 @@
-"""019 §32 chain metrics; each takes (outputs, batch) and skips batches without its inputs."""
+"""019 §32 chain metrics; each takes (outputs, batch) and skips batches without its inputs.
+Accumulators are float32 (MPS has no float64; logged values only: gates use the pinned scripts)."""
 
 from __future__ import annotations
 
@@ -24,14 +25,14 @@ class VarianceExplained(Metric):
     def __init__(self) -> None:
         super().__init__()
         for name in ("sq_err", "total", "total_sq"):
-            self.add_state(name, torch.zeros(len(FIELDS), dtype=torch.float64), "sum")
-        self.add_state("n", torch.zeros((), dtype=torch.float64), "sum")
+            self.add_state(name, torch.zeros(len(FIELDS), dtype=torch.float32), "sum")
+        self.add_state("n", torch.zeros((), dtype=torch.float32), "sum")
 
     def update(self, outputs: Mapping[str, Any], batch: Any) -> None:
         """outputs: "recipe" B×10; batch: recipe labels B×10."""
         if "recipe" not in outputs:
             return
-        p, t = outputs["recipe"].detach().double(), batch.recipe.double()
+        p, t = outputs["recipe"].detach().float(), batch.recipe.float()
         self.sq_err += (p - t).square().sum(0)
         self.total += t.sum(0)
         self.total_sq += t.square().sum(0)
@@ -52,14 +53,14 @@ class ParamStats(Metric):
         super().__init__()
         self.key = key
         for name in ("sigma", "c", "sigma_low", "sigma_high", "c_low", "c_high", "c_below"):
-            self.add_state(name, torch.zeros((), dtype=torch.float64), "sum")
-        self.add_state("n", torch.zeros((), dtype=torch.float64), "sum")
+            self.add_state(name, torch.zeros((), dtype=torch.float32), "sum")
+        self.add_state("n", torch.zeros((), dtype=torch.float32), "sum")
 
     def update(self, outputs: Mapping[str, Any], batch: Any) -> None:
         """outputs: (log σ ×1/255, log c) under `key`; batch: unused."""
         if self.key not in outputs:
             return
-        sigma, c = (t.detach().double().exp() for t in outputs[self.key])
+        sigma, c = (t.detach().float().exp() for t in outputs[self.key])
         self.sigma += sigma.sum()
         self.c += c.sum()
         self.sigma_low += (sigma <= GRID_SIGMA[0] * 1.01).sum()
@@ -80,14 +81,14 @@ class PSNR(Metric):
 
     def __init__(self) -> None:
         super().__init__()
-        self.add_state("total", torch.zeros((), dtype=torch.float64), "sum")
-        self.add_state("n", torch.zeros((), dtype=torch.float64), "sum")
+        self.add_state("total", torch.zeros((), dtype=torch.float32), "sum")
+        self.add_state("n", torch.zeros((), dtype=torch.float32), "sum")
 
     def update(self, outputs: Mapping[str, Any], batch: Any) -> None:
         """outputs: "x_hat"; batch: sharp."""
         if "x_hat" not in outputs:
             return
-        self.total += _psnr(outputs["x_hat"].detach(), batch.sharp).double().sum()
+        self.total += _psnr(outputs["x_hat"].detach(), batch.sharp).float().sum()
         self.n += len(batch.sharp)
 
     def compute(self) -> Tensor:
@@ -100,15 +101,15 @@ class PSNRGain(Metric):
 
     def __init__(self) -> None:
         super().__init__()
-        self.add_state("total", torch.zeros((), dtype=torch.float64), "sum")
-        self.add_state("n", torch.zeros((), dtype=torch.float64), "sum")
+        self.add_state("total", torch.zeros((), dtype=torch.float32), "sum")
+        self.add_state("n", torch.zeros((), dtype=torch.float32), "sum")
 
     def update(self, outputs: Mapping[str, Any], batch: Any) -> None:
         """outputs: "x_hat" and "z1"; batch: sharp."""
         if "x_hat" not in outputs or "z1" not in outputs:
             return
         gain = _psnr(outputs["x_hat"].detach(), batch.sharp) - _psnr(outputs["z1"], batch.sharp)
-        self.total += gain.double().sum()
+        self.total += gain.float().sum()
         self.n += len(batch.sharp)
 
     def compute(self) -> Tensor:
@@ -124,7 +125,7 @@ class TableGap(Metric):
     def __init__(self) -> None:
         super().__init__()
         self.add_state("gaps", [], "cat")
-        self.add_state("n", torch.zeros((), dtype=torch.float64), "sum")
+        self.add_state("n", torch.zeros((), dtype=torch.float32), "sum")
 
     def update(self, outputs: Mapping[str, Any], batch: Any) -> None:
         """outputs: "z1", "params_h"; batch: sharp, table_l1."""
@@ -133,8 +134,8 @@ class TableGap(Metric):
         from gyrorestore.predictor import interp_table
 
         log_sigma, log_c = (t.detach() for t in outputs["params_h"])
-        table = interp_table(batch.table_l1, log_sigma, log_c).detach().double()
-        live = (outputs["z1"].detach() - batch.sharp).abs().flatten(1).mean(1).double()
+        table = interp_table(batch.table_l1, log_sigma, log_c).detach().float()
+        live = (outputs["z1"].detach() - batch.sharp).abs().flatten(1).mean(1).float()
         self.gaps.append((live - table).abs() / table.clamp_min(1e-12))
         self.n += len(table)
 
@@ -150,8 +151,8 @@ class PoseError(Metric):
 
     def __init__(self) -> None:
         super().__init__()
-        self.add_state("total", torch.zeros((), dtype=torch.float64), "sum")
-        self.add_state("n", torch.zeros((), dtype=torch.float64), "sum")
+        self.add_state("total", torch.zeros((), dtype=torch.float32), "sum")
+        self.add_state("n", torch.zeros((), dtype=torch.float32), "sum")
 
     def update(self, outputs: Mapping[str, Any], batch: Any) -> None:
         """outputs: "recipe"; batch: geometry, recipe labels."""
@@ -163,7 +164,7 @@ class PoseError(Metric):
             for g, pred, truth in zip(batch.geometry, outputs["recipe"], batch.recipe, strict=True):
                 live = hprime.sampled(hprime.poses(g, pred.detach())[0])
                 true = hprime.sampled(hprime.poses(g, truth)[0])
-                self.total += (live - true).norm(dim=1).mean()
+                self.total += float((live - true).norm(dim=1).mean())
                 self.n += 1
 
     def compute(self) -> Tensor:

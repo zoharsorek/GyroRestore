@@ -128,7 +128,7 @@ def correction(pred: Tensor | None) -> dict[str, Tensor]:
     Returns: {t_d, bias (3), log_ois, pivot (2), dr (3)} as float64 tensors.
     """
     # ponytail: CPU float64 (P ≤ ~200 3×3s); .cpu() keeps the graph, the caller moves the poses
-    v = torch.zeros(10, dtype=torch.float64) if pred is None else pred.double().cpu()
+    v = torch.zeros(10, dtype=torch.float64) if pred is None else pred.cpu().double()
     v = v * torch.tensor(SD, dtype=torch.float64)
     return {"t_d": v[0], "bias": v[1:4], "log_ois": v[4], "pivot": v[5:7], "dr": v[7:10]}
 

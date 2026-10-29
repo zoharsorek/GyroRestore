@@ -1,0 +1,38 @@
+"""examples/vm_sync.py: a VM → SSD pull verifies only with every listed file present, matching
+SHA-256 and a standard sidecar; an empty listing never verifies."""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
+import vm_sync  # noqa: E402
+
+
+def _listing(files: dict[str, bytes]) -> str:
+    return "noise\n" + "".join(
+        f"FILE {n} {hashlib.sha256(b).hexdigest()}\n" for n, b in files.items()
+    )
+
+
+def test_pull_verification(tmp_path: Path):
+    files = {"timing.json": b"{}", "commit.txt": b"abc"}
+    remote = vm_sync.parse(_listing(files))
+    assert vm_sync.problems({}, tmp_path) == ["empty VM listing"]
+    assert vm_sync.problems(remote, tmp_path) == ["missing commit.txt", "missing timing.json"]
+    for n, b in files.items():
+        (tmp_path / n).write_bytes(b)
+    assert vm_sync.problems(remote, tmp_path) == [
+        "bad sidecar commit.txt",
+        "bad sidecar timing.json",
+    ]
+    for n in files:
+        vm_sync.write_sidecar(tmp_path / n)
+    assert vm_sync.problems(remote, tmp_path) == []
+    (tmp_path / "timing.json").write_bytes(b"{truncated")
+    assert vm_sync.problems(remote, tmp_path) == ["sha mismatch timing.json"]
+    listing = tmp_path / "listing.txt"
+    listing.write_text(_listing(files))
+    assert vm_sync.main(["verify", str(listing), str(tmp_path)]) == 1

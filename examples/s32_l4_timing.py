@@ -287,7 +287,13 @@ def timing(
             row["after_oom"] = True  # read with care: the previous row ran out of memory
         record["rows"].append(row)
         save(record, out)  # a timeout still leaves every finished row
-        print("ROW", json.dumps({k: v for k, v in row.items() if k != "cg"}), flush=True)
+        printed = {k: v for k, v in row.items() if k != "cg"}
+        if row.get("cg"):  # the log alone must carry convergence (smoke 3 lost timing.json)
+            keys = ("forward", "refine", "adjoint")
+            printed["cg"] = [[c.get(f"{k}_iters") for k in keys]
+                             + [all(c.get(f"{k}_converged", True) for k in keys)]
+                             for c in row["cg"]]  # fmt: skip
+        print("ROW", json.dumps(printed), flush=True)
 
     warm = collate([items["median"]]).to(device)  # CUDA/cuFFT warm-up, not recorded
     step(m, warm, POINTS["refit"], device)

@@ -5512,3 +5512,24 @@ Worst case, by backstops:
   the predictor and the refiner in one run (same steps for all). Each module keeps its own term (recipe_mse,
   table_l1; image_l1 on the output), weights in config. Replaces run 2's "RecipeNet frozen / H′ precomputed" design;
   scope, gradient checks and cost go to the auditor before any build.
+
+### §32 fully joint: plan APPROVED by the auditor (steps 1–4 local) + USER CHOICES (29 Oct)
+
+- Plan (auditor-approved, with its conditions): (1) torch H′ = f(recipe, record geometry), < 1e-3 px vs numpy, FD per
+  field; (2) ImplicitSolve returns the pose gradient c[(∂Hλ)ᵀM r − (Hλ)ᵀM ∂H x*] via one per-pose autograd loop
+  (M = support/light treated as fixed: piecewise constant), FD on the chain loss; (3) mode full_joint, losses
+  image_l1 + recipe_mse + table_l1 in config, per-group clipping (configure_gradient_clipping; pre-clip norms and the
+  clipped fraction logged); (4) per-record geometry rebuilt at init (ids asserted ≡ committed train/val; rebuilt
+  true-corrected crop homographies ≡ stored ≤ 1e-6). Regression anchor: full_joint with RecipeNet LR 0, recipe_mse 0
+  and the run-2 recipe ≡ the current joint mode over 5 steps (torch.equal where unchanged, ≤ 1e-6 otherwise).
+  Per-pose loop sum ≡ one-shot ≤ 1e-10 (float64), peak memory bounded at P 195. Step 5 (L4 timing) needs the user's go.
+- Physical-recipe guard (pre-registered): val logs recipe_mse and the per-pixel pose error of H′ vs the true-corrected
+  H every epoch; held split reported for the joint vs decoupled arm; joint pose error worse than decoupled while S
+  improves = a disclosed sim-to-real risk flag that R20 must clear. Selection stays on the pre-registered val metric.
+- USER CHOICES (AskUserQuestion, all three the recommended option):
+  (a) the predictor reads the raw-gyro maps on H (inputs_h, sigma_n) plus RecipeNet's 10 outputs, NOT detached (the
+      image loss also reaches RecipeNet through the predictor); disclosed: no H′ maps;
+  (b) r1's value uses the live H′; its pose gradient is cut (test: r1 changes when the recipe changes); disclosed;
+  (c) table_l1 stays as a weak anchor (10 % aux rule); the live-vs-table gap (live image_l1 at the predicted (σ, c) vs
+      the table value there) is logged each val epoch; PRE-REGISTERED switch-off: table_l1 weight → 0 when the median
+      relative gap exceeds 10 % for 2 consecutive val epochs.

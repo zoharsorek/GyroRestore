@@ -136,7 +136,16 @@ def step(m, batch, point: tuple[float, float], device: torch.device) -> dict:
     }
 
 
-def timing(crops: Path, out: Path, device: torch.device, drunet: str | None) -> None:
+def save(record: dict, out: Path) -> None:
+    """timing.json, rewritten whole after every row (atomic rename)."""
+    tmp = out / "timing.json.tmp"
+    tmp.write_text(json.dumps(record, indent=1) + "\n")
+    tmp.replace(out / "timing.json")
+
+
+def timing(
+    crops: Path, out: Path, device: torch.device, drunet: str | None, commit_file: Path | None
+) -> None:
     from gyrorestore.training.config import load_config
     from gyrorestore.training.datasets.chain import collate
     from gyrorestore.training.lightning_modules.chain_module import ChainLightningModule
@@ -148,10 +157,16 @@ def timing(crops: Path, out: Path, device: torch.device, drunet: str | None) -> 
     if drunet:
         cfg.model.drunet.checkpoint = drunet
     m = ChainLightningModule(cfg).to(device).train()
-    record = {"git_commit": _git_commit(), "git_dirty": _git_dirty(), "device": str(device),
+    commit, dirty = _git_commit(), _git_dirty()
+    if commit is None:  # a git-archive tree (the VM): the job writes the archived commit
+        stamp = Path("/content/commit.txt") if commit_file is None else commit_file
+        if not stamp.exists():
+            raise RuntimeError("no git commit: neither .git nor the commit file exists")
+        commit = stamp.read_text().strip()
+    record = {"git_commit": commit, "git_dirty": dirty, "device": str(device),
               "gpu": torch.cuda.get_device_name() if device.type == "cuda" else None,
               "dtype": "float32", "cg_steps": m.cg_steps, "crops": {}, "rows": [],
-              "pose_counts_200": data["pose_counts_200"]}  # fmt: skip
+              "pose_counts_200": data["pose_counts_200"], "complete": False}  # fmt: skip
     items = data["items"]
     for band, item in items.items():
         record["crops"][band] = {"case": int(item["case"]), "poses": len(item["poses"][1])}
@@ -163,14 +178,17 @@ def timing(crops: Path, out: Path, device: torch.device, drunet: str | None) -> 
             for r in range(REPEATS):
                 row = {"band": band, "point": name, "repeat": r, **step(m, batch, point, device)}
                 record["rows"].append(row)
+                save(record, out)  # a timeout still leaves every finished row
                 print("ROW", json.dumps(row), flush=True)
     batch8 = collate([items["median"]] * 8).to(device)
     for r in range(BATCH8_STEPS):
         row = {"band": "median×8", "point": "refit", "repeat": r,
                **step(m, batch8, POINTS["refit"], device)}  # fmt: skip
         record["rows"].append(row)
+        save(record, out)
         print("ROW", json.dumps({k: v for k, v in row.items() if k != "cg"}), flush=True)
-    (out / "timing.json").write_text(json.dumps(record, indent=1) + "\n")
+    record["complete"] = True
+    save(record, out)
     print("TIMING_DONE", out / "timing.json", flush=True)
 
 
@@ -185,11 +203,12 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--out", type=Path, required=True)
     t.add_argument("--device", default="cuda")
     t.add_argument("--drunet")
+    t.add_argument("--commit-file", type=Path, help="default /content/commit.txt without .git")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a.out, a.poses)
     else:
-        timing(a.crops, a.out, torch.device(a.device), a.drunet)
+        timing(a.crops, a.out, torch.device(a.device), a.drunet, a.commit_file)
 
 
 if __name__ == "__main__":

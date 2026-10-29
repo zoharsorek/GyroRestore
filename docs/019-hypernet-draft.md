@@ -5427,3 +5427,8 @@ Worst case, by backstops:
   at (255, 1) 55.8 s, 249/92/402; all converged, finite gradients.
 - From the measured times: the full joint-run cost at 384² (expected over the 200-crop pose list, worst case every
   sample at the tail crop's corner time), so the user can set the 256² switch cap.
+- Auditor fixes (approved 50490df with three fixes): timing.json is rewritten after every row ("complete" set at the
+  end), so a timeout keeps the finished rows; the commit comes from commit.txt in a git-archive tree, and the run fails
+  if neither .git nor that file exists. Data path: the crops are preloaded, so this measures compute only. The
+  full-run extrapolation must state its data-path assumption (precomputed chain samples, per the fair-path CPU-bound
+  lesson) and add a measured or bounded loader cost, never zero.

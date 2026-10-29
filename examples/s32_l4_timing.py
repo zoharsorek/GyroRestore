@@ -23,6 +23,7 @@ utilisation; writes DIR/timing.json after every row. Mechanics and timing only: 
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import math
 import os
@@ -187,16 +188,19 @@ def save(record: dict, out: Path) -> None:
 
 
 def guarded(m, batch_fn, point, device, timeout: int) -> dict:
-    """step() under a timeout; a timeout or OOM becomes the row's status instead of an exit."""
+    """step() under a timeout; a timeout or OOM becomes the row's status instead of an exit.
+    The row's operators and batch are freed either way (an aborted backward never drops its
+    cached operator), so the next row starts clean."""
 
     def alarm(*_):
         raise RowTimeout
 
     signal.signal(signal.SIGALRM, alarm)
     signal.alarm(timeout)
-    t = time.perf_counter()
+    t, batch = time.perf_counter(), None
     try:
-        return {"status": "ok", **step(m, batch_fn(), point, device)}
+        batch = batch_fn()
+        return {"status": "ok", **step(m, batch, point, device)}
     except RowTimeout:
         return {"status": "timeout", "seconds": time.perf_counter() - t}
     except torch.cuda.OutOfMemoryError:
@@ -204,7 +208,12 @@ def guarded(m, batch_fn, point, device, timeout: int) -> dict:
         return {"status": "oom", "seconds": time.perf_counter() - t, "peak_cuda_gb": peak}
     finally:
         signal.alarm(0)
+        for op in getattr(batch, "ops", None) or ():
+            op.drop_cache()
+        del batch
         m.zero_grad(set_to_none=True)
+        m.model.cg_stats.clear()
+        gc.collect()
         if device.type == "cuda":
             torch.cuda.empty_cache()
 
@@ -244,6 +253,8 @@ def timing(
         record["crops"][band] = {"case": int(item["case"]), "poses": len(item["poses"][1])}
 
     def emit(row: dict) -> None:
+        if record["rows"] and record["rows"][-1].get("status") == "oom":
+            row["after_oom"] = True  # read with care: the previous row ran out of memory
         record["rows"].append(row)
         save(record, out)  # a timeout still leaves every finished row
         print("ROW", json.dumps({k: v for k, v in row.items() if k != "cg"}), flush=True)

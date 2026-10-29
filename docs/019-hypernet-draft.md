@@ -5346,3 +5346,34 @@ Worst case, by backstops:
   - {paths.*} must resolve under the SSD root, recorded verbatim. Transitive pinning: modulefinder closures over
     examples/ + src/ (s31_recipe 52, s30_predictor 49, r27_refiner 49, s31_eval 54 files) in
     training/evaluation/pins.json; any changed, missing or new file fails closed.
+- **§32 implicit-gradient precision (auditor APPROVED 29 Oct): float32 throughout. Refine GRAD_RTOL 1e-6 at cap 300,
+  adjoint rtol 1e-5 at cap 600; the forward stays restore_pnp's solve (cap 300).**
+  - DISCLOSURE: float32 misses the auditor's 1e-3 target at two points: dL/dc at (100, 0.05) is 1.2e-3, and dL/dσ at the
+    (255, 1) corner is ≈ 6.5e-3 (float32 cancellation in the small σ path; it does not move with adjoint convergence).
+    This is accepted as training-gradient error only; the gates use the exact forward.
+  - The 490 s CPU step was float32, with the 1e-8 refine running to cap 300 unconverged (worst crop: 645 s solve-only;
+    187 s at 1e-6). In float32, refine 1e-8 and 1e-7 never converge; 1e-6 converges in 7 / 8 / 90 iterations.
+  - Float64 references, case 4577 (refine and adjoint rtol 1e-10, caps 2000, all converged), verbatim:
+
+    | (σ, c) | refine it | adjoint it | dL/dc | dL/dσ |
+    |---|---|---|---|---|
+    | 255, 1.0 | 388 | 803 | 8.5217 | 0.066837 |
+    | 35, 0.35 | 32 | 65 | 8.8601 | 0.17720 |
+    | 100, 0.05 | 35 | 70 | −19.9866 | −0.019987 |
+
+  - Float32 (refine 1e-6), rel Δ vs these:
+    - (255, 1): adjoint 1e-5 cap 300 → 300 unconverged, 2.5e-3 / 3.6e-3; cap 600 → 487 converged, 4.5e-4 / 6.6e-3.
+    - (35, 0.35): 33 converged, 2.3e-4 / 3.2e-4.
+    - (100, 0.05): 36 converged, 1.2e-3 / 7.8e-4.
+  - FD rerun at (100, 0.05), float64: 1.288e-4 at h and 1.289e-4 at h/2 (ratio ≈ 1, not truncation). With the adjoint at
+    rtol 1e-10 the error is ≤ 5.5e-7, so the 1.3e-4 is the adjoint tolerance, not a gradient error.
+  - Conditions:
+    - per-step forward/refine/adjoint convergence flags and iteration counts are logged, and the forward's max
+      iterations per epoch;
+    - FAIL CLOSED: abort on any non-converged forward, or if > 1 % of steps in any 100-step window have a
+      non-converged solve;
+    - a float32 test (refine 1e-6 converges, rel Δ ≤ 2e-3 vs float64 on a toy) plus the existing float64 gradcheck;
+    - chain_sample_ids.json gains a "draws" note (each case × draws {0, 1}, seed "r27-{case}-{d}") with a new SHA,
+      and the pins are updated;
+    - code, tests, pins and this entry are committed before the timing smoke, which needs a clean tree.
+  - Timing-smoke worst case: forward 300, refine 300 and adjoint 600 on every step.

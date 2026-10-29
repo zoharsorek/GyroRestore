@@ -5630,3 +5630,24 @@ Worst case, by backstops:
   quote; the launch (22:37) followed the auditor's approval. Rule from now on: every GPU launch's quote (expected AND
   worst case) goes to the user before launch; a delegated go applies only to the run it names and within the quote the
   user saw; otherwise wait for the user's go.
+
+### §32 L4 timing smoke 3: result (29 Oct; 120e5d4, NVIDIA L4, VM 22:37–22:47 ≈ 0.3 units)
+
+- All 25 rows ok; JOB_DONE. DISCLOSURE: the watcher did not download timing.json before stopping the VM (its file
+  listing came back empty; not yet diagnosed), so the record is the job log (benchmarks/s32-l4-timing/smoke3/job.log,
+  sidecar): every ROW line, but not the per-solve CG iteration counts (those were only in timing.json). Fix the pull
+  before the next GPU job.
+- Gather adjoint, s/step deterministic OFF → ON: median corner 13.2 → 14.0, refit 1.70 → 1.79; p95 30.7 → 32.0, 3.67 →
+  3.83; tail 33.2 → 34.6, 4.82 → 5.04; batch 8 13.4 → 14.0 (≡ 8 × single). Determinism now costs ≈ 4 % (smoke 2,
+  scatter: 3.4–8.4×; tail corner ON 244 → 34.6 s). Vs smoke 2's scatter OFF the gather path is 4–31 % slower
+  (e.g. batch 8 10.2 → 13.4 s), the price of determinism. Peak 2.1 / 2.6 / 3.8 GB, batch 8 14.4 GB.
+- CUDA proofs: strict (warn_only=False) ok on the joint AND the full_joint step; run-to-run pairs bit-equal: joint
+  (184 gradients) and full_joint (210 gradients, 26 in RecipeNet).
+- Pose-gradient pass: 0.09 / 0.21 / 0.48 s at P 37 / 87 / 195, peak 0.28 GB, finite.
+- full_joint step (refit, deterministic ON): 1.95 / 4.09 / 5.63 s vs the joint step's 1.79 / 3.83 / 5.04 (+ 7–12 %).
+- Full frame (median, refit, gather, deterministic ON): 13.3 s, peak 11.4 GB (smoke 2 scatter: 33.9 s).
+- Extrapolation, fully joint at 384² (16,000 sample-steps, interpolated in P over the 200-crop list, + 6 % val/anchor,
+  + 15 % loader bound, one L4, deterministic ON): (σ, c) near the refit point 2.32 s/sample ≈ 12.6 h ≈ 21 units
+  (measured rows); (σ, c) at the (255, 1) corner everywhere ≈ 18.4 s/sample ≈ 99 h ≈ 169 units (estimate: the crop
+  corner rows × the measured full_joint/joint refit ratio 1.09). Where the predictor puts (σ, c) sets the cost; the
+  CostGuard cap (the user's) bounds it.

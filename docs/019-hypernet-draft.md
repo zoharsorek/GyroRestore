@@ -5432,3 +5432,29 @@ Worst case, by backstops:
   if neither .git nor that file exists. Data path: the crops are preloaded, so this measures compute only. The
   full-run extrapolation must state its data-path assumption (precomputed chain samples, per the fair-path CPU-bound
   lesson) and add a measured or bounded loader cost, never zero.
+
+### §32 L4 timing smoke: result (29 Oct; 9f457fb, NVIDIA L4, VM 17:35:48–17:47:22 ≈ 0.33 units + 0.06 for a failed first launch)
+
+- First launch: repo.tar was archived into the repo (git -C resolves -o there), the VM-side SHA check failed closed
+  and the VM was stopped after ≈ 2 min; path fixed, stray tar deleted (tree clean), relaunched.
+- Every solve converged, all gradients finite; timing.json complete (benchmarks/s32-l4-timing, sidecars). Batch 1:
+
+  | crop (P) | (σ, c) | s / step | forward / refine / adjoint | peak GB | GPU util |
+  |---|---|---|---|---|---|
+  | 4577 (37) | 255, 1 | 10.5 | 249 / 92 / 402 | 2.43 | 96–98 % |
+  | 4577 (37) | 49, 0.245 | 1.32 | 31 / 9 / 36 | 2.43 | 97 % |
+  | 1281 (87) | 255, 1 | 103.4 | 259 / 87 / 388 | 2.19 | 30 % |
+  | 1281 (87) | 49, 0.245 | 11.7 | 29 / 8 / 34 | 2.20 | 31 % |
+  | 3081 (195) | 255, 1 | 110.8 | 130 / 43 / 171 | 2.19 | 34 % |
+  | 3081 (195) | 49, 0.245 | 15.2 | 16 / 4 / 16 | 2.19 | 35 % |
+
+  Repeats agree within 1 %. Batch 8 (median, re-fit point): 10.6 s, peak 16.6 GB (fits 24 GB), 94–98 % util: additive
+  (8 × 1.32 s). Per operator pair: ≈ 14 ms at P = 37, ≈ 138 ms at P = 87, ≈ 310 ms at P = 195 (CPU 0.98 s: only ≈ 3×).
+  GPU utilisation falls to 30–35 % on high-P crops: the operator is launch/host-bound there, not compute-bound.
+- Full joint run at 384² (2,000 steps × batch 8 = 16,000 sample-steps; per-sample time interpolated in P over the
+  200-crop pose list; + 5 % for 20 val passes, + 1 % for the anchor calibration, + 15 % loader BOUND (precomputed
+  chain samples; to be measured in the run's first 100 steps, never assumed 0)), one L4:
+  - if (σ, c) stay near the re-fit point: 3.0 s/sample mean → ≈ 16 h ≈ 28 units (expected);
+  - if every sample sits at the (255, 1) corner: 25.4 s/sample → ≈ 137 h ≈ 234 units;
+  - every sample at the tail crop's corner time (111 s): ≈ 600 h; at the caps (1,200 pairs, ≈ 377 s/sample): ≈ 1,670 h.
+  The spread is set by where the predictor's (σ, c) go and by the high-P operator cost (6 % of crops have P > 80).

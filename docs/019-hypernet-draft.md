@@ -5411,3 +5411,19 @@ Worst case, by backstops:
   outputs (benchmarks/s32-smoke) were backfilled and verified by the auditor.
 - CPU Phase B smoke (mechanics only): all three passes (gates as they fall, every fallback forced, every adoption
   forced) reached RUN_DONE with no errors.
+
+### §32 L4 timing smoke: pre-registration (29 Oct; auditor-specified)
+
+- Script examples/s32_l4_timing.py (committed with this entry). Crops built locally (benchmarks/s32-l4-timing/crops.pt,
+  SHA 2a47b200…): the first train crops (draw 0, 384²) per pose band: tail case 3081 (P = 195), p95 case 1281 (P = 87),
+  median case 4577 (P = 37); the 200-crop pose list rides along for the extrapolation. (σ_u quantiles are the crop's,
+  maps/table are seeded random: timing only.)
+- On one L4 (CUDA, float32, joint config, cap 300, GRAD_RTOL table): one joint training step (forward, loss, backward)
+  per crop × (σ, c) ∈ {(255, 1), (49, 0.245)} × 2 repeats at batch 1, then 2 batch-8 steps of the median crop, after one
+  unrecorded warm-up. (σ, c) pinned (predictor bypassed). Recorded per step: seconds, forward/refine/adjoint iterations
+  and converged, peak CUDA memory, mean GPU utilisation (nvidia-smi, 0.5 s). Mechanics and timing only.
+- Backstops: the timing step is killed at 75 min; VM released at 1.5 h; JOB_DONE then stop. Outputs + sidecars to
+  benchmarks/s32-l4-timing. CPU mechanics check (median crop): batch 1 at (49, 0.245) 4.6 s, 31/9/36 iterations; batch 2
+  at (255, 1) 55.8 s, 249/92/402; all converged, finite gradients.
+- From the measured times: the full joint-run cost at 384² (expected over the 200-crop pose list, worst case every
+  sample at the tail crop's corner time), so the user can set the 256² switch cap.

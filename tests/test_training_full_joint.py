@@ -126,3 +126,12 @@ def test_model_inputs_never_read_the_truth():
     assert "predict_params(batch.inputs_h, batch.sigma_n, recipe)" in source
     assert "batch.recipe" not in source and "batch.sharp" not in source
     assert {f.name for f in fields(ChainBatch)} >= {"inputs_h", "sigma_n", "gyro", "geometry"}
+
+
+def test_more_than_one_percent_empty_support_aborts_the_epoch():
+    m = _module("full_joint")
+    m.empty_support = {"train": [1, 100]}
+    m._check_empty_support("train")  # 1 % is allowed
+    m.empty_support = {"train": [2, 100]}
+    with pytest.raises(RuntimeError, match="2/100"):
+        m._check_empty_support("train")

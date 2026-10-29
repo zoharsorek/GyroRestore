@@ -5618,3 +5618,9 @@ Worst case, by backstops:
   recorded, timing.json after every row; the step killed at 100 min; VM released at 2.0 h.
 - CPU mechanics check (short timeouts by design): 23 rows; strict ok; repro loss and 184 gradients equal; pose gradient
   0.24 / 0.51 / 1.16 s at P 37 / 87 / 195; full_joint steps 7.8 / 18.6 / 29.3 s (CPU).
+- Auditor scope fix (approved 127a3ef + this fix, no re-review): smoke 3 also runs the strict (warn_only=False) row and
+  the run-to-run pair on ONE full_joint step (median / tail, refit), so the production backward (pose gradient, hprime
+  graph, RecipeNet) is proven deterministic on CUDA; CPU mechanics: strict ok, repro loss and 210 gradients equal (26 in
+  RecipeNet). Empty live support now fails closed: an epoch where more than 1 % of samples fall back to H aborts
+  (EMPTY_SUPPORT_MAX); the per-epoch count stays in the CSV log (train/val empty_support). Tests: the module and full
+  joint suites (20 passed).

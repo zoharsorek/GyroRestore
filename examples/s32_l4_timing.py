@@ -33,6 +33,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import torch
 from torch import Tensor
@@ -404,12 +405,32 @@ def smoke3(m, cfg, items, geoms, frames, device, emit) -> None:
     fj = load_config("gyrorestore.training.configs.s32.full_joint")
     fj.model.drunet.checkpoint = cfg.model.drunet.checkpoint
     full_joint = ChainLightningModule(fj).to(device).train()
-    for band, item in items.items():
+
+    def joint_batch(band: str) -> Any:
         g = geoms[band]
         extra = {"geometry": g["geometry"], "gyro": g["gyro"].float(), "recipe": g["recipe"]}
+        return collate([{**items[band], **extra}]).to(device)
+
+    for band in items:
         emit({"kind": "full_joint", "band": band, "point": "refit", "deterministic": True,
-              **guarded(full_joint, lambda i=item, e=extra: collate([{**i, **e}]).to(device),
-                        POINTS["refit"], device, ROW_TIMEOUT["crop"])})  # fmt: skip
+              **guarded(full_joint, lambda b=band: joint_batch(b), POINTS["refit"], device,
+                        ROW_TIMEOUT["crop"])})  # fmt: skip
+    # the production path's backward (pose gradient, hprime graph, RecipeNet) on CUDA (auditor)
+    torch.use_deterministic_algorithms(True, warn_only=False)
+    try:
+        step(full_joint, joint_batch("median"), POINTS["refit"], device)
+        strict = {"status": "ok"}
+    except RuntimeError as e:
+        strict = {"status": "error", "error": str(e)[:400]}
+    emit({"kind": "strict_full_joint", "band": "median", "point": "refit", **strict})
+    torch.use_deterministic_algorithms(True, warn_only=True)
+    batch = joint_batch("tail")
+    (l1, g1), (l2, g2) = (fingerprint(full_joint, batch, POINTS["refit"], device) for _ in range(2))
+    same = all(torch.equal(a, b) for a, b in zip(g1, g2, strict=True))
+    recipe_grads = sum(q.grad is not None for q in full_joint.model.recipe.parameters())
+    emit({"kind": "repro_full_joint", "band": "tail", "point": "refit", "grads": len(g1),
+          "recipe_grads": recipe_grads, "loss_equal": bool(torch.equal(l1, l2)),
+          "grads_equal": same})  # fmt: skip
     if frames is not None:
         emit({"kind": "full", "band": "median", "point": "refit", "operator": "gather",
               "deterministic": True,

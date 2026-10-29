@@ -15,6 +15,7 @@ from gyrorestore.training.losses.chain import ChainLoss
 from gyrorestore.training.metrics import build_stage_metrics
 
 MODES = ("recipe", "predictor", "refiner", "joint", "full_joint")
+EMPTY_SUPPORT_MAX = 0.01  # fully joint: H fallbacks (empty live support) allowed per epoch
 CG_WINDOW, CG_MAX_FAILED = 100, 1  # abort: > 1% of steps in any 100-step window had a failed solve
 
 
@@ -44,6 +45,7 @@ class ChainLightningModule(BaseLightningModule):
             raise ValueError(f"chain.mode {self.mode!r} not in {MODES}")
         self.cg_steps = int(config.chain.get("cg_steps", 300))
         self.cg_failed: deque[bool] = deque(maxlen=CG_WINDOW)  # per train step: any solve failed
+        self.empty_support: dict[str, list[int]] = {}  # stage -> [fallbacks, samples] this epoch
         self.model = ChainModel.from_config(config.model)
         loss = ChainLoss(dict(config.loss.weights))
         self.loss_fns = nn.ModuleDict({"chain": loss})
@@ -168,6 +170,9 @@ class ChainLightningModule(BaseLightningModule):
         if "empty_support" in out:
             self.log(f"{stage}/empty_support", float(out["empty_support"]), on_epoch=True,
                      reduce_fx="sum", batch_size=len(batch))  # fmt: skip
+            counts = self.empty_support.setdefault(stage, [0, 0])
+            counts[0] += out["empty_support"]
+            counts[1] += len(batch)
         self._log_cg(stage, "forward_iters")
         self._log_cg(stage, "forward_converged")
         self._log_cg(stage, "forward_iters", reduce="max")
@@ -219,11 +224,19 @@ class ChainLightningModule(BaseLightningModule):
                     self.log(f"{stage}/{key}", float(v))
             metric.reset()
 
+    def _check_empty_support(self, stage: str) -> None:
+        """Fail closed: > EMPTY_SUPPORT_MAX of an epoch's samples fell back to H (auditor)."""
+        empty, total = self.empty_support.pop(stage, [0, 0])
+        if total and empty > EMPTY_SUPPORT_MAX * total:
+            raise RuntimeError(f"{stage}: {empty}/{total} samples' live H′ left no valid pixel")
+
     def on_train_epoch_end(self) -> None:
         self._log_metrics("train")
+        self._check_empty_support("train")
 
     def on_validation_epoch_end(self) -> None:
         self._log_metrics("val")
+        self._check_empty_support("val")
 
     def on_test_epoch_end(self) -> None:
         self._log_metrics("test")

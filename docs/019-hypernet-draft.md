@@ -5502,3 +5502,13 @@ Worst case, by backstops:
   benchmarks/s32-l4-timing/smoke2. CPU mechanics check (rows timed out at 25/15 s by design): 21 rows, statuses ok and
   timeout recorded, timing.json complete.
 - Determinism is not turned off for the real run without a separate user decision.
+
+### §32 USER DECISION (29 Oct): fully joint, end-to-end training of all modules
+
+- "I want to jointly train them all, because I want gradients will flow with respect to the end goal - better
+  restoration (deblurring). each module gets it's own loss term."
+- Consequence: RecipeNet is NOT frozen in the joint run. The corrected operator H′ must be built differentiably (torch)
+  from RecipeNet's outputs, and the implicit solve must give gradients w.r.t. the poses, so image_l1 reaches RecipeNet,
+  the predictor and the refiner in one run (same steps for all). Each module keeps its own term (recipe_mse,
+  table_l1; image_l1 on the output), weights in config. Replaces run 2's "RecipeNet frozen / H′ precomputed" design;
+  scope, gradient checks and cost go to the auditor before any build.

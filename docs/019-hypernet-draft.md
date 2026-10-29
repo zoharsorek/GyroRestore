@@ -5679,3 +5679,26 @@ Worst case, by backstops:
 - MPS spot check vs CPU (one full_joint forward, same weights, val record): image_l1, recipe_mse, table_l1 and the
   output mean agree within 1.1e-7 relative.
 - Full suite 672 passed, 9 skipped (with the MPS fixes, vm_sync and the ROW CG counts); pins regenerated (hprime.py is in a gate closure).
+
+### §32 full run, code item 0 (29 Oct; auditor-approved plan, its 4 points folded in)
+
+- Eval path for the fully joint predictor (found while wiring): at eval s31_chain.chain fed the predictor the maps
+  recomputed on H′, but the full_joint predictor (user choice (a)) trains on the H maps + RecipeNet's raw outputs. Now
+  a predictor with a recipe input (ParamPredictor.from_state reads recipe_dim from the state; s31_chain.load_models
+  and s31_eval's loader use it) gets maps_h, σ_n on H and RecipeNet's raw outputs; a default predictor keeps the H′ maps
+  (that path unchanged); a recipe-conditioned predictor without RecipeNet is an error. export_heads accepts
+  predictor {"recipe_dim": n}. Tests: a spy predictor sees (H maps, σ_n(H), raw recipe) vs (H′ maps, σ_n(H′), None);
+  from_state round trip for both kinds; the export → from_state load. Pins regenerated (s31_chain.py and predictor.py
+  are in the gate closures). DISCLOSED (choice (a)): at eval as in training the predictor sees no H′ maps; σ_u and the
+  solve's own σ_n follow the gate path (H′) at eval, while training used H's stored values.
+- s32_run: the joint stage trains configs/s32/full_joint (paths.gyro from --gyro) from the merged run-1 heads and
+  evaluates S50/V1/R20 with ITS exported RecipeNet (gate-time H′ on the numpy path) and its recipe-conditioned predictor.
+  --cost-caps STAGE=UNITS (recipe, predictor, refiner, joint; joint_frozen with --control) → training.cost_cap per
+  stage; a CUDA run without every cap stops at start. The joint step's wall-clock cap follows the user's cap
+  (cap/unit-rate + 2 h eval); every other step keeps its 1.5 × EST_H subprocess timeout (s31_run.Run.run).
+- --control (auditor point 3, the user's option): the same full_joint run with RecipeNet frozen and recipe_mse off
+  (anchor calibration on table_l1 only), evaluated the same way: separates "the image loss reaches RecipeNet" from
+  "2,000 more predictor/refiner steps". Which comparison is the claim is pre-registered with the user's choice.
+- Reminder (auditor): decoupled vs fully joint is the INTERNAL comparison. The thesis claim is beating GyroDeblurNet on
+  the sealed S-test and the real-set NR metrics at the end, scored once. The MPS smoke's trends are never cited.
+- Full suite 677 passed, 9 skipped.

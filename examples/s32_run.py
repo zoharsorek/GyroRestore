@@ -34,7 +34,11 @@ from gyrorestore.training.evaluation.export import export_heads  # noqa: E402
 from gyrorestore.training.merge import write_merged  # noqa: E402
 
 CONFIGS = "gyrorestore.training.configs.s32"
-s31_run.EST_H |= {"hprime": 1.5, "joint": 4.0, "h2h": 0.1}  # L4 h, capped at 1.5×
+# L4 h, capped at 1.5×. joint (fully joint, 019 §32 smoke 3): ≈ 12.6 h training at the refit
+# point + ≈ 2 h eval; with a user cost cap the step's wall clock follows the cap (Run32.__init__)
+s31_run.EST_H |= {"hprime": 1.5, "joint": 14.6, "joint_frozen": 14.6, "h2h": 0.1}
+TRAINING_STAGES = ("recipe", "predictor", "refiner", "joint")
+EVAL_H = 2.0  # the joint arm's S50/V1/R20 eval inside its step
 GATE_SCRIPTS = ("s31_recipe.py", "s30_predictor.py", "r27_refiner.py", "s31_eval.py")
 SMOKE = [  # tiny budgets: every path runs on CPU (mechanics only)
     "training.max_epochs=1",
@@ -80,14 +84,29 @@ class Run32(s31_run.Run):
     def __init__(self, args, runner=None, clock=None) -> None:  # noqa: ANN001
         kw = {k: v for k, v in (("runner", runner), ("clock", clock)) if v is not None}
         super().__init__(args, **kw)
+        cuda = args.device == "cuda" and not args.smoke
+        stages = (*TRAINING_STAGES, *(("joint_frozen",) if args.control else ()))
+        missing = [st for st in stages if st not in args.cost_caps]
+        if cuda and missing:  # the CostGuard refuses CUDA runs without a cap: fail at the start
+            raise Stop(f"--cost-caps missing for {missing} (the user's numbers)")
+        for st in ("joint", "joint_frozen"):
+            if st in args.cost_caps:  # the step's wall clock covers the user's cap + its eval
+                hours = args.cost_caps[st] / args.unit_rate + EVAL_H
+                s31_run.EST_H[st] = hours / s31_run.CAP
+
         for name in GATE_SCRIPTS:  # each gate's transitive closure is pinned before any gate runs
             try:
                 audited.check_pins(f"examples/{name}")
             except (RuntimeError, ValueError) as e:
                 raise Stop(str(e)) from e
 
-    def overrides(self, extra: list[str] = ()) -> list[str]:
+    def overrides(self, extra: list[str] = (), stage: str | None = None) -> list[str]:
         out = [f"paths.tables={self.a.data}", f"paths.chain={self.out / 'chain'}", *extra]
+        if self.a.gyro is not None:
+            out.append(f"paths.gyro={self.a.gyro}")
+        if stage is not None and stage in self.a.cost_caps:  # the user's cap (CostGuard)
+            cap = {"units": self.a.cost_caps[stage], "units_per_hour": self.a.unit_rate}
+            out.append(f"training.cost_cap={cap}")
         if self.a.smoke:
             out += SMOKE
         return out
@@ -100,7 +119,7 @@ class Run32(s31_run.Run):
                      "eval.0.params.args=['gate-r', '--data', '{paths.tables}', '--ckpt', "
                      "'{ckpt}/recipe.pt', '--record', '{out}/gate_r.json', '--restore', "
                      "'--device', '{device}', '--limit', '2', '--s50-limit', '1']"]  # fmt: skip
-        self.run("recipe", [train_cmd("warmup_recipe", run_dir, self.overrides(extra),
+        self.run("recipe", [train_cmd("warmup_recipe", run_dir, self.overrides(extra, "recipe"),
                                       device=self.a.device)])  # fmt: skip
         rec = run_dir / "eval" / "gate_r.json"
         ok, why = self.gate(rec, "recipe")
@@ -116,7 +135,7 @@ class Run32(s31_run.Run):
         runs = {f: self.out / f"run1_pred_{f}" for f in ("none", "a", "b")}
         fn = {"none": "warmup_predictor", "a": "warmup_predictor:get_config_fold_a",
               "b": "warmup_predictor:get_config_fold_b"}  # fmt: skip
-        more = self.overrides(extra if self.a.smoke else [])
+        more = self.overrides(extra if self.a.smoke else [], "predictor")
         self.run("predictor", [train_cmd(fn[f], d, more, device=self.a.device)
                                for f, d in runs.items()])  # fmt: skip
         ckpts = {f: export_best(d, model) / "predictor.pt" for f, d in runs.items()}
@@ -157,7 +176,7 @@ class Run32(s31_run.Run):
         extra = []
         if self.a.smoke:
             extra = ["data.train.batch_sampler.steps=2", "data.train.batch_sampler.batch=2"]
-        cmds.append(train_cmd("warmup_refiner", run_dir, self.overrides(extra),
+        cmds.append(train_cmd("warmup_refiner", run_dir, self.overrides(extra, "refiner"),
                               device=self.a.device))  # fmt: skip
         self.run("refiner", cmds)
         rec = run_dir / "eval" / "refiner_gate.json"
@@ -167,33 +186,41 @@ class Run32(s31_run.Run):
                                        "refiner": str(ckpt) if ok else None, "run": str(run_dir)},
                            [ckpt, rec])  # fmt: skip
 
-    def joint(self) -> dict:
+    def joint(self, frozen: bool = False) -> dict:
+        """019 §32 fully joint (user decision 29 Oct): configs/s32/full_joint from the merged run-1
+        heads, then its own S50/V1/R20 eval with ITS RecipeNet (gate-time H′ on the numpy path)
+        and its recipe-conditioned predictor. frozen: the control arm (auditor): the same run with
+        RecipeNet frozen and recipe_mse off, so a win can be told from 2,000 more steps."""
         from gyrorestore.training.config import load_config
 
+        name = "joint_frozen" if frozen else "joint"
         heads = {"recipe": self.read("recipe")["run"], "predictor": self.read("predictor")["run"],
                  "refiner": self.read("refiner")["run"]}  # fmt: skip
         best = {h: json.loads((Path(d) / "selection.json").read_text())["best_path"]
                 for h, d in heads.items()}  # fmt: skip
         merged = write_merged(best, self.out / "joint_init.ckpt")
-        run_dir = self.out / "run2_joint"
+        run_dir = self.out / f"run2_{name}"
         # the real CG cap even in a smoke: a capped forward aborts the run (fail closed)
-        smoke = ["callbacks.0.params.batches=1"] if self.a.smoke else []
-        self.run("joint", [train_cmd("joint", run_dir, self.overrides(smoke), ckpt=merged,
-                                     device=self.a.device)])  # fmt: skip
-        export = export_best(run_dir, load_config(f"{CONFIGS}.joint").model.to_dict())
-        ev = self.out / "eval_joint"
-        common = ["--recipe", self.read("recipe")["recipe"] or "none",
+        extra = ["callbacks.0.params.batches=1"] if self.a.smoke else []
+        if frozen:
+            extra += ["finetune.freeze_modules=['drunet', 'recipe']",
+                      "callbacks.0.params.terms=('table_l1',)"]  # fmt: skip
+        self.run(name, [train_cmd("full_joint", run_dir, self.overrides(extra, name),
+                                  ckpt=merged, device=self.a.device)])  # fmt: skip
+        export = export_best(run_dir, load_config(f"{CONFIGS}.full_joint").model.to_dict())
+        ev = self.out / f"eval_{name}"
+        common = ["--recipe", export / "recipe.pt",
                   "--predictor", export / "predictor.pt", "--fixed", "49,1",
                   "--refiner", export / "refiner" / "last.pt", "--refit", self.out / "refit.json",
                   "--device", self.a.device, "--root", self.a.v1_root, *self.limit(1)]  # fmt: skip
         cmds = [py("s31_eval.py", "run", "--dataset", d, "--out", ev, *common)
                 for d in ("s50", "v1", "r20")]  # fmt: skip
         cmds.append(py("s31_eval.py", "gates", "--out", ev, "--record",
-                       self.out / "eval_joint.json"))  # fmt: skip
-        self.run("joint", cmds)
-        return self.decide("joint", {"init": str(merged), "run": str(run_dir),
-                                     "export": str(export), "eval": str(ev)},
-                           [merged, self.out / "eval_joint.json"])  # fmt: skip
+                       self.out / f"eval_{name}.json"))  # fmt: skip
+        self.run(name, cmds)
+        return self.decide(name, {"init": str(merged), "run": str(run_dir),
+                                  "export": str(export), "eval": str(ev)},
+                           [merged, self.out / f"eval_{name}.json"])  # fmt: skip
 
     def h2h(self) -> dict:
         """joint − decoupled per frame on S50 and V1 (the chain arm of each), paired bootstrap."""
@@ -228,8 +255,28 @@ class Run32(s31_run.Run):
         f = self.refiner(recipe, p["predictor"], p["fixed"])
         self.evaluate(recipe, p["predictor"], p["fixed"], f["refiner"])
         self.joint()
+        if self.a.control:
+            self.joint(frozen=True)
         self.h2h()
         print("RUN_DONE", flush=True)
+
+
+def parse(argv: list[str] | None = None):
+    """s31_run's arguments plus --cost-caps STAGE=UNITS (recipe, predictor, refiner, joint and,
+    with --control, joint_frozen; CUDA runs refuse without them), --unit-rate (units per L4 hour),
+    --gyro (the GyroBlur-Synth dir for the live H′) and --control (the frozen-RecipeNet arm)."""
+    import argparse
+
+    extra = argparse.ArgumentParser(add_help=False)
+    extra.add_argument("--cost-caps", nargs="*", default=[])
+    extra.add_argument("--unit-rate", type=float, default=1.7)
+    extra.add_argument("--gyro", type=Path)
+    extra.add_argument("--control", action="store_true")
+    known, rest = extra.parse_known_args(argv)
+    args = s31_run.parse(rest)
+    args.cost_caps = {k: float(v) for k, v in (c.split("=", 1) for c in known.cost_caps)}
+    args.unit_rate, args.gyro, args.control = known.unit_rate, known.gyro, known.control
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -238,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     argv: command-line arguments.
     Returns: 0 on RUN_DONE, 1 on a stop.
     """
-    run = Run32(s31_run.parse(argv))
+    run = Run32(parse(argv))
     try:
         run.all()
     except Stop as e:

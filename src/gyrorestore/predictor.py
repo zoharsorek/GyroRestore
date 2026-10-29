@@ -87,6 +87,18 @@ class ParamPredictor(nn.Module):
             nn.init.zeros_(self.recipe.weight)
             nn.init.zeros_(self.recipe.bias)
 
+    @classmethod
+    def from_state(cls, state: dict) -> "ParamPredictor":
+        """A predictor shaped like a state_dict (recipe_dim from "recipe.weight"), loaded.
+
+        state: a ParamPredictor state_dict.
+        Returns: the loaded predictor.
+        """
+        recipe = state.get("recipe.weight")
+        model = cls(recipe_dim=0 if recipe is None else int(recipe.shape[1]))
+        model.load_state_dict(state)
+        return model
+
     def forward(
         self, inputs: Tensor, sigma_u: Tensor, recipe: Tensor | None = None
     ) -> tuple[Tensor, Tensor]:

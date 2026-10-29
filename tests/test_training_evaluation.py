@@ -167,3 +167,17 @@ def test_export_refuses_non_default_gate_heads(tmp_path: Path):
 
 def test_records_are_json(fake_repo: Path):
     json.dumps(run_gate(fake_repo, "pass"), default=str)
+
+
+def test_export_carries_a_recipe_conditioned_predictor(tmp_path: Path):
+    """019 §32 fully joint: config.model.predictor {"recipe_dim": 10} exports, and the gate loaders
+    rebuild it from the state (ParamPredictor.from_state)."""
+    from gyrorestore.training.lightning_modules.chain_module import ChainLightningModule
+
+    cfg = config("full_joint")
+    cfg.model.predictor = {"recipe_dim": 10}  # default widths, as the gate loaders build it
+    m = ChainLightningModule(cfg)
+    model_cfg = {**cfg.model.to_dict(), "recipe": {}, "predictor": {"recipe_dim": 10}}
+    files = export_heads(m.state_dict(), model_cfg, tmp_path)
+    loaded = ParamPredictor.from_state(torch.load(files["predictor"], weights_only=True))
+    assert loaded.recipe is not None and loaded.recipe.in_features == 10

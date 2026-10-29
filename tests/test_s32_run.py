@@ -10,12 +10,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
 import s32_run  # noqa: E402
-from s31_run import Stop, parse  # noqa: E402
+from s31_run import Stop  # noqa: E402
 
 
 def args(tmp: Path, *extra: str):  # noqa: ANN201
-    return parse(["--data", str(tmp / "d"), "--v1-root", str(tmp / "v"), "--out", str(tmp / "o"),
-                  "--device", "cpu", *extra])  # fmt: skip
+    base = ["--data", str(tmp / "d"), "--v1-root", str(tmp / "v"), "--out", str(tmp / "o")]
+    return s32_run.parse([*base, "--device", "cpu", *extra])
 
 
 def test_train_cmd_runs_the_lightning_runner_with_overrides(tmp_path: Path):
@@ -68,3 +68,39 @@ def test_every_output_gets_one_sidecar(tmp_path: Path):
     assert (tmp_path / "a" / "x.json.sha256").read_text().split()[0] == s32_run.sha(
         tmp_path / "a" / "x.json"
     )
+
+
+def test_cuda_needs_every_training_cap_and_the_joint_step_follows_its_cap(tmp_path: Path):
+    with pytest.raises(Stop, match="cost-caps missing"):
+        s32_run.Run32(args(tmp_path, "--device", "cuda", "--cost-caps", "recipe=3"))
+    caps = ["recipe=3", "predictor=4", "refiner=8", "joint=40"]
+    run = s32_run.Run32(args(tmp_path, "--device", "cuda", "--cost-caps", *caps,
+                             "--gyro", str(tmp_path / "g")))  # fmt: skip
+    out = run.overrides([], "joint")
+    assert f"paths.gyro={tmp_path / 'g'}" in out
+    assert "training.cost_cap={'units': 40.0, 'units_per_hour': 1.7}" in out
+    hours = s32_run.s31_run.CAP * s32_run.s31_run.EST_H["joint"]
+    assert hours == pytest.approx(40 / 1.7 + s32_run.EVAL_H)  # wall clock = the cap + its eval
+    with pytest.raises(Stop, match="joint_frozen"):
+        s32_run.Run32(args(tmp_path, "--device", "cuda", "--control", "--cost-caps", *caps))
+
+
+def test_joint_stage_trains_full_joint_and_evaluates_its_own_recipe(tmp_path: Path, monkeypatch):
+    run = s32_run.Run32(args(tmp_path, "--smoke"))
+    seen = []
+    monkeypatch.setattr(run, "run", lambda step, cmds: seen.append((step, cmds)))
+    monkeypatch.setattr(run, "read", lambda step: {"run": str(tmp_path / step), "recipe": "R"})
+    monkeypatch.setattr(s32_run, "write_merged", lambda best, out: out)
+    monkeypatch.setattr(s32_run, "export_best", lambda d, m: tmp_path / "export")
+    monkeypatch.setattr(s32_run.json, "loads", lambda text: {"best_path": "b"})
+    monkeypatch.setattr(Path, "read_text", lambda self: "{}")
+    monkeypatch.setattr(run, "decide", lambda step, rec, files=(): rec)
+    for frozen in (False, True):
+        run.joint(frozen=frozen)
+    (s1, train), (_, evals), (s2, train2), _ = seen
+    assert (s1, s2) == ("joint", "joint_frozen")
+    cfg = train[0][train[0].index("-c") + 1]
+    assert cfg.endswith("s32.full_joint")
+    recipe = evals[0][evals[0].index("--recipe") + 1]
+    assert str(recipe) == str(tmp_path / "export" / "recipe.pt")  # the joint run's own RecipeNet
+    assert any("freeze_modules" in o and "recipe" in o for o in train2[0])

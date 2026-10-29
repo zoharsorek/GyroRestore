@@ -59,7 +59,11 @@ def load_models(args, device, dru):
         if path == "none":
             return None
         state = torch.load(path, weights_only=False)
-        model.load_state_dict(state["state"] if "state" in state else state)
+        state = state["state"] if "state" in state else state
+        if isinstance(model, ParamPredictor):  # a fully joint predictor has a recipe input
+            model = ParamPredictor.from_state(state)
+        else:
+            model.load_state_dict(state)
         return model.to(device).eval()
 
     fixed = tuple(float(v) for v in args.fixed.split(","))

@@ -53,13 +53,20 @@ def chain(y, light, build_op, gyro, dru, recipe=None, predictor=None, fixed=(49,
     model rates). Returns ({arm: image}, info)."""
     device = y.device
     f, z, maps, sigma_n = frame(y, light, build_op(None), dru)
-    out, info = {"e1": z}, {"corr": None}
+    out, info, raw, maps_h, sigma_h = {"e1": z}, {"corr": None}, None, maps, sigma_n
     if recipe is not None:
         g = torch.as_tensor(gyro, dtype=torch.float32)[None]
-        corr = to_correction(recipe(maps.to(device), sigma_n.to(device), g.to(device))[0].cpu())
+        raw = recipe(maps.to(device), sigma_n.to(device), g.to(device))
+        corr = to_correction(raw[0].cpu())
         f, z, maps, sigma_n = frame(y, light, build_op(corr), dru)
         out["recipe"], info["corr"] = z, corr
-    if predictor is not None:
+    if predictor is not None and getattr(predictor, "recipe", None) is not None:
+        # 019 §32 fully joint (user choice (a)): trained on the H maps + RecipeNet's outputs
+        if raw is None:
+            raise ValueError("a recipe-conditioned predictor needs RecipeNet")
+        ls, lc = predictor(maps_h.to(device), sigma_h.to(device), raw)
+        sigma, c = float(ls.exp()), float(lc.exp().clamp(max=1.0))
+    elif predictor is not None:
         ls, lc = predictor(maps.to(device), sigma_n.to(device))
         sigma, c = float(ls.exp()), float(lc.exp().clamp(max=1.0))
     else:
@@ -124,8 +131,12 @@ def load_models(recipe, predictor, device):
         if path in (None, "none"):
             out.append(None)
             continue
-        model = cls()
-        model.load_state_dict(torch.load(path, weights_only=True))
+        state = torch.load(path, weights_only=True)
+        if cls is ParamPredictor:  # a fully joint predictor carries a recipe input layer
+            model = ParamPredictor.from_state(state)
+        else:
+            model = cls()
+            model.load_state_dict(state)
         out.append(model.eval().to(device))
     return out
 

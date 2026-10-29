@@ -39,7 +39,10 @@ def export_heads(state: Mapping[str, Tensor], model_cfg: Mapping, out: Path,
     Returns: head -> file.
     """
     for head in DEFAULT_HEADS:
-        if dict(model_cfg[head]):
+        args = dict(model_cfg[head])
+        if head == "predictor":  # the loaders read recipe_dim from the state (fully joint)
+            args.pop("recipe_dim", None)
+        if args:
             raise ValueError(f"the gate scripts build {head} with defaults, config has {head} args")
     out = Path(out)
     (out / "refiner").mkdir(parents=True, exist_ok=True)

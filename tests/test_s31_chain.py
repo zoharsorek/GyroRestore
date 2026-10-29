@@ -107,3 +107,54 @@ def test_chain_sample_ids_are_committed_and_disjoint_from_selection_and_gate_fra
     assert len(used) == len(set(used)) == 210  # no frame in two splits
     assert not set(used) & s32_chain_ids.banned()  # val, P2 fit, P2 held
     assert s31_chain.chain_ids("val") == record["ids"]["val"]
+
+
+def test_recipe_conditioned_predictor_reads_the_h_maps_and_recipe_outputs(monkeypatch):
+    """019 §32 fully joint (user choice (a)): at eval a predictor with a recipe input gets the maps
+    on H and RecipeNet's raw outputs, as in training; a default predictor keeps the H′ maps."""
+    from types import SimpleNamespace
+
+    import s31_chain
+
+    from gyrorestore.predictor import ParamPredictor
+
+    maps = {None: torch.full((1, 9, 4, 4), 1.0)}
+    calls = []
+
+    def frame(y, light, op, dru):
+        key = None if op is None else "hp"
+        m = maps.get(key, torch.full((1, 9, 4, 4), 2.0))
+        f = SimpleNamespace(op=SimpleNamespace(mask=torch.ones(4, 4, dtype=torch.bool)),
+                            support=None)  # fmt: skip
+        return f, torch.zeros(3, 4, 4), m, torch.tensor([0.02 if key is None else 0.03])
+
+    monkeypatch.setattr(s31_chain, "frame", frame)
+    monkeypatch.setattr(s31_chain.r27, "e1_solve", lambda *a, **k: (a[0], 0, a[0], 1.0))
+    monkeypatch.setattr(s31_chain.r27, "scalar_sigma_u", lambda *a: 1.0)
+    monkeypatch.setattr(s31_chain, "to_correction", lambda raw: "corr")
+    recipe = lambda m, s, g: torch.arange(10.0)[None]  # noqa: E731
+
+    class Spy(ParamPredictor):
+        def forward(self, inputs, sigma, recipe=None):
+            calls.append((float(inputs.mean()), float(sigma), recipe))
+            return torch.zeros(1), torch.zeros(1)
+
+    build = lambda corr: None if corr is None else "H′"  # noqa: E731
+    y, light = torch.zeros(3, 4, 4), torch.zeros(4, 4, dtype=torch.bool).numpy()
+    s31_chain.chain(y, light, build, torch.zeros(3, 64), None, recipe, Spy(recipe_dim=10))
+    s31_chain.chain(y, light, build, torch.zeros(3, 64), None, recipe, Spy())
+    (m1, s1, r1), (m2, s2, r2) = calls
+    assert (m1, s1) == (1.0, pytest.approx(0.02)) and torch.equal(r1, torch.arange(10.0)[None])
+    assert (m2, s2, r2) == (2.0, pytest.approx(0.03), None)
+    with pytest.raises(ValueError, match="needs RecipeNet"):
+        s31_chain.chain(y, light, build, torch.zeros(3, 64), None, None, Spy(recipe_dim=10))
+
+
+def test_predictor_from_state_rebuilds_either_kind():
+    from gyrorestore.predictor import ParamPredictor
+
+    for dim in (0, 10):
+        state = ParamPredictor(recipe_dim=dim).state_dict()
+        loaded = ParamPredictor.from_state(state)
+        assert (loaded.recipe is None) == (dim == 0)
+        assert all(torch.equal(v, loaded.state_dict()[k]) for k, v in state.items())

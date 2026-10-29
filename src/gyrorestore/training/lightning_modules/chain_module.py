@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from typing import Any
 
 from ml_collections import ConfigDict
@@ -13,6 +14,11 @@ from gyrorestore.training.losses.chain import ChainLoss
 from gyrorestore.training.metrics import build_stage_metrics
 
 MODES = ("recipe", "predictor", "refiner", "joint")
+CG_WINDOW, CG_MAX_FAILED = 100, 1  # abort: > 1% of steps in any 100-step window had a failed solve
+
+
+class CGConvergenceError(RuntimeError):
+    """A CG solve did not converge where the §32 rules require it (fail closed, never flag only)."""
 
 
 class ChainLightningModule(BaseLightningModule):
@@ -36,6 +42,7 @@ class ChainLightningModule(BaseLightningModule):
         if self.mode not in MODES:
             raise ValueError(f"chain.mode {self.mode!r} not in {MODES}")
         self.cg_steps = int(config.chain.get("cg_steps", 300))
+        self.cg_failed: deque[bool] = deque(maxlen=CG_WINDOW)  # per train step: any solve failed
         self.model = ChainModel.from_config(config.model)
         loss = ChainLoss(dict(config.loss.weights))
         self.loss_fns = nn.ModuleDict({"chain": loss})
@@ -93,22 +100,42 @@ class ChainLightningModule(BaseLightningModule):
     def _step(self, batch: Any, stage: str) -> Tensor:
         self.model.cg_stats.clear()
         out = self.outputs(batch)
+        if not all(st["forward_converged"] for st in self.model.cg_stats):
+            raise CGConvergenceError(f"{stage}: a forward solve hit the {self.cg_steps} cap")
         self._log_cg(stage, "forward_iters")
+        self._log_cg(stage, "forward_converged")
+        self._log_cg(stage, "forward_iters", reduce="max")
         terms = self.loss_fns["chain"](out, batch)
         total = self.log_terms(terms, self.loss_weights, stage, len(batch))
         for metric in self.metrics[stage].values():
             metric.update(out, batch)
         return total
 
-    def _log_cg(self, stage: str, key: str) -> None:
-        values = [st[key] for st in self.model.cg_stats if key in st]
-        if values:
+    def _log_cg(self, stage: str, key: str, reduce: str = "mean") -> None:
+        values = [float(st[key]) for st in self.model.cg_stats if key in st]
+        if not values:
+            return
+        if reduce == "max":  # the epoch's worst solve
+            self.log(f"{stage}/cg/{key}_max", max(values), on_step=False, on_epoch=True,
+                     reduce_fx="max", batch_size=len(values))  # fmt: skip
+        else:
             self.log(f"{stage}/cg/{key}", sum(values) / len(values), on_step=stage == "train",
                      on_epoch=True, batch_size=len(values))  # fmt: skip
 
     def on_train_batch_end(self, outputs: Any, batch: Any, batch_idx: int) -> None:
-        for key in ("refine_iters", "adjoint_iters"):  # known only after backward
+        keys = ("refine_iters", "refine_converged", "adjoint_iters", "adjoint_converged")
+        for key in keys:  # known only after backward
             self._log_cg("train", key)
+        if self.model.cg_stats:
+            ok = ("forward_converged", "refine_converged", "adjoint_converged")
+            self.cg_failed.append(
+                not all(st.get(k, True) for st in self.model.cg_stats for k in ok)
+            )
+            if sum(self.cg_failed) > CG_MAX_FAILED:
+                raise CGConvergenceError(
+                    f"{sum(self.cg_failed)} of the last {len(self.cg_failed)} steps had a CG solve "
+                    f"that did not converge (limit {CG_MAX_FAILED} per {CG_WINDOW})"
+                )
 
     def training_step(self, batch: Any, batch_idx: int) -> Tensor:
         return self._step(batch, "train")

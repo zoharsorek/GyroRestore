@@ -18,7 +18,11 @@ from test_chain import TINY  # noqa: E402
 
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.training.callbacks.aux_weight import AuxWeightCalibration, calibrate  # noqa: E402
-from gyrorestore.training.lightning_modules.chain_module import ChainLightningModule  # noqa: E402
+from gyrorestore.training.lightning_modules.chain_module import (  # noqa: E402
+    CG_WINDOW,
+    CGConvergenceError,
+    ChainLightningModule,
+)
 from gyrorestore.training.runners import training_runner  # noqa: E402
 
 S = 32
@@ -108,7 +112,7 @@ def config(mode: str, freeze: tuple[str, ...] = ("drunet",)) -> ConfigDict:
         "gyrorestore.training.lightning_modules.chain_module:ChainLightningModule"
     )
     cfg.model = ConfigDict(TINY)
-    cfg.chain = ConfigDict({"mode": mode, "cg_steps": 5})
+    cfg.chain = ConfigDict({"mode": mode, "cg_steps": 300})
     cfg.loss = ConfigDict({"weights": {"image_l1": 1.0, "recipe_mse": 1.0, "table_l1": 1.0}})
     cfg.finetune = ConfigDict({"freeze_modules": list(freeze)})
     cfg.metrics = [{"name": n, "cls": f"{_M}:{n}"} for n in ("VarianceExplained", "PSNR")]
@@ -242,4 +246,43 @@ def test_merged_heads_warm_start_the_joint_module(tmp_path: Path):
 def test_run_record_has_peak_memory_and_cg_steps(tmp_path: Path):
     training_runner.run(config("joint"), tmp_path, device="cpu")
     res = json.loads((tmp_path / "run.json").read_text())["resources"]
-    assert res["cg_steps"] == 5 and res["peak_rss_bytes"] > 0 and res["peak_cuda_bytes"] is None
+    assert res["cg_steps"] == 300 and res["peak_rss_bytes"] > 0 and res["peak_cuda_bytes"] is None
+
+
+def test_a_capped_forward_solve_aborts_the_run():
+    cfg = config("joint")
+    cfg.chain.cg_steps = 1
+    m = ChainLightningModule(cfg)
+    m.log = lambda *a, **k: None
+    with pytest.raises(CGConvergenceError, match="forward"):
+        m.training_step(batch(), 0)
+
+
+def test_more_than_one_failed_step_in_a_window_aborts():
+    m = ChainLightningModule(config("joint"))
+    m.log = lambda *a, **k: None
+    ok = {"forward_converged": True, "refine_converged": True, "adjoint_converged": True}
+
+    def step(failed: bool) -> None:
+        m.model.cg_stats[:] = [{**ok, "adjoint_converged": not failed}]
+        m.on_train_batch_end(None, None, 0)
+
+    step(True)
+    for _ in range(CG_WINDOW - 1):  # the first failure leaves the window after 100 steps
+        step(False)
+    step(True)  # one failure per 100 steps: allowed
+    with pytest.raises(CGConvergenceError, match="2 of the last 100"):
+        step(True)
+
+
+def test_run_record_has_the_solver_settings_and_flags_a_low_forward_cap(tmp_path: Path):
+    from gyrorestore.chain import GRAD_RTOL
+
+    cfg = config("predictor")
+    cfg.chain.cg_steps = 5
+    training_runner.run(cfg, tmp_path, device="cpu")
+    solver = json.loads((tmp_path / "run.json").read_text())["solver"]
+    assert solver["mechanics_only"] and solver["forward_cap"] == 5 and solver["adjoint_cap"] == 600
+    assert solver["backward_rtol"]["float32"] == GRAD_RTOL[torch.float32]
+    training_runner.run(config("predictor"), tmp_path / "full", device="cpu")
+    assert not json.loads((tmp_path / "full" / "run.json").read_text())["solver"]["mechanics_only"]

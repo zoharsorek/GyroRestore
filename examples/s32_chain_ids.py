@@ -36,16 +36,23 @@ def lists() -> dict[str, list[int]]:
             "held": held[: n["held"]]}  # fmt: skip
 
 
-def sha(ids: dict[str, list[int]]) -> str:
-    return hashlib.sha256(json.dumps(ids, sort_keys=True).encode()).hexdigest()
+def draws_note(draws: int) -> str:
+    """How the ids become samples (r27's draws; the SHA covers this note too)."""
+    return (f"each case x draws {{{', '.join(map(str, range(draws)))}}}: "
+            f"perturb.sample(random.Random(\"r27-{{case}}-{{draw}}\"))")  # fmt: skip
+
+
+def sha(ids: dict[str, list[int]], note: str) -> str:
+    return hashlib.sha256(json.dumps([ids, note], sort_keys=True).encode()).hexdigest()
 
 
 def main() -> None:
     ids = lists()
     assert all(len(ids[k]) == v for k, v in SIZES.items()), {k: len(v) for k, v in ids.items()}
     assert not (set(ids["train"]) | set(ids["val"]) | set(ids["held"])) & banned()
-    record = {"ids": ids, "sha256": sha(ids), "draws": r27.DRAWS, "source": str(r27.IDS),
-              "excluded": "val_split.json ∪ P2 fit ∪ P2 held"}  # fmt: skip
+    note = draws_note(r27.DRAWS)
+    record = {"ids": ids, "sha256": sha(ids, note), "draws": r27.DRAWS, "draws_note": note,
+              "source": str(r27.IDS), "excluded": "val_split.json ∪ P2 fit ∪ P2 held"}  # fmt: skip
     OUT.write_text(json.dumps(record, indent=1) + "\n")
     print(json.dumps({k: len(v) for k, v in ids.items()}), record["sha256"])
 

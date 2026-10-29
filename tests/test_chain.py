@@ -134,6 +134,36 @@ def test_implicit_gradient_matches_a_taped_converged_solve():
         assert rel <= 1e-4, (seed, rel)
 
 
+def test_float32_implicit_gradient_converges_and_matches_float64():
+    """Auditor (float32 condition 3): at the production settings (GRAD_RTOL[float32]: refine 1e-6
+    capped at 300, adjoint 3e-5 capped at ADJOINT_CAP) every float32 solve converges and dL/dc,
+    dL/dσ are within 2e-3 relative of a float64 taped solve converged to 1e-12."""
+    from gyrorestore.chain import LAMBDA, ImplicitSolve, _normal
+    from gyrorestore.solver import conjugate_gradient
+
+    for seed, (s0_, c0) in ((5, (35.0, 0.4)), (6, (140.0, 0.05)), (7, (255.0, 1.0))):
+        y, op, mask = _float64_problem(seed)
+        g = torch.randn(y.shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
+        op32 = MotionBlur(op.homographies.float(), op.weights.float(), tuple(y.shape[-2:]))
+        grads, stats = [], {}
+        for dt in (torch.float32, torch.float64):
+            sigma = torch.tensor(s0_, dtype=dt, requires_grad=True)
+            c = torch.tensor(c0, dtype=dt, requires_grad=True)
+            rho = LAMBDA * 0.02**2 / (sigma / 255) ** 2
+            if dt == torch.float32:
+                x = ImplicitSolve.apply(c, rho, y.float(), mask.float(), op32, 300, stats)
+            else:
+                rhs = c * op.adjoint(y * mask) + rho * y
+                x = conjugate_gradient(_normal(c, rho, op, mask), rhs, initial=y, steps=3000,
+                                       rtol=1e-12, atol=0.0, check=False).image  # fmt: skip
+            (g.to(dt) * x).sum().backward()
+            grads.append(torch.stack([sigma.grad, c.grad]).double())
+        assert stats["forward_converged"] and stats["refine_converged"], (seed, stats)
+        assert stats["adjoint_converged"], (seed, stats)
+        rel = ((grads[0] - grads[1]).abs() / grads[1].abs()).max()
+        assert rel <= 2e-3, (seed, rel)
+
+
 def test_implicit_path_records_cg_iterations_and_reaches_sigma_and_c():
     y, op, support, dru = _toy(5)
     s0 = r27.e1_solve(y, op, support, dru)[2]
@@ -142,7 +172,8 @@ def test_implicit_path_records_cg_iterations_and_reaches_sigma_and_c():
     z1, _ = m.restore(y, op, torch.from_numpy(support), torch.tensor(0.02), sigma, c,
                       _quantiles(s0), 300)  # fmt: skip
     z1.sum().backward()
-    assert {"forward_iters", "adjoint_iters"} <= set(m.cg_stats[0])
+    keys = {"forward", "refine", "adjoint"}
+    assert {f"{k}_{v}" for k in keys for v in ("iters", "converged")} <= set(m.cg_stats[0])
     assert torch.isfinite(sigma.grad) and torch.isfinite(c.grad) and c.grad != 0
 
 

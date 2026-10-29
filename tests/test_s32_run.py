@@ -58,3 +58,13 @@ def test_head_to_head_uses_each_arms_chain_output(tmp_path: Path):
     rec = run.h2h()
     assert rec["joint_beats_decoupled"] is True
     assert rec["deltas"]["s50"]["mean_db"] == pytest.approx(0.5)
+
+
+def test_every_output_gets_one_sidecar(tmp_path: Path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "x.json").write_text("{}")
+    (tmp_path / "a" / "._x.json").write_text("")
+    assert s32_run.sidecars(tmp_path) == 1 and s32_run.sidecars(tmp_path) == 0
+    assert (tmp_path / "a" / "x.json.sha256").read_text().split()[0] == s32_run.sha(
+        tmp_path / "a" / "x.json"
+    )

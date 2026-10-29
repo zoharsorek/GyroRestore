@@ -22,6 +22,7 @@ from gyrorestore.training.factory import import_callable
 
 ACCELERATOR = {"cuda": "gpu", "cpu": "cpu", "mps": "mps"}
 GATE_SPLITS = ("held", "s50", "v1", "v1cal", "r20")  # pre-registered gate data
+FORWARD_CAP = 300  # restore_pnp's CG cap: a lower chain.cg_steps makes the run mechanics-only
 
 
 class NoBestCheckpointError(RuntimeError):
@@ -134,6 +135,23 @@ def _resources(config: ConfigDict, device: str) -> dict[str, Any]:
     }
 
 
+def _solver_record(config: ConfigDict) -> dict[str, Any] | None:
+    """The chain's CG settings as run: forward cap, backward rtols per dtype, adjoint cap, and
+    whether the forward cap makes the run mechanics-only (None without a chain config)."""
+    chain = config.get("chain")
+    if chain is None:
+        return None
+    from gyrorestore.chain import ADJOINT_CAP, GRAD_RTOL
+
+    cap = int(chain.get("cg_steps", FORWARD_CAP))
+    return {
+        "forward_cap": cap,
+        "backward_rtol": {str(dt).removeprefix("torch."): r for dt, r in GRAD_RTOL.items()},
+        "adjoint_cap": ADJOINT_CAP,
+        "mechanics_only": cap < FORWARD_CAP,
+    }
+
+
 def _selection(trainer: L.Trainer) -> dict[str, Any]:
     ckpt = trainer.checkpoint_callback
     best = getattr(ckpt, "best_model_path", "")
@@ -199,6 +217,7 @@ def run(
         "warm_start": None if resume else ckpt_path,
         "resume": ckpt_path if resume else None,
         "versions": {"torch": torch.__version__, "lightning": L.__version__},
+        "solver": _solver_record(config),
     }
     (experiment_dir / "run.json").write_text(json.dumps(record, indent=1, default=str) + "\n")
     trainer = _trainer(config, experiment_dir, device)

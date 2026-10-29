@@ -5377,3 +5377,37 @@ Worst case, by backstops:
       and the pins are updated;
     - code, tests, pins and this entry are committed before the timing smoke, which needs a clean tree.
   - Timing-smoke worst case: forward 300, refine 300 and adjoint 600 on every step.
+
+### §32 float32 conditions implemented (29 Oct; auditor rulings on two test findings)
+
+- Finding 1: at refine 1e-6 the existing float64 gradcheck fails (toy rel Δ 7.3e-5 / 3.7e-4 / 5.8e-4 vs ≤ 1e-4;
+  at 1e-8: 9.3e-6 / 2.6e-5 / 3.8e-5). Finding 2: the float32 adjoint at rtol 1e-5 stalls at the (255, 1) corner of toy 7
+  (true relative residual floor ≈ 2.5e-5; unconverged at caps 600 and 2000), which the fail-closed window rule would
+  count as a failed solve. **Ruling: tolerances per dtype, one table (chain.GRAD_RTOL):
+  float64 refine 1e-8 / adjoint 1e-5 (the gradcheck path unchanged); float32 refine 1e-6 / adjoint 3e-5; adjoint cap
+  600 (ADJOINT_CAP), refine capped at the forward's 300.** run.json records them ("solver").
+- Re-measured at the production float32 table vs converged float64 references (refine and adjoint rtol 1e-10, caps
+  2000; the case-4577 references are the same as the table above). Every float32 solve converged:
+
+  | case | (σ, c) | f32 forward / refine / adjoint it | f64 ref refine / adjoint it | rel Δ dL/dc | rel Δ dL/dσ |
+  |---|---|---|---|---|---|
+  | toy 5 | 35, 0.4 | 34 / 10 / 49 | 48 / 102 | 9.1e-5 | 4.4e-5 |
+  | toy 6 | 140, 0.05 | 43 / 15 / 67 | 64 / 137 | 3.7e-5 | 4.0e-4 |
+  | toy 7 | 255, 1.0 | 79 / 29 / 203 | 130 / 312 | 7.7e-4 | 1.7e-3 |
+  | 4577 | 255, 1.0 | 251 / 90 / 398 | 388 / 803 | 5.1e-4 | 6.63e-3 |
+  | 4577 | 35, 0.35 | 27 / 7 / 30 | 32 / 65 | 1.5e-4 | 2.3e-4 |
+  | 4577 | 100, 0.05 | 29 / 8 / 32 | 35 / 70 | 7.7e-4 | 3.2e-4 |
+
+  dL/dc ≤ 2e-3 everywhere; dL/dσ ≤ 2e-3 except the disclosed (255, 1) cancellation point on case 4577 (6.63e-3, the
+  same level as the 6.6e-3 disclosed above, no worse).
+- Fail closed (ChainLightningModule): logs {forward, refine, adjoint}_{iters, converged} per step and the forward's
+  max iterations per epoch; CGConvergenceError on any non-converged forward (train or val), and when more than 1 of the
+  last 100 train steps had any non-converged solve (all three solves count).
+- The smoke's chain.cg_steps=5 override is removed (the joint smoke runs the real cap 300). run.json "solver" labels any
+  forward cap below 300 mechanics_only.
+- chain_sample_ids.json: draws_note "each case x draws {0, 1}: perturb.sample(random.Random("r27-{case}-{draw}"))";
+  its SHA now covers ids + note, 49507a8d… → 1babea7e… (ids unchanged). Gate pins regenerated.
+- Every run output gets a .sha256 sidecar (s32_run, also on a stop; macOS "._" files excluded); the CPU smoke
+  outputs (benchmarks/s32-smoke) were backfilled and verified by the auditor.
+- CPU Phase B smoke (mechanics only): all three passes (gates as they fall, every fallback forced, every adoption
+  forced) reached RUN_DONE with no errors.

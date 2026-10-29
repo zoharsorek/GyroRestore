@@ -135,7 +135,10 @@ def chain_ids(split: str) -> list[int]:
     import s32_chain_ids
 
     record = json.loads(s32_chain_ids.OUT.read_text())
-    assert s32_chain_ids.sha(record["ids"]) == record["sha256"], "chain_sample_ids.json changed"
+    assert record["draws_note"] == s32_chain_ids.draws_note(r27.DRAWS), "chain-sample draws changed"
+    assert s32_chain_ids.sha(record["ids"], record["draws_note"]) == record["sha256"], (
+        "chain_sample_ids.json changed"
+    )
     return record["ids"][split]
 
 

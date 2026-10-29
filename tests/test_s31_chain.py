@@ -100,9 +100,9 @@ def test_chain_sample_ids_are_committed_and_disjoint_from_selection_and_gate_fra
     import s32_chain_ids
 
     record = json.loads(s32_chain_ids.OUT.read_text())
-    assert record["ids"] == s32_chain_ids.lists() and record["sha256"] == s32_chain_ids.sha(
-        record["ids"]
-    )
+    assert record["ids"] == s32_chain_ids.lists()
+    assert record["draws_note"] == s32_chain_ids.draws_note(r27.DRAWS)
+    assert record["sha256"] == s32_chain_ids.sha(record["ids"], record["draws_note"])
     used = [i for split in ("train", "val", "held") for i in record["ids"][split]]
     assert len(used) == len(set(used)) == 210  # no frame in two splits
     assert not set(used) & s32_chain_ids.banned()  # val, P2 fit, P2 held

@@ -217,8 +217,9 @@
    3381
   ]
  },
- "sha256": "49507a8de022460cb2593345144710497c985dfcc7af90f5cd3eaba721535c59",
+ "sha256": "1babea7e887be7c1b4acd3f53e9ed182e2d7efcf6f1fab23838ecd82859bec07",
  "draws": 2,
+ "draws_note": "each case x draws {0, 1}: perturb.sample(random.Random(\"r27-{case}-{draw}\"))",
  "source": "reports/s26/train_ids.json",
  "excluded": "val_split.json \u222a P2 fit \u222a P2 held"
 }

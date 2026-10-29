@@ -24,7 +24,12 @@ from gyrorestore.refine import RefineHead
 from gyrorestore.solver import conjugate_gradient
 
 LAMBDA = 0.23  # DPIR's ρ = λ σ_n² / σ² (gyrorestore.pnp.schedule)
-GRAD_RTOL = 1e-8  # x* accuracy for the implicit gradient terms (see ImplicitSolve)
+# backward CG rtols per dtype (019 §32, auditor-approved): float32 cannot reach float64's
+GRAD_RTOL = {  # dtype -> {"refine": x* accuracy for the gradient terms, "adjoint": λ accuracy}
+    torch.float64: {"refine": 1e-8, "adjoint": 1e-5},
+    torch.float32: {"refine": 1e-6, "adjoint": 3e-5},
+}
+ADJOINT_CAP = 600  # adjoint CG iteration cap (the refine is capped at the forward's cap)
 
 
 def shown(t: Tensor) -> Tensor:
@@ -62,10 +67,13 @@ def _normal(c: Tensor, rho: Tensor, op: MotionBlur, mask: Tensor):
 class ImplicitSolve(torch.autograd.Function):
     """x* = A⁻¹ b, A = c·HᵀMH + ρI, b = c·HᵀMy + ρy: restore_pnp's own converged solve forward
     (from y, rtol 1e-5, its true-residual restart), implicit gradients backward from one adjoint
-    solve λ = A⁻¹ g (A symmetric, rtol 1e-5): dL/dc = λᵀ HᵀM(y − H x*), dL/dρ = λᵀ(y − x*).
+    solve λ = A⁻¹ g (A symmetric): dL/dc = λᵀ HᵀM(y − H x*), dL/dρ = λᵀ(y − x*).
     The gradient terms difference y against H x*, so the backward evaluates them at x* refined
-    to GRAD_RTOL (warm-started; the forward output stays the gates' solve): at rtol 1e-5 alone
-    the gradient was off by ~1e-3 relative (29 Oct, float64 toy problems)."""
+    to GRAD_RTOL[dtype]["refine"] (warm-started, capped at the forward's cap; the forward output
+    stays the gates' solve): at rtol 1e-5 alone the gradient was off by ~1e-3 relative (29 Oct,
+    float64 toy problems). Float32 cannot reach float64's rtols (019 §32 float32 disclosure), so
+    GRAD_RTOL is per dtype; the adjoint is capped at ADJOINT_CAP. stats gets each solve's
+    iterations and converged."""
 
     @staticmethod
     def forward(ctx: Any, c: Tensor, rho: Tensor, y: Tensor, mask: Tensor, op: MotionBlur,
@@ -85,11 +93,18 @@ class ImplicitSolve(torch.autograd.Function):
         with torch.no_grad():
             apply = _normal(c, rho, op, mask)
             rhs = c * op.adjoint(y * mask) + rho * y
-            ref = conjugate_gradient(apply, rhs, initial=x, steps=ctx.cap, rtol=GRAD_RTOL)
+            rtol = GRAD_RTOL[x.dtype]
+            ref = conjugate_gradient(apply, rhs, initial=x, steps=ctx.cap, rtol=rtol["refine"])
             x = ref.image
-            adj = conjugate_gradient(apply, grad.contiguous(), steps=ctx.cap, rtol=1e-5)
+            adj = conjugate_gradient(
+                apply, grad.contiguous(), steps=ADJOINT_CAP, rtol=rtol["adjoint"]
+            )
             lam = adj.image
-            ctx.stats["refine_iters"], ctx.stats["adjoint_iters"] = ref.iterations, adj.iterations
+            ctx.stats["refine_iters"], ctx.stats["refine_converged"] = ref.iterations, ref.converged
+            ctx.stats["adjoint_iters"], ctx.stats["adjoint_converged"] = (
+                adj.iterations,
+                adj.converged,
+            )
             grad_c = (lam * op.adjoint((y - op.forward(x)) * mask)).sum()
             grad_rho = (lam * (y - x)).sum()
         return grad_c, grad_rho, None, None, None, None, None

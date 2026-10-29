@@ -27,7 +27,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).parent))
 import s31_run  # noqa: E402
-from s31_run import Stop, py  # noqa: E402
+from s31_run import Stop, py, sha  # noqa: E402
 
 from gyrorestore.training.evaluation import script as audited  # noqa: E402
 from gyrorestore.training.evaluation.export import export_heads  # noqa: E402
@@ -176,7 +176,8 @@ class Run32(s31_run.Run):
                 for h, d in heads.items()}  # fmt: skip
         merged = write_merged(best, self.out / "joint_init.ckpt")
         run_dir = self.out / "run2_joint"
-        smoke = ["callbacks.0.params.batches=1", "chain.cg_steps=5"] if self.a.smoke else []
+        # the real CG cap even in a smoke: a capped forward aborts the run (fail closed)
+        smoke = ["callbacks.0.params.batches=1"] if self.a.smoke else []
         self.run("joint", [train_cmd("joint", run_dir, self.overrides(smoke), ckpt=merged,
                                      device=self.a.device)])  # fmt: skip
         export = export_best(run_dir, load_config(f"{CONFIGS}.joint").model.to_dict())
@@ -243,7 +244,24 @@ def main(argv: list[str] | None = None) -> int:
     except Stop as e:
         print("RUN_STOPPED", e, flush=True)
         return 1
+    finally:
+        sidecars(run.out)
     return 0
+
+
+def sidecars(root: Path) -> int:
+    """A <file>.sha256 next to every run output that lacks one (macOS "._" files skipped).
+
+    root: the run's output directory.
+    Returns: the number of sidecars written.
+    """
+    files = [f for f in Path(root).rglob("*") if f.is_file() and not f.name.startswith("._")]
+    todo = [
+        f for f in files if f.suffix != ".sha256" and not f.with_name(f.name + ".sha256").exists()
+    ]
+    for f in todo:
+        f.with_name(f.name + ".sha256").write_text(f"{sha(f)}  {f.name}\n")
+    return len(todo)
 
 
 if __name__ == "__main__":

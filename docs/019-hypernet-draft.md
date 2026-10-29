@@ -5533,3 +5533,23 @@ Worst case, by backstops:
   (c) table_l1 stays as a weak anchor (10 % aux rule); the live-vs-table gap (live image_l1 at the predicted (σ, c) vs
       the table value there) is logged each val epoch; PRE-REGISTERED switch-off: table_l1 weight → 0 when the median
       relative gap exceeds 10 % for 2 consecutive val epochs.
+
+### §32 L4 timing smoke 2: result (29 Oct; 5c31efb, NVIDIA L4, VM 18:57–19:28 ≈ 0.87 units)
+
+- All 21 rows ok (no timeout, no OOM), every solve converged; timing.json complete (benchmarks/s32-l4-timing/smoke2).
+- Crops, deterministic OFF (s/step, smoke 1 → smoke 2 = the cached-operator fix): median corner 10.5 → 10.4, refit
+  1.32 → 1.31; p95 corner 103.4 → 23.7, refit 11.7 → 2.7; tail corner 110.8 → 29.1, refit 15.2 → 4.0. GPU utilisation
+  91–98 % (was 30–35 %). Batch 8 (median refit) 10.2 s, peak 14.5 GB.
+- Deterministic ON (as the Trainer sets it): 3.4–8.4× slower: median corner 42.8, refit 4.9; p95 corner 100.7, refit 11.0;
+  tail corner 244.4, refit 30.6; batch 8 39.5 s. The sort-based deterministic scatter_add dominates: item 1 is real and
+  the largest.
+- Full frames (720×1280, deterministic ON, refit): cached 33.9 / 78.8 / 179.4 s (P 37 / 87 / 195), streamed 48.6 / 113.8 /
+  246.9 s; peak 11.3 / 11.6 / 16.1 GB cached (11.3 streamed); median full frame at the corner 300.6 s (7.0× the crop).
+  Batch 1 fits the L4.
+- Extrapolation (16,000 crop sample-steps or 2,560 full frames = the same pixels; per-sample time interpolated in P over
+  the 200-crop list; + 6 % val/anchor, + 15 % loader bound; one L4, 1.7 units/h; solve/DRUNet part only, the fully
+  joint pose-gradient pass not yet measured on GPU):
+  - crops, deterministic OFF: re-fit ≈ 8 h ≈ 14 units; corner everywhere ≈ 69 h ≈ 116 units;
+  - crops, deterministic ON: re-fit ≈ 34 h ≈ 57 units; corner everywhere ≈ 293 h ≈ 499 units;
+  - full frames, deterministic ON, re-fit ≈ 37 h ≈ 63 units; deterministic OFF ≈ 9 h ≈ 16 units (ESTIMATE: scaled by the
+    crop OFF/ON ratio, not measured).

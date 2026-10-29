@@ -17,6 +17,7 @@ import s30_predictor as sp  # noqa: E402
 
 from gyrorestore import perturb  # noqa: E402
 from gyrorestore.drunet import sigma_u_from_quantiles  # noqa: E402
+from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.training.dataloaders import build_dataloaders  # noqa: E402
 from gyrorestore.training.datasets.chain import (  # noqa: E402
     BANDS,
@@ -187,3 +188,75 @@ def _fake(rec: dict) -> TableShards:
     ds = TableShards.__new__(TableShards)
     ds.rows, ds.hps, ds.image = [rec], None, True
     return ds
+
+
+TIMING_CROPS = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/s32-l4-timing/crops.pt")
+
+
+def _cache_vs_stream(h: torch.Tensor, w: torch.Tensor, seed: int) -> None:
+    from gyrorestore.training.datasets.chain import CROP_CACHE_ENTRIES
+
+    g = torch.Generator().manual_seed(seed)
+    x, y = (torch.rand(3, 384, 384, generator=g) for _ in range(2))
+    cached = MotionBlur(h, w, (384, 384), cache_entries=CROP_CACHE_ENTRIES)
+    streamed = MotionBlur(h, w, (384, 384), cache_entries=0)
+    hx, hty = cached.forward(x), cached.adjoint(y)
+    assert cached._cache is not None and streamed._cache is None
+    for a, b in ((hx, streamed.forward(x)), (hty, streamed.adjoint(y))):
+        assert ((a - b).abs().max() / b.abs().max()).item() <= 1e-5
+    lhs, rhs = (hx.double() * y).sum(), (x.double() * hty).sum()
+    assert (abs(lhs - rhs) / abs(lhs)).item() <= 1e-5  # adjoint identity
+    cached.drop_cache()
+    assert cached._cache is None and torch.equal(cached.forward(x), hx)  # rebuilt identically
+
+
+@pytest.mark.skipif(not TIMING_CROPS.exists(), reason="needs the §32 timing crops (SSD)")
+def test_crop_cache_equals_streaming_on_the_timing_crops():
+    """Auditor (019 §32 operator): cached vs streamed forward/adjoint ≤ 1e-5 relative, adjoint
+    identity ≤ 1e-5, on the tail (P 195), p95 (P 87) and median (P 37) crops."""
+    items = torch.load(TIMING_CROPS, weights_only=False)["items"]
+    for i, band in enumerate(("median", "p95", "tail")):
+        _cache_vs_stream(*items[band]["poses"], seed=i)
+
+
+@pytest.mark.skipif(not r27.ROOT.exists(), reason="needs the S train data (SSD)")
+def test_crop_cache_equals_streaming_on_20_random_train_crops():
+    import random
+
+    import s30_table as tab
+
+    starts, st = tab.stream(tab.ROOT)
+    ids = random.Random("s32-cache").sample(tab.table_ids("train"), 40)
+    done = 0
+    for case in ids:
+        k, p, rng = tab.draw_of(case, 0)
+        got = tab.crop_of(r27.operator(case, p, starts, st, 0, torch.device("cpu")), rng)
+        if got is None:
+            continue
+        _cache_vs_stream(got[2].homographies, got[2].weights, seed=case)
+        done += 1
+        if done == 20:
+            break
+    assert done == 20
+
+
+@pytest.mark.skipif(not TIMING_CROPS.exists(), reason="needs the §32 timing crops (SSD)")
+def test_chainbatch_valid_mask_is_the_operator_mask():
+    """019 §32 item 6: ChainBatch.to builds the mask with valid_mask, bit for bit the default."""
+    from gyrorestore.training.datasets.chain import ChainBatch
+
+    items = torch.load(TIMING_CROPS, weights_only=False)["items"]
+    poses = [items[b]["poses"] for b in ("median", "p95", "tail")]
+    ops = ChainBatch(poses=poses, support=torch.ones(3, 384, 384, dtype=torch.bool)).to("cpu").ops
+    for op, (h, w) in zip(ops, poses, strict=True):
+        assert torch.equal(op.mask, MotionBlur(h, w, (384, 384)).mask)
+
+
+def test_gate_paths_never_get_the_crop_cache_limit():
+    """Auditor: the pinned gate/eval closures never build crop operators with CROP_CACHE_ENTRIES
+    (they keep their own, pinned, cache settings), so the gates stay ≡ the pinned scripts."""
+    root = Path(__file__).parents[1]
+    pins = json.loads((root / "src/gyrorestore/training/evaluation/pins.json").read_text())
+    files = {f for closure in pins["closures"].values() for f in closure}
+    assert files and "src/gyrorestore/training/datasets/chain.py" not in files
+    assert not [f for f in files if "CROP_CACHE_ENTRIES" in (root / f).read_text()]

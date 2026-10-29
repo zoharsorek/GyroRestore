@@ -5458,3 +5458,47 @@ Worst case, by backstops:
   - if every sample sits at the (255, 1) corner: 25.4 s/sample → ≈ 137 h ≈ 234 units;
   - every sample at the tail crop's corner time (111 s): ≈ 600 h; at the caps (1,200 pairs, ≈ 377 s/sample): ≈ 1,670 h.
   The spread is set by where the predictor's (σ, c) go and by the high-P operator cost (6 % of crops have P > 80).
+
+### §32 operator fix, bit-exact pair savings, cost guard (29 Oct; auditor-approved (A))
+
+- Root cause of the 30 % L4 utilisation: MotionBlur caches stencils only when 4·P·pixels ≤ 25M (P ≤ 42 at 384²);
+  above that every forward/adjoint recomputed every pose's stencil. CPU per pair streamed → cached: P 87 447 → 75 ms,
+  P 195 1030 → 190 ms (P 37 29 → 29). Fix: ChainBatch.to builds crop operators with CROP_CACHE_ENTRIES = 150M
+  (P ≤ 254; the 200-crop p99 is 137); MotionBlur.drop_cache() after r1 (restore_batch) and at the end of
+  ImplicitSolve.backward, so one cached crop operator is alive at a time. FLOAT-REORDER: cached vs streamed sum
+  order differs; tested ≤ 1e-5 relative (forward, adjoint) and the adjoint identity ≤ 1e-5 on the 3 timing crops + 20
+  seeded-random train crops; a dropped cache rebuilds bit-identically, and a second backward on the same graph
+  (retain_graph) rebuilds and gives identical gradients. Gate operators keep their defaults: a test asserts that no
+  pinned gate closure contains CROP_CACHE_ENTRIES and datasets/chain.py is in none of them.
+- BIT-EXACT (torch.equal tests): (i) CG from x0 = 0 skips apply(0) (rhs − 0 ≡ rhs); (ii) the final true residual
+  reuses the convergence check's pair when x is unchanged; (iii) the backward refine takes the forward's saved rhs and
+  its final true residual (CGResult.residual, new; conjugate_gradient(initial_residual=)); vs the verbatim pre-change
+  CG (tests/test_solver.reference_cg): images, iteration counts, residual norms and implicit gradients identical;
+  applies saved per solve 2 (cold) / 1 (warm), ≈ 5.5 pairs per joint sample-step. (iv) ChainBatch.to masks via
+  valid_mask (identical to the default mask on the 3 timing crops). (v) _cached builds one block's stencils at a time
+  (peak ≈ 1× cache instead of ≈ 2.3×), blocks identical.
+- Pins regenerated: operator.py, solver.py and chain.py are in the gate closures (byte changes above; gate-path
+  operators and solves are bit-identical by the tests, CROP_CACHE_ENTRIES never reaches them).
+- Cost guard: training.cost_cap {units, units_per_hour} (base default None); a CUDA run refuses to start without it;
+  CostGuard projects elapsed × total/steps × rate every 10 steps after a 20-step burn-in and raises CostCapError past
+  the cap (fit incl. validation; not the post-fit eval); recorded in run.json "cost_cap". s32_run passes no cap yet:
+  its GPU stages refuse to start until the user sets caps (fail closed).
+- Full suite 657 passed, 9 skipped (slow/data). Not done (after smoke 2, auditor (C)): deterministic CSR transpose,
+  fused gather/SpMM, block-CG refine+adjoint, continuing the forward CG.
+- Full frames (user question): the S frames are 720×1280 (6.25× a 384² crop); a crop keeps its frame's poses (full
+  P = crop P: 37 / 87 / 195 for the timing cases). The train tables are crop-based (s30_table default; --full exists,
+  used for held frames), so full-frame training needs full-frame tables: a separate user decision after smoke 2.
+
+### §32 L4 timing smoke 2: pre-registration
+
+- examples/s32_l4_timing.py time --full (this commit). Crops as smoke 1 (crops.pt 2a47b200…); full frames of the same
+  cases and draw (full.pt, SHA adaee99d…, 93 MB, uploaded in 35 MB parts).
+- Rows (one each, after one unrecorded warm-up): crops × {corner, refit} and the batch-8 median step, each with
+  deterministic algorithms OFF and ON (ON as Lightning's deterministic="warn": use_deterministic_algorithms(True,
+  warn_only=True), CUBLAS_WORKSPACE_CONFIG=:4096:8); then deterministic ON, full frames at the refit point with the
+  operator cached and streamed per pose (3 cases × 2), plus the median full frame at the corner (cached). Per-row
+  timeouts 300 s (crop) / 600 s (full); OOM is recorded, not fatal; timing.json after every row.
+- Backstops: the timing step killed at 100 min; VM released at 2.0 h; JOB_DONE then stop; outputs + sidecars to
+  benchmarks/s32-l4-timing/smoke2. CPU mechanics check (rows timed out at 25/15 s by design): 21 rows, statuses ok and
+  timeout recorded, timing.json complete.
+- Determinism is not turned off for the real run without a separate user decision.

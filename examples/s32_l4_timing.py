@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""019 §32 L4 timing smoke of the joint training step (auditor-specified, 29 Oct).
+"""019 §32 L4 timing smokes of the joint training step (auditor-specified, 29 Oct).
 
     python examples/s32_l4_timing.py build --out CROPS.pt [--poses cg_conv.json]   (local, CPU)
-    python examples/s32_l4_timing.py time --crops CROPS.pt --out DIR --device cuda  (the VM)
+    python examples/s32_l4_timing.py build-full --crops CROPS.pt --out FULL.pt       (local, CPU)
+    python examples/s32_l4_timing.py time --crops CROPS.pt [--full FULL.pt] --out DIR --device cuda
 
 build: the first train crops (draw 0, 384², s30_table's crop) whose pose count P falls in each
 band: the tail (P ≥ 190), the p95 (84–90) and the median (35–39) of the 200-crop count
 (019 §32 stage 3b); saved as ChainBatch items plus the measured 200-crop pose list.
-time: one joint training step (ChainLightningModule, configs/s32/joint, float32, cap 300) per
-crop × (σ, c) ∈ {(255, 1) the slow corner, (49, 0.245) the fair re-fit} × 2 repeats at batch 1,
-then 2 batch-8 steps of the median crop (the batching overhead). (σ, c) are pinned (the predictor
-is bypassed: its cost is negligible). Records seconds, CG iterations/converged per solve, peak
-CUDA memory and GPU utilisation; writes DIR/timing.json. Mechanics and timing only: no learning.
+build-full: the same three cases (same draw) as full 720×1280 frames with the full operator.
+time: joint training steps (ChainLightningModule, configs/s32/joint, float32, cap 300) at a pinned
+(σ, c) ∈ {(255, 1) the slow corner, (49, 0.245) the fair re-fit} (the predictor is bypassed: its
+cost is negligible). Without --full (smoke 1, 9f457fb): crop × point × 2 repeats, then 2 batch-8
+steps of the median crop. With --full (smoke 2): crop × point and the batch-8 step, each with
+deterministic algorithms OFF and ON (ON exactly as Lightning's deterministic="warn" sets it);
+then, deterministic ON, full frames at the re-fit point with the operator cached and streamed per
+pose, and the median full frame at the corner (cached). Each row has a timeout and records OOM
+instead of dying. Records seconds, CG iterations/converged per solve, peak CUDA memory and GPU
+utilisation; writes DIR/timing.json after every row. Mechanics and timing only: no learning.
 """
 
 from __future__ import annotations
@@ -19,6 +25,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+import signal
 import subprocess
 import sys
 import threading
@@ -32,6 +40,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 BANDS = {"tail": (190, 10_000), "p95": (84, 90), "median": (35, 39)}
 POINTS = {"corner": (255.0, 1.0), "refit": (49.0, 0.245)}
 REPEATS, BATCH8_STEPS = 2, 2
+ROW_TIMEOUT = {"crop": 300, "full": 600}  # s; smoke 2 (auditor: per-row timeouts)
+
+
+class RowTimeout(Exception):
+    """A row ran past its timeout."""
 
 
 def build(out: Path, poses: Path | None) -> None:
@@ -79,6 +92,36 @@ def build(out: Path, poses: Path | None) -> None:
             break
     dist = json.loads(poses.read_text())["poses"] if poses else None
     torch.save({"items": items, "pose_counts_200": dist}, out)
+
+
+def build_full(crops: Path, out: Path) -> None:
+    """The crop cases as full frames: same draw, the full operator's poses and support."""
+    import r27_refiner as r27
+    import s30_table as tab
+
+    from gyrorestore import rsblur
+    from gyrorestore.drunet import sigma_u_quantiles
+
+    starts, st = tab.stream(tab.ROOT)
+    mats, items = rsblur.matrices(), {}
+    for band, crop in torch.load(crops, weights_only=False)["items"].items():
+        case = int(crop["case"])
+        k, p, _ = tab.draw_of(case, 0)
+        op = r27.operator(case, p, starts, st, 0, torch.device("cpu"))
+        noisy, sharp = r27.observed(case, p, mats)
+        light = tab.light_y(noisy)
+        y = noisy.permute(2, 0, 1).float().contiguous()
+        items[band] = {
+            **{key: crop[key] for key in ("case", "k", "draw", "sigma_n", "sigma_n_hp",
+                                           "inputs_h", "inputs_hp", "table_l1")},
+            "y": y, "sharp": torch.from_numpy(sharp).permute(2, 0, 1).float() / 255,
+            "support": torch.from_numpy(op.mask.numpy() & ~light),
+            "light": torch.from_numpy(light)[None].float(),
+            "poses": (op.homographies.float(), op.weights.float()),
+            "sigma_u_q": sigma_u_quantiles(y),
+        }  # fmt: skip
+        print("FULL", band, case, len(op.weights), tuple(y.shape), flush=True)
+    torch.save({"items": items}, out)
 
 
 class GpuSampler(threading.Thread):
@@ -143,9 +186,38 @@ def save(record: dict, out: Path) -> None:
     tmp.replace(out / "timing.json")
 
 
+def guarded(m, batch_fn, point, device, timeout: int) -> dict:
+    """step() under a timeout; a timeout or OOM becomes the row's status instead of an exit."""
+
+    def alarm(*_):
+        raise RowTimeout
+
+    signal.signal(signal.SIGALRM, alarm)
+    signal.alarm(timeout)
+    t = time.perf_counter()
+    try:
+        return {"status": "ok", **step(m, batch_fn(), point, device)}
+    except RowTimeout:
+        return {"status": "timeout", "seconds": time.perf_counter() - t}
+    except torch.cuda.OutOfMemoryError:
+        peak = torch.cuda.max_memory_allocated() / 2**30
+        return {"status": "oom", "seconds": time.perf_counter() - t, "peak_cuda_gb": peak}
+    finally:
+        signal.alarm(0)
+        m.zero_grad(set_to_none=True)
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+
+
 def timing(
-    crops: Path, out: Path, device: torch.device, drunet: str | None, commit_file: Path | None
+    crops: Path,
+    out: Path,
+    device: torch.device,
+    drunet: str | None,
+    commit_file: Path | None,
+    full: Path | None = None,
 ) -> None:
+    from gyrorestore.training import datasets
     from gyrorestore.training.config import load_config
     from gyrorestore.training.datasets.chain import collate
     from gyrorestore.training.lightning_modules.chain_module import ChainLightningModule
@@ -170,23 +242,50 @@ def timing(
     items = data["items"]
     for band, item in items.items():
         record["crops"][band] = {"case": int(item["case"]), "poses": len(item["poses"][1])}
+
+    def emit(row: dict) -> None:
+        record["rows"].append(row)
+        save(record, out)  # a timeout still leaves every finished row
+        print("ROW", json.dumps({k: v for k, v in row.items() if k != "cg"}), flush=True)
+
     warm = collate([items["median"]]).to(device)  # CUDA/cuFFT warm-up, not recorded
     step(m, warm, POINTS["refit"], device)
-    for band, item in items.items():
-        batch = collate([item]).to(device)
-        for name, point in POINTS.items():
-            for r in range(REPEATS):
-                row = {"band": band, "point": name, "repeat": r, **step(m, batch, point, device)}
-                record["rows"].append(row)
-                save(record, out)  # a timeout still leaves every finished row
-                print("ROW", json.dumps(row), flush=True)
-    batch8 = collate([items["median"]] * 8).to(device)
-    for r in range(BATCH8_STEPS):
-        row = {"band": "median×8", "point": "refit", "repeat": r,
-               **step(m, batch8, POINTS["refit"], device)}  # fmt: skip
-        record["rows"].append(row)
-        save(record, out)
-        print("ROW", json.dumps({k: v for k, v in row.items() if k != "cg"}), flush=True)
+    if full is None:  # smoke 1 (9f457fb), unchanged
+        for band, item in items.items():
+            batch = collate([item]).to(device)
+            for name, point in POINTS.items():
+                for r in range(REPEATS):
+                    emit({"band": band, "point": name, "repeat": r,
+                          **step(m, batch, point, device)})  # fmt: skip
+        batch8 = collate([items["median"]] * 8).to(device)
+        for r in range(BATCH8_STEPS):
+            emit({"band": "median×8", "point": "refit", "repeat": r,
+                  **step(m, batch8, POINTS["refit"], device)})  # fmt: skip
+    else:  # smoke 2: deterministic OFF/ON on crops, then full frames (deterministic ON)
+        for det in (False, True):
+            torch.use_deterministic_algorithms(det, warn_only=True)
+            for band, item in items.items():
+                for name, point in POINTS.items():
+                    emit({"kind": "crop", "band": band, "point": name, "deterministic": det,
+                          **guarded(m, lambda i=item: collate([i]).to(device), point, device,
+                                    ROW_TIMEOUT["crop"])})  # fmt: skip
+            emit({"kind": "crop", "band": "median×8", "point": "refit", "deterministic": det,
+                  **guarded(m, lambda: collate([items["median"]] * 8).to(device),
+                            POINTS["refit"], device, ROW_TIMEOUT["crop"])})  # fmt: skip
+        torch.use_deterministic_algorithms(True, warn_only=True)
+        frames = torch.load(full, weights_only=False)["items"]
+        record["full"] = {b: {"case": int(i["case"]), "poses": len(i["poses"][1]),
+                              "shape": list(i["y"].shape)} for b, i in frames.items()}  # fmt: skip
+        plan = [(b, "refit", c) for b in ("median", "p95", "tail") for c in ("cached", "streamed")]
+        plan.append(("median", "corner", "cached"))
+        default = datasets.chain.CROP_CACHE_ENTRIES
+        for band, name, cache in plan:
+            datasets.chain.CROP_CACHE_ENTRIES = 10**12 if cache == "cached" else 0
+            emit({"kind": "full", "band": band, "point": name, "operator": cache,
+                  "deterministic": True,
+                  **guarded(m, lambda i=frames[band]: collate([i]).to(device), POINTS[name],
+                            device, ROW_TIMEOUT["full"])})  # fmt: skip
+        datasets.chain.CROP_CACHE_ENTRIES = default
     record["complete"] = True
     save(record, out)
     print("TIMING_DONE", out / "timing.json", flush=True)
@@ -204,11 +303,18 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--device", default="cuda")
     t.add_argument("--drunet")
     t.add_argument("--commit-file", type=Path, help="default /content/commit.txt without .git")
+    t.add_argument("--full", type=Path, help="full-frame items (smoke 2)")
+    f = sub.add_parser("build-full")
+    f.add_argument("--crops", type=Path, required=True)
+    f.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a.out, a.poses)
+    elif a.cmd == "build-full":
+        build_full(a.crops, a.out)
     else:
-        timing(a.crops, a.out, torch.device(a.device), a.drunet, a.commit_file)
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # as Lightning's deterministic
+        timing(a.crops, a.out, torch.device(a.device), a.drunet, a.commit_file, a.full)
 
 
 if __name__ == "__main__":

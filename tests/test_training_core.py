@@ -214,3 +214,27 @@ def test_stage_metrics_are_separate_and_do_not_shadow_train():
     holder.metrics = build_stage_metrics([{"name": "m", "cls": "torchmetrics:MeanMetric"}])
     holder.train()  # nn.Module.train must still be the method
     assert holder.metrics["train"]["m"] is not holder.metrics["val"]["m"]
+
+
+def test_cost_guard_aborts_past_the_cap_and_cuda_needs_a_cap(tmp_path: Path):
+    from types import SimpleNamespace
+
+    from gyrorestore.training.callbacks import CostCapError, CostGuard
+
+    guard = CostGuard(cap_units=1.0, units_per_hour=1.7, burn_in=2, every=1)
+    guard.start = 0.0
+    trainer = SimpleNamespace(global_step=1, estimated_stepping_batches=1000)
+    guard.on_train_batch_end(trainer)  # before the burn-in: no check
+    trainer.global_step = 2
+    import time
+
+    guard.start = time.perf_counter() - 10  # 10 s for 2 steps → 1000 steps ≈ 1.4 h ≈ 2.4 units
+    with pytest.raises(CostCapError, match="cap 1.0"):
+        guard.on_train_batch_end(trainer)
+    cfg = toy_config()
+    cfg.training.allow_dirty = True
+    with pytest.raises(RuntimeError, match="cost_cap"):
+        training_runner.run(cfg, tmp_path, device="cuda")
+    cfg.training.cost_cap = {"units": 5.0, "units_per_hour": 1.7}
+    record = training_runner.run(cfg, tmp_path / "cpu", device="cpu")
+    assert record["cost_cap"] == {"units": 5.0, "units_per_hour": 1.7}

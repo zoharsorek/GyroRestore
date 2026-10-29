@@ -82,19 +82,21 @@ class ImplicitSolve(torch.autograd.Function):
         rhs = c0 * op.adjoint(y * mask) + r0 * y
         solve = conjugate_gradient(_normal(c0, r0, op, mask), rhs, initial=y, steps=cap, rtol=1e-5)
         stats["forward_iters"], stats["forward_converged"] = solve.iterations, solve.converged
-        ctx.save_for_backward(solve.image, y, mask, c0, r0)
+        # rhs and the forward's true residual at x* are exactly what the backward's refine would
+        # recompute (bit for bit): kept to save 1.5 operator pairs per step
+        ctx.save_for_backward(solve.image, y, mask, c0, r0, rhs, solve.residual)
         ctx.op, ctx.cap, ctx.stats = op, cap, stats
         return solve.image
 
     @staticmethod
     def backward(ctx: Any, grad: Tensor) -> tuple[Tensor | None, ...]:
-        x, y, mask, c, rho = ctx.saved_tensors
+        x, y, mask, c, rho, rhs, residual = ctx.saved_tensors
         op = ctx.op
         with torch.no_grad():
             apply = _normal(c, rho, op, mask)
-            rhs = c * op.adjoint(y * mask) + rho * y
             rtol = GRAD_RTOL[x.dtype]
-            ref = conjugate_gradient(apply, rhs, initial=x, steps=ctx.cap, rtol=rtol["refine"])
+            ref = conjugate_gradient(apply, rhs, initial=x, steps=ctx.cap, rtol=rtol["refine"],
+                                     initial_residual=residual)  # fmt: skip
             x = ref.image
             adj = conjugate_gradient(
                 apply, grad.contiguous(), steps=ADJOINT_CAP, rtol=rtol["adjoint"]
@@ -107,6 +109,7 @@ class ImplicitSolve(torch.autograd.Function):
             )
             grad_c = (lam * op.adjoint((y - op.forward(x)) * mask)).sum()
             grad_rho = (lam * (y - x)).sum()
+            op.drop_cache()
         return grad_c, grad_rho, None, None, None, None, None
 
 
@@ -269,6 +272,7 @@ class ChainModel(nn.Module):
             z1.append(z)
             s1.append(s)
             r1.append(op.adjoint(op.forward(s) - y[i]))
+            op.drop_cache()  # one cached crop operator at a time (rebuilt in backward)
         return torch.stack(z1), torch.stack(s1), torch.stack(r1)
 
     def refine(self, s1: Tensor, z1: Tensor, r1: Tensor, light: Tensor, valid: Tensor) -> Tensor:

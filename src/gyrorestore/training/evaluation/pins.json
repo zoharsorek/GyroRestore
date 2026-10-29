@@ -1,5 +1,5 @@
 {
- "base_commit": "cfc6d58035a4b829ecf5c42494cc0fbec12afe20",
+ "base_commit": "01ef0c13df0bb2eab2b6d5db1ecc04736e54ad1b",
  "closures": {
   "examples/r27_refiner.py": {
    "examples/gamma_wrap.py": "5e3b87d966a68b029019751d4e437ef54e857746b3b48cbb1b521011c332ed4b",
@@ -40,7 +40,7 @@
    "src/gyrorestore/gyrodeblur.py": "500d1825862ebff5247ee5ec9581c0f2add792c3b3ac336b05e69db302619578",
    "src/gyrorestore/intake.py": "0668ea8eab3c5a01b7376ea512b3acc3a23e398cdd70185a28072805cf69486f",
    "src/gyrorestore/motion_field.py": "a50d11d5bea88c4a5768c8a1ed746294409bb287ae08749c1470c0ed525884af",
-   "src/gyrorestore/operator.py": "3210d70a34c0a80d664dfeb1bdd8c9813b63d1fe5c72e7fdf7e9c3ccfdf7969c",
+   "src/gyrorestore/operator.py": "76e2dbdce23decd645b465e869d0d786b90add532d7fb3320a5e8282ce65aa2f",
    "src/gyrorestore/perturb.py": "8b7e70bdb9955ff50b72efa0d0086f9cb0ec8637d5615f2f15cf407a7734f666",
    "src/gyrorestore/pnp.py": "163f7893082c83f50f35529bee866c25feebef9ebd017c9fa67e327bdc5e2d49",
    "src/gyrorestore/predictor.py": "600f950c90a97e09e3409a0a797651983e7e8f0b8bc66956e02069056f1bc417",
@@ -48,7 +48,7 @@
    "src/gyrorestore/recipe_head.py": "1942a34a7980c66cf863e67604657d2bddbdb281e050ca584027fe2bb297bd35",
    "src/gyrorestore/refine.py": "2b6acefa10171371f05e532e6003ba6a1b6a134e07dc02d931580a4b56fbfd0e",
    "src/gyrorestore/rsblur.py": "aab8c099d3daedda0658692347053da73d1c4caf9ca30bbcf9ad8c6e66f43d09",
-   "src/gyrorestore/solver.py": "27b1ba9ac4b167bba442df5bf1a13b9805d594ab44b685ca7c40eea3fb8d12d3",
+   "src/gyrorestore/solver.py": "1453506d998475ac66460b600407a9c3632c3113412551217d8a97f1f098759e",
    "src/gyrorestore/uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
    "src/gyrorestore/unrolled.py": "ce0a0097a48d6d95f25b70c2e055d06938689d44fe55e1b5acf4dec4c882422b"
   },
@@ -91,7 +91,7 @@
    "src/gyrorestore/gyrodeblur.py": "500d1825862ebff5247ee5ec9581c0f2add792c3b3ac336b05e69db302619578",
    "src/gyrorestore/intake.py": "0668ea8eab3c5a01b7376ea512b3acc3a23e398cdd70185a28072805cf69486f",
    "src/gyrorestore/motion_field.py": "a50d11d5bea88c4a5768c8a1ed746294409bb287ae08749c1470c0ed525884af",
-   "src/gyrorestore/operator.py": "3210d70a34c0a80d664dfeb1bdd8c9813b63d1fe5c72e7fdf7e9c3ccfdf7969c",
+   "src/gyrorestore/operator.py": "76e2dbdce23decd645b465e869d0d786b90add532d7fb3320a5e8282ce65aa2f",
    "src/gyrorestore/perturb.py": "8b7e70bdb9955ff50b72efa0d0086f9cb0ec8637d5615f2f15cf407a7734f666",
    "src/gyrorestore/pnp.py": "163f7893082c83f50f35529bee866c25feebef9ebd017c9fa67e327bdc5e2d49",
    "src/gyrorestore/predictor.py": "600f950c90a97e09e3409a0a797651983e7e8f0b8bc66956e02069056f1bc417",
@@ -99,7 +99,7 @@
    "src/gyrorestore/recipe_head.py": "1942a34a7980c66cf863e67604657d2bddbdb281e050ca584027fe2bb297bd35",
    "src/gyrorestore/refine.py": "2b6acefa10171371f05e532e6003ba6a1b6a134e07dc02d931580a4b56fbfd0e",
    "src/gyrorestore/rsblur.py": "aab8c099d3daedda0658692347053da73d1c4caf9ca30bbcf9ad8c6e66f43d09",
-   "src/gyrorestore/solver.py": "27b1ba9ac4b167bba442df5bf1a13b9805d594ab44b685ca7c40eea3fb8d12d3",
+   "src/gyrorestore/solver.py": "1453506d998475ac66460b600407a9c3632c3113412551217d8a97f1f098759e",
    "src/gyrorestore/uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
    "src/gyrorestore/unrolled.py": "ce0a0097a48d6d95f25b70c2e055d06938689d44fe55e1b5acf4dec4c882422b"
   },
@@ -147,7 +147,7 @@
    "src/gyrorestore/gyrodeblur.py": "500d1825862ebff5247ee5ec9581c0f2add792c3b3ac336b05e69db302619578",
    "src/gyrorestore/intake.py": "0668ea8eab3c5a01b7376ea512b3acc3a23e398cdd70185a28072805cf69486f",
    "src/gyrorestore/motion_field.py": "a50d11d5bea88c4a5768c8a1ed746294409bb287ae08749c1470c0ed525884af",
-   "src/gyrorestore/operator.py": "3210d70a34c0a80d664dfeb1bdd8c9813b63d1fe5c72e7fdf7e9c3ccfdf7969c",
+   "src/gyrorestore/operator.py": "76e2dbdce23decd645b465e869d0d786b90add532d7fb3320a5e8282ce65aa2f",
    "src/gyrorestore/perturb.py": "8b7e70bdb9955ff50b72efa0d0086f9cb0ec8637d5615f2f15cf407a7734f666",
    "src/gyrorestore/pnp.py": "163f7893082c83f50f35529bee866c25feebef9ebd017c9fa67e327bdc5e2d49",
    "src/gyrorestore/predictor.py": "600f950c90a97e09e3409a0a797651983e7e8f0b8bc66956e02069056f1bc417",
@@ -155,7 +155,7 @@
    "src/gyrorestore/recipe_head.py": "1942a34a7980c66cf863e67604657d2bddbdb281e050ca584027fe2bb297bd35",
    "src/gyrorestore/refine.py": "2b6acefa10171371f05e532e6003ba6a1b6a134e07dc02d931580a4b56fbfd0e",
    "src/gyrorestore/rsblur.py": "aab8c099d3daedda0658692347053da73d1c4caf9ca30bbcf9ad8c6e66f43d09",
-   "src/gyrorestore/solver.py": "27b1ba9ac4b167bba442df5bf1a13b9805d594ab44b685ca7c40eea3fb8d12d3",
+   "src/gyrorestore/solver.py": "1453506d998475ac66460b600407a9c3632c3113412551217d8a97f1f098759e",
    "src/gyrorestore/uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
    "src/gyrorestore/unrolled.py": "ce0a0097a48d6d95f25b70c2e055d06938689d44fe55e1b5acf4dec4c882422b"
   },
@@ -201,7 +201,7 @@
    "src/gyrorestore/gyrodeblur.py": "500d1825862ebff5247ee5ec9581c0f2add792c3b3ac336b05e69db302619578",
    "src/gyrorestore/intake.py": "0668ea8eab3c5a01b7376ea512b3acc3a23e398cdd70185a28072805cf69486f",
    "src/gyrorestore/motion_field.py": "a50d11d5bea88c4a5768c8a1ed746294409bb287ae08749c1470c0ed525884af",
-   "src/gyrorestore/operator.py": "3210d70a34c0a80d664dfeb1bdd8c9813b63d1fe5c72e7fdf7e9c3ccfdf7969c",
+   "src/gyrorestore/operator.py": "76e2dbdce23decd645b465e869d0d786b90add532d7fb3320a5e8282ce65aa2f",
    "src/gyrorestore/perturb.py": "8b7e70bdb9955ff50b72efa0d0086f9cb0ec8637d5615f2f15cf407a7734f666",
    "src/gyrorestore/pnp.py": "163f7893082c83f50f35529bee866c25feebef9ebd017c9fa67e327bdc5e2d49",
    "src/gyrorestore/predictor.py": "600f950c90a97e09e3409a0a797651983e7e8f0b8bc66956e02069056f1bc417",
@@ -209,7 +209,7 @@
    "src/gyrorestore/recipe_head.py": "1942a34a7980c66cf863e67604657d2bddbdb281e050ca584027fe2bb297bd35",
    "src/gyrorestore/refine.py": "2b6acefa10171371f05e532e6003ba6a1b6a134e07dc02d931580a4b56fbfd0e",
    "src/gyrorestore/rsblur.py": "aab8c099d3daedda0658692347053da73d1c4caf9ca30bbcf9ad8c6e66f43d09",
-   "src/gyrorestore/solver.py": "27b1ba9ac4b167bba442df5bf1a13b9805d594ab44b685ca7c40eea3fb8d12d3",
+   "src/gyrorestore/solver.py": "1453506d998475ac66460b600407a9c3632c3113412551217d8a97f1f098759e",
    "src/gyrorestore/uncertainty.py": "3202fe3f200eeef5e07e41efd49f6ad1766d59f4435239ebbda457eb06d30d14",
    "src/gyrorestore/unrolled.py": "ce0a0097a48d6d95f25b70c2e055d06938689d44fe55e1b5acf4dec4c882422b"
   }

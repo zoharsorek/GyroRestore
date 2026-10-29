@@ -42,6 +42,39 @@ class PaceGate(L.Callback):
         trainer.should_stop = trainer.should_stop or self.failed
 
 
+class CostCapError(RuntimeError):
+    """The projected run cost passed the user's unit cap (fail closed; checkpoints so far kept)."""
+
+
+class CostGuard(L.Callback):
+    """019 §32 auditor: every `every` steps after `burn_in`, project the fit's cost as
+    elapsed + (elapsed / steps) × remaining steps, in units at `units_per_hour`; abort when it
+    exceeds `cap_units`. Prints COST each check. Covers the fit (validation included), not the
+    post-fit test/eval."""
+
+    def __init__(self, cap_units: float, units_per_hour: float, burn_in: int = 20, every: int = 10):
+        if cap_units <= 0 or units_per_hour <= 0:
+            raise ValueError("cost cap and unit rate must be positive")
+        self.cap, self.rate, self.burn_in, self.every = cap_units, units_per_hour, burn_in, every
+        self.start: float | None = None
+
+    def on_train_start(self, trainer, *_):
+        self.start = time.perf_counter()
+
+    def on_train_batch_end(self, trainer, *_):
+        step = trainer.global_step
+        if step < self.burn_in or step % self.every:
+            return
+        elapsed = (time.perf_counter() - self.start) / 3600
+        total = trainer.estimated_stepping_batches
+        projected = elapsed * max(total, step) / step * self.rate
+        cost = {"step": step, "elapsed_h": elapsed, "projected_units": projected,
+                "cap_units": self.cap}  # fmt: skip
+        print("COST", json.dumps(cost), flush=True)
+        if projected > self.cap:
+            raise CostCapError(f"projected {projected:.1f} units > cap {self.cap} at step {step}")
+
+
 class ValCurve(L.Callback):
     """Appends (step, val/psnr) per validation to `path` (JSON lines), for the phase-2 trigger."""
 
@@ -165,6 +198,8 @@ def build_callbacks(config: Any, experiment_dir: Path) -> list[L.Callback]:
     from gyrorestore.training.factory import import_callable
 
     out = [default_checkpoint(experiment_dir, config.training)]
+    if (cap := config.training.get("cost_cap")) is not None:  # set by the user, never defaulted
+        out.append(CostGuard(cap["units"], cap["units_per_hour"]))
     for entry in config.get("callbacks", []):
         flag = entry.get("enabled_if")
         if flag is not None and not config.training.get(flag, False):

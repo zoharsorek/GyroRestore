@@ -166,3 +166,25 @@ def test_cache_limit_is_per_operator():
     small = MotionBlur(poses, weights, (4, 5), cache_entries=0)
     small.forward(torch.rand(1, 4, 5, dtype=torch.float64))
     assert small._cache is None
+
+
+def test_blockwise_cache_build_is_bit_exact(monkeypatch):
+    """019 §32: the cache is built one block at a time (bounded memory) ≡ the all-at-once build."""
+    import gyrorestore.operator as module
+
+    g = torch.Generator().manual_seed(4)
+    poses = torch.eye(3).repeat(7, 1, 1)
+    poses[:, :2, 2] = torch.randn(7, 2, generator=g)
+    weights = torch.rand(7, generator=g)
+    weights = weights / weights.sum()
+    monkeypatch.setattr(module, "BLOCK_ENTRIES", 3 * 4 * 99)  # three poses per block
+    op = MotionBlur(poses, weights, (9, 11))
+    stencils = [op._stencil(p)[:2] for p in poses]
+    folded = [(i, c * w) for (i, c), w in zip(stencils, weights, strict=True)]
+    want = [(torch.cat([i for i, _ in b]), torch.cat([c for _, c in b]))
+            for b in (folded[k : k + 3] for k in range(0, 7, 3))]  # fmt: skip
+    got = op._cached()
+    assert len(got) == len(want) == 3
+    assert all(
+        torch.equal(a, c) and torch.equal(b, d) for (a, b), (c, d) in zip(got, want, strict=True)
+    )

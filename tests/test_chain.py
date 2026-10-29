@@ -228,3 +228,53 @@ def test_shown_is_r27_bit_for_bit_with_finite_gradients_at_zero():
     assert torch.equal(shown(t), r27.shown(t.detach()))
     shown(t).sum().backward()
     assert torch.isfinite(t.grad).all() and t.grad[1] == 0
+
+
+def test_restore_batch_and_backward_leave_no_cached_stencils():
+    y, op, support, dru = _toy(5)
+    s0 = r27.e1_solve(y, op, support, dru)[2]
+    m = _model(dru)
+    log_s = torch.tensor([3.5], requires_grad=True)
+    log_c = torch.tensor([-1.0], requires_grad=True)
+    sup, q = torch.from_numpy(support)[None], _quantiles(s0)[None]
+    z1, s1, _ = m.restore_batch(y[None], [op], sup, torch.tensor([0.02]), log_s, log_c, q, 300)
+    assert op._cache is None
+    (z1.sum() + s1.sum()).backward()
+    assert op._cache is None and torch.isfinite(log_c.grad).all()
+
+
+def _implicit_grads(seed: int, s0_: float, c0: float, retain: bool = False):
+    from gyrorestore.chain import LAMBDA, ImplicitSolve
+
+    y, op, support, _ = _toy(seed)
+    mask = torch.from_numpy(support)[None].expand(3, -1, -1).float()
+    g = torch.randn(y.shape, generator=torch.Generator().manual_seed(seed))
+    sigma = torch.tensor(s0_, requires_grad=True)
+    c = torch.tensor(c0, requires_grad=True)
+    rho = LAMBDA * 0.02**2 / (sigma / 255) ** 2
+    loss = (g * ImplicitSolve.apply(c, rho, y, mask, op, 300, {})).sum()
+    loss.backward(retain_graph=retain)
+    first = torch.stack([sigma.grad.clone(), c.grad.clone()])
+    if retain:  # a second backward on the same graph: the dropped cache is rebuilt
+        loss.backward()
+        return first, torch.stack([sigma.grad, c.grad]) - first, op
+    return first, None, op
+
+
+def test_implicit_pair_savings_are_bit_exact(monkeypatch):
+    """019 §32 item 3: saved rhs + the forward's residual as the refine's start ≡ recomputing."""
+    from test_solver import reference_cg
+
+    import gyrorestore.chain as chain
+
+    for seed, point in ((5, (35.0, 0.4)), (7, (255.0, 1.0))):
+        new, _, _ = _implicit_grads(seed, *point)
+        monkeypatch.setattr(chain, "conjugate_gradient", reference_cg)
+        old, _, _ = _implicit_grads(seed, *point)
+        monkeypatch.undo()
+        assert torch.equal(new, old), (seed, new, old)
+
+
+def test_second_backward_rebuilds_the_dropped_cache():
+    first, second, op = _implicit_grads(5, 35.0, 0.4, retain=True)
+    assert torch.equal(first, second) and op._cache is None

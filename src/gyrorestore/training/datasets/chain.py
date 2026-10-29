@@ -16,7 +16,7 @@ import torch
 from torch import Tensor
 from torch.utils.data import Dataset, Sampler
 
-from gyrorestore.operator import MotionBlur
+from gyrorestore.operator import MotionBlur, valid_mask
 from gyrorestore.recipe_head import labels
 
 # gate-1 k bands (examples/s30_predictor.BANDS): a fold trains outside its band, tests in it
@@ -26,6 +26,10 @@ BANDS: dict[str, Callable[[float], bool]] = {
     "none": lambda k: False,
 }
 MIXED_OK = ("table_l1",)  # inputs-only and table records share RecipeNet batches
+# Crop operators cache their stencils up to P ≈ 254 poses at 384² (≈ 1.8 GB): the per-pose
+# streaming path recomputes every stencil on every call, 5-6× slower at P 87-195 and 30 % GPU
+# utilisation on the L4 (019 §32 timing). chain.ChainModel drops each cache after use.
+CROP_CACHE_ENTRIES = 150_000_000
 
 
 @dataclass
@@ -76,7 +80,12 @@ class ChainBatch:
                 moved[name] = value.to(device)
         if self.poses is not None:
             size = tuple(self.support.shape[-2:]) if self.support is not None else None
-            ops = [MotionBlur(h.to(device), w.to(device), size) for h, w in self.poses]
+            ops = [
+                MotionBlur(
+                    h, w, size, mask=valid_mask(h, w, size), cache_entries=CROP_CACHE_ENTRIES
+                )
+                for h, w in ((h.to(device), w.to(device)) for h, w in self.poses)
+            ]
             moved["ops"] = ops
             moved["valid"] = torch.stack([op.mask[None].float() for op in ops])
         return replace(self, **moved)

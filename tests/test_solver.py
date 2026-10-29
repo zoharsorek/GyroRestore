@@ -133,3 +133,63 @@ def test_unchecked_cg_on_a_blur_system_matches_checked_at_many_steps(motion_case
     checked = conjugate_gradient(apply, rhs, initial=y, steps=300, rtol=1e-5)
     unchecked = conjugate_gradient(apply, rhs, initial=y, steps=300, rtol=1e-5, check=False)
     torch.testing.assert_close(unchecked.image, checked.image, atol=1e-3, rtol=1e-3)
+
+
+def reference_cg(apply, rhs, *, initial=None, steps=20, rtol=1e-6, atol=1e-10, **_):
+    """The check=True CG as committed before 019 §32's pair savings (cfc6d58), verbatim."""
+    from gyrorestore.solver import CGResult
+
+    x = torch.zeros_like(rhs) if initial is None else initial
+    residual = rhs - apply(x)
+    direction = residual
+    squared = residual.square().sum()
+    threshold = max(atol, rtol * float(rhs.detach().norm()))
+    count = 0
+    while float(squared.detach().sqrt()) > threshold and count < steps:
+        product = apply(direction)
+        denominator = (direction * product).sum()
+        alpha = squared / denominator
+        x = x + alpha * direction
+        residual = residual - alpha * product
+        next_squared = residual.square().sum()
+        direction = residual + (next_squared / squared) * direction
+        squared = next_squared
+        count += 1
+        if float(squared.detach().sqrt()) <= threshold:
+            residual = rhs - apply(x)
+            squared = residual.square().sum()
+            direction = residual
+    norm = float((rhs - apply(x)).detach().norm())
+    return CGResult(x, count, norm, norm <= threshold)
+
+
+@pytest.mark.parametrize("warm", [False, True])
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_pair_savings_are_bit_exact_and_save_applies(warm, dtype):
+    """019 §32 item 3: no apply(0), the final true residual reused, initial_residual honoured."""
+    from gyrorestore.solver import conjugate_gradient
+
+    g = torch.Generator().manual_seed(3)
+    a = torch.randn(40, 40, generator=g, dtype=dtype)
+    matrix = a @ a.T + 0.5 * torch.eye(40, dtype=dtype)
+    rhs = torch.randn(40, generator=g, dtype=dtype)
+    initial = torch.randn(40, generator=g, dtype=dtype) if warm else None
+    calls = {"new": 0, "old": 0}
+
+    def counted(key):
+        def apply(x):
+            calls[key] += 1
+            return matrix @ x
+
+        return apply
+
+    new = conjugate_gradient(counted("new"), rhs, initial=initial, steps=200, rtol=1e-5)
+    old = reference_cg(counted("old"), rhs, initial=initial, steps=200, rtol=1e-5)
+    assert torch.equal(new.image, old.image) and new.iterations == old.iterations
+    assert new.residual_norm == old.residual_norm and new.converged == old.converged
+    assert calls["new"] == calls["old"] - (1 if warm else 2)
+    assert torch.equal(new.residual, rhs - matrix @ new.image)
+    again = conjugate_gradient(counted("new"), rhs, initial=new.image, steps=200, rtol=1e-6,
+                               initial_residual=new.residual)  # fmt: skip
+    ref = reference_cg(counted("old"), rhs, initial=new.image, steps=200, rtol=1e-6)
+    assert torch.equal(again.image, ref.image) and again.iterations == ref.iterations

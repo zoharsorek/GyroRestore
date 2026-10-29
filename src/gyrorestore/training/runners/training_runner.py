@@ -135,6 +135,10 @@ def _resources(config: ConfigDict, device: str) -> dict[str, Any]:
     }
 
 
+def _plain(value: Any) -> Any:
+    return value.to_dict() if isinstance(value, ConfigDict) else value
+
+
 def _solver_record(config: ConfigDict) -> dict[str, Any] | None:
     """The chain's CG settings as run: forward cap, backward rtols per dtype, adjoint cap, and
     whether the forward cap makes the run mechanics-only (None without a chain config)."""
@@ -200,6 +204,10 @@ def run(
         and not config.training.get("allow_dirty", False)
     ):
         raise RuntimeError("uncommitted changes: a GPU run must come from a clean, committed tree")
+    if torch.device(device).type == "cuda" and config.training.get("cost_cap") is None:
+        raise RuntimeError(
+            "a GPU run needs training.cost_cap {units, units_per_hour} from the user"
+        )
     seed = int(config.get("seed", 0) if seed is None else seed)
     L.seed_everything(seed, workers=True)
     module = build_lightning_module(config)
@@ -218,6 +226,7 @@ def run(
         "resume": ckpt_path if resume else None,
         "versions": {"torch": torch.__version__, "lightning": L.__version__},
         "solver": _solver_record(config),
+        "cost_cap": _plain(config.training.get("cost_cap")),
     }
     (experiment_dir / "run.json").write_text(json.dumps(record, indent=1, default=str) + "\n")
     trainer = _trainer(config, experiment_dir, device)

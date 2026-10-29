@@ -16,6 +16,9 @@ class CGResult:
     iterations: int
     residual_norm: float
     converged: bool
+    # rhs − apply(image), exactly as a fresh evaluation would give it, when the solve ended on a
+    # true-residual check (check=True); None otherwise. Lets a warm-started re-solve skip a pair.
+    residual: Tensor | None = None
 
 
 def conjugate_gradient(
@@ -27,12 +30,15 @@ def conjugate_gradient(
     rtol: float = 1e-6,
     atol: float = 1e-10,
     check: bool = True,
+    initial_residual: Tensor | None = None,
 ) -> CGResult:
     """Solve a symmetric positive-definite system; differentiate through executed steps.
 
     check=False runs exactly `steps` iterations with no per-step host synchronisation
     (for training on accelerators): no early stop, zero-guarded step sizes, and one
     finiteness check at the end.
+    initial_residual: rhs − apply(initial) when the caller already has it (e.g. a previous
+    solve's CGResult.residual at the same iterate); it must be that exact tensor.
     """
     if steps < 1 or rtol < 0 or atol < 0:
         raise ValueError("steps must be positive and tolerances nonnegative")
@@ -41,7 +47,12 @@ def conjugate_gradient(
     x = torch.zeros_like(rhs) if initial is None else initial
     if x.shape != rhs.shape or x.dtype != rhs.dtype or x.device != rhs.device:
         raise ValueError("initial iterate must match rhs")
-    residual = rhs - apply(x)
+    if initial_residual is not None:
+        residual = initial_residual
+    elif initial is None:  # apply(0) = 0 for a linear operator: rhs − 0 is rhs bit for bit
+        residual = rhs
+    else:
+        residual = rhs - apply(x)
     direction = residual
     squared = residual.square().sum()
     if not check:
@@ -66,6 +77,7 @@ def conjugate_gradient(
         return CGResult(x, steps, norm, norm <= max(atol, rtol * float(rhs.detach().norm())))
     threshold = max(atol, rtol * float(rhs.detach().norm()))
     count = 0
+    fresh = True  # residual is rhs − apply(x) exactly (true at the start, and after each check)
     while float(squared.detach().sqrt()) > threshold and count < steps:
         product = apply(direction)
         denominator = (direction * product).sum()
@@ -78,16 +90,19 @@ def conjugate_gradient(
         direction = residual + (next_squared / squared) * direction
         squared = next_squared
         count += 1
+        fresh = False
         if float(squared.detach().sqrt()) <= threshold:
             # Verify convergence with the true residual; recurrence drift can stop early.
             # Restart within the same iteration budget if roundoff hid remaining error.
             residual = rhs - apply(x)
             squared = residual.square().sum()
             direction = residual
-    norm = float((rhs - apply(x)).detach().norm())
+            fresh = True
+    true = residual if fresh else rhs - apply(x)  # reuse the check's pair when x is unchanged
+    norm = float(true.detach().norm())
     if not torch.isfinite(torch.tensor(norm)):
         raise ValueError("nonfinite solve result")
-    return CGResult(x, count, norm, norm <= threshold)
+    return CGResult(x, count, norm, norm <= threshold, true)
 
 
 def _safe_ratio(numerator: Tensor, denominator: Tensor) -> Tensor:

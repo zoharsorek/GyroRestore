@@ -84,6 +84,11 @@ class MotionBlur:
         indices = iy.clamp(0, h - 1) * w + ix.clamp(0, w - 1)
         return indices, coefficients * support, valid
 
+    def drop_cache(self) -> None:
+        """Free the cached stencils (rebuilt on the next call): bounds memory when many
+        operators with large caches are alive at once."""
+        self._cache = None
+
     def _check_image(self, image: Tensor):
         if image.ndim != 3 or tuple(image.shape[-2:]) != self.shape or image.shape[0] < 1:
             raise ValueError("image must have shape C x H x W matching the operator")
@@ -112,12 +117,16 @@ class MotionBlur:
         pixels = self._pixels.shape[1]
         if self._cache is None and 4 * len(self.weights) * pixels <= self.cache_entries:
             per_block = max(1, BLOCK_ENTRIES // (4 * pixels))
-            stencils = [self._stencil(pose)[:2] for pose in self.homographies]
-            folded = [(i, c * w) for (i, c), w in zip(stencils, self.weights, strict=True)]
-            self._cache = [
-                (torch.cat([i for i, _ in block]), torch.cat([c for _, c in block]))
-                for block in (folded[k : k + per_block] for k in range(0, len(folded), per_block))
-            ]
+            cache = []
+            for k in range(0, len(self.weights), per_block):  # one block's stencils at a time
+                weights = self.weights[k : k + per_block]
+                stencils = [
+                    self._stencil(pose)[:2] for pose in self.homographies[k : k + per_block]
+                ]
+                indices = torch.cat([i for i, _ in stencils])
+                folded = torch.cat([c * w for (_, c), w in zip(stencils, weights, strict=True)])
+                cache.append((indices, folded))
+            self._cache = cache
         return self._cache
 
     def _forward(self, image: Tensor) -> Tensor:

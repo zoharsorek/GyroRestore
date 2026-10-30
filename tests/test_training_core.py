@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import lightning as L
+import numpy as np
 import pytest
 import torch
 from ml_collections import ConfigDict
@@ -238,3 +240,75 @@ def test_cost_guard_aborts_past_the_cap_and_cuda_needs_a_cap(tmp_path: Path):
     cfg.training.cost_cap = {"units": 5.0, "units_per_hour": 1.7}
     record = training_runner.run(cfg, tmp_path / "cpu", device="cpu")
     assert record["cost_cap"] == {"units": 5.0, "units_per_hour": 1.7}
+
+
+class LastSeen(L.Callback):
+    """Records last.ckpt's global step (or None) at each train epoch end."""
+
+    seen: list = []
+
+    def on_train_epoch_end(self, trainer, *_):
+        path = Path(trainer.default_root_dir) / "checkpoints/last.ckpt"
+        self.seen.append(
+            torch.load(path, weights_only=False)["global_step"] if path.exists() else None
+        )
+
+
+def test_last_checkpoint_every_n_epochs_best_kept_and_loss_plot(tmp_path: Path):
+    from gyrorestore.training.callbacks import loss_plot
+
+    cfg = toy_config()
+    cfg.training.last_every_n_epochs = 3
+    cfg.training.loss_plot = True
+    cfg.callbacks.append({"cls": f"{__name__}:LastSeen"})
+    LastSeen.seen = []
+    record = training_runner.run(cfg, tmp_path, device="cpu")
+    # saved at the end of epoch 3 (step 15) only; checkpoint callbacks run after LastSeen
+    assert LastSeen.seen == [None, None, None, 15]
+    sel = record["selection"]
+    assert torch.load(sel["last_path"], weights_only=False)["global_step"] == 20  # final weights
+    assert Path(sel["best_path"]).exists() and Path(sel["best_path"]) != Path(sel["last_path"])
+    assert (tmp_path / "loss.html").read_text().count("Total loss") >= 1
+    curves = loss_plot(next(tmp_path.glob("logs/version_*/metrics.csv")), tmp_path / "again.html")
+    assert [s for s, _ in curves["val"]] == [4, 9, 14, 19]  # the logger's step: last batch index
+    assert [s for s, _ in curves["train (epoch mean)"]] == [4, 9, 14, 19]
+
+
+def test_val_image_pairs_saves_clean_and_deblurred(tmp_path: Path):
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    from gyrorestore.training.callbacks import ValImagePairs
+
+    cb = ValImagePairs(every_n_epochs=2, count=3)
+    outputs = {"loss": torch.tensor(0.0), "x_hat": torch.ones(2, 3, 4, 5)}
+    for epoch in (0, 1):
+        trainer = SimpleNamespace(current_epoch=epoch, sanity_checking=False,
+                                  default_root_dir=str(tmp_path))  # fmt: skip
+        cb.on_validation_epoch_start(trainer)
+        for i in range(2):
+            case = torch.tensor([7, 8]) + 10 * i
+            sharp = torch.full((2, 3, 4, 5), 0.5)
+            batch = SimpleNamespace(sharp=sharp, case=case, draw=torch.tensor([0, 1]))
+            cb.on_validation_batch_end(trainer, None, outputs, batch, i)
+    assert not (tmp_path / "val_images/epoch_000").exists()  # every 2nd epoch
+    files = sorted(p.name for p in (tmp_path / "val_images/epoch_001").iterdir())
+    assert len(files) == 6  # count=3 pairs across the two batches
+    assert "case000007_draw0_clean.png" in files and "case000007_draw0_deblurred.png" in files
+    clean = np.asarray(Image.open(tmp_path / "val_images/epoch_001/case000007_draw0_clean.png"))
+    assert clean.shape == (4, 5, 3) and clean.max() == int(0.5 ** (1 / 2.2) * 255)
+
+
+def test_a_failing_loss_plot_does_not_stop_the_fit(tmp_path: Path, monkeypatch, capsys):
+    from gyrorestore.training import callbacks
+
+    def broken(*_):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(callbacks, "loss_plot", broken)
+    cfg = toy_config()
+    cfg.training.loss_plot = True
+    record = training_runner.run(cfg, tmp_path, device="cpu")
+    assert record["selection"]["last_step"] == 20  # all 4 epochs ran
+    assert capsys.readouterr().out.count("SIDE_EFFECT_FAILED") == 4  # epochs 2-4 start + fit end

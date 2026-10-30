@@ -5702,3 +5702,50 @@ Worst case, by backstops:
 - Reminder (auditor): decoupled vs fully joint is the INTERNAL comparison. The thesis claim is beating GyroDeblurNet on
   the sealed S-test and the real-set NR metrics at the end, scored once. The MPS smoke's trends are never cited.
 - Full suite 677 passed, 9 skipped.
+
+### §32 training mechanisms and the local full-scale MPS smoke: pre-registration (30 Oct; user: "saves last ckpt every X epochs, and keeps also the best ... save also the image-pair (clean and deblurred) ... log the training and val metrics (losses) ... plot with Bokeh ... ship a local smoke at full scale - 2 epochs in total")
+
+- **Mechanisms (auditor APPROVED with 3 fixes, all applied):**
+  - Checkpoints: best by training.monitor (unchanged) plus checkpoints/last.ckpt overwritten every
+    training.last_every_n_epochs (s32 default 1) by a monitor-less top-1 ModelCheckpoint; the runner also
+    saves it after fit (final weights). Lightning 2.6 writes save_last only alongside a top-k save, so
+    save_top_k=0 + save_last never wrote it (caught by the test).
+  - Resume safety found on the way: AuxWeightCalibration recalibrated on resume (at the resumed weights,
+    not the warm start) and TableAnchorSwitch lost its streak/off state; both now keep their state in the
+    checkpoint (tested).
+  - Image pairs: ValImagePairs (training.val_image_pairs, s32: every val epoch, first 16 samples) →
+    <run>/val_images/epoch_EEE/case…_draw…_{clean,deblurred}.png (display gamma); s31_eval also writes
+    {fid}_clean.png and {fid}_{arm}.png for S50 (truncate encoding) and V1 (srgb_bytes vs stored GT);
+    rows.jsonl proven byte-identical with and without the writes (test). Pins regenerated (auditor note:
+    additive).
+  - Losses: CSVLogger per step and per epoch (unchanged). Bokeh (bokeh==3.7.3, in uv.lock, so on the VM
+    install): <run>/loss.html, total train (step, epoch mean) vs total val against the step, rewritten
+    each epoch start and at fit end (training.loss_plot).
+  - Plots and PNGs are non-fatal (SIDE_EFFECT_FAILED + count; the fit continues; tested); checkpoints stay
+    fatal. Both are config flags, not config.callbacks entries, so s32_run's callbacks.0 overrides still
+    hit AuxWeightCalibration (a shift found on the way; guarded by a test).
+  - Auditor fix 3 (BEFORE the full run, not this smoke): last.ckpt on the VM disk does not survive a VM
+    loss, the real Colab failure mode. The full run must copy last.ckpt, best, metrics.csv, loss.html and
+    val_images off the VM every X epochs (vm_sync to the SSD, or Drive under staging (a)).
+- **Smoke spec (auditor APPROVED as "full production step shape, not full data"):** examples/s32_mps_smoke.py:
+  - production full_joint unchanged (batch 8, 100 batches/epoch, CG cap 300, every loss, metric and
+    callback) except: device mps; training.max_epochs=2 (200 steps; the cosine schedule compresses to 200
+    steps: disclosed); tables = s32-smoke/d (3 train records, 1 val; they REPEAT: disclosed); warm start
+    s32-smoke/o3/joint_init.ckpt (recipe layer fresh).
+  - fallback if batch 8 runs out of memory: batch 4 × accumulate 2 (--half), recorded.
+  - records: s/step, peak MPS driver memory, peak RSS, CG counts and convergence, every artefact (best,
+    last at the final step, loss.html, val pairs each epoch, CSV); the one-step resume check (last.ckpt
+    as at the end of epoch 1 → step 101 vs the continuous run: lr, optimizer step, max |Δ weight|); the
+    MPS-vs-CPU forward spot check (max |Δ x_hat|; auditor expects ≤ ~1e-5).
+  - MECHANICS ONLY: no trend cited (MPS rule; 1 val record → 1 pair per epoch). Outputs + standard sidecars
+    to SSD benchmarks/s32-mps-smoke2.
+- **Driver dry run (--tiny, 2 steps of batch 2 per epoch, scratchpad; mechanics only):** all artefacts
+  written; 10.8 s/step at batch 2; peak MPS 6.3 GB; resume: same step, lr equal, optimizer steps equal,
+  max |Δ weight| 3.7e-9; MPS-vs-CPU x_hat max |Δ| 1.46e-4 (mean 1.7e-6): above the auditor's ~1e-5
+  expectation, flagged for the ruling (MPS stays mechanics-only either way).
+- **Auditor follow-up (30 Oct): fixes, resume bugs a/b and the tolerance ACCEPTED.** MPS mechanics tolerance
+  (never applied to cited numbers): x_hat max |Δ| 1.46e-4 / mean 1.7e-6 vs CPU (< 0.04 of one 8-bit level).
+  Conditions, now in the spot check: CG forward/refine/adjoint counts MPS vs CPU equal or ±1, raw loss terms
+  relative ≤ 1e-5, and the MPS forward run twice (MPS-vs-MPS gap recorded; non-zero is flagged, not a
+  failure). On the dry-run weights: counts 42/14/59 on CPU and both MPS runs (gap 0); image_l1 relative
+  1.1e-6; MPS-vs-MPS 0. Full suite 684 passed, 9 skipped.

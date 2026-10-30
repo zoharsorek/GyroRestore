@@ -53,6 +53,9 @@ def get_config() -> ConfigDict:
             "monitor": "",
             "monitor_mode": "min",
             "save_top_k": 1,
+            "last_every_n_epochs": 1,  # the safety last.ckpt (best is kept besides)
+            "loss_plot": True,  # <run>/loss.html (Bokeh)
+            "val_image_pairs": {"every_n_epochs": 1, "count": 16},  # <run>/val_images
             "max_epochs": 1,
             "check_val_every_n_epoch": 1,
             "deterministic": "warn",

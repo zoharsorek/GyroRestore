@@ -104,3 +104,12 @@ def test_joint_stage_trains_full_joint_and_evaluates_its_own_recipe(tmp_path: Pa
     recipe = evals[0][evals[0].index("--recipe") + 1]
     assert str(recipe) == str(tmp_path / "export" / "recipe.pt")  # the joint run's own RecipeNet
     assert any("freeze_modules" in o and "recipe" in o for o in train2[0])
+
+
+def test_index_overrides_target_the_anchor_calibration():
+    """s32_run overrides callbacks.0 (smoke batches, control terms): index 0 must stay
+    AuxWeightCalibration in the stages it touches."""
+    from gyrorestore.training.configs.s32 import full_joint, joint
+
+    for stage in (joint, full_joint):
+        assert stage.get_config().callbacks[0]["cls"].endswith(":AuxWeightCalibration")

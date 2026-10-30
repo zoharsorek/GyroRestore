@@ -81,8 +81,26 @@ def load_models(args, device, dru):
     }
 
 
+def gyroblur_bytes(x):
+    """GyroBlur-Synth's metric encoding (clip, ×255, truncate; no gamma) as HWC uint8."""
+    return (x.detach().cpu().clamp(0, 1) * 255).to(torch.uint8).permute(1, 2, 0).numpy()
+
+
+def s50_pair(sharp):
+    """S50's pair(x) -> (clean, deblurred), both in GyroBlur-Synth's metric encoding."""
+    return lambda x: (sharp, gyroblur_bytes(x))
+
+
+def v1_pair(ref):
+    """V1's pair(x) -> (stored GT png, deblurred in the release's sRGB encoding)."""
+    import gate_g
+
+    return lambda x: (ref, gate_g.srgb_bytes(x))
+
+
 def frames(dataset, device, limit, v1_root=V1_ROOT):
-    """Yield (frame id, y, light, build_op(corr), gyro, scorer(x) -> metrics dict)."""
+    """Yield (frame id, y, light, build_op(corr), gyro, scorer(x) -> metrics dict,
+    pair(x) -> (clean, deblurred) uint8 HWC in the set's metric encoding; None for R20)."""
     if dataset == "s50":
         from monitor_cache import smoke_dev
         from s_fair_eval import stream
@@ -107,6 +125,7 @@ def frames(dataset, device, limit, v1_root=V1_ROOT):
                 build,
                 tab.gyro_of(case, clean, starts, st, 0),
                 lambda x, sharp=sharp: {"psnr_db": gyroblur_metrics(x.cpu(), sharp)["psnr_db"]},
+                s50_pair(sharp),
             )
     elif dataset == "v1":
         import gate_g
@@ -137,6 +156,7 @@ def frames(dataset, device, limit, v1_root=V1_ROOT):
                 lambda x, ref=ref: {
                     "psnr_db": gyrodvd_metrics(gate_g.srgb_bytes(x), ref)["psnr_db"]
                 },
+                v1_pair(ref),
             )
     else:
         from r_eval import SHAPE, SPLITS
@@ -167,6 +187,7 @@ def frames(dataset, device, limit, v1_root=V1_ROOT):
                     "ripple": ripple_ratio(x.cpu(), y.cpu()),
                     "grad_energy": grad_energy(x.cpu()),
                 },
+                None,  # no clean reference: the deblurred PNG alone (below)
             )
 
 
@@ -187,7 +208,9 @@ def run(args):
         from r_gyroblur_real import encode
 
         nr = nr_metrics(torch.device("cpu"))
-    for fid, y, light, build, gyro, score in frames(args.dataset, device, args.limit, args.root):
+    for fid, y, light, build, gyro, score, pair in frames(
+        args.dataset, device, args.limit, args.root
+    ):
         if str(fid) in done:
             continue
         tick = time.perf_counter()
@@ -227,6 +250,10 @@ def run(args):
                     row |= {k: float(f(t)) for k, f in nr.items()}
             else:
                 row["grad_energy"] = grad_energy(x.cpu())
+                clean, pixels = pair(x)  # each set's own metric encoding
+                if arm == next(iter(arms)):
+                    Image.fromarray(clean).save(out / f"{fid}_clean.png")
+                Image.fromarray(pixels).save(out / f"{fid}_{arm}.png")
             lines.append(json.dumps(row | (meta if arm in CHAIN else {})))
         with rows_path.open("a") as f:  # all arms of a frame in one append: frame-level resume
             f.write("\n".join(lines) + "\n")

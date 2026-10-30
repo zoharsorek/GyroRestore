@@ -12,6 +12,7 @@ license = "LicenseRef-Proprietary"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES/*.txt"]
 dependencies = [
     "lightning>=2.5,<2.7",
+    "bokeh==3.7.3",
     "ml-collections>=1.1.0",
     "numpy==2.4.1",
     "pywavelets>=1.9.0",

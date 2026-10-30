@@ -180,7 +180,7 @@ class ChainLightningModule(BaseLightningModule):
         total = self.log_terms(terms, self.loss_weights, stage, len(batch))
         for metric in self.metrics[stage].values():
             metric.update(out, batch)
-        return total
+        return total, out
 
     def _log_cg(self, stage: str, key: str, reduce: str = "mean") -> None:
         values = [float(st[key]) for st in self.model.cg_stats if key in st]
@@ -209,10 +209,12 @@ class ChainLightningModule(BaseLightningModule):
                 )
 
     def training_step(self, batch: Any, batch_idx: int) -> Tensor:
-        return self._step(batch, "train")
+        return self._step(batch, "train")[0]
 
-    def validation_step(self, batch: Any, batch_idx: int) -> Tensor:
-        return self._step(batch, "val")
+    def validation_step(self, batch: Any, batch_idx: int) -> dict[str, Tensor]:
+        total, out = self._step(batch, "val")
+        x_hat = out.get("x_hat")  # for ValImagePairs
+        return {"loss": total} | ({} if x_hat is None else {"x_hat": x_hat.detach()})
 
     def _log_metrics(self, stage: str) -> None:
         for name, metric in self.metrics[stage].items():

@@ -181,6 +181,27 @@ def test_anchor_weight_is_ten_percent_of_image_loss():
     assert rec["weights"]["table_l1"] == pytest.approx(w)
 
 
+def test_anchor_callbacks_resume_their_state_without_recalibrating(tmp_path: Path, monkeypatch):
+    """A resume from last.ckpt restores the warm start's anchor weights and the switch state."""
+    from gyrorestore.training.callbacks import aux_weight
+
+    first = AuxWeightCalibration(("table_l1",), 0.1, 3)
+    first.weights = {"table_l1": 0.25}
+    switch = aux_weight.TableAnchorSwitch()
+    switch.streak, switch.off_at = 2, 140
+    monkeypatch.setattr(aux_weight, "calibrate", lambda *_: pytest.fail("recalibrated"))
+    m = ChainLightningModule(config("joint"))
+    trainer = type("T", (), {"train_dataloader": [], "default_root_dir": str(tmp_path)})()
+    resumed = AuxWeightCalibration(("table_l1",), 0.1, 3)
+    resumed.load_state_dict(first.state_dict())
+    resumed.on_train_start(trainer, m)
+    assert m.loss_weights["table_l1"] == 0.25
+    again = aux_weight.TableAnchorSwitch()
+    again.load_state_dict(switch.state_dict())
+    again.on_train_start(trainer, m)
+    assert (again.streak, again.off_at) == (2, 140) and m.loss_weights["table_l1"] == 0.0
+
+
 def test_unknown_mode_and_weight_typos_fail():
     with pytest.raises(ValueError, match="mode"):
         ChainLightningModule(config("everything"))

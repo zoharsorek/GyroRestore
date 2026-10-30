@@ -15,7 +15,7 @@ from lightning.pytorch.loggers import CSVLogger
 from ml_collections import ConfigDict
 
 from gyrorestore.training.base import BaseLightningModule
-from gyrorestore.training.callbacks import build_callbacks
+from gyrorestore.training.callbacks import LAST, build_callbacks
 from gyrorestore.training.dataloaders import build_dataloaders
 from gyrorestore.training.datasets import build_datasets
 from gyrorestore.training.factory import import_callable
@@ -156,6 +156,11 @@ def _solver_record(config: ConfigDict) -> dict[str, Any] | None:
     }
 
 
+def _last_path(trainer: L.Trainer) -> Path:
+    last = next(c for c in trainer.checkpoint_callbacks if c.filename == LAST)
+    return Path(last.dirpath) / f"{LAST}.ckpt"
+
+
 def _selection(trainer: L.Trainer) -> dict[str, Any]:
     ckpt = trainer.checkpoint_callback
     best = getattr(ckpt, "best_model_path", "")
@@ -168,7 +173,7 @@ def _selection(trainer: L.Trainer) -> dict[str, Any]:
         "best_path": best,
         "best_score": None if score is None else float(score),
         "monitor": ckpt.monitor,
-        "last_path": ckpt.last_model_path,
+        "last_path": str(_last_path(trainer)),
         "last_step": trainer.global_step,
         "best_step": int(torch.load(best, map_location="cpu", weights_only=False)["global_step"]),
     }
@@ -236,6 +241,8 @@ def run(
     trainer.fit(
         module, loaders["train"], loaders.get("val"), ckpt_path=ckpt_path if resume else None
     )
+    # last.ckpt is periodic (training.last_every_n_epochs): end it on the final weights too
+    trainer.save_checkpoint(_last_path(trainer))
     record["resources"] = _resources(config, device)
     (experiment_dir / "run.json").write_text(json.dumps(record, indent=1, default=str) + "\n")
     record["selection"] = _selection(trainer)

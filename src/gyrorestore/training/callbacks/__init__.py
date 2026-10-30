@@ -169,27 +169,160 @@ class MonitorEval(L.Callback):
         return self.iqa
 
 
-def default_checkpoint(experiment_dir: Path, training: Any) -> L.Callback:
-    """The always-on checkpoint: best by `training.monitor` (min by default), plus last.
+LAST = "last"  # the safety checkpoint: checkpoints/last.ckpt
+
+
+class SideEffect(L.Callback):
+    """A callback whose work (plots, images) must never stop a run: each failure is printed as
+    SIDE_EFFECT_FAILED with a running count and the fit continues (auditor, 30 Oct).
+    Checkpoints are not side effects and stay fatal."""
+
+    failures = 0
+
+    def guarded(self, work, *args) -> None:
+        try:
+            work(*args)
+        except Exception as error:  # noqa: BLE001 - deliberately non-fatal
+            self.failures += 1
+            print("SIDE_EFFECT_FAILED", json.dumps({"callback": type(self).__name__,
+                  "failures": self.failures, "error": repr(error)}), flush=True)  # fmt: skip
+
+
+def default_checkpoint(experiment_dir: Path, training: Any) -> list[L.Callback]:
+    """The always-on checkpoints: best by `training.monitor` (min by default), and the safety
+    copy last.ckpt every `training.last_every_n_epochs` epochs (default 1; the runner also saves
+    it at the end of the fit, so it always ends on the final weights).
 
     experiment_dir: run directory; checkpoints go to experiment_dir/checkpoints.
-    training: config.training (monitor, monitor_mode, save_top_k).
-    Returns: a ModelCheckpoint.
+    training: config.training (monitor, monitor_mode, save_top_k, last_every_n_epochs).
+    Returns: [best, last] ModelCheckpoints.
     """
     from lightning.pytorch.callbacks import ModelCheckpoint
 
-    return ModelCheckpoint(
-        dirpath=str(Path(experiment_dir) / "checkpoints"),
+    dirpath = str(Path(experiment_dir) / "checkpoints")
+    best = ModelCheckpoint(
+        dirpath=dirpath,
         filename="best-{step:06d}",
-        save_last=True,
         save_top_k=training.get("save_top_k", 1),
         monitor=training.monitor,
         mode=training.get("monitor_mode", "min"),
     )
+    # no monitor + top 1 + a fixed name: one last.ckpt, overwritten (Lightning 2.6's save_last
+    # only fires alongside a top-k save, so save_top_k=0 + save_last would never write it)
+    every = training.get("last_every_n_epochs", 1)
+    last = ModelCheckpoint(dirpath=dirpath, filename=LAST, save_top_k=1, every_n_epochs=every,
+                           enable_version_counter=False)  # fmt: skip
+    return [best, last]
+
+
+def encode_display(image: torch.Tensor) -> np.ndarray:
+    """Linear CHW [0, 1] -> HWC uint8 for viewing (B6's save: clip, ^(1/2.2), ×255, truncate)."""
+    return (
+        (image.detach().float().clamp(0, 1) ** (1 / 2.2) * 255)
+        .to(torch.uint8).permute(1, 2, 0).cpu().numpy()
+    )  # fmt: skip
+
+
+class ValImagePairs(SideEffect):
+    """Every `every_n_epochs`, the first `count` validation samples' clean and deblurred images
+    as PNGs: <run>/val_images/epoch_EEE/<id>_clean.png and <id>_deblurred.png (display gamma).
+    Needs validation_step to return {"x_hat": B×3×H×W} and the batch to carry `sharp`."""
+
+    def __init__(self, every_n_epochs: int = 1, count: int = 16):
+        self.every, self.count, self.saved = every_n_epochs, count, 0
+
+    def on_validation_epoch_start(self, trainer, *_):
+        self.saved = 0
+
+    def on_validation_batch_end(self, trainer, pl_module, outputs, batch, batch_idx, *_):
+        self.guarded(self._save, trainer, outputs, batch, batch_idx)
+
+    def _save(self, trainer, outputs, batch, batch_idx):
+        epoch = trainer.current_epoch
+        if trainer.sanity_checking or (epoch + 1) % self.every or self.saved >= self.count:
+            return
+        x_hat = outputs.get("x_hat") if isinstance(outputs, dict) else None
+        sharp = getattr(batch, "sharp", None)
+        if x_hat is None or sharp is None:
+            return
+        from PIL import Image
+
+        out = Path(trainer.default_root_dir) / "val_images" / f"epoch_{epoch:03d}"
+        out.mkdir(parents=True, exist_ok=True)
+        case, draw = getattr(batch, "case", None), getattr(batch, "draw", None)
+        for i in range(min(len(x_hat), self.count - self.saved)):
+            name = (f"case{int(case[i]):06d}_draw{int(draw[i])}" if case is not None
+                    and draw is not None else f"b{batch_idx:04d}_{i:02d}")  # fmt: skip
+            Image.fromarray(encode_display(sharp[i])).save(out / f"{name}_clean.png")
+            Image.fromarray(encode_display(x_hat[i])).save(out / f"{name}_deblurred.png")
+            self.saved += 1
+
+
+def loss_plot(metrics_csv: Path, out: Path) -> dict[str, list[tuple[int, float]]]:
+    """Interactive Bokeh plot of the total training loss (per step and per-epoch mean) and the
+    total validation loss against the step, from a CSVLogger metrics.csv; standalone HTML.
+
+    metrics_csv: the run's logs/version_N/metrics.csv.
+    out: the .html to write.
+    Returns: curve name -> [(step, loss)].
+    """
+    import csv
+
+    from bokeh.models import HoverTool
+    from bokeh.plotting import figure, save
+    from bokeh.resources import INLINE
+
+    with open(metrics_csv) as f:
+        rows = list(csv.DictReader(f))
+    keys = {"train (step)": "train/loss/total_step", "train (epoch mean)": "train/loss/total_epoch",
+            "val": "val/loss/total"}  # fmt: skip
+    curves = {
+        name: sorted({int(r["step"]): float(r[key]) for r in rows if r.get(key)}.items())
+        for name, key in keys.items()
+    }
+    fig = figure(title="Total loss", x_axis_label="step", y_axis_label="total loss",
+                 sizing_mode="stretch_width", height=420,
+                 tools="pan,wheel_zoom,box_zoom,reset,save")  # fmt: skip
+    styles = {"train (step)": ("#9ab8d8", 1, 0), "train (epoch mean)": ("#1f5fa8", 2, 7),
+              "val": ("#c0392b", 2, 7)}  # fmt: skip
+    for name, (color, width, size) in styles.items():
+        if not curves[name]:
+            continue
+        xs, ys = (list(v) for v in zip(*curves[name], strict=True))
+        fig.line(xs, ys, color=color, line_width=width, legend_label=name)
+        if size:
+            fig.scatter(xs, ys, color=color, size=size, legend_label=name)
+    fig.add_tools(HoverTool(tooltips=[("step", "@x"), ("loss", "@y{0.000000}")]))
+    fig.legend.click_policy = "hide"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    save(fig, filename=out, resources=INLINE, title="Total loss")
+    return curves
+
+
+class LossPlot(SideEffect):
+    """Rewrites <run>/loss.html (loss_plot) at each epoch start (the previous epochs are complete
+    in the log by then) and at the end of the fit."""
+
+    def _plot(self, trainer):
+        logger = trainer.logger
+        if logger is None or not hasattr(logger, "log_dir"):
+            return
+        logger.save()  # flush the CSV buffer
+        csv_path = Path(logger.log_dir) / "metrics.csv"
+        if csv_path.exists():
+            loss_plot(csv_path, Path(trainer.default_root_dir) / "loss.html")
+
+    def on_train_epoch_start(self, trainer, *_):
+        if trainer.current_epoch:
+            self.guarded(self._plot, trainer)
+
+    def on_fit_end(self, trainer, *_):
+        self.guarded(self._plot, trainer)
 
 
 def build_callbacks(config: Any, experiment_dir: Path) -> list[L.Callback]:
-    """The default checkpoint, then every config.callbacks entry {cls, params, enabled_if}.
+    """The checkpoints, LossPlot / ValImagePairs if training.loss_plot / val_image_pairs, then
+    every config.callbacks entry {cls, params, enabled_if}.
 
     config: the experiment config; `enabled_if` names a boolean in config.training.
     experiment_dir: run directory.
@@ -197,7 +330,12 @@ def build_callbacks(config: Any, experiment_dir: Path) -> list[L.Callback]:
     """
     from gyrorestore.training.factory import import_callable
 
-    out = [default_checkpoint(experiment_dir, config.training)]
+    out = default_checkpoint(experiment_dir, config.training)
+    # always-on side effects set by flags, so config.callbacks indices stay as they were
+    if config.training.get("loss_plot", False):
+        out.append(LossPlot())
+    if pairs := config.training.get("val_image_pairs"):
+        out.append(ValImagePairs(**dict(pairs)))
     if (cap := config.training.get("cost_cap")) is not None:  # set by the user, never defaulted
         out.append(CostGuard(cap["units"], cap["units_per_hour"]))
     for entry in config.get("callbacks", []):

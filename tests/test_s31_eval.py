@@ -172,3 +172,47 @@ def ev_shape():
     from r_eval import SHAPE
 
     return SHAPE
+
+
+@pytest.mark.parametrize("dataset", ["s50", "v1"])
+def test_eval_pairs_are_uint8_and_leave_the_rows_byte_identical(tmp_path, monkeypatch, dataset):
+    """The clean/deblurred PNGs (each set's metric encoding) add files only: rows.jsonl is the
+    same byte for byte with and without the PNG writes (auditor, 30 Oct)."""
+    g = torch.Generator().manual_seed(0)
+    h, w = 6, 8
+    clean = (torch.rand(h, w, 3, generator=g) * 255).to(torch.uint8).numpy()
+    pair = ev.s50_pair(clean) if dataset == "s50" else ev.v1_pair(clean)
+    arms = {a: torch.rand(3, h, w, generator=g) for a in ("e1", "recipe", "predictor", "full")}
+
+    def frames(*_):
+        op = Namespace(mask=torch.ones(h, w, dtype=torch.bool))
+        score = lambda x: {"psnr_db": float(x.mean())}  # noqa: E731
+        yield "f0", None, np.zeros((h, w), bool), lambda _: op, None, score, pair
+
+    info = {"corr": None, "sigma255": 40.0, "c": 0.5, "sigma_n": 0.01}
+    monkeypatch.setattr(ev, "frames", frames)
+    monkeypatch.setattr(ev, "drunet_on", lambda _: None)
+    monkeypatch.setattr(ev, "load_models", lambda *_: {k: None for k in
+                        ("recipe", "predictor", "fixed", "refiner", "refit")})  # fmt: skip
+    monkeypatch.setattr(ev.s31_chain, "chain", lambda *_: (dict(arms), info))
+    monkeypatch.setattr(ev.gamma_wrap, "dpir", lambda *_, **__: (arms["e1"] * 0.5,))
+    monkeypatch.setattr(ev.time, "perf_counter", lambda: 0.0)
+    args = Namespace(dataset=dataset, limit=1, root=None, device="cpu")
+    ev.run(Namespace(**vars(args), out=tmp_path / "with"))
+    out = tmp_path / "with" / dataset
+    for arm in (*arms, "smooth", "clean"):
+        png = np.asarray(Image.open(out / f"f0_{arm}.png"))
+        assert png.dtype == np.uint8 and png.shape == (h, w, 3)
+    assert (np.asarray(Image.open(out / "f0_clean.png")) == clean).all()
+    assert (np.asarray(Image.open(out / "f0_full.png")) == pair(arms["full"])[1]).all()
+
+    class NoWrite:
+        @staticmethod
+        def fromarray(_):
+            return Namespace(save=lambda _: None)
+
+    monkeypatch.setattr(ev, "Image", NoWrite)
+    ev.run(Namespace(**vars(args), out=tmp_path / "without"))
+    rows = (tmp_path / "without" / dataset / "rows.jsonl").read_bytes()
+    assert rows == (out / "rows.jsonl").read_bytes()
+    assert not list((tmp_path / "without" / dataset).glob("*.png"))

@@ -25,16 +25,25 @@ class AuxWeightCalibration(L.Callback):
         batches: train batches averaged.
         """
         self.terms, self.share, self.batches = tuple(terms), share, batches
+        self.weights: dict[str, float] | None = None
 
     def on_train_start(self, trainer: L.Trainer, pl_module: L.LightningModule) -> None:
-        means = calibrate(pl_module, trainer.train_dataloader, self.terms, self.batches)
-        weights = {t: self.share * means["image_l1"] / means[t] for t in self.terms}
-        pl_module.loss_weights.update(weights)
-        record = {"share": self.share, "batches": self.batches, "means": means, "weights": weights}
-        Path(trainer.default_root_dir).mkdir(parents=True, exist_ok=True)
-        (Path(trainer.default_root_dir) / "aux_weights.json").write_text(
-            json.dumps(record, indent=1)
-        )
+        if self.weights is None:  # a resume restores the warm start's weights instead
+            means = calibrate(pl_module, trainer.train_dataloader, self.terms, self.batches)
+            self.weights = {t: self.share * means["image_l1"] / means[t] for t in self.terms}
+            record = {"share": self.share, "batches": self.batches, "means": means,
+                      "weights": self.weights}  # fmt: skip
+            Path(trainer.default_root_dir).mkdir(parents=True, exist_ok=True)
+            (Path(trainer.default_root_dir) / "aux_weights.json").write_text(
+                json.dumps(record, indent=1)
+            )
+        pl_module.loss_weights.update(self.weights)
+
+    def state_dict(self) -> dict[str, Any]:
+        return {"weights": self.weights}
+
+    def load_state_dict(self, state_dict: dict[str, Any]) -> None:
+        self.weights = state_dict["weights"]
 
 
 @torch.no_grad()
@@ -71,6 +80,17 @@ class TableAnchorSwitch(L.Callback):
         """threshold: median relative gap; epochs: consecutive val epochs; metric: logged key."""
         self.threshold, self.epochs, self.metric = threshold, epochs, metric
         self.streak, self.off_at = 0, None
+
+    def state_dict(self) -> dict[str, Any]:
+        return {"streak": self.streak, "off_at": self.off_at}
+
+    def load_state_dict(self, state_dict: dict[str, Any]) -> None:
+        self.streak, self.off_at = state_dict["streak"], state_dict["off_at"]
+
+    def on_train_start(self, trainer: L.Trainer, pl_module: L.LightningModule) -> None:
+        # a resume after the switch: keep it off (runs after AuxWeightCalibration, listed first)
+        if self.off_at is not None:
+            pl_module.loss_weights["table_l1"] = 0.0
 
     def on_validation_end(self, trainer: L.Trainer, pl_module: L.LightningModule) -> None:
         # after the module's epoch-end logging (callback epoch-end hooks run before it)

@@ -5765,3 +5765,81 @@ Worst case, by backstops:
 - Engineering: val image pairs now also save the blurred input (`<id>_blurred.png`; clean only when ground truth
   exists); s31_eval saves `{frame}_blurred.png` in each set's encoding; s32 log_every_n_steps 50 → 10 (user);
   pins regenerated (s31_eval closure).
+
+### §32 task-level run: user decisions and pre-registrations (30 Oct)
+
+- **User decisions (verbatim):**
+  - On losses (via the auditor): "perhaps we shouldnt have a loss term for each component, but for each task? the
+    main task is deblurring, and the gradients will flow through all learned parameters. we can additionally add tasks
+    or constraints as regularizers or loss terms. this will help us skip the pre-made tables and such".
+  - "we're focusing in only one arm - a joint one."
+  - On H′'s spatial structure: "do that. we want to exploit the spatially varying operator, which we claim is the
+    better blur model".
+- **Supersedes:**
+  - user choice (c): table_l1 as a weak anchor with the 10 %-gap switch-off;
+  - the decoupled baseline arm and its table-trained predictor warm-up (4,000 × 3 folds);
+  - Phase A table generation (9×7 per crop) and the one-stored-crop-per-frame records;
+  - the control arm (RecipeNet frozen) and its cap.
+
+  User choices (a) (the predictor reads the H maps plus the live recipe) and (b) (r1's value is live, its pose
+  gradient cut) remain. No "joint training helps RecipeNet" statement without separate evidence. The claim stays vs
+  GyroDeblurNet (sealed S-test + real-set NR metrics, scored once; R20 blind gallery).
+- **Losses:** image_l1 (the task) + recipe_mse (calibration against free simulator labels; weight = 10 % of
+  image_l1's mean over the first 50 batches, AuxWeightCalibration). No tables.
+- **Predictor range** (fixed before any run, no dev input):
+  - σ ∈ [10, 140] ×1/255. 10 = GRID_SIGMA[0], the existing clamp. 140 = GRID_SIGMA[6], cut from 255.
+    - Sources for the cap: the fair oracle (`reports/s30/oracle_fair.json` "descriptive.best_sigma_counts": σ 70 best
+      on 22/30 frames, the grid edge then, so the cap leaves headroom above 70); the cost of the (255, 1) corner.
+  - c ∈ [0.02, 1] (GRID_C ends, unchanged).
+  - Flag: > 20 % of val windows at σ ≥ 100 (one grid step below the cap).
+- **Init:**
+  - RecipeNet from recipe_pretrain (recipe_mse alone, train records only; `training.load_prefixes`).
+  - Predictor output bias at (σ 25, c 0.35): `reports/s30/fit_uniform.json` keys "sigma_star_255" = 25 and "c" = 0.35,
+    "ids" = "p2 fit" (20 P2 FIT frames, ids_sha 7b1dc61b…, perturbed-H regime).
+    - The earlier (70, 0.35) is oracle_fair.json's in-sample best global cell on P2 HELD[:30] (fair regime). Held
+      must not set the init (auditor), so it is not used.
+  - Refiner from scratch: its zero-initialised last conv makes step 0 = DRUNet's output. r27's refiner is not used:
+    its samples overlapped val and P2 fit/held.
+- **Data (patches at load time; literature: GyroDeblurNet / GyroDVD / the restoration convention):**
+  - Whole-frame records (`s30_table.py --whole`: y fp16, sharp uint8, light, the frame's H poses, ×4 maps, σ_n, σ_u
+    quantiles, gyro, labels; ≈ 10.3 MB each).
+  - Train: a 384² window per (frame, window seed), seeded by (run seed, epoch), ≤ 20 redraws until the inner box
+    has a valid pixel.
+  - Loss: the central 256² ∧ the live H′'s support inside the window. Light pixels stay in the loss and are
+    excluded from the CG data term only.
+  - Val: the centred window of a fixed val subset (seeded, stratified across the 137 val gyro groups, plus
+    light-heavy frames chosen by the light survey from the val list; committed with its SHA before any run).
+  - Per-frame aggregation: masked mean per frame, then the mean over frames. Selection: val/loss/image_l1 on
+    these windows; the final pick is scored on full frames by the gates.
+  - Patches within a frame are correlated: effective N counts frames, and dev CIs stay at frame level.
+- **σ_u(x), the per-pixel DRUNet noise map from H′ (user decision):**
+  - σ_u(x) = σ_u · clamp(sqrt(var/mean var), 0.5, 2), with var ∝ (c²d + 2cρa + ρ²)/(cd + ρ)²,
+    d = diag(H′ᵀMH′), a = diag(H′ᵀM). Both are computed exactly (the cross-pose terms included; dense-diagonal
+    tests).
+  - Measured on the 3 L4 timing crops (CPU), the factor's p1/p50/p99:
+    - median crop: 0.74/1.09/1.11 at (c 0.35, ρ 0.035); 0.5/1.04/1.15 at (c 1, ρ 0.005);
+    - tail crop: 0.99/0.99/1.06 and 0.5/0.70/1.65 at the same two points.
+  - In the current regime c·d ≈ c/L ≪ ρ, so the map is nearly flat: little leverage unless the predictor moves to
+    strong data weighting. Per-pixel c(x) in the data term (the real leverage) stays behind the auditor's gate 0
+    (the per-tile oracle).
+  - Its cost: 1.2–3.1 s per crop on CPU. The L4 cost is to be measured before the quote.
+- **Cost (L4, 16,000 sample-steps, window ≤ 384², an upper bound):** expected ≈ 21 units; worst plausible ≈ 97 units
+  with σ at the cap (140, 1) everywhere. That figure interpolates linearly in CG iterations between smoke 3's
+  measured refit and corner rows (`benchmarks/s32-cap-cost/cap_cost.json`: the cap costs 0.565–0.58 of the corner).
+  The cost guard stops the run at the user's cap U.
+- **Light survey (auditor ruling; GATES the full run). Pre-registered before running:**
+  - Script: `examples/s32_light_survey.py`, CPU, no models.
+  - Scope: every S train and val frame (draw 0, the training draw), and the 10 GBR CALIBRATION scenes only (never
+    R20, monitor or sealed scenes).
+  - Per frame: light fraction of light_y(y). Under the mask: gap = mean(sharp) − mean(y), and the fraction of masked
+    pixels with sharp ≥ 0.9.
+  - Classes: halo (gap < −0.1), surface (|gap| ≤ 0.1), other.
+  - **Decision:** the refiner's binary light channel is changed before the full run iff surface frames are ≥ 10 % of
+    light-bearing TRAIN frames, OR the calibration scenes' mean light fraction is ≥ 2× the S train mean.
+    - Otherwise the run proceeds with the light-bin monitors.
+    - If the rule fires, the preferred change is to DROP the light channel from the refiner's input (the input
+      contract changes in training and gates together, re-pinned).
+  - Caveat: GBR's PNGs are display-encoded and S's y is linear; light_y's ≥ 0.98 threshold reads saturation in
+    either encoding.
+  - Spot check before the run: case 9 (val) → surface (gap −0.010); case 4577 → halo (gap −0.263). These are the
+    speck pair.

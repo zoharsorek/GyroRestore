@@ -224,9 +224,10 @@ def encode_display(image: torch.Tensor) -> np.ndarray:
 
 
 class ValImagePairs(SideEffect):
-    """Every `every_n_epochs`, the first `count` validation samples' clean and deblurred images
-    as PNGs: <run>/val_images/epoch_EEE/<id>_clean.png and <id>_deblurred.png (display gamma).
-    Needs validation_step to return {"x_hat": B×3×H×W} and the batch to carry `sharp`."""
+    """Every `every_n_epochs`, the first `count` validation samples as PNGs (display gamma):
+    <run>/val_images/epoch_EEE/<id>_blurred.png, <id>_deblurred.png and, when the batch has a
+    ground truth, <id>_clean.png. Needs validation_step to return {"x_hat": B×3×H×W} and the
+    batch to carry `y` (the blurred input); `sharp` is optional (real data has none)."""
 
     def __init__(self, every_n_epochs: int = 1, count: int = 16):
         self.every, self.count, self.saved = every_n_epochs, count, 0
@@ -242,8 +243,8 @@ class ValImagePairs(SideEffect):
         if trainer.sanity_checking or (epoch + 1) % self.every or self.saved >= self.count:
             return
         x_hat = outputs.get("x_hat") if isinstance(outputs, dict) else None
-        sharp = getattr(batch, "sharp", None)
-        if x_hat is None or sharp is None:
+        y, sharp = getattr(batch, "y", None), getattr(batch, "sharp", None)
+        if x_hat is None or y is None:
             return
         from PIL import Image
 
@@ -253,7 +254,9 @@ class ValImagePairs(SideEffect):
         for i in range(min(len(x_hat), self.count - self.saved)):
             name = (f"case{int(case[i]):06d}_draw{int(draw[i])}" if case is not None
                     and draw is not None else f"b{batch_idx:04d}_{i:02d}")  # fmt: skip
-            Image.fromarray(encode_display(sharp[i])).save(out / f"{name}_clean.png")
+            if sharp is not None:
+                Image.fromarray(encode_display(sharp[i])).save(out / f"{name}_clean.png")
+            Image.fromarray(encode_display(y[i])).save(out / f"{name}_blurred.png")
             Image.fromarray(encode_display(x_hat[i])).save(out / f"{name}_deblurred.png")
             self.saved += 1
 

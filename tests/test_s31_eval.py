@@ -176,18 +176,19 @@ def ev_shape():
 
 @pytest.mark.parametrize("dataset", ["s50", "v1"])
 def test_eval_pairs_are_uint8_and_leave_the_rows_byte_identical(tmp_path, monkeypatch, dataset):
-    """The clean/deblurred PNGs (each set's metric encoding) add files only: rows.jsonl is the
-    same byte for byte with and without the PNG writes (auditor, 30 Oct)."""
+    """The clean/blurred/deblurred PNGs (each set's metric encoding) add files only: rows.jsonl
+    is the same byte for byte with and without the PNG writes (auditor, 30 Oct)."""
     g = torch.Generator().manual_seed(0)
     h, w = 6, 8
     clean = (torch.rand(h, w, 3, generator=g) * 255).to(torch.uint8).numpy()
     pair = ev.s50_pair(clean) if dataset == "s50" else ev.v1_pair(clean)
     arms = {a: torch.rand(3, h, w, generator=g) for a in ("e1", "recipe", "predictor", "full")}
+    y = torch.rand(3, h, w, generator=g)
 
     def frames(*_):
         op = Namespace(mask=torch.ones(h, w, dtype=torch.bool))
         score = lambda x: {"psnr_db": float(x.mean())}  # noqa: E731
-        yield "f0", None, np.zeros((h, w), bool), lambda _: op, None, score, pair
+        yield "f0", y, np.zeros((h, w), bool), lambda _: op, None, score, pair
 
     info = {"corr": None, "sigma255": 40.0, "c": 0.5, "sigma_n": 0.01}
     monkeypatch.setattr(ev, "frames", frames)
@@ -200,11 +201,12 @@ def test_eval_pairs_are_uint8_and_leave_the_rows_byte_identical(tmp_path, monkey
     args = Namespace(dataset=dataset, limit=1, root=None, device="cpu")
     ev.run(Namespace(**vars(args), out=tmp_path / "with"))
     out = tmp_path / "with" / dataset
-    for arm in (*arms, "smooth", "clean"):
+    for arm in (*arms, "smooth", "clean", "blurred"):
         png = np.asarray(Image.open(out / f"f0_{arm}.png"))
         assert png.dtype == np.uint8 and png.shape == (h, w, 3)
     assert (np.asarray(Image.open(out / "f0_clean.png")) == clean).all()
     assert (np.asarray(Image.open(out / "f0_full.png")) == pair(arms["full"])[1]).all()
+    assert (np.asarray(Image.open(out / "f0_blurred.png")) == pair(y)[1]).all()
 
     class NoWrite:
         @staticmethod

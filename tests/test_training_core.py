@@ -274,7 +274,7 @@ def test_last_checkpoint_every_n_epochs_best_kept_and_loss_plot(tmp_path: Path):
     assert [s for s, _ in curves["train (epoch mean)"]] == [4, 9, 14, 19]
 
 
-def test_val_image_pairs_saves_clean_and_deblurred(tmp_path: Path):
+def test_val_images_save_clean_blurred_and_deblurred(tmp_path: Path):
     from types import SimpleNamespace
 
     from PIL import Image
@@ -290,12 +290,16 @@ def test_val_image_pairs_saves_clean_and_deblurred(tmp_path: Path):
         for i in range(2):
             case = torch.tensor([7, 8]) + 10 * i
             sharp = torch.full((2, 3, 4, 5), 0.5)
-            batch = SimpleNamespace(sharp=sharp, case=case, draw=torch.tensor([0, 1]))
+            sharp = None if epoch == 1 and i == 1 else sharp  # real data: no ground truth
+            batch = SimpleNamespace(sharp=sharp, y=torch.zeros(2, 3, 4, 5), case=case,
+                                    draw=torch.tensor([0, 1]))  # fmt: skip
             cb.on_validation_batch_end(trainer, None, outputs, batch, i)
     assert not (tmp_path / "val_images/epoch_000").exists()  # every 2nd epoch
     files = sorted(p.name for p in (tmp_path / "val_images/epoch_001").iterdir())
-    assert len(files) == 6  # count=3 pairs across the two batches
-    assert "case000007_draw0_clean.png" in files and "case000007_draw0_deblurred.png" in files
+    assert len(files) == 8  # count=3: two with ground truth (3 files), one without (2)
+    for kind in ("clean", "blurred", "deblurred"):
+        assert f"case000007_draw0_{kind}.png" in files
+    assert "case000017_draw0_blurred.png" in files and "case000017_draw0_clean.png" not in files
     clean = np.asarray(Image.open(tmp_path / "val_images/epoch_001/case000007_draw0_clean.png"))
     assert clean.shape == (4, 5, 3) and clean.max() == int(0.5 ** (1 / 2.2) * 255)
 

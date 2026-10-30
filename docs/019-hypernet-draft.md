@@ -5749,3 +5749,19 @@ Worst case, by backstops:
   relative ≤ 1e-5, and the MPS forward run twice (MPS-vs-MPS gap recorded; non-zero is flagged, not a
   failure). On the dry-run weights: counts 42/14/59 on CPU and both MPS runs (gap 0); image_l1 relative
   1.1e-6; MPS-vs-MPS 0. Full suite 684 passed, 9 skipped.
+
+- **§32 local full-scale MPS smoke: result (30 Oct; MECHANICS ONLY, no trend cited).** Outputs + 29 SHA sidecars:
+  SSD benchmarks/s32-mps-smoke2. Data: s32-smoke/d (3 train crops, 1 val crop; they REPEAT: disclosed).
+  - 200/200 steps at batch 8 (no fallback); median 53.7 s/step; fit 3.4 h; peak MPS 20.3 GB; no SIDE_EFFECT_FAILED.
+  - best-step=100 (val image_l1); last.ckpt at step 200; loss.html and val pairs for epochs 0-1 written.
+  - Resume from epoch-0 last.ckpt: step 101 equal, lr equal, optimizer steps equal, max |Δw| 1.9e-9.
+  - Spot check at last.ckpt: MPS vs CPU x_hat max 2.0e-4 / mean 4.7e-7, loss terms rel ≤ 1.8e-7, CG 24/7/31 equal on
+    CPU and both MPS runs; MPS vs MPS 0. Within the auditor-accepted MPS mechanics tolerance.
+- **Square specks in the val output: cause (CPU diagnostic, val case 9; SSD benchmarks/s32-speck-check).** The
+  smoke-trained REFINER alone (swap test: err in light mask 0.210/0.193 with the trained refiner, 0.043/0.041 with
+  the warm-start one, either upstream) learned "light = 1 → darken ≈ 0.23" from its only light-bearing train crop
+  (case 4577: sharp 0.497 vs z1 0.75 under the mask, a light-source halo) and applies it to case 9's bright daylight
+  wall (sharp 0.763 ≈ z1 0.762 → x̂ 0.573). s1 and z1 are clean at the M edges. Auditor: diagnosis accepted.
+- Engineering: val image pairs now also save the blurred input (`<id>_blurred.png`; clean only when ground truth
+  exists); s31_eval saves `{frame}_blurred.png` in each set's encoding; s32 log_every_n_steps 50 → 10 (user);
+  pins regenerated (s31_eval closure).

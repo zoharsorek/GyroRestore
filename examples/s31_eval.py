@@ -240,6 +240,9 @@ def run(args):
             "seconds": time.perf_counter() - tick,
         }
         lines = []
+        # the blurred input, in the same encoding as each set's arms (clean / blurred / arm PNGs)
+        blurred = encode(y) if args.dataset == "r20" else pair(y)[1]
+        Image.fromarray(blurred).save(out / f"{fid}_blurred.png")
         for arm, x in arms.items():
             row = {"frame": str(fid), "arm": arm} | score(x)
             if args.dataset == "r20":

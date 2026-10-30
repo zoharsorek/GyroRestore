@@ -62,7 +62,7 @@ def get_config() -> ConfigDict:
             "gradient_clip": None,
             # {"units": cap, "units_per_hour": rate}: the user's number; a CUDA run refuses None
             "cost_cap": None,
-            "log_every_n_steps": 50,
+            "log_every_n_steps": 10,
             "optim": {"cls": "torch.optim:AdamW", "lr": 1e-3, "weight_decay": 1e-4},
             "scheduler": {"cls": SCHEDULER, "warmup": 0, "floor": 0.0},
         }

@@ -5946,3 +5946,30 @@ Each script and its ids are committed before its output. CPU, local. Outputs go 
   - The init changes iff the new best cell differs from (25, 0.35).
 - **Outlier prevalence** (c1b0e9f): 100 fresh S-train frames, rms at δ = 0. A share above 1.0 σ_n greater than 10 %
   gates the full run on a cause check. Otherwise it is logged and the work proceeds.
+
+### §32 Outlier prevalence and cause check: results (1 Nov)
+
+- **Prevalence** (c1b0e9f; SSD benchmarks/s32-prevalence): 100 fresh S-train frames, median rms 0.084 σ_n; 18 % are
+  above 0.5 σ_n and 12 % above 1.0 σ_n. The 12 % is over the 10 % limit, so the gate fired.
+- **Cause check** (6141488; SSD benchmarks/s32-cause-check; reports/s32/cause_check_summary.json): 12 outliers,
+  12 controls and 7 held-out frames.
+  - No variant is adopted. Every variant is valid on the controls, but explains 0/12 outliers and 0/7 held-out
+    frames (all 7 are above 0.5 σ_n at δ = 0).
+  - The largest single gains are a scale at the grid edge (1074: 4.47 → 3.93; 5257, 1343, 5241 also at the edge,
+    so not causes, per amendment 3) and clipping masks (3025: 1.85 → 1.10; 109: 1.90 → 1.63).
+  - Timing, rolling shutter and the in-grid scales move the outliers by ≤ 0.2 σ_n. The best t_r is scattered over
+    both signs.
+  - Controls: best t_r is 0 or ±0.25 with an unchanged rms. At t_r = 0 the banded model is the unbanded render
+    sliced into bands, so it equals the baseline exactly.
+- **Diagnostics:** the error is window-local and concentrated, not frame-level.
+  - Full-frame rms is below the window rms on 18/19 outliers and held-out frames (e.g. 3017: 1.26 → 0.25;
+    1074: 4.47 → 0.64; 4448: 1.22 → 0.40). The full-frame region is larger and less strictly masked, so this is
+    a comparison, not a cause.
+  - Top-5 % energy share: median ≈ 0.57 over outliers and held-out frames vs ≈ 0.19 on the controls. On 109,
+    4666, 2370, 3025 and 1550 it is above 0.8.
+  - The largest connected component above 3σ_n covers 2–37 % of the region on outliers vs 0 on the controls.
+- **Reading:** the error is scene-local inside an otherwise well-modelled frame. The global model terms tested
+  (timing, scale, rolling shutter) are ruled out, and clipping only partly explains it. The pre-registered
+  fallback applies, a GT-side filter. Note: a frame-level rms > 1.0 filter would keep most of these frames,
+  because their whole-frame rms is mostly below 1.0, so the filter's unit has to be the training window, or a
+  stored error map. That choice goes to the auditor and the user before any data generation.

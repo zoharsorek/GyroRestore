@@ -158,12 +158,26 @@ def observed(case, p, mats):
     return world(read("avg_blur"), read("sat_mask"), p, case, mats), ref
 
 
-def operator(case, p, starts, st, draw, device):
+def operator_v1(case, p, starts, st, draw, device):
+    """Operator v1 (pre-timing-fix): the decoded CMF field (`hprime.knots_cmf`'s rule). Kept as the
+    parity reference; `operator` is the fixed one."""
     s = starts[case - 1]
     t_ns, rates = shifted_rates(st, s, p.t_d)
     h, w = converted(fair_field(case, t_ns, model_rates(rates, p, case, draw))[0], "unshift")
     if p != perturb.Perturbation():
         h = pivot_focal(h, p)
+    return MotionBlur(h.float().to(device), w.float().to(device), SHAPE)
+
+
+def operator(case, p, starts, st, draw, device):
+    """The full-frame H for perturbation p: hprime.poses (S's R1 render rule, 019 §32 timing fix) at
+    v1's pose count (the decoded CMF field's 2 px count; density unchanged, auditor)."""
+    from gyrorestore import hprime
+    from gyrorestore.motion_field import decode
+
+    t_ns, rates = shifted_rates(st, starts[case - 1], p.t_d)
+    count = decode(fair_field(case, t_ns, model_rates(rates, p, case, draw))[0]).pose_count(2.0)
+    h, w = hprime.poses(hprime.geometry(case, draw, p, (0, 0), count, starts, st, K))
     return MotionBlur(h.float().to(device), w.float().to(device), SHAPE)
 
 

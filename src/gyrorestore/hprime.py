@@ -15,6 +15,12 @@ corrected motion is small and d̂ misses d by ~0.2 px. The Slerp starts from the
 i.e. the exact-d operator the numpy path approximates. P (and so the trapezoid weights) is fixed per
 record; numpy re-derives it from the path length (piecewise constant: zero gradient anyway).
 Non-differentiable only at gyro-sample kinks of the t_d interpolation (one-sided slope there).
+
+Rotation rule (019 §32 timing fix, 31 Oct): `knots` is R1, the rule that rendered S's blur (paper
+§4.1 "interpolated by eight times"; chosen over the trapezoid rule on 24 patches, 5fc68be; the
+render script is unreleased): rates linear ×8 per gyro interval, 80 left-edge steps of Δt/8.
+The released CMF code (`knots_cmf`; 8 left-edge steps of 1.25 Δt) lags it by ≈ 2.7 ms. `knots_cmf`
+stays the parity reference for the numpy field path; GyroDeblurNet's input field is unchanged.
 """
 
 from __future__ import annotations
@@ -160,7 +166,22 @@ def _generator_rotation(angles: Tensor) -> Tensor:
     return rx @ ry @ rz
 
 
-def knots(frame: Tensor, rates: Tensor) -> Tensor:
+def _compose(steps: Tensor) -> Tensor:
+    """2n step rotations → 2n + 1 knots, identity in the middle (the generator's composition)."""
+    n = len(steps) // 2
+    eye = torch.eye(3, dtype=steps.dtype, device=steps.device)
+    pro, r = [], eye
+    for i in range(n, 2 * n):
+        r = steps[i] @ r
+        pro.append(r)
+    pre, r = [], eye
+    for i in range(n - 1, -1, -1):
+        r = r @ steps[i]
+        pre.append(r.transpose(-1, -2))
+    return torch.stack([*pre[::-1], eye, *pro])
+
+
+def knots_cmf(frame: Tensor, rates: Tensor) -> Tensor:
     """The generator's 9 point-motion rotations (midpoint → time), 11 timestamps and 11×3 rates.
 
     Interval idx 0..9 (idx % 5 == 4 skipped) rotates by (r_i + (r_{i+1} − r_i)(idx % 5)/4) ·
@@ -170,17 +191,17 @@ def knots(frame: Tensor, rates: Tensor) -> Tensor:
     idx = torch.tensor([i for i in range(10) if i % 5 != 4], device=rates.device)
     frac = (idx % 5).to(rates)[:, None] / 4
     dt = (frame[1:] - frame[:-1])[idx, None] * (10 / 8)
-    steps = _generator_rotation((rates[idx] + (rates[idx + 1] - rates[idx]) * frac) * dt)
-    eye = torch.eye(3, dtype=rates.dtype, device=rates.device)
-    pro, r = [], eye
-    for i in range(4, 8):
-        r = steps[i] @ r
-        pro.append(r)
-    pre, r = [], eye
-    for i in range(3, -1, -1):
-        r = r @ steps[i]
-        pre.append(r.transpose(-1, -2))
-    return torch.stack([*pre[::-1], eye, *pro])
+    return _compose(_generator_rotation((rates[idx] + (rates[idx + 1] - rates[idx]) * frac) * dt))
+
+
+def knots(frame: Tensor, rates: Tensor) -> Tensor:
+    """R1, S's render rule: 81 rotations (identity at sample 5, mid-exposure) from 11 timestamps and
+    11×3 rates. Rates linear ×8 per interval; each of the 80 steps rotates by its left-edge rate ·
+    Δt_i / 8 through the generator's Euler map. 019 §32 timing fix."""
+    j = torch.arange(8, dtype=rates.dtype, device=rates.device)[:, None] / 8
+    rate = rates[:-1, None] + (rates[1:] - rates[:-1])[:, None] * j  # 10 × 8 × 3
+    dt = (frame[1:] - frame[:-1])[:, None, None] / 8
+    return _compose(_generator_rotation((rate * dt).reshape(-1, 3)))
 
 
 def slerp(rotations: Tensor, count: int) -> Tensor:

@@ -5897,3 +5897,29 @@ benchmarks/s32-*, SHA sidecars):
      v = log σ), tested on the dev loop after the fix, with no learning-rate tuning around it;
    - the saturation term the light mask misses;
    - cases 2370, 5257 and 82, re-checked after the fix.
+
+### §32 Synth operator timing fix: the convention (31 Oct; auditor-accepted, user go)
+
+- **Evidence, labelled as the auditor asked:**
+  - *Line-level:* the released CMF code (generate_camera_motion_field.py) integrates 8 left-edge steps of
+    h = 1.25 Δt, which lags by ≈ h/2 ≈ 2.97 ms.
+  - *Not line-level:* R1 itself. It rests on the paper's text (§4.1, "interpolated by eight times") plus an
+    empirical choice between two candidates on 24 dev patches (5fc68be). The render script is unreleased.
+  - Median rms(y_clean − Hx)/σ_n on those patches: CMF 0.374; CMF at a fitted −2.75 ms 0.109; R1 0.0857;
+    R2 (trapezoid) 0.1055.
+- **Fix:** hprime.knots implements R1: rates linear ×8 per interval, 80 left-edge steps of Δt/8, the generator's
+  Euler map, identity at sample 5.
+  - r27_refiner.operator builds the Synth H through hprime.poses at v1's pose count (density unchanged).
+  - The CMF rule is kept as hprime.knots_cmf, and the field path as r27_refiner.operator_v1 (the parity
+    reference).
+  - motion_field.generate (GyroDeblurNet's input field, the B6-fair field) is unchanged and pinned by an output
+    hash.
+- **Confirmed convention (gamma variant, 5fc68be):** the stored blur is linear; warping and averaging in display
+  space fit far worse (median ≈ 1.5 σ_n). This is consistent with GyroDeblurNet's train.py loading the blur as
+  linear.
+- **Acceptance (auditor condition 1):** 24 fresh S-train frames, ids committed before the run
+  (reports/s32/timing_acceptance_ids.json), with the original 24 as the secondary set
+  (examples/s32_timing_acceptance.py).
+- **Tests:** at the user's call (31 Oct), the full suite is skipped for this commit while stale tests are being
+  cleaned. tests/test_hprime.py passed in full on the fixed operator (7 passed: the R1 independent loop, the
+  generator pin, and the CMF parity against operator_v1).

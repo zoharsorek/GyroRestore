@@ -57,10 +57,10 @@ def _numpy_crop(case, draw, q, p, starts, st, box=None):
     import r27_refiner as r27
     import s30_table as tab
 
-    op = r27.operator(case, q, starts, st, draw, "cpu")
+    op = r27.operator_v1(case, q, starts, st, draw, "cpu")
     if box is None:
         got = tab.crop_of(
-            r27.operator(case, p, starts, st, draw, "cpu"), tab.draw_of(case, draw)[2]
+            r27.operator_v1(case, p, starts, st, draw, "cpu"), tab.draw_of(case, draw)[2]
         )
         box = got[:2]
     cop = tab.crop_op(op, *box)
@@ -78,6 +78,7 @@ def test_reproduces_the_numpy_crop_operator(stream, monkeypatch, exact_shift):
 
     from gyrorestore.recipe import supplement_corruption
 
+    monkeypatch.setattr(hprime, "knots", hprime.knots_cmf)  # the port vs the v1 field path
     starts, st = stream
     pts, worst, tol = _grid(), 0.0, 1e-3 if exact_shift else 5e-3
     for case in random.Random(0).sample(range(1, len(starts) + 1), 10):
@@ -175,3 +176,48 @@ def test_truth_enters_only_as_the_observed_miscalibration(stream):
     turned[7:] = hprime.so3_log(q @ so3_exp(pred[7:] * sd[7:])) / sd[7:]
     assert (hprime.poses(rotated, turned)[0] - base).abs().max() <= 1e-12
     assert (hprime.poses(shifted, pred)[0] - base).abs().max() > 1e-6  # the truth does matter
+
+
+def test_r1_knots_match_an_independent_scalar_loop():
+    """019 §32 timing fix (pins R1): rates linear ×8 per interval, 80 left-edge steps of Δt/8,
+    composed outward from sample 5 through the generator's Euler map Rx(−x) Ry(−y) Rz(z)."""
+    gen = np.random.default_rng(7)
+    frame = np.cumsum(np.r_[0.0, 4.7575e-3 + 1e-7 * gen.standard_normal(10)])
+    rates = gen.normal(0, 0.8, (11, 3))
+
+    def euler(a):
+        x, y, z = -a[0], -a[1], a[2]
+        rx = np.array([[1, 0, 0], [0, np.cos(x), -np.sin(x)], [0, np.sin(x), np.cos(x)]])
+        ry = np.array([[np.cos(y), 0, np.sin(y)], [0, 1, 0], [-np.sin(y), 0, np.cos(y)]])
+        rz = np.array([[np.cos(z), np.sin(z), 0], [-np.sin(z), np.cos(z), 0], [0, 0, 1]])
+        return rx @ ry @ rz
+
+    steps = [euler((rates[i] + (rates[i + 1] - rates[i]) * j / 8) * (frame[i + 1] - frame[i]) / 8)
+             for i in range(10) for j in range(8)]  # fmt: skip
+    ref, r = [np.eye(3)], np.eye(3)
+    for m in steps[40:]:
+        r = m @ r
+        ref.append(r)
+    pre, r = [], np.eye(3)
+    for m in steps[39::-1]:
+        r = r @ m
+        pre.append(r.T)
+    ref = np.stack(pre[::-1] + ref)
+    got = hprime.knots(torch.from_numpy(frame), torch.from_numpy(rates)).numpy()
+    assert got.shape == (81, 3, 3)
+    np.testing.assert_allclose(got, ref, atol=1e-13)
+    assert np.allclose(got[40], np.eye(3))
+
+
+def test_gyrodeblurnet_generator_is_pinned():
+    """Auditor (timing fix): the verbatim CMF generator (GyroDeblurNet's input field, the B6-fair
+    field) must not change with our operator; output hash on a fixed rate sequence."""
+    import hashlib
+
+    from gyrorestore.motion_field import generate
+
+    rates = np.random.default_rng(0).normal(0, 0.5, (11, 3))
+    times = (np.arange(11) * 4_757_500).astype(np.int64)
+    h = np.round(np.asarray(generate(times, rates, np.array(K), (720, 1280)).point_homographies), 9)
+    digest = hashlib.sha256(h.tobytes()).hexdigest()
+    assert digest == "ea15a5fe21ac90bbbabfa7482fb43b105bcc740bf7052839a5e02c15aea19592", digest

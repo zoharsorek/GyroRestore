@@ -10,7 +10,14 @@ feeds init, ranges or VAL_FRAMES.
     x̂, plus the blurred y, per patch. Reading: the init cell (25, 0.35) vs the best cell of the
     mean, the per-patch best cells, and the share of patches whose grads agree in sign.
 
-    .venv/bin/python examples/s32_landscape.py --out DIR [--train 16 --val 8]
+(3) --truth (exact-operator check, committed before output): the same patches and grid, H′ built
+    from the true correction (RecipeNet's output replaced by the record's recipe labels: the
+    true-corrected H′, the gyro model's best operator). Reading: best mean s1 L1 vs y's L1. If the
+    truth s1 gains ≥ 3× the live-H′ gain (live: 0.0964 → 0.0936), the operator's accuracy is the
+    bottleneck; if the gain stays < 1.5×, the noise / regularisation regime (or the homography
+    model vs the real frame-averaged blur) is.
+
+    .venv/bin/python examples/s32_landscape.py --out DIR [--train 16 --val 8] [--truth]
 """
 
 from __future__ import annotations
@@ -55,6 +62,7 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--train", type=int, default=16)
     p.add_argument("--val", type=int, default=8)
+    p.add_argument("--truth", action="store_true", help="H′ from the true recipe labels")
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     cfg = apply_overrides(load_config("gyrorestore.training.configs.s32.e2e:dev"),
@@ -63,6 +71,8 @@ def main() -> None:
     state = torch.load(DEV / "run/checkpoints/last.ckpt", map_location="cpu", weights_only=False)
     load_weights(module, state["state_dict"], ("model.drunet.",))  # frozen, not saved
     module.eval()
+    if a.truth:  # the recipe that builds H′ (and feeds the bypassed predictor) = the labels
+        module.model.predict_recipe = lambda *_: truth[0]
     train = FramePatches(str(DEV / "frames"), "train", GYRO)
     val = FramePatches(str(DEV / "frames"), "val", GYRO)
     items = [("train", train, (i % len(train), 1000 + i)) for i in range(a.train)]
@@ -70,6 +80,7 @@ def main() -> None:
     rows = []
     for split, ds, index in items:
         batch = ds.collate_fn([ds[index]]).to("cpu")
+        truth = [batch.recipe]
         row = {"split": split, "case": int(batch.case[0]), "psf": float(batch.psf_mean[0])}
 
         def at(sigma, c, grad=False, batch=batch):

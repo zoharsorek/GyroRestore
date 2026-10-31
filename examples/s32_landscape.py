@@ -17,7 +17,7 @@ feeds init, ranges or VAL_FRAMES.
     bottleneck; if the gain stays < 1.5×, the noise / regularisation regime (or the homography
     model vs the real frame-averaged blur) is.
 
-    .venv/bin/python examples/s32_landscape.py --out DIR [--train 16 --val 8] [--truth]
+    .venv/bin/python examples/s32_landscape.py --out DIR [--train 16 --val 8] [--truth] [--frames D]
 """
 
 from __future__ import annotations
@@ -62,19 +62,20 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--train", type=int, default=16)
     p.add_argument("--val", type=int, default=8)
+    p.add_argument("--frames", type=Path, default=DEV / "frames", help="frame records")
     p.add_argument("--truth", action="store_true", help="H′ from the true recipe labels")
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     cfg = apply_overrides(load_config("gyrorestore.training.configs.s32.e2e:dev"),
-                          [f"paths.frames={DEV / 'frames'}", f"paths.gyro={GYRO}"])  # fmt: skip
+                          [f"paths.frames={a.frames}", f"paths.gyro={GYRO}"])  # fmt: skip
     module = build_lightning_module(cfg)
     state = torch.load(DEV / "run/checkpoints/last.ckpt", map_location="cpu", weights_only=False)
     load_weights(module, state["state_dict"], ("model.drunet.",))  # frozen, not saved
     module.eval()
     if a.truth:  # the recipe that builds H′ (and feeds the bypassed predictor) = the labels
         module.model.predict_recipe = lambda *_: truth[0]
-    train = FramePatches(str(DEV / "frames"), "train", GYRO)
-    val = FramePatches(str(DEV / "frames"), "val", GYRO)
+    train = FramePatches(str(a.frames), "train", GYRO)
+    val = FramePatches(str(a.frames), "val", GYRO)
     items = [("train", train, (i % len(train), 1000 + i)) for i in range(a.train)]
     items += [("val", val, i) for i in range(min(a.val, len(val)))]
     rows = []

@@ -5923,3 +5923,26 @@ benchmarks/s32-*, SHA sidecars):
 - **Tests:** at the user's call (31 Oct), the full suite is skipped for this commit while stale tests are being
   cleaned. tests/test_hprime.py passed in full on the fixed operator (7 passed: the R1 independent loop, the
   generator pin, and the CMF parity against operator_v1).
+
+### §32 Synth operator timing fix: items 3–4 and the outlier prevalence (pre-registration, 31 Oct, user go)
+
+Each script and its ids are committed before its output. CPU, local. Outputs go to SSD benchmarks/<run> with sidecars.
+- **Dev frames, regenerated:** `s30_table --whole` on the fixed operator, with the same ids as s32-dev (48 train,
+  12 val) → SSD benchmarks/s32-dev-r1/frames. s32-dev (v1) is kept as the reference. The test fixture
+  (test_training_frames, case 4577) moves to s32-dev-r1/frames/train_frames_0000.pt, which is the same case.
+- **Check A and --truth, re-run:** s32_forward_check.py and s32_landscape.py (plain and --truth) with
+  `--frames s32-dev-r1/frames`. The patches, the grid and the dev run's checkpoint are unchanged, so only the
+  operator differs. The expected direction is as pre-registered in 2c3522b item 3.
+- **RecipeNet's pose error:** examples/s32_pose_error.py, PoseError's quantity on the centred window of every
+  s32-dev-r1 record. Three arms: raw gyro (no correction), the warm start (s32-smoke o3 joint_init) and the dev
+  run. Mean and median per split. Descriptive only: no gate, and nothing is tuned on it.
+- **Predictor init, re-derived:** r30_trust fit --arm uniform on the same 20 P2 FIT frames, regime r27, now on
+  the fixed operator.
+  - Grid: σ {20, 25, 35} × c {0.25, 0.35, 0.5}, the neighbourhood of the current (25, 0.35), not the original
+    42 cells (that run took 2.5 L4 hours).
+  - The existing edge rule (select/extend, at most 4 extensions) is unchanged, so a best cell on an edge grows
+    the grid.
+  - Output: reports/s32/fit_uniform_r1.json. fit_uniform.json (v1) stays.
+  - The init changes iff the new best cell differs from (25, 0.35).
+- **Outlier prevalence** (c1b0e9f): 100 fresh S-train frames, rms at δ = 0. A share above 1.0 σ_n greater than 10 %
+  gates the full run on a cause check. Otherwise it is logged and the work proceeds.

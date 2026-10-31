@@ -19,11 +19,13 @@ from gyrorestore.training.datasets import frames as fr
 from gyrorestore.training.datasets.chain import GEOMETRY_TOL_PX
 from gyrorestore.training.losses.chain import masked_l1
 
-TIMING = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/s32-frames-timing")
+RECORD = Path(
+    "/Volumes/PortableSSD/Zohar Research/benchmarks/s32-dev-r1/frames/train_frames_0000.pt"
+)
 GYRO = Path(__file__).parents[1] / "data/GyroBlur-Synth"
 needs_data = pytest.mark.skipif(
-    not (TIMING / "frame_004577.pt").exists() or not (GYRO / "gyro_train.txt").exists(),
-    reason="needs a whole-frame record (SSD s32-frames-timing) and the S gyro stream",
+    not RECORD.exists() or not (GYRO / "gyro_train.txt").exists(),
+    reason="needs a whole-frame record (SSD s32-dev-r1, case 4577) and the S gyro stream",
 )
 
 
@@ -31,7 +33,7 @@ needs_data = pytest.mark.skipif(
 def frames(tmp_path_factory) -> fr.FramePatches:
     """One train record (case 4577) laid out as s30_table --whole writes it."""
     root = tmp_path_factory.mktemp("frames")
-    row = torch.load(TIMING / "frame_004577.pt", weights_only=False)
+    row = torch.load(RECORD, weights_only=False)[0]
     torch.save([row], root / "train_frames_0000.pt")
     return fr.FramePatches(str(root), "train", gyro_root=str(GYRO))
 
@@ -65,7 +67,7 @@ def test_windows_are_seeded_and_the_sampler_replays_an_epoch(frames):
 
 @needs_data
 def test_a_record_on_the_wrong_side_of_the_val_split_fails(frames, tmp_path):
-    row = torch.load(TIMING / "frame_004577.pt", weights_only=False)
+    row = torch.load(RECORD, weights_only=False)[0]
     torch.save([row], tmp_path / "val_frames_0000.pt")
     with pytest.raises(ValueError, match="wrong side"):
         fr.FramePatches(str(tmp_path), "val", gyro_root=str(GYRO))[0]

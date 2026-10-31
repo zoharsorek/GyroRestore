@@ -5962,7 +5962,7 @@ Each script and its ids are committed before its output. CPU, local. Outputs go 
   - Controls: best t_r is 0 or ±0.25 with an unchanged rms. At t_r = 0 the banded model is the unbanded render
     sliced into bands, so it equals the baseline exactly.
 - **Diagnostics:** the error is window-local and concentrated, not frame-level.
-  - Full-frame rms is below the window rms on 18/19 outliers and held-out frames (e.g. 3017: 1.26 → 0.25;
+  - Full-frame rms is below the window rms on 19/19 outliers and held-out frames (e.g. 3017: 1.26 → 0.25;
     1074: 4.47 → 0.64; 4448: 1.22 → 0.40). The full-frame region is larger and less strictly masked, so this is
     a comparison, not a cause.
   - Top-5 % energy share: median ≈ 0.57 over outliers and held-out frames vs ≈ 0.19 on the controls. On 109,

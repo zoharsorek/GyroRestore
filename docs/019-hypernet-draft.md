@@ -5843,3 +5843,57 @@ Worst case, by backstops:
     either encoding.
   - Spot check before the run: case 9 (val) → surface (gap −0.010); case 4577 → halo (gap −0.263). These are the
     speck pair.
+
+### §32 Synth operator timing offset: diagnostics and fix rule (31 Oct; auditor-accepted with conditions)
+
+**Diagnostics** (CPU, forward only, 24 s32-dev patches; each script committed before its output; SSD
+benchmarks/s32-*, SHA sidecars):
+- 88f5224: (σ, c) gradient correct (median rel Δ vs FD 0.3 %); patches split 58/42 in sign; z1 has a diagonal
+  valley at constant c·σ² with init on it. This explains the MPS dev loop's static predictor.
+- 21f52a0 (--truth): the true-corrected H′ improves best z1 from 0.0804 to 0.0661 (better on 79 % of patches).
+- ae6477e (check A): best z1 on real blur + noise 0.0661; real blur, no noise 0.0614; H′x + the same noise 0.0552;
+  H′x, no noise 0.0425. rms(y_clean − H′x)/σ_n has a median of 0.54 (edges 0.74, flat 0.27).
+- 3cc0563 (h1): extent rejected (median best s 1.05; 79 % within [0.95, 1.05]).
+- c64ec22: pose density makes no difference. The saturation term α·sat_mask explains case 4585.
+- 1994c6d: the drawn object explains little.
+- ce2c097: fine t_d sweep, −4 to 0 ms:
+  - median best δ −2.75 ms; 16/24 within ±0.5 ms of −Δt/2 = −2.38 ms; 23/24 in [−3.75, −2.25];
+  - 19/24 end at ≤ 0.15 σ_n;
+  - open: 2370, 5257 and 82 (1.3–2.4 σ_n; unaffected by ±12 ms or a reference pose ±2).
+- Scope: the Synth operator wraps the vendored GyroDeblurNet CMF generator (test_verbatim_generator_crop_parity),
+  so the offset lies between that code and the dataset's rendered blur, or in the timestamps' meaning.
+- Auditor: a shared offset of ≈ −2.4 to −2.8 ms is shown; "exactly −Δt/2" is not.
+
+**Fix rule** (pre-registered before any src/ change):
+1. The convention comes from line-level evidence (the generator diff and the timestamps' meaning, via
+   literature_reviewer), not from a fitted number.
+   - It is applied analytically in one place: one helper shared by hprime.knots and r27.operator.
+   - A test pins the convention.
+2. Acceptance after the fix, on the same 24 patches: the fine sweep is re-run with sub-grid per-patch minima (a
+   parabolic fit over the 3 grid points around each minimum).
+   - PASS iff the median best δ is within ±0.25 ms of 0 AND ≥ 2/3 of patches lie within ±0.5 ms.
+   - A remaining shared offset (e.g. ≈ −0.3 ms) is a SECOND cause. It is named, not absorbed into the half-sample
+     fix.
+   - A fitted global scalar is the fallback only if no source is found (S train-side data). It is then labelled
+     "fitted" here.
+3. After PASS: regenerate the dev frames and labels, then re-run check A and --truth.
+   - Expected direction: rms(y_clean − H′x)/σ_n falls, and check A's "forward mismatch dominates" reading weakens
+     (model+noise / real+noise z1 ratio moves toward 1).
+4. Re-measure everything that used H′ as truth:
+   - RecipeNet's pose error;
+   - the (σ, c) landscape and exact-operator headroom;
+   - the predictor init (25, 0.35), re-derived on the fit set under the fixed operator.
+   - The light survey stays valid (it does not use H′).
+5. Flags: every S result computed with our operator is tagged "operator v1 (pre-timing-fix)".
+   - These results are conservative, not invalid, but they are not baselines for the new run.
+   - GyroDeblurNet's own S numbers are unaffected.
+6. The real path:
+   - an analytic check of exposure_homographies' sample-time convention;
+   - optionally on the 10 GBR CALIBRATION scenes, pre-registered, never R20.
+   - If the convention changes, the camera_from_imu axes (fitted on the calibration scenes, and possibly partly
+     absorbing a timing offset) are refitted there under the same rule, then frozen.
+7. Logged for later:
+   - a predictor reparameterisation so the well-determined direction is one coordinate (e.g. u = log c + 2 log σ,
+     v = log σ), tested on the dev loop after the fix, with no learning-rate tuning around it;
+   - the saturation term the light mask misses;
+   - cases 2370, 5257 and 82, re-checked after the fix.

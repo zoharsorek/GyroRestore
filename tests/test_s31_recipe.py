@@ -4,6 +4,7 @@ from argparse import Namespace
 from dataclasses import asdict
 from pathlib import Path
 
+import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
@@ -53,12 +54,11 @@ def test_loader_skips_old_grid_quant_shards(tmp_path):
     assert len(sr.load(tmp_path, "train")) == 2
 
 
+@pytest.mark.slow  # real-frame restoration gate: ~8 min on CPU
 def test_restoration_gate_with_zero_init_recipe_is_zero():
     import r27_refiner as r27
 
     if not (r27.ROOT / "train").exists():
-        import pytest
-
         pytest.skip("needs the S train data (SSD)")
     import s30_table as tab
     from monitor_cache import smoke_dev

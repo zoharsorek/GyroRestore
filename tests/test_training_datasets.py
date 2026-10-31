@@ -158,6 +158,7 @@ def test_val_split_is_committed_disjoint_and_reproducible():
     assert len(train) == record["n_train"] and len(train) + len(val) == len(tab.p2_ids("train"))
 
 
+@pytest.mark.slow  # ~8 min on CPU
 @pytest.mark.skipif(not SSD.exists(), reason="needs the S train data (SSD); slow on CPU")
 def test_crops_record_and_identity_hprime_on_a_real_crop():
     import s30_table as tab
@@ -220,6 +221,7 @@ def _cache_vs_stream(h: torch.Tensor, w: torch.Tensor, seed: int) -> None:
     )  # rebuilt identically
 
 
+@pytest.mark.slow  # ~20 s
 @pytest.mark.skipif(not TIMING_CROPS.exists(), reason="needs the §32 timing crops (SSD)")
 def test_crop_cache_equals_streaming_on_the_timing_crops():
     """Auditor (019 §32 operator): cached vs streamed forward/adjoint ≤ 1e-5 relative, adjoint
@@ -230,6 +232,7 @@ def test_crop_cache_equals_streaming_on_the_timing_crops():
         _cache_vs_stream(*items[band]["poses"], seed=i)
 
 
+@pytest.mark.slow  # 20 real crops: ~1.5 min
 @pytest.mark.skipif(not r27.ROOT.exists(), reason="needs the S train data (SSD)")
 def test_crop_cache_equals_streaming_on_20_random_train_crops():
     import random

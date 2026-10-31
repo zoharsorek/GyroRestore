@@ -171,6 +171,7 @@ def test_predictor_head_matches_the_old_trainer(tmp_path: Path, monkeypatch: pyt
     assert res["param_rel"] <= PARAM_RTOL and res["loss"] <= LOSS_TOL
 
 
+@pytest.mark.slow  # 20 refiner steps on 264×280 crops through both trainers: ~4 min on CPU
 def test_refiner_head_matches_the_old_trainer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     data = tmp_path / "c"
     data.mkdir()

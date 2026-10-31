@@ -42,6 +42,7 @@ def _module(mode: str, freeze=("drunet",)) -> ChainLightningModule:
     return m
 
 
+@pytest.mark.slow  # real §32 smoke records through full-size CG solves: ~70 s on CPU
 @needs_data
 def test_frozen_recipe_full_joint_equals_the_joint_mode(batch):
     """Auditor condition 1: with RecipeNet frozen, full_joint ≡ the joint mode fed the same live
@@ -82,6 +83,7 @@ def test_frozen_recipe_full_joint_equals_the_joint_mode(batch):
             assert torch.equal(p.grad, other), name
 
 
+@pytest.mark.slow  # real §32 smoke records through full-size CG solves: ~35 s on CPU
 @needs_data
 def test_the_image_loss_reaches_every_head(batch):
     m = _module("full_joint")
@@ -93,6 +95,7 @@ def test_the_image_loss_reaches_every_head(batch):
     assert all(p.grad is None for p in m.model.drunet.parameters())
 
 
+@pytest.mark.slow  # real §32 smoke records through full-size CG solves: ~30 s on CPU
 @needs_data
 def test_r1_uses_the_live_operator(batch):
     """Auditor condition 5: r1's value moves with the recipe (only its pose gradient is cut)."""

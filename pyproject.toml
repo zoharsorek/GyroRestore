@@ -29,7 +29,9 @@ dev = ["pytest==9.1.1", "pytest-cov==7.1.0", "ruff==0.16.7", "build==1.6.1", "se
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --strict-config"
+# Default run is the fast pre-commit suite; `pytest -m slow` runs the heavy real-data checks.
+addopts = "-ra --strict-markers --strict-config -m 'not slow'"
+markers = ["slow: real-data or long-solve checks, excluded by default (run with -m slow)"]
 
 [tool.coverage.run]
 branch = true

@@ -74,6 +74,7 @@ def chain_shard(tmp_path_factory):
     return got, want, folder
 
 
+@pytest.mark.slow  # the chain_shard fixture solves real frames: ~3.5 min on CPU
 @_DATA
 def test_chain_sample_with_blocks_off_is_the_e1_sample(chain_shard):
     got, want, _ = chain_shard
@@ -84,6 +85,7 @@ def test_chain_sample_with_blocks_off_is_the_e1_sample(chain_shard):
     assert (got["sigma255"], got["c"], got["corr"]) == (49, 1.0, None)
 
 
+@pytest.mark.slow  # shares the chain_shard fixture
 @_DATA
 def test_refiner_trains_and_gates_on_chain_shards(chain_shard, tmp_path):
     _, _, folder = chain_shard

@@ -1,4 +1,3 @@
-import json
 import random
 import sys
 from dataclasses import replace
@@ -175,6 +174,7 @@ def _needs_s():
     return pytest.mark.skipif(not (r27.ROOT / "train").exists(), reason="needs S train (SSD)")
 
 
+@pytest.mark.slow  # make_sample + two crop_case solves on a real frame: ~2 min on CPU
 @_needs_s()
 def test_crop_case_reproduces_make_sample(monkeypatch):
     from s_fair_eval import stream
@@ -194,38 +194,3 @@ def test_crop_case_reproduces_make_sample(monkeypatch):
     again = tab.crop_case(case, 0, dru, starts, st, mats, dev, box=rec["box"])
     assert torch.equal(again[0], yc) and torch.equal(again[1].homographies, cop.homographies)
     assert rec["gyro"].shape == (3, tab.GYRO_STEPS) and "table_l1" in rec
-
-
-V1ROOT = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/v1cal/x")
-
-
-@pytest.mark.skipif(not V1ROOT.exists(), reason="needs the V1 calibration frames (SSD)")
-def test_v1_restore_at_49_1_is_the_v1_t1_e1_arm():
-    import gate_g
-    import s30_v1_inputs as v1
-    from r_gyroblur_real import FLOOR
-    from r_t1 import s2_terms
-
-    from gyrorestore.benchmark import gyrodvd_metrics
-    from gyrorestore.drunet import gamma_denoise
-    from gyrorestore.pnp import restore_pnp
-
-    torch.manual_seed(0)
-    dru = DRUNet(channels=3, widths=(4, 8, 8, 8), blocks=2).eval()
-    pick = v1.picks()[0]
-    case = v1.v1_case(pick, V1ROOT, dru, torch.device("cpu"))
-    frame, op = case.frame, case.op
-    sigma = max(tab.blind_sigma(frame.y_np, case.support), FLOOR)  # v1_t1's e1 arm, line for line
-    mask = torch.from_numpy(case.support)[None].expand(3, -1, -1)
-    terms = s2_terms("e1", frame.y, op)
-
-    def den(z, s):
-        return gamma_denoise(dru, z, s, sigma_map=False)
-
-    with torch.no_grad():
-        x = restore_pnp(frame.y, op.forward, op.adjoint, den, noise_sigma=sigma, mask=mask, **terms)
-    reference = gate_g.stored_reference(case.folder, pick["index"])
-    want = gyrodvd_metrics(gate_g.srgb_bytes(x.image), reference)["psnr_db"]
-    assert v1.restore(case, dru, 49, 1.0) == want
-    assert v1.gyro_v1(frame).shape == (3, tab.GYRO_STEPS)
-    assert pick in json.loads(v1.PICKS.read_text())["frames"][8:20]

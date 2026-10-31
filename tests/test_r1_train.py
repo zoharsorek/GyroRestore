@@ -1,8 +1,6 @@
-"""019 §11 R1: crop operator conjugation, no eval leakage, and kill-and-resume reproducibility."""
+"""019 §11 R1: crop operator conjugation and no eval leakage (the R1 trainer runs are retired)."""
 
 import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -17,8 +15,6 @@ from r1_train import crop_homographies  # noqa: E402
 
 from gyrorestore.benchmark import K  # noqa: E402
 
-DRUNET = Path(os.environ.get("R1_DRUNET", Path.home() / "thesis/weights/drunet_color.pth"))
-A7 = os.environ.get("R1_A7")
 DATA = ROOT / "data/GyroBlur-Synth/train/sharp"
 
 
@@ -51,48 +47,6 @@ def test_training_ids_exclude_every_dev_id():
     assert len(ids) == 4917 and not dev & set(ids)
 
 
-@pytest.mark.skipif(not (A7 and DRUNET.exists() and DATA.exists()), reason="needs A7, DRUNet, data")
-def test_kill_and_resume_reproduces_the_uninterrupted_run(tmp_path):
-    def run(out, *extra):
-        cmd = [
-            sys.executable,
-            str(ROOT / "examples/r1_train.py"),
-            "--drunet",
-            str(DRUNET),
-            "--a7",
-            A7,
-            "--out",
-            str(out),
-            "--device",
-            "cpu",
-            "--workers",
-            "0",
-            "--samples",
-            "16",
-            "--crop",
-            "64",
-            "--iterations",
-            "1",
-            "--cg-steps",
-            "2",
-            "--train-limit",
-            "3",
-            *extra,
-        ]
-        subprocess.run(cmd, check=True, cwd=ROOT, capture_output=True)
-
-    run(tmp_path / "straight")
-    run(tmp_path / "killed", "--stop-after", "8")
-    run(tmp_path / "killed")  # resumes from its own checkpoint
-    a = torch.load(tmp_path / "straight/ckpt.pt", weights_only=False)
-    b = torch.load(tmp_path / "killed/ckpt.pt", weights_only=False)
-    assert a["state"]["step"] == b["state"]["step"] == 2
-    assert np.allclose(a["state"]["losses"], b["state"]["losses"], rtol=0, atol=1e-7)
-    wa = torch.load(tmp_path / "straight/r1_end.pt")
-    wb = torch.load(tmp_path / "killed/r1_end.pt")
-    assert all(torch.allclose(wa[k], wb[k], atol=1e-7) for k in wa)
-
-
 def test_valid_mask_is_bit_identical_to_the_operator_mask():
     from s_fair_eval import SHAPE, converted
 
@@ -121,24 +75,6 @@ def test_seed_tag_gives_a_disjoint_stream_and_r1_default_is_unchanged():
     assert r1.tag == 2_000_000  # R1's stream, as run
     a, b = r1[0], r1_train.FairSamples(root, ids, starts, st, 0, 128, 3_000_000)[0]
     assert not torch.equal(a["h"], b["h"])
-
-
-@pytest.mark.skipif(not (A7 and DRUNET.exists() and DATA.exists()), reason="needs A7, DRUNet, data")
-@pytest.mark.parametrize("idle, budget", [(-1.0, 1.0), (1.0, 1e-9)])
-def test_gate_stops_on_idle_or_fixes_n(tmp_path, idle, budget):
-    cmd = [sys.executable, "examples/r1_train.py", "--drunet", str(DRUNET), "--start", A7,
-           "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--samples", "40",
-           "--crop", "64", "--iterations", "1", "--cg-steps", "2", "--train-limit", "6",
-           "--gate", "--gate-mark", "1", "--gate-span", "1", "--gate-idle", str(idle),
-           "--budget-hours", str(budget)]  # fmt: skip
-    run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-    saved = torch.load(tmp_path / "ckpt.pt", weights_only=False)["state"]
-    if idle < 0:  # every pace fails the gate: checkpoint at step 2, exit 3, no end weights
-        assert run.returncode == 3 and "GATE_IDLE_FAIL" in run.stdout
-        assert saved["step"] == 2 and not (tmp_path / "r1_end.pt").exists()
-    else:  # a tiny budget fixes N to what is already done: training ends at step 2
-        assert run.returncode == 0 and "N_FIXED" in run.stdout
-        assert saved["n_fixed"] == saved["done"] == 16
 
 
 def test_training_light_is_full_frame_light_y_then_cropped():

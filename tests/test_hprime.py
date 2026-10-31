@@ -67,6 +67,7 @@ def _numpy_crop(case, draw, q, p, starts, st, box=None):
     return cop.homographies.double(), cop.weights.double(), box
 
 
+@pytest.mark.slow  # 10 real cases × 2 draws × 3 corrections per arm: ~1 min each on CPU
 @needs_s
 @pytest.mark.parametrize("exact_shift", [True, False])
 def test_reproduces_the_numpy_crop_operator(stream, monkeypatch, exact_shift):

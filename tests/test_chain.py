@@ -100,6 +100,14 @@ def test_drunet_stays_eval_in_train_mode():
     assert m.recipe.training and not m.drunet.training
 
 
+# Implicit-vs-taped regimes: the first runs by default, the rest under `-m slow` (~4 s each on CPU).
+REGIMES = [
+    (5, (35.0, 0.4)),
+    pytest.param(6, (140.0, 0.05), marks=pytest.mark.slow),
+    pytest.param(7, (255.0, 1.0), marks=pytest.mark.slow),
+]
+
+
 def _float64_problem(seed: int):
     y, op, support, _ = _toy(seed)
     op = MotionBlur(op.homographies.double(), op.weights.double(), tuple(y.shape[-2:]))
@@ -107,61 +115,63 @@ def _float64_problem(seed: int):
     return y.double(), op, mask
 
 
-def test_implicit_gradient_matches_a_taped_converged_solve():
+@pytest.mark.parametrize("seed, point", REGIMES)
+def test_implicit_gradient_matches_a_taped_converged_solve(seed, point):
     """Auditor (i): implicit (adjoint at rtol 1e-5) vs autograd through a fixed-K solve converged
     to 1e-12, float64, on toy problems: rel Δ ≤ 1e-4 for dL/dc and dL/dσ."""
     from gyrorestore.chain import LAMBDA, ImplicitSolve, _normal
     from gyrorestore.solver import conjugate_gradient
 
-    for seed, (s0_, c0) in ((5, (35.0, 0.4)), (6, (140.0, 0.05)), (7, (255.0, 1.0))):
-        y, op, mask = _float64_problem(seed)
-        g = torch.randn(y.shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
-        grads = []
-        for taped in (False, True):
-            sigma = torch.tensor(s0_, dtype=torch.float64, requires_grad=True)
-            c = torch.tensor(c0, dtype=torch.float64, requires_grad=True)
-            rho = LAMBDA * 0.02**2 / (sigma / 255) ** 2
-            if taped:
-                rhs = c * op.adjoint(y * mask) + rho * y
-                apply = _normal(c, rho, op, mask)
-                x = conjugate_gradient(apply, rhs, initial=y, steps=3000, rtol=1e-12, atol=0.0,
-                                       check=False).image  # fmt: skip
-            else:
-                x = ImplicitSolve.apply(c, rho, y, mask, op, 300, {})
-            (g * x).sum().backward()
-            grads.append(torch.stack([sigma.grad, c.grad]))
-        rel = ((grads[0] - grads[1]).abs() / grads[1].abs()).max()
-        assert rel <= 1e-4, (seed, rel)
+    s0_, c0 = point
+    y, op, mask = _float64_problem(seed)
+    g = torch.randn(y.shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
+    grads = []
+    for taped in (False, True):
+        sigma = torch.tensor(s0_, dtype=torch.float64, requires_grad=True)
+        c = torch.tensor(c0, dtype=torch.float64, requires_grad=True)
+        rho = LAMBDA * 0.02**2 / (sigma / 255) ** 2
+        if taped:
+            rhs = c * op.adjoint(y * mask) + rho * y
+            apply = _normal(c, rho, op, mask)
+            x = conjugate_gradient(apply, rhs, initial=y, steps=3000, rtol=1e-12, atol=0.0,
+                                   check=False).image  # fmt: skip
+        else:
+            x = ImplicitSolve.apply(c, rho, y, mask, op, 300, {})
+        (g * x).sum().backward()
+        grads.append(torch.stack([sigma.grad, c.grad]))
+    rel = ((grads[0] - grads[1]).abs() / grads[1].abs()).max()
+    assert rel <= 1e-4, (seed, rel)
 
 
-def test_float32_implicit_gradient_converges_and_matches_float64():
+@pytest.mark.parametrize("seed, point", REGIMES)
+def test_float32_implicit_gradient_converges_and_matches_float64(seed, point):
     """Auditor (float32 condition 3): at the production settings (GRAD_RTOL[float32]: refine 1e-6
     capped at 300, adjoint 3e-5 capped at ADJOINT_CAP) every float32 solve converges and dL/dc,
     dL/dσ are within 2e-3 relative of a float64 taped solve converged to 1e-12."""
     from gyrorestore.chain import LAMBDA, ImplicitSolve, _normal
     from gyrorestore.solver import conjugate_gradient
 
-    for seed, (s0_, c0) in ((5, (35.0, 0.4)), (6, (140.0, 0.05)), (7, (255.0, 1.0))):
-        y, op, mask = _float64_problem(seed)
-        g = torch.randn(y.shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
-        op32 = MotionBlur(op.homographies.float(), op.weights.float(), tuple(y.shape[-2:]))
-        grads, stats = [], {}
-        for dt in (torch.float32, torch.float64):
-            sigma = torch.tensor(s0_, dtype=dt, requires_grad=True)
-            c = torch.tensor(c0, dtype=dt, requires_grad=True)
-            rho = LAMBDA * 0.02**2 / (sigma / 255) ** 2
-            if dt == torch.float32:
-                x = ImplicitSolve.apply(c, rho, y.float(), mask.float(), op32, 300, stats)
-            else:
-                rhs = c * op.adjoint(y * mask) + rho * y
-                x = conjugate_gradient(_normal(c, rho, op, mask), rhs, initial=y, steps=3000,
-                                       rtol=1e-12, atol=0.0, check=False).image  # fmt: skip
-            (g.to(dt) * x).sum().backward()
-            grads.append(torch.stack([sigma.grad, c.grad]).double())
-        assert stats["forward_converged"] and stats["refine_converged"], (seed, stats)
-        assert stats["adjoint_converged"], (seed, stats)
-        rel = ((grads[0] - grads[1]).abs() / grads[1].abs()).max()
-        assert rel <= 2e-3, (seed, rel)
+    s0_, c0 = point
+    y, op, mask = _float64_problem(seed)
+    g = torch.randn(y.shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
+    op32 = MotionBlur(op.homographies.float(), op.weights.float(), tuple(y.shape[-2:]))
+    grads, stats = [], {}
+    for dt in (torch.float32, torch.float64):
+        sigma = torch.tensor(s0_, dtype=dt, requires_grad=True)
+        c = torch.tensor(c0, dtype=dt, requires_grad=True)
+        rho = LAMBDA * 0.02**2 / (sigma / 255) ** 2
+        if dt == torch.float32:
+            x = ImplicitSolve.apply(c, rho, y.float(), mask.float(), op32, 300, stats)
+        else:
+            rhs = c * op.adjoint(y * mask) + rho * y
+            x = conjugate_gradient(_normal(c, rho, op, mask), rhs, initial=y, steps=3000,
+                                   rtol=1e-12, atol=0.0, check=False).image  # fmt: skip
+        (g.to(dt) * x).sum().backward()
+        grads.append(torch.stack([sigma.grad, c.grad]).double())
+    assert stats["forward_converged"] and stats["refine_converged"], (seed, stats)
+    assert stats["adjoint_converged"], (seed, stats)
+    rel = ((grads[0] - grads[1]).abs() / grads[1].abs()).max()
+    assert rel <= 2e-3, (seed, rel)
 
 
 def test_implicit_path_records_cg_iterations_and_reaches_sigma_and_c():
@@ -177,6 +187,7 @@ def test_implicit_path_records_cg_iterations_and_reaches_sigma_and_c():
     assert torch.isfinite(sigma.grad) and torch.isfinite(c.grad) and c.grad != 0
 
 
+@pytest.mark.slow  # one real crop, float64 FD through 5000-step solves: minutes on CPU
 @pytest.mark.skipif(not tab.ROOT.exists(), reason="needs the S train data (SSD)")
 def test_implicit_gradient_matches_float64_finite_difference_on_a_real_crop(capsys):
     """Auditor (ii): one real crop, float64 central differences on c and σ through the solve."""
@@ -294,6 +305,7 @@ def test_pose_gradient_loop_equals_one_shot_autograd():
     assert ((looped - shot).abs().max() / shot.abs().max()).item() <= 1e-10
 
 
+@pytest.mark.slow  # autograd through ~3000 float64 CG steps with live poses: ~40 s per seed
 def test_implicit_pose_gradient_matches_a_taped_converged_solve():
     """019 §32 fully joint step 2: dL/dθ from the implicit solve vs autograd through a fixed-K
     solve converged to 1e-12 with differentiable poses (float64 toys; M fixed)."""

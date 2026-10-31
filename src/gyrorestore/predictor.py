@@ -26,10 +26,26 @@ LOG_C = torch.tensor(GRID_C, dtype=torch.float64).log()
 S0, C0, BETA = 49.0, 1.0, 20.0
 
 
-def sigma_map(u: Tensor) -> Tensor:
-    m, lo, hi = math.log(S0), float(LOG_S[0]), float(LOG_S[-1])
+def sigma_map(u: Tensor, sigma_max: float = GRID_SIGMA[-1]) -> Tensor:
+    """log σ inside [10, sigma_max] (×1/255); the §32 task-level run caps σ at 140."""
+    m, lo, hi = math.log(S0), float(LOG_S[0]), math.log(sigma_max)
     up, down = hi - m, m - lo
     return m + torch.where(u >= 0, up * torch.tanh(u / up), down * torch.tanh(u / down))
+
+
+def sigma_inverse(sigma: float, sigma_max: float = GRID_SIGMA[-1]) -> float:
+    """u with sigma_map(u) = log σ (σ strictly inside the range)."""
+    m, lo, hi = math.log(S0), float(LOG_S[0]), math.log(sigma_max)
+    d = math.log(sigma) - m
+    w = hi - m if d >= 0 else m - lo
+    return w * math.atanh(d / w)
+
+
+def c_inverse(c: float) -> float:
+    """v with c_map(v) = log c (c in (0.02, 1); the g < 0 branch, C0 = 1)."""
+    span = math.log(C0) - float(LOG_C[0])
+    g = span * math.atanh((math.log(c) - math.log(C0)) / span)
+    return -math.log(math.expm1(math.log(2) - BETA * g)) / BETA
 
 
 def c_map(v: Tensor) -> Tensor:
@@ -72,8 +88,12 @@ class ParamPredictor(nn.Module):
     recipe_dim > 0 (019 §32 fully joint): RecipeNet's outputs also enter the hidden layer through
     a zero-initialised linear map, so at init the output is bit-identical to recipe_dim = 0."""
 
-    def __init__(self, widths=(16, 32, 64, 96), hidden=64, recipe_dim=0):
+    def __init__(self, widths=(16, 32, 64, 96), hidden=64, recipe_dim=0,
+                 sigma_max=GRID_SIGMA[-1], init=None):  # fmt: skip
+        """sigma_max: σ cap (×1/255). init: (σ, c) the step-0 output (the zero-initialised last
+        layer's bias); None keeps (49, 1.0)."""
         super().__init__()
+        self.sigma_max = float(sigma_max)
         chans = (10, *widths)
         self.encoder = nn.Sequential(
             *[_block(a, b) for a, b in zip(chans, chans[1:], strict=False)]
@@ -82,6 +102,10 @@ class ParamPredictor(nn.Module):
         self.out = nn.Linear(hidden, 2)
         nn.init.zeros_(self.out.weight)
         nn.init.zeros_(self.out.bias)
+        if init is not None:
+            with torch.no_grad():
+                self.out.bias.copy_(torch.tensor([sigma_inverse(init[0], self.sigma_max),
+                                                  c_inverse(init[1])]))  # fmt: skip
         self.recipe = nn.Linear(recipe_dim, hidden) if recipe_dim else None
         if self.recipe is not None:
             nn.init.zeros_(self.recipe.weight)
@@ -112,4 +136,4 @@ class ParamPredictor(nn.Module):
         else:
             hidden = self.head[1](self.head[0](features) + self.recipe(recipe.float()))
         u, v = self.out(hidden).unbind(1)
-        return sigma_map(u), c_map(v)
+        return sigma_map(u, self.sigma_max), c_map(v)

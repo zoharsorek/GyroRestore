@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from collections import deque
+from pathlib import Path
 from typing import Any
 
 import torch
@@ -17,10 +19,25 @@ from gyrorestore.training.metrics import build_stage_metrics
 MODES = ("recipe", "predictor", "refiner", "joint", "full_joint")
 EMPTY_SUPPORT_MAX = 0.01  # fully joint: H fallbacks (empty live support) allowed per epoch
 CG_WINDOW, CG_MAX_FAILED = 100, 1  # abort: > 1% of steps in any 100-step window had a failed solve
+# 019 §32 task-level run (auditor-approved): skipped non-finite steps abort the run when > 1 % of an
+# epoch, 3 in a row, or any within the first 50 steps (so far every non-finite value was a bug)
+NONFINITE_SHARE, NONFINITE_RUN, NONFINITE_EARLY = 0.01, 3, 50
+LOSS_AREA_FLAG, LOSS_AREA_ABORT = 0.8, 0.5  # epoch-mean share of the inner box in the loss
+RATIO_FLAG, RATIO_EPOCHS = 3.0, 2  # refiner |x̂ − z1| inside / outside light, consecutive epochs
+NEAR_CAP_SIGMA, NEAR_CAP_FLAG = 100.0, 0.2  # σ within one grid step of the cap (140)
+NEAR_LIGHT_PX = 8  # "near" light stratum: within 8 px of the light mask
 
 
 class CGConvergenceError(RuntimeError):
     """A CG solve did not converge where the §32 rules require it (fail closed, never flag only)."""
+
+
+class NonFiniteError(RuntimeError):
+    """Non-finite losses beyond the pre-registered skip allowance (019 §32 task-level run)."""
+
+
+class LossAreaError(RuntimeError):
+    """The inner-box loss mask collapsed (train epoch mean below LOSS_AREA_ABORT)."""
 
 
 class ChainLightningModule(BaseLightningModule):
@@ -46,8 +63,12 @@ class ChainLightningModule(BaseLightningModule):
         self.cg_steps = int(config.chain.get("cg_steps", 300))
         self.cg_failed: deque[bool] = deque(maxlen=CG_WINDOW)  # per train step: any solve failed
         self.empty_support: dict[str, list[int]] = {}  # stage -> [fallbacks, samples] this epoch
+        self.inner = config.chain.get("inner")  # loss on the central inner² box (task-level run)
+        self.monitor: dict[str, dict[str, list[float]]] = {}  # stage -> per-sample values
+        self.nonfinite, self.nonfinite_run, self.train_steps = 0, 0, 0
+        self.ratio_streak = 0
         self.model = ChainModel.from_config(config.model)
-        loss = ChainLoss(dict(config.loss.weights))
+        loss = ChainLoss(dict(config.loss.weights), tables=bool(config.loss.get("tables", True)))
         self.loss_fns = nn.ModuleDict({"chain": loss})
         self.loss_weights = loss.weights  # shared: AuxWeightCalibration updates both
         self.metrics = build_stage_metrics(config.get("metrics", []))
@@ -113,8 +134,14 @@ class ChainLightningModule(BaseLightningModule):
         ops, poses, support, valid, empty = self._live_operators(batch, recipe)
         z1, s1, r1 = m.restore_batch(batch.y, ops, support, batch.sigma_n, log_sigma, log_c,
                                      batch.sigma_u_q, self.cg_steps, poses=poses)  # fmt: skip
-        return {"recipe": recipe, "params_h": (log_sigma, log_c), "z1": z1, "empty_support": empty,
-                "x_hat": m.refine(s1, z1, r1, batch.light, valid)}  # fmt: skip
+        out = {"recipe": recipe, "params_h": (log_sigma, log_c), "z1": z1, "empty_support": empty,
+               "x_hat": m.refine(s1, z1, r1, batch.light, valid)}  # fmt: skip
+        if self.inner:  # inner box ∧ live support inside the window; light pixels stay in
+            from gyrorestore.training.datasets.frames import inner_box
+
+            box = inner_box(valid.shape[-1], int(self.inner)).to(valid.device)
+            out["loss_mask"] = (valid > 0) & box
+        return out
 
     def _live_operators(self, batch: Any, recipe: Tensor) -> tuple[list, list, Tensor, Tensor, int]:
         """Per sample: H′ poses from hprime (graph to `recipe`), a cached crop operator on their
@@ -180,7 +207,86 @@ class ChainLightningModule(BaseLightningModule):
         total = self.log_terms(terms, self.loss_weights, stage, len(batch))
         for metric in self.metrics[stage].values():
             metric.update(out, batch)
+        if "loss_mask" in out:
+            self._collect(stage, out, batch)
         return total, out
+
+    @torch.no_grad()
+    def _collect(self, stage: str, out: dict[str, Any], batch: Any) -> None:
+        """Per-sample monitor values (019 §32 task-level run; logged by stratum, never pooled into
+        selection): loss area; val also error by light stratum, PSF length, the refiner's
+        correction inside vs outside light and σ near the cap."""
+        mask = out["loss_mask"][:, 0]
+        rec = self.monitor.setdefault(stage, {})
+        area = mask.flatten(1).float().sum(1) / float(self.inner) ** 2
+        rec.setdefault("loss_area", []).extend(area.tolist())
+        if stage != "val":
+            return
+        from torch.nn import functional as F
+
+        err = (out["x_hat"] - batch.sharp).abs().mean(1)
+        corr = (out["x_hat"] - out["z1"]).abs().mean(1)
+        light = batch.light[:, 0] > 0
+        k = 2 * NEAR_LIGHT_PX + 1
+        near = F.max_pool2d(light[:, None].float(), k, 1, NEAR_LIGHT_PX)[:, 0].bool() & ~light
+        strata = {"light_in": light, "light_near": near, "light_far": ~light & ~near}
+
+        def mean(v: Tensor, m: Tensor) -> list[float]:
+            n = m.flatten(1).sum(1)
+            s_ = (v * m).flatten(1).sum(1)
+            return [float(a / b) if b else float("nan") for a, b in zip(s_, n, strict=True)]
+
+        for name, m in strata.items():
+            rec.setdefault(name, []).extend(mean(err, m & mask))
+        rec.setdefault("err", []).extend(mean(err, mask))
+        rec.setdefault("corr_in", []).extend(mean(corr, light & mask))
+        rec.setdefault("corr_out", []).extend(mean(corr, ~light & mask))
+        if batch.psf_mean is not None:
+            rec.setdefault("psf_mean", []).extend(batch.psf_mean.tolist())
+        log_sigma = out["params_h"][0]
+        rec.setdefault("near_cap", []).extend((log_sigma.exp() >= NEAR_CAP_SIGMA).float().tolist())
+
+    def _flag(self, kind: str, **values: Any) -> None:
+        """FLAG line on stdout and <run>/flags.jsonl (to the auditor and the user; not an abort)."""
+        record = {"flag": kind, "step": int(self.global_step), "epoch": int(self.current_epoch)}
+        record |= values
+        print("FLAG", json.dumps(record), flush=True)
+        root = Path(self.trainer.default_root_dir)
+        with (root / "flags.jsonl").open("a") as f:
+            f.write(json.dumps(record) + "\n")
+
+    def _report(self, stage: str) -> None:
+        """Log the epoch's monitor values and apply the pre-registered flags and aborts."""
+        rec = self.monitor.pop(stage, None)
+        if not rec or self.trainer.sanity_checking:
+            return
+        nanmean = lambda v: float(torch.tensor(v).nanmean()) if v else float("nan")  # noqa: E731
+        area = nanmean(rec["loss_area"])
+        self.log(f"{stage}/monitor/loss_area", area)
+        if stage == "train" and area < LOSS_AREA_ABORT:
+            raise LossAreaError(f"train loss area {area:.3f} < {LOSS_AREA_ABORT}")
+        if area < LOSS_AREA_FLAG:
+            self._flag("loss_area", stage=stage, value=area)
+        if stage != "val":
+            return
+        for name in ("light_in", "light_near", "light_far"):
+            self.log(f"val/strata/{name}", nanmean(rec[name]))
+        if rec.get("psf_mean"):  # frames by PSF-length tercile of this val set
+            psf, err = torch.tensor(rec["psf_mean"]), torch.tensor(rec["err"])
+            cuts = torch.quantile(psf, torch.tensor([1 / 3, 2 / 3]))
+            tercile = torch.bucketize(psf, cuts)
+            for t in range(3):
+                self.log(f"val/strata/psf_t{t + 1}", float(err[tercile == t].nanmean()))
+        inside, outside = nanmean(rec["corr_in"]), nanmean(rec["corr_out"])
+        ratio = inside / outside if outside > 0 else float("nan")
+        self.log("val/monitor/correction_ratio", ratio)
+        self.ratio_streak = self.ratio_streak + 1 if ratio > RATIO_FLAG else 0
+        if self.ratio_streak >= RATIO_EPOCHS:
+            self._flag("correction_ratio", value=ratio, epochs=self.ratio_streak)
+        near = nanmean(rec["near_cap"])
+        self.log("val/monitor/sigma_near_cap", near)
+        if near > NEAR_CAP_FLAG:
+            self._flag("sigma_near_cap", value=near)
 
     def _log_cg(self, stage: str, key: str, reduce: str = "mean") -> None:
         values = [float(st[key]) for st in self.model.cg_stats if key in st]
@@ -208,8 +314,28 @@ class ChainLightningModule(BaseLightningModule):
                     f"that did not converge (limit {CG_MAX_FAILED} per {CG_WINDOW})"
                 )
 
-    def training_step(self, batch: Any, batch_idx: int) -> Tensor:
-        return self._step(batch, "train")[0]
+    def training_step(self, batch: Any, batch_idx: int) -> Tensor | None:
+        total = self._step(batch, "train")[0]
+        self.train_steps += 1
+        finite = bool(torch.isfinite(total))
+        self.log("train/nonfinite_steps", float(not finite), on_step=False, on_epoch=True,
+                 reduce_fx="sum", batch_size=len(batch))  # fmt: skip
+        if finite:
+            self.nonfinite_run = 0
+            return total
+        # skip the step (returning None: no backward, no optimizer step); fail closed past the rule
+        self.nonfinite += 1
+        self.nonfinite_run += 1
+        boxes = batch.box.tolist() if batch.box is not None else [None] * len(batch)
+        samples = [(int(c), int(d), b) for c, d, b in zip(batch.case, batch.draw, boxes,
+                                                          strict=True)]  # fmt: skip
+        self._flag("nonfinite_skip", samples=samples)
+        if self.trainer.accumulate_grad_batches > 1:
+            raise NonFiniteError("a skipped step under gradient accumulation (not supported)")
+        if self.global_step < NONFINITE_EARLY or self.nonfinite_run >= NONFINITE_RUN:
+            raise NonFiniteError(f"non-finite loss at step {self.global_step} "
+                                 f"({self.nonfinite_run} in a row): {samples}")  # fmt: skip
+        return None
 
     def validation_step(self, batch: Any, batch_idx: int) -> dict[str, Tensor]:
         total, out = self._step(batch, "val")
@@ -235,10 +361,16 @@ class ChainLightningModule(BaseLightningModule):
     def on_train_epoch_end(self) -> None:
         self._log_metrics("train")
         self._check_empty_support("train")
+        self._report("train")
+        skipped, steps = self.nonfinite, self.train_steps
+        self.nonfinite, self.train_steps = 0, 0
+        if steps and skipped > NONFINITE_SHARE * steps:
+            raise NonFiniteError(f"{skipped}/{steps} steps of the epoch had a non-finite loss")
 
     def on_validation_epoch_end(self) -> None:
         self._log_metrics("val")
         self._check_empty_support("val")
+        self._report("val")
 
     def on_test_epoch_end(self) -> None:
         self._log_metrics("test")

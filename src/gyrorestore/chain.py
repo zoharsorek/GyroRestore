@@ -30,6 +30,61 @@ GRAD_RTOL = {  # dtype -> {"refine": x* accuracy for the gradient terms, "adjoin
     torch.float32: {"refine": 1e-6, "adjoint": 3e-5},
 }
 ADJOINT_CAP = 600  # adjoint CG iteration cap (the refine is capped at the forward's cap)
+NOISE_MAP_RANGE = (0.5, 2.0)  # σ_u(x) / σ_u: the per-pixel factor's clamp (DRUNet's range)
+
+
+@torch.no_grad()
+def normal_diagonal(op: MotionBlur, support: Tensor, rows: int = 8192) -> tuple[Tensor, Tensor]:
+    """d = diag(HᵀMH) and a = diag(HᵀM) per pixel, exactly: d_i = Σ_u M(u) H[u, i]² (each row's
+    entries summed over the poses before squaring: poses that land on the same pixel, short
+    trails) and a_i = M(i) H[i, i]; in chunks of `rows` observation pixels (019 §32).
+
+    op: the operator (its poses, weights and shape).
+    support: H×W data mask M.
+    Returns: (d, a), each H×W.
+    """
+    h, w = op.shape
+    n = h * w
+    stencils = [
+        (op._stencil(pose.detach())[:2], weight)
+        for pose, weight in zip(op.homographies, op.weights, strict=True)
+        if weight != 0
+    ]
+    m = support.flatten().to(op.weights.dtype)
+    out = torch.zeros(n, dtype=op.weights.dtype, device=op.weights.device)
+    own = torch.zeros_like(out)
+    for r0 in range(0, n, rows):
+        r1 = min(r0 + rows, n)
+        if not m[r0:r1].any():
+            continue
+        cols = torch.cat([idx[:, r0:r1].flatten() for (idx, _), _ in stencils])
+        vals = torch.cat([(coef[:, r0:r1] * wt).flatten() for (_, coef), wt in stencils])
+        row = torch.arange(r0, r1, device=out.device).repeat(4 * len(stencils))
+        keys, inverse = torch.unique(row * n + cols, return_inverse=True)
+        sums = torch.zeros(len(keys), dtype=out.dtype, device=out.device).index_add_(
+            0, inverse, vals
+        )
+        rows_, cols_ = keys // n, keys % n
+        out.index_add_(0, cols_, sums.square() * m[rows_])
+        diag = rows_ == cols_
+        own.index_add_(0, cols_[diag], sums[diag] * m[rows_[diag]])
+    return out.view(h, w), own.view(h, w)
+
+
+def noise_factor(op: MotionBlur, support: Tensor, c: Tensor, rho: Tensor) -> Tensor:
+    """The per-pixel σ_u factor from the spatially varying H (019 §32, user 30 Oct: exploit the
+    spatially varying operator): the Jacobi estimate of the solve's noise variance,
+    x_i ≈ (c (HᵀMy)_i + ρ y_i) / (c d_i + ρ), so for white noise
+    var ∝ (c² d + 2cρ a + ρ²) / (c d + ρ)², d = diag(HᵀMH), a = diag(HᵀM) (normal_diagonal,
+    exact; a is the covariance of y_i with the data term's own use of pixel i, auditor), as a
+    standard-deviation ratio to its window mean, clamped to NOISE_MAP_RANGE. Uniform d and a give
+    exactly 1. Differentiable in c and ρ (d, a are fixed).
+
+    Returns: H×W factor.
+    """
+    d, a = normal_diagonal(op, support)
+    var = (c**2 * d + 2 * c * rho * a + rho**2) / (c * d + rho) ** 2
+    return (var / var.mean()).sqrt().clamp(*NOISE_MAP_RANGE)
 
 
 def shown(t: Tensor) -> Tensor:
@@ -157,6 +212,8 @@ class ChainModel(nn.Module):
         refiner: Mapping[str, Any],
         drunet: Mapping[str, Any],
         init_seed: int = 0,
+        noise_map: bool = False,
+        refiner_light: bool = True,
     ) -> None:
         """Build the heads and load the frozen denoiser.
 
@@ -166,8 +223,12 @@ class ChainModel(nn.Module):
         drunet: {"checkpoint", "sha256"} for the colour checkpoint, or DRUNet kwargs (fixtures).
         init_seed: each head is initialised as `torch.manual_seed(init_seed); Head(...)`, the
             pre-§32 trainers' init, whichever other heads exist.
+        noise_map: DRUNet's σ_u per pixel (σ_u · noise_factor from H) instead of one scalar.
+        refiner_light: the light mask among the refiner's inputs (False: dropped, the light
+            survey's pre-registered change, 019 §32; the refiner then takes 10 channels).
         """
         super().__init__()
+        self.noise_map, self.refiner_light = noise_map, refiner_light
         self.recipe = _seeded(init_seed, RecipeHead, recipe)
         self.predictor = _seeded(init_seed, ParamPredictor, predictor)
         self.refiner = _seeded(init_seed, RefineHead, refiner)
@@ -187,7 +248,9 @@ class ChainModel(nn.Module):
         Returns: the model.
         """
         heads = {k: dict(cfg[k]) for k in ("recipe", "predictor", "refiner", "drunet")}
-        return cls(**heads, init_seed=int(cfg.get("init_seed", 0)))
+        return cls(**heads, init_seed=int(cfg.get("init_seed", 0)),
+                   noise_map=bool(cfg.get("noise_map", False)),
+                   refiner_light=bool(cfg.get("refiner_light", True)))  # fmt: skip
 
     def train(self, mode: bool = True) -> ChainModel:
         super().train(mode)
@@ -260,19 +323,25 @@ class ChainModel(nn.Module):
             stats: dict[str, int] = {}
             self.cg_stats.append(stats)
             s1 = ImplicitSolve.apply(c, rho, y, mask, op, cg_steps, stats, poses)
-        return self.denoise(s1[None], sigma_u_from_quantiles(sigma_u_q, sigma255 / 255))[0], s1
+        sigma_u = sigma_u_from_quantiles(sigma_u_q, sigma255 / 255)
+        if self.noise_map:
+            sigma_u = sigma_u * noise_factor(op, support, c, rho)
+        return self.denoise(s1[None], sigma_u)[0], s1
 
     def denoise(self, s1: Tensor, sigma_u: Tensor) -> Tensor:
         """DRUNet in display gamma at a scalar σ_u (r27.denoise_e1's ops).
 
         s1: N×3×H×W linear solve.
-        sigma_u: scalar σ_u.
+        sigma_u: scalar σ_u, or an H×W map (the noise map, the same for the N images).
         Returns: N×3×H×W linear output.
         """
         height, width = s1.shape[-2:]
         pad = (0, -width % 8, 0, -height % 8)
         u = F.pad(s1.clamp(min=GAMMA_EPS) ** (1 / GAMMA), pad, mode="replicate")
-        s = sigma_u.to(u).reshape(1, 1, 1, 1).expand(len(u), 1, *u.shape[-2:])
+        if sigma_u.dim() == 2:
+            s = F.pad(sigma_u.to(u)[None, None], pad, mode="replicate").expand(len(u), -1, -1, -1)
+        else:
+            s = sigma_u.to(u).reshape(1, 1, 1, 1).expand(len(u), 1, *u.shape[-2:])
         out = self.drunet(torch.cat((u, s), dim=1))
         return out[:, :, :height, :width].clamp(min=0) ** GAMMA
 
@@ -331,5 +400,5 @@ class ChainModel(nn.Module):
         valid: B×1×S×S operator valid mask.
         Returns: B×3×S×S.
         """
-        parts = [shown(s1), shown(z1), r1, light, valid]
+        parts = [shown(s1), shown(z1), r1, *([light] if self.refiner_light else []), valid]
         return z1 + self.refiner.correction(torch.cat(parts, 1))

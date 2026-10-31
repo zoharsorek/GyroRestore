@@ -65,6 +65,8 @@ class ChainBatch:
     s1: Tensor | None = None
     z1: Tensor | None = None
     r1: Tensor | None = None
+    psf_mean: Tensor | None = None  # B: mean PSF length (px) over the window (val strata)
+    box: Tensor | None = None  # B×2: the window's (top, left) in the frame (datasets.frames)
 
     def __len__(self) -> int:
         return next(len(v) for v in vars(self).values() if v is not None)

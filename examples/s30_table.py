@@ -325,13 +325,31 @@ def crop_record(f, yc, cop, cs, sc, box):
     }
 
 
+def frame_record(f):
+    """§32 task-level run: the whole frame, patches drawn at load time (datasets.frames, ≈ 10 MB):
+    y (fp16 linear), sharp (uint8 HWC), light (bool), the frame operator's poses on H, and the σ_u
+    quantiles of the e1 solve s0 (as crop_record)."""
+    return {
+        "y": f.y.half().cpu(),
+        "sharp": torch.from_numpy(np.ascontiguousarray(f.sharp)),
+        "light": torch.from_numpy(np.ascontiguousarray(f.light)),
+        "homographies": f.op.homographies.float().cpu(),
+        "weights": f.op.weights.float().cpu(),
+        "sigma_u_q": sigma_u_quantiles(f.s0).cpu(),
+    }
+
+
 def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=False, only=False,
-                crops=False):  # fmt: skip
+                crops=False, frames=False):  # fmt: skip
     """One record; `only` (--inputs-only): inputs, scalars, gyro and labels, no table; `crops`
-    (§32): also the crop itself (crop_record) for training through the pipeline."""
+    (§32): also the crop itself (crop_record) for training through the pipeline; `frames` (§32
+    task-level run): no table, the whole frame (frame_record)."""
     tick, extra = time.perf_counter(), {}
     f = frame_case(case, draw, dru, starts, st, mats, device)
-    if only:
+    if frames:
+        box, extra = None, frame_record(f)
+        only = True  # no table
+    elif only:
         box = None
     elif full:
         box = (0, 0, *SHAPE)
@@ -379,27 +397,39 @@ def main():
         "--offset", type=int, default=0, help="first frame (inputs-only past tables)"
     )
     parser.add_argument("--crops", action="store_true", help="§32: store the crops (≈ 2 MB)")
+    parser.add_argument(
+        "--whole",
+        dest="frame_records",
+        action="store_true",
+        help="§32 task-level run: whole frames, no table, one record per file",
+    )
     args = parser.parse_args()
     device = torch.device(args.device)
     ids = table_ids(args.split)[args.offset : args.offset + args.frames]
     assert len(ids) == args.frames, f"only {len(ids)} {args.split} frames from offset {args.offset}"
     work = [(c, d) for c in ids for d in range(args.first_draw, args.first_draw + args.draws)]
-    shards = [work[i : i + SHARD] for i in range(0, len(work), SHARD)]
+    size = 1 if args.frame_records else SHARD  # a frame record is read alone, per patch
+    shards = [work[i : i + size] for i in range(0, len(work), size)]
     part, parts = map(int, args.part.split("/"))
     dru = drunet_on(device)
     starts, st = stream(ROOT)
     mats = rsblur.matrices()
     out = guard(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    flags = (("_full", args.full), ("_quant", args.quant), ("_inputs", args.inputs_only))
+    flags = (
+        ("_full", args.full),
+        ("_quant", args.quant),
+        ("_inputs", args.inputs_only),
+        ("_frames", args.frame_records),
+    )
     tag = args.split + "".join(name for name, on in flags if on)
     for i in range(part, len(shards), parts):
-        path = out / f"{tag}_{i:03d}.pt"
+        path = out / f"{tag}_{i:04d}.pt" if args.frame_records else out / f"{tag}_{i:03d}.pt"
         if valid(path):
             continue
         tick = time.perf_counter()
         rows = [make_sample(c, d, dru, starts, st, mats, device, args.full, args.quant,
-                            args.inputs_only, args.crops)
+                            args.inputs_only, args.crops, args.frame_records)
                 for c, d in shards[i][: args.limit]]  # fmt: skip
         rows = [r for r in rows if r is not None]
         write(rows, path)

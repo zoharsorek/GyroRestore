@@ -219,6 +219,9 @@ def run(
     if ckpt_path and not resume:
         state = torch.load(ckpt_path, map_location="cpu", weights_only=False)["state_dict"]
         fresh = (*config.training.get("fresh_prefixes", ()), *module.checkpoint_excluded)
+        if load := tuple(config.training.get("load_prefixes", ())):  # warm-start these modules only
+            state = {k: v for k, v in state.items() if k.startswith(load)}
+            fresh = (*fresh, *(k for k in module.state_dict() if not k.startswith(load)))
         load_weights(module, state, fresh)
     loaders = build_dataloaders(build_datasets(config), config.data, seed)
     record: dict[str, Any] = {

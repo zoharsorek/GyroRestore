@@ -14,16 +14,31 @@ from gyrorestore.training.losses import check_weights
 TERMS = ("image_l1", "recipe_mse", "table_l1")
 
 
+def masked_l1(x: Tensor, target: Tensor, mask: Tensor) -> Tensor:
+    """Per sample, the mean |x − target| over its mask's pixels (all channels); then the mean
+    over samples, so each frame counts once whatever its loss area (019 §32 task-level run).
+
+    x, target: B×C×H×W. mask: B×1×H×W, 0/1.
+    Returns: scalar.
+    """
+    m = mask.to(x.dtype)
+    per = ((x - target).abs() * m).sum((1, 2, 3)) / (m.sum((1, 2, 3)) * x.shape[1]).clamp_min(1)
+    return per.mean()
+
+
 class ChainLoss(nn.Module):
     """The terms its outputs allow; the weighted total is BaseLightningModule.log_terms'."""
 
-    def __init__(self, weights: Mapping[str, float]) -> None:
+    def __init__(self, weights: Mapping[str, float], tables: bool = True) -> None:
         """Validate the weights.
 
         weights: one weight per TERMS entry (0.0 switches a term off).
+        tables: the table_l1 term exists (False: the §32 task-level run; a batch carrying a
+            table then fails closed instead of silently switching the term back on).
         """
         super().__init__()
         self.weights = check_weights(weights, TERMS)
+        self.tables = tables
 
     def forward(self, outputs: Mapping[str, Any], batch: Any) -> dict[str, Tensor]:
         """Each term whose prediction is in `outputs`.
@@ -33,11 +48,15 @@ class ChainLoss(nn.Module):
         Returns: term name -> scalar.
         """
         terms = {}
-        if "x_hat" in outputs:
+        if "x_hat" in outputs and outputs.get("loss_mask") is not None:
+            terms["image_l1"] = masked_l1(outputs["x_hat"], batch.sharp, outputs["loss_mask"])
+        elif "x_hat" in outputs:
             terms["image_l1"] = F.l1_loss(outputs["x_hat"], batch.sharp)
         if "recipe" in outputs:
             terms["recipe_mse"] = (outputs["recipe"] - batch.recipe).square().mean()
-        if "params_h" in outputs:
+        if not self.tables and getattr(batch, "table_l1", None) is not None:
+            raise ValueError("a batch carries table_l1 but this config has no table term")
+        if "params_h" in outputs and self.tables:
             log_sigma, log_c = outputs["params_h"]
             terms["table_l1"] = interp_table(batch.table_l1, log_sigma, log_c).mean()
         return terms

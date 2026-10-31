@@ -1,0 +1,182 @@
+"""019 §32 task-level run: whole-frame records (examples/s30_table.py --whole), patches drawn at
+load time (auditor-approved 30 Oct; the convention of GyroDeblurNet and GyroDVD).
+
+A sample is a WINDOW² solve window; the image loss covers its central INNER² box (where the
+live operator's support stays inside the window, chain_module). Train: a seeded random window
+per (frame, sample seed) from PatchSampler; val: the fixed centred window of each frame.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import torch
+from torch import Tensor
+from torch.utils.data import Dataset, Sampler
+
+from gyrorestore.operator import valid_mask
+from gyrorestore.recipe_head import labels
+from gyrorestore.training.datasets.chain import VAL_SPLIT, collate
+
+WINDOW, INNER = 384, 256
+MARGIN = (WINDOW - INNER) // 2
+REDRAWS = 20  # train: window positions tried until the inner box has a valid pixel
+SHAPE = (720, 1280)
+
+
+def frame_paths(root: str, split: str) -> list[Path]:
+    """Sorted `{split}_frames_NNNN.pt` records (one frame each)."""
+    return sorted(Path(root).glob(f"{split}_frames_[0-9][0-9][0-9][0-9].pt"))
+
+
+def translate(dx: float, dy: float) -> Tensor:
+    t = torch.eye(3, dtype=torch.float64)
+    t[0, 2], t[1, 2] = dx, dy
+    return t
+
+
+def crop_homographies(h: Tensor, left: int, top: int) -> Tensor:
+    """r1_train.crop_homographies: the full-frame poses seen from a window at (left, top)."""
+    return translate(-left, -top) @ h.double() @ translate(left, top)
+
+
+def inner_box(size: int = WINDOW, inner: int = INNER) -> Tensor:
+    """size×size bool: the central inner×inner box (the loss region before the support term)."""
+    m = (size - inner) // 2
+    box = torch.zeros(size, size, dtype=torch.bool)
+    box[m : m + inner, m : m + inner] = True
+    return box
+
+
+def psf_length_mean(h: Tensor, size: int = WINDOW, grid: int = 9) -> float:
+    """Mean PSF arc length (px) over a grid×grid sample of window pixels (s26 psf_length)."""
+    t = torch.linspace(0, size - 1, grid, dtype=torch.float64)
+    yy, xx = torch.meshgrid(t, t, indexing="ij")
+    p = torch.stack((xx.flatten(), yy.flatten(), torch.ones(grid * grid, dtype=torch.float64)))
+    q = h.double() @ p
+    xy = q[:, :2] / q[:, 2:]
+    return float((xy[1:] - xy[:-1]).norm(dim=1).sum(0).mean())
+
+
+class FramePatches(Dataset):
+    """Whole-frame records → WINDOW² patches (image=True) or the frame's RecipeNet fields alone.
+
+    An index is a frame number (val: the fixed centred window) or (frame, seed) (train: a seeded
+    random window, REDRAWS tries). Records are memory-mapped, so a patch reads only its rows.
+    """
+
+    collate_fn = staticmethod(collate)
+
+    def __init__(self, root: str, split: str, gyro_root: str | None = None, image: bool = True,
+                 frames: int | None = None, cases: str | None = None) -> None:  # fmt: skip
+        """root: record directory; split: "train" or "val"; gyro_root: GyroBlur-Synth directory
+        (each patch carries its hprime.Geometry, image=True); image: patch fields; frames: the
+        first N records only (the dev loop); cases: a json file whose "ids" keep only those
+        frames (the fixed val monitor subset; every id must be present)."""
+        if split not in ("train", "val"):
+            raise ValueError(f"split {split!r} not in (train, val)")
+        self.split, self.image = split, image
+        self.paths = frame_paths(root, split)[:frames]
+        if not self.paths:
+            raise ValueError(f"no {split}_frames_NNNN.pt records under {root}")
+        if cases is not None:
+            want = set(json.loads(Path(cases).read_text())["ids"])
+            by_case = {int(self.record_at(p)["case"]): p for p in self.paths}
+            if missing := want - set(by_case):
+                raise ValueError(
+                    f"{len(missing)} monitor frames have no record, e.g. {sorted(missing)[:5]}"
+                )
+            self.paths = [by_case[c] for c in sorted(want)]
+        self.val = set(json.loads(VAL_SPLIT.read_text())["val_ids"])
+        self.stream = None
+        if image:
+            if gyro_root is None:
+                raise ValueError("image=True needs gyro_root (the live H′ geometry)")
+            from gyrorestore import hprime
+
+            self.stream = hprime.stream(gyro_root)
+
+    def __len__(self) -> int:
+        return len(self.paths)
+
+    @staticmethod
+    def record_at(path: Path) -> dict[str, Any]:
+        (row,) = torch.load(path, weights_only=False, mmap=True)
+        return row
+
+    def record(self, i: int) -> dict[str, Any]:
+        row = self.record_at(self.paths[i])
+        if (int(row["case"]) in self.val) != (self.split == "val"):  # fail closed on leakage
+            raise ValueError(f"case {row['case']} is on the wrong side of the val split")
+        return row
+
+    def window(self, h: Tensor, w: Tensor, seed: int | None) -> tuple[int, int]:
+        """(top, left): centred (seed None), else the first of REDRAWS seeded draws whose inner box
+        holds a valid pixel (the last draw if none does: the loss-pixel monitor counts it)."""
+        if seed is None:
+            return (SHAPE[0] - WINDOW) // 2, (SHAPE[1] - WINDOW) // 2
+        gen = torch.Generator().manual_seed(seed)
+        box = inner_box()
+        for _ in range(REDRAWS):
+            top = int(torch.randint(SHAPE[0] - WINDOW + 1, (1,), generator=gen))
+            left = int(torch.randint(SHAPE[1] - WINDOW + 1, (1,), generator=gen))
+            if valid_mask(crop_homographies(h, left, top).float(), w, (WINDOW, WINDOW))[box].any():
+                break
+        return top, left
+
+    def __getitem__(self, index: int | tuple[int, int]) -> dict[str, Any]:
+        i, seed = index if isinstance(index, tuple) else (index, None)
+        row = self.record(i)
+        item = {"inputs_h": row["inputs"].float(), "sigma_n": torch.tensor(float(row["sigma_n"])),
+                "gyro": torch.as_tensor(row["gyro"]).float(), "recipe": labels(row["perturbation"]),
+                "k": torch.tensor(float(row["k"])), "case": torch.tensor(int(row["case"])),
+                "draw": torch.tensor(int(row["draw"]))}  # fmt: skip
+        if not self.image:
+            return item
+        from gyrorestore import hprime
+        from gyrorestore.benchmark import K
+
+        h, w = row["homographies"], row["weights"].float()
+        top, left = self.window(h, w, seed)
+        rows, cols = slice(top, top + WINDOW), slice(left, left + WINDOW)
+        hc = crop_homographies(h, left, top).float()
+        light = row["light"][rows, cols].clone()
+        valid = valid_mask(hc, w, (WINDOW, WINDOW))
+        g = hprime.geometry(int(row["case"]), int(row["draw"]), row["perturbation"], (top, left),
+                            len(w), *self.stream, K)  # fmt: skip
+        return item | {
+            "y": row["y"][:, rows, cols].float(),
+            "sharp": row["sharp"][rows, cols].permute(2, 0, 1).float() / 255,
+            "light": light[None].float(),
+            "support": valid & ~light,
+            "poses": (hc, w),
+            "geometry": g,
+            "sigma_u_q": row["sigma_u_q"].float(),
+            "psf_mean": torch.tensor(psf_length_mean(hc)),
+            "box": torch.tensor((top, left)),
+        }
+
+
+class PatchSampler(Sampler[list[tuple[int, int]]]):
+    """Train batches of (frame, window seed): frames uniform with replacement, each with a fresh
+    window seed, from a generator seeded by (seed, epoch), so a resumed epoch replays exactly."""
+
+    def __init__(self, n: int, batch: int, steps: int, seed: int = 0) -> None:
+        """n: frames; batch: samples per step; steps: steps per epoch; seed: run seed."""
+        self.n, self.batch, self.steps, self.seed, self.epoch = n, batch, steps, seed, 0
+
+    def set_epoch(self, epoch: int) -> None:  # Lightning calls it on the batch sampler
+        self.epoch = epoch
+
+    def __len__(self) -> int:
+        return self.steps
+
+    def __iter__(self) -> Iterator[list[tuple[int, int]]]:
+        gen = torch.Generator().manual_seed(self.seed * 1_000_003 + self.epoch)
+        for _ in range(self.steps):
+            frames = torch.randint(self.n, (self.batch,), generator=gen).tolist()
+            seeds = torch.randint(2**62, (self.batch,), generator=gen).tolist()
+            yield list(zip(frames, seeds, strict=True))

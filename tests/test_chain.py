@@ -101,6 +101,8 @@ def test_drunet_stays_eval_in_train_mode():
 
 
 # Implicit-vs-taped regimes: the first runs by default, the rest under `-m slow` (~4 s each on CPU).
+# Keep the 64² toys; don't shrink them for speed. Support/edge effects break agreement at small
+# sizes (pose rel Δ ≈ 1.0 at 24², 0.11 at 32²) and the float32 adjoint fails at 48², seed 7.
 REGIMES = [
     (5, (35.0, 0.4)),
     pytest.param(6, (140.0, 0.05), marks=pytest.mark.slow),

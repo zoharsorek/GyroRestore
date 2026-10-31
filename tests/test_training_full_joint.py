@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from test_training_chain_module import config  # noqa: E402
 
 from gyrorestore import hprime  # noqa: E402
-from gyrorestore.operator import valid_mask  # noqa: E402
+from gyrorestore.operator import MotionBlur, valid_mask  # noqa: E402
 from gyrorestore.training.datasets.chain import ChainBatch, TableShards  # noqa: E402
 from gyrorestore.training.lightning_modules.chain_module import ChainLightningModule  # noqa: E402
 
@@ -138,3 +138,82 @@ def test_more_than_one_percent_empty_support_aborts_the_epoch():
     m.empty_support = {"train": [2, 100]}
     with pytest.raises(RuntimeError, match="2/100"):
         m._check_empty_support("train")
+
+
+def _synthetic_batch(n: int = 2, size: int = 32, count: int = 5) -> ChainBatch:
+    """Tiny fully joint batch: a synthetic gyro window and Geometry (no SSD), crop at the frame
+    centre, P = `count` poses, y = H sharp."""
+    from test_training_chain_module import batch as stand_in
+
+    from gyrorestore.benchmark import K
+
+    gen = torch.Generator().manual_seed(4)
+    f64 = dict(dtype=torch.float64)
+    dt = 1 / 210
+    geometry = [
+        hprime.Geometry(
+            times=torch.arange(-20, 31, **f64) * dt,
+            rates=0.05 * torch.randn(51, 3, generator=gen, **f64),
+            frame=torch.arange(11, **f64) * dt,
+            white=torch.zeros(11, 3, **f64),
+            noise=torch.zeros(11, 3, **f64),
+            t_d=torch.tensor(0.0, **f64),
+            bias=torch.zeros(3, **f64),
+            ois=torch.tensor(1.0, **f64),
+            pivot=torch.zeros(2, **f64),
+            focal=torch.tensor(1.0, **f64),
+            dr=torch.zeros(3, **f64),
+            k=torch.as_tensor(K, **f64),
+            box=((720 - size) // 2, (1280 - size) // 2),
+            count=count,
+        )  # fmt: skip
+        for _ in range(n)
+    ]
+    poses = [tuple(t.float() for t in hprime.poses(g)) for g in geometry]
+    base = stand_in(n)
+    ops = [MotionBlur(h, w, (size, size)) for h, w in poses]
+    y = torch.stack([o.forward(x) for o, x in zip(ops, base.sharp, strict=True)]).clamp(0, 1)
+    return ChainBatch(
+        inputs_h=base.inputs_h, sigma_n=base.sigma_n, gyro=base.gyro, recipe=base.recipe,
+        table_l1=base.table_l1, y=y, sharp=base.sharp, support=base.support, light=base.light,
+        valid=base.valid, ops=ops, poses=poses, geometry=geometry, sigma_u_q=base.sigma_u_q,
+    )  # fmt: skip
+
+
+def test_the_image_loss_reaches_every_head_on_a_synthetic_batch():
+    """Auditor (fast reach, before the full run): with recipe_mse and table_l1 at 0, image_l1
+    alone gives finite non-zero grads on RecipeNet, the predictor and the refiner, none on DRUNet;
+    RecipeNet's still non-zero with its input to the predictor detached (the live-H′ pose path);
+    r1's pose gradient is cut (decision b): dr1/drecipe flows only through s1."""
+    batch = _synthetic_batch()
+    m = _module("full_joint")
+    m.loss_fns["chain"].weights.update({"recipe_mse": 0.0, "table_l1": 0.0})
+    m.training_step(batch, 0).backward()
+    for head in ("recipe", "predictor", "refiner"):
+        grads = [p.grad for p in getattr(m.model, head).parameters() if p.grad is not None]
+        assert grads and all(g.isfinite().all() for g in grads), head
+        assert any(g.abs().sum() > 0 for g in grads), head
+    assert all(p.grad is None for p in m.model.drunet.parameters())
+
+    m.zero_grad()
+    predict = m.model.predict_params
+    m.model.predict_params = lambda h, s, recipe: predict(h, s, recipe.detach())
+    m.training_step(batch, 0).backward()
+    assert any(p.grad is not None and p.grad.abs().sum() > 0 for p in m.model.recipe.parameters())
+
+    seen = {}
+    refine = m.model.refine
+    m.model.refine = lambda s1, z1, r1, light, valid: (
+        seen.update(s1=s1, r1=r1) or refine(s1, z1, r1, light, valid)
+    )
+    with torch.enable_grad():
+        out = m.outputs(batch)
+    g = torch.randn_like(seen["r1"])
+    (total,) = torch.autograd.grad((seen["r1"] * g).sum(), out["recipe"], retain_graph=True)
+    via_s1 = []  # r1 = HᵀH s1 − Hᵀy on H′'s detached poses: d/ds1 is HᵀH g (self-adjoint)
+    for i, geo in enumerate(batch.geometry):
+        h, w = (t.float() for t in hprime.poses(geo, out["recipe"][i].detach()))
+        op = MotionBlur(h, w, tuple(g.shape[-2:]), mask=valid_mask(h, w, tuple(g.shape[-2:])))
+        via_s1.append(op.adjoint(op.forward(g[i])))
+    (through,) = torch.autograd.grad(seen["s1"], out["recipe"], torch.stack(via_s1))
+    assert total.abs().sum() > 0 and torch.allclose(total, through, rtol=1e-5, atol=1e-12)

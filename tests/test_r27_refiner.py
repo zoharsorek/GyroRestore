@@ -62,7 +62,7 @@ def test_clean_draw_is_the_s_fair_path_and_ids_are_committed():
     starts, st = stream(r27.ROOT)
     mats = rsblur.matrices()
     clean = perturb.Perturbation()
-    op = r27.operator(case, clean, starts, st, 0, torch.device("cpu"))
+    op = r27.operator_v1(case, clean, starts, st, 0, torch.device("cpu"))  # the v1 field path
     h, w = converted(fair_field(case, *window(case, starts, st))[0], "unshift")
     assert torch.equal(op.homographies, h.float()) or torch.allclose(
         op.homographies.double(), h, atol=1e-5

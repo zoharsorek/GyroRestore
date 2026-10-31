@@ -102,7 +102,7 @@ def test_k0_is_the_s50_fair_path():
     mats = rsblur.matrices()
     p = perturb.scale(tab.draw_of(case, 0)[1], 0)
     assert p == perturb.Perturbation()
-    op = r27.operator(case, p, starts, st, 0, torch.device("cpu"))
+    op = r27.operator_v1(case, p, starts, st, 0, torch.device("cpu"))  # the v1 field path
     h, w = converted(fair_field(case, *window(case, starts, st))[0], "unshift")
     assert torch.equal(op.homographies, h.float()) and torch.equal(op.weights, w.float())
     noisy, ref = r27.observed(case, p, mats)

@@ -221,3 +221,29 @@ def test_gyrodeblurnet_generator_is_pinned():
     h = np.round(np.asarray(generate(times, rates, np.array(K), (720, 1280)).point_homographies), 9)
     digest = hashlib.sha256(h.tobytes()).hexdigest()
     assert digest == "ea15a5fe21ac90bbbabfa7482fb43b105bcc740bf7052839a5e02c15aea19592", digest
+
+
+@needs_s
+def test_production_operator_consumes_the_fair_input(stream):
+    """Auditor (after eb1a943): the production r27.operator (R1 via hprime) reads the same B6-fair
+    gyro input as operator_v1 / GyroDeblurNet's field — window, t_d shift, the white draw seeded
+    10·case + draw, the fair supplement noise — and keeps v1's pose count, so the knot rule is the
+    only difference between the two."""
+    import r27_refiner as r27
+    import s30_table as tab
+    from s_fair_eval import SEED_OFFSET
+
+    from gyrorestore.recipe import supplement_corruption
+
+    starts, st = stream
+    case = 1234
+    draw, p = next((d, p) for d in range(50) if (p := tab.draw_of(case, d)[1]).white and p.t_d)
+    t_ns, rates = r27.shifted_rates(st, starts[case - 1], p.t_d)
+    noise, _ = supplement_corruption(11, np.random.default_rng(case + SEED_OFFSET))
+    want = r27.model_rates(rates, p, case, draw) + noise
+    g = hprime.geometry(case, draw, p, (0, 0), 41, starts, st, K)
+    got = hprime.model_rates(g, hprime.correction(None)).numpy()
+    # 1e-8: shifted_rates rounds t_d to whole ns, hprime keeps it continuous (≤ 0.5 ns × ω̇ ≈ 4e-10)
+    np.testing.assert_allclose(got, want, rtol=0, atol=1e-8)
+    v1 = r27.operator_v1(case, p, starts, st, draw, "cpu")
+    assert len(r27.operator(case, p, starts, st, draw, "cpu").weights) == len(v1.weights)

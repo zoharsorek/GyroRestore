@@ -1,0 +1,28 @@
+{
+ "frames": 100,
+ "tau": 1.0,
+ "tile": 32,
+ "windows_per_frame": 4,
+ "diag": {
+  "a_windows_rejected": 0.1125,
+  "a_frames_with_any_rejected": 0.28,
+  "b_pixels_dropped": 0.04943982717718808,
+  "b_per_frame": {
+   "median": 0.008273605622368247,
+   "p90": 0.1368648529052736,
+   "max": 0.5333023071289062,
+   "frames_any": 0.6
+  }
+ },
+ "full": {
+  "a_windows_rejected": 0.37,
+  "a_frames_with_any_rejected": 0.61,
+  "b_pixels_dropped": 0.16291048940100183,
+  "b_per_frame": {
+   "median": 0.10315132141113281,
+   "p90": 0.3790737152099611,
+   "max": 0.9512939453125,
+   "frames_any": 0.84
+  }
+ }
+}

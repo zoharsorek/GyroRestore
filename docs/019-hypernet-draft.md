@@ -5973,3 +5973,23 @@ Each script and its ids are committed before its output. CPU, local. Outputs go 
   fallback applies, a GT-side filter. Note: a frame-level rms > 1.0 filter would keep most of these frames,
   because their whole-frame rms is mostly below 1.0, so the filter's unit has to be the training window, or a
   stored error map. That choice goes to the auditor and the user before any data generation.
+
+### §32 GT-side filter: rates per unit and the scene cause (1 Nov; de48b4d)
+
+- **Scene cause** (residual maps of 1074, 109, 3569; SSD benchmarks/s32-filter-rates/residual_*.png): in all three,
+  the error sits on a foreground object that is in GyroBlur-Synth's own sharp frame (a pizza, a suitcase, a teddy
+  bear). These are not our perturbation's drawn object, and that object's footprint is excluded from the residual.
+  - The error follows the object's silhouette and texture, consistent with the object moving independently of
+    the camera in the stored blur. A camera-rotation operator cannot represent that motion.
+  - The same objects are in S-test, for GyroDeblurNet and for us alike. This affects training labels only.
+  - 3/3 inspected; the other 9 outliers were not inspected.
+- **Rates at τ = 1.0 σ_n** (100 prevalence frames, 4 seeded windows each; reports/s32/filter_rates_summary.json):
+
+| y_clean | (a) windows rejected | frames with ≥ 1 rejected | (b) loss pixels masked | (b) per frame: median / p90 / max | frames with any masked |
+|---|---|---|---|---|---|
+| diag (no saturation term, our object excluded) | 11.3 % | 28 % | 4.9 % | 0.8 % / 13.7 % / 53 % | 60 % |
+| full (objects + saturation term in) | 37 % | 61 % | 16.3 % | 10.3 % / 37.9 % / 95 % | 84 % |
+
+  - The "full" definition also counts our perturbation's drawn object and the saturation term. Both are part of the
+    designed target world (§30) or the light handling, so "diag" is the definition a filter should use.
+    It is decided by the user with the unit.

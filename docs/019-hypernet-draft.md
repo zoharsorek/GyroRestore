@@ -6174,3 +6174,11 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
     "under-trained in the fast iteration". That is not a reason to re-run now.
 - **Framing:** this is a fast iteration, not the joint result. Any comparison with GyroDeblurNet from it is dev-only,
   on the val monitor. Sealed sets are not touched.
+- **Amendment (user, 1 Nov, before launch): joint from scratch, no recipe_pretrain stage.** e2e:fast runs without
+  --ckpt. RecipeNet starts at its zero-initialised output (the identity recipe = raw gyro, no correction), as the
+  predictor and refiner do; recipe_mse stays an aux term. The recipe under-training reading above is dropped.
+  - CPU mechanics (SSD s32-fast/cpu_mechanics/e2e_scratch, ca12057; never cite): 8 steps, GATE_OK, 0 non-finite.
+  - Caps: e2e 6.0; VM backstop 4.25 h (6.0 / 1.7 h + setup + 15 min). Worst case ≈ 4.25 × 1.7 + 0.15 ≈ 7.4 units.
+  - Reading: whether the warm start matters is NOT answered by this run (no warm-start arm). Pre-registered
+    monitors to report: train/pose_error and val recipe_mse per epoch (does RecipeNet leave the identity recipe?),
+    plus the predictor u/v spread as before.

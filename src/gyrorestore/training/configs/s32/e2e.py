@@ -46,7 +46,7 @@ def get_config() -> ConfigDict:
     cfg.chain.mode = "full_joint"
     cfg.chain.cg_steps = CG_STEPS
     cfg.chain.inner = INNER
-    cfg.model.predictor = {"recipe_dim": 10, "sigma_max": SIGMA_MAX, "init": INIT, "valley": False}
+    cfg.model.predictor = {"recipe_dim": 10, "sigma_max": SIGMA_MAX, "init": INIT, "valley": True}
     cfg.model.noise_map = True  # DRUNet's σ_u per pixel from the spatially varying H′ (user)
     # light survey (019 §32): 44.6 % of light-bearing train frames are surface-dominated (rule
     # ≥ 10 %), so the pre-registered change applies: the refiner loses its light channel

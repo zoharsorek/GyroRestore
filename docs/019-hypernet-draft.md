@@ -6058,3 +6058,32 @@ SSD benchmarks/s32-{forward-check,landscape,landscape-truth,pose-error}-r1 and s
     "no difference".
   - Adopt valley=True for the full run iff (1) holds for valley and not for plain, AND (2) is not worse beyond
     that spread. Otherwise keep the current parameterisation and log the result.
+
+### §32 Predictor valley A/B: result (1 Nov; pre-registered 12967ae) → ADOPTED
+
+SSD benchmarks/s32-valley-ab, with sidecars. Both arms ran 100 steps on MPS, seed 0.
+- **Run note:** the first plain arm crashed at its first AuxWeightCalibration batch, before any training, with
+  "Invalid buffer size: 1278 GiB" in operator._transposed. At that point it computes exactly what the valley arm
+  computes, since the init is bit-identical, and the valley arm passed it. This is the known MPS fault, here with
+  two processes on MPS at once. The crash log is kept (plain_crash_mps_concurrent). The plain arm was re-run
+  alone afterwards.
+- **Val per epoch** (masked image_l1; mean σ; mean c):
+
+| epoch | plain | valley |
+|---|---|---|
+| 0 | 0.089693; 24.99; 0.3502 | 0.089692; 24.69; 0.3592 |
+| 1 | 0.088955; 25.00; 0.3505 | 0.088957; 24.50; 0.3652 |
+| 2 | 0.088819; 25.01; 0.3508 | 0.088819; 24.35; 0.3703 |
+| 3 | 0.088717; 25.02; 0.3509 | 0.088712; 24.27; 0.3732 |
+| 4 | 0.088715; 25.02; 0.3509 | 0.088708; 24.25; 0.3738 |
+
+- **(1) Leaves its init (> 0.05):**
+  - valley: |Δlog σ| 0.030, |Δlog c| 0.066 → YES.
+  - plain: 0.0007 and 0.0028 → NO, static as in the s32-dev run.
+  - Valley moves along the c·σ² valley: c·σ² is 219.8 vs 218.75 at init.
+- **(2) Masked val at the last epoch:** valley − plain = −0.000007. The plain arm's last epoch-to-epoch steps are
+  −1.0e-4 and −2e-6, so this is "no difference", not worse. The untiled losses are the same (0.089717 vs 0.089723).
+- **CPU spot-check** (valley last.ckpt, the same 3 val batches of 4, mean of batch-pooled losses):
+  0.088734 vs 0.088708 logged on MPS, a 0.03 % difference. Consistent.
+- **Decision (rule):** valley=True is adopted for the full run (e2e config). Reading: the predictor now moves; the
+  loss effect is not measurable on 12 val frames at 100 steps.

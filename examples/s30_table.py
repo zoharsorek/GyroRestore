@@ -339,6 +339,47 @@ def frame_record(f):
     }
 
 
+def tile_record(case, draw, p, sharp, light, sigma_n, count, starts, st, mats):
+    """019 §32 GT-side tile loss mask (user 1 Nov; s32_filter_rates "diag"): per 32² frame tile,
+    rms/σ_n of y_clean − H′_true x_gt, at the record's true correction on the fixed operator;
+    y_clean = the noise-free observation WITHOUT the saturation term; our drawn object's footprint
+    (dilated 9 px) and light pixels not counted. Stored once here, never recomputed in training.
+
+    p: the Perturbation; sharp: H×W×3 uint8; light: H×W bool; count: P (the frame operator's).
+    Returns: {"tile_rms": fp16 tile map, "tile_operator": hprime.OPERATOR, "tile_commit": sha}.
+    """
+    import subprocess
+
+    from PIL import Image
+
+    from gyrorestore import hprime
+    from gyrorestore.benchmark import K
+    from gyrorestore.operator import valid_mask
+    from gyrorestore.recipe_head import labels
+    from gyrorestore.tiles import residual_tiles
+
+    sat = np.array(Image.open(ROOT / f"train/sat_mask/{case:06d}.png").convert("RGB"), np.float32)
+    draw_ = rsblur.sample(np.random.default_rng(case))  # r27.world's draw
+
+    def clean(q):
+        world = r27.read_clean(case, q)
+        return rsblur.synthesize(world, torch.zeros_like(torch.from_numpy(sat)), draw_, mats,
+                                 noise=False).permute(2, 0, 1)  # fmt: skip
+
+    y = clean(p)
+    foot = ((y - clean(replace(p, obj={}))).abs().amax(0) > 1e-6).float()
+    foot = F.max_pool2d(foot[None, None], 19, 1, 9)[0, 0] > 0
+    g = hprime.geometry(case, draw, p, (0, 0), count, starts, st, K)
+    h, w = (t.float() for t in hprime.poses(g, labels(asdict(p)).double()))
+    x = torch.as_tensor(np.asarray(sharp)).float().permute(2, 0, 1) / 255
+    e2 = ((y - MotionBlur(h, w, SHAPE).forward(x)) / sigma_n).square().mean(0)
+    counted = valid_mask(h, w, SHAPE) & ~torch.as_tensor(np.asarray(light)) & ~foot
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                            cwd=Path(__file__).parent).stdout.strip()  # fmt: skip
+    return {"tile_rms": residual_tiles(e2, counted).half(), "tile_operator": hprime.OPERATOR,
+            "tile_commit": commit}  # fmt: skip
+
+
 def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=False, only=False,
                 crops=False, frames=False):  # fmt: skip
     """One record; `only` (--inputs-only): inputs, scalars, gyro and labels, no table; `crops`
@@ -348,6 +389,8 @@ def make_sample(case, draw, dru, starts, st, mats, device, full=False, check=Fal
     f = frame_case(case, draw, dru, starts, st, mats, device)
     if frames:
         box, extra = None, frame_record(f)
+        extra |= tile_record(case, draw, f.p, f.sharp, f.light, f.sigma_n, len(f.op.weights),
+                             starts, st, mats)  # fmt: skip
         only = True  # no table
     elif only:
         box = None

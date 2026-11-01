@@ -101,13 +101,13 @@ def test_loss_mask_is_inner_box_and_live_support_and_keeps_light(frames):
     assert not (support[0] & (batch.light[0, 0] > 0)).any()  # light leaves the CG data term only
 
 
-def test_masked_l1_weighs_each_frame_once():
+def test_masked_l1_pools_pixels_over_the_batch():
     x, t = torch.zeros(2, 3, 4, 4), torch.zeros(2, 3, 4, 4)
     x[0] += 1.0  # frame 0 off by 1 everywhere, frame 1 exact
     mask = torch.zeros(2, 1, 4, 4)
     mask[0, :, :1, :1] = 1  # 1 pixel of frame 0 ...
-    mask[1] = 1  # ... vs all 16 of frame 1: still a per-frame mean
-    assert float(masked_l1(x, t, mask)) == pytest.approx(0.5)
+    mask[1] = 1  # ... vs all 16 of frame 1: the pooled mean weighs frame 0 by its 1 pixel
+    assert float(masked_l1(x, t, mask)) == pytest.approx(1 / 17)
 
 
 def test_predictor_cap_and_init_cell():

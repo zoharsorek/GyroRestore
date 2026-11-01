@@ -33,6 +33,7 @@
 | `recipe_head.py` | 019 §31 RecipeNet v2: per-image hand-tuned H recipe numbers (t_d, bias, OIS gain, pivot, dr) from the ×4 maps + gyro; never intrinsics. | `test_recipe_head.py`. |
 | `chain.py` | 019 §32: ChainModel, RecipeNet + (σ, c) predictor + e1 refiner around a frozen DRUNet; the 1-stage pipeline differentiable in (σ, c) with fixed CG iterations. | `test_chain.py`. |
 | `hprime.py` | 019 §32 joint training: the corrected crop operator H′ as a differentiable torch function of RecipeNet's 10 outputs (port of r27.operator → s30 crop_op, exact centre shift), plus its per-record Geometry. | `test_hprime.py`: numpy reproduction on 20 crops (zero, true and t_d = dr = 0 corrections), per-field finite differences, so3_log round trip. |
+| `tiles.py` | 019 §32 GT-side tile loss mask (user 1 Nov): the true-correction residual per 32² frame tile (stored at data generation) and the window keep mask at τ = 1.0 σ_n. Kept outside training/ so the gate closures stay as audited. | `test_tiles.py`; module wiring in `test_training_full_joint.py`. |
 
 `__init__.py` is a package docstring only. The scalar dense reference in
 `tests/conftest.py` backs the analytic interpolation and dense-solver comparisons.

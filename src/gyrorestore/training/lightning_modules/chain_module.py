@@ -26,6 +26,7 @@ LOSS_AREA_FLAG, LOSS_AREA_ABORT = 0.8, 0.5  # epoch-mean share of the inner box 
 RATIO_FLAG, RATIO_EPOCHS = 3.0, 2  # refiner |x̂ − z1| inside / outside light, consecutive epochs
 NEAR_CAP_SIGMA, NEAR_CAP_FLAG = 100.0, 0.2  # σ within one grid step of the cap (140)
 NEAR_LIGHT_PX = 8  # "near" light stratum: within 8 px of the light mask
+TILE_FLAG = 0.10  # epoch-mean share of the loss area dropped by the tile mask (2× the 4.9 %)
 
 
 class CGConvergenceError(RuntimeError):
@@ -140,7 +141,10 @@ class ChainLightningModule(BaseLightningModule):
             from gyrorestore.training.datasets.frames import inner_box
 
             box = inner_box(valid.shape[-1], int(self.inner)).to(valid.device)
-            out["loss_mask"] = (valid > 0) & box
+            area = (valid > 0) & box  # loss_area's flag/abort are on this, before the tile mask
+            tiles = getattr(batch, "tile_ok", None)
+            out["area_mask"] = area
+            out["loss_mask"] = area if tiles is None else area & tiles[:, None]
         return out
 
     def _live_operators(self, batch: Any, recipe: Tensor) -> tuple[list, list, Tensor, Tensor, int]:
@@ -209,6 +213,11 @@ class ChainLightningModule(BaseLightningModule):
             metric.update(out, batch)
         if "loss_mask" in out:
             self._collect(stage, out, batch)
+        if stage == "val" and "area_mask" in out:  # every epoch "with and without" the tile mask
+            from gyrorestore.training.losses.chain import masked_l1
+
+            untiled = masked_l1(out["x_hat"], batch.sharp, out["area_mask"])
+            self.log("val/loss/image_l1_untiled", untiled, on_epoch=True, batch_size=len(batch))
         return total, out
 
     @torch.no_grad()
@@ -218,8 +227,12 @@ class ChainLightningModule(BaseLightningModule):
         correction inside vs outside light and σ near the cap."""
         mask = out["loss_mask"][:, 0]
         rec = self.monitor.setdefault(stage, {})
-        area = mask.flatten(1).float().sum(1) / float(self.inner) ** 2
-        rec.setdefault("loss_area", []).extend(area.tolist())
+        before = out.get("area_mask", out["loss_mask"])[:, 0].flatten(1).float().sum(1)
+        rec.setdefault("loss_area", []).extend((before / float(self.inner) ** 2).tolist())
+        kept = mask.flatten(1).float().sum(1)
+        rec.setdefault("tile_masked", []).extend(
+            (1 - kept / before).where(before > 0, torch.nan).tolist()
+        )
         if stage != "val":
             return
         from torch.nn import functional as F
@@ -267,6 +280,10 @@ class ChainLightningModule(BaseLightningModule):
             raise LossAreaError(f"train loss area {area:.3f} < {LOSS_AREA_ABORT}")
         if area < LOSS_AREA_FLAG:
             self._flag("loss_area", stage=stage, value=area)
+        tiled = nanmean(rec["tile_masked"])
+        self.log(f"{stage}/monitor/tile_masked_share", tiled)
+        if tiled > TILE_FLAG:
+            self._flag("tile_masked_share", stage=stage, value=tiled)
         if stage != "val":
             return
         for name in ("light_in", "light_near", "light_far"):

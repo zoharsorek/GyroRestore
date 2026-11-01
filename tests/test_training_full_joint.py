@@ -217,3 +217,21 @@ def test_the_image_loss_reaches_every_head_on_a_synthetic_batch():
         via_s1.append(op.adjoint(op.forward(g[i])))
     (through,) = torch.autograd.grad(seen["s1"], out["recipe"], torch.stack(via_s1))
     assert total.abs().sum() > 0 and torch.allclose(total, through, rtol=1e-5, atol=1e-12)
+
+
+def test_tile_mask_narrows_the_loss_but_not_the_loss_area():
+    """Auditor (tile mask, 1 Nov): loss_mask = inner ∧ support ∧ tile_ok; loss_area (flag/abort)
+    is measured before the tile mask; tile_masked_share is its own monitor."""
+    batch = _synthetic_batch()
+    batch.tile_ok = torch.ones(len(batch), 32, 32, dtype=torch.bool)
+    batch.tile_ok[0, :16] = False  # half of sample 0 is masked
+    m = _module("full_joint")
+    m.inner = 32
+    with torch.no_grad():
+        out = m.outputs(batch)
+    assert torch.equal(out["loss_mask"], out["area_mask"] & batch.tile_ok[:, None])
+    m._collect("train", out, batch)
+    rec = m.monitor["train"]
+    area = out["area_mask"][:, 0].flatten(1).float().sum(1) / 32**2
+    assert rec["loss_area"] == pytest.approx(area.tolist())
+    assert rec["tile_masked"][1] == 0 and rec["tile_masked"][0] > 0.3

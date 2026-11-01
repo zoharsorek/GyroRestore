@@ -15,15 +15,15 @@ TERMS = ("image_l1", "recipe_mse", "table_l1")
 
 
 def masked_l1(x: Tensor, target: Tensor, mask: Tensor) -> Tensor:
-    """Per sample, the mean |x − target| over its mask's pixels (all channels); then the mean
-    over samples, so each frame counts once whatever its loss area (019 §32 task-level run).
+    """The batch-pooled mean |x − target| over every masked pixel (all channels): a window that
+    keeps few pixels (e.g. under the GT-side tile mask) weighs by its pixels, not as a whole
+    frame (019 §32, auditor 1 Nov; was a per-sample mean).
 
     x, target: B×C×H×W. mask: B×1×H×W, 0/1.
     Returns: scalar.
     """
     m = mask.to(x.dtype)
-    per = ((x - target).abs() * m).sum((1, 2, 3)) / (m.sum((1, 2, 3)) * x.shape[1]).clamp_min(1)
-    return per.mean()
+    return ((x - target).abs() * m).sum() / (m.sum() * x.shape[1]).clamp_min(1)
 
 
 class ChainLoss(nn.Module):

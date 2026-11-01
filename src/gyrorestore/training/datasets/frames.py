@@ -19,6 +19,7 @@ from torch.utils.data import Dataset, Sampler
 
 from gyrorestore.operator import valid_mask
 from gyrorestore.recipe_head import labels
+from gyrorestore.tiles import tile_ok
 from gyrorestore.training.datasets.chain import VAL_SPLIT, collate
 
 WINDOW, INNER = 384, 256
@@ -147,6 +148,9 @@ class FramePatches(Dataset):
         valid = valid_mask(hc, w, (WINDOW, WINDOW))
         g = hprime.geometry(int(row["case"]), int(row["draw"]), row["perturbation"], (top, left),
                             len(w), *self.stream, K)  # fmt: skip
+        if row.get("tile_operator") != hprime.OPERATOR:  # fail closed: map from another H′
+            raise ValueError(f"case {row['case']}: tile map from operator "
+                             f"{row.get('tile_operator')!r}, not {hprime.OPERATOR!r}")  # fmt: skip
         return item | {
             "y": row["y"][:, rows, cols].float(),
             "sharp": row["sharp"][rows, cols].permute(2, 0, 1).float() / 255,
@@ -157,6 +161,7 @@ class FramePatches(Dataset):
             "sigma_u_q": row["sigma_u_q"].float(),
             "psf_mean": torch.tensor(psf_length_mean(hc)),
             "box": torch.tensor((top, left)),
+            "tile_ok": tile_ok(row["tile_rms"].float(), top, left),
         }
 
 

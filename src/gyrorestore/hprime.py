@@ -37,6 +37,7 @@ from gyrorestore.recipe_head import SD
 FAIR_SEED_OFFSET = 1_000_000  # examples/s_fair_eval.SEED_OFFSET: fair_field's supplement draw
 WINDOW = (20, 31)  # r27.shifted_rates reads raw gyro samples [s − 20, s + 31)
 KNOTS = 9
+OPERATOR = "r1"  # knots() render rule (07851f8); records derived from H′ store and assert it
 
 
 @dataclass(frozen=True)

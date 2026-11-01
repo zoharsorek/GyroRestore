@@ -26,6 +26,7 @@ LOSS_AREA_FLAG, LOSS_AREA_ABORT = 0.8, 0.5  # epoch-mean share of the inner box 
 RATIO_FLAG, RATIO_EPOCHS = 3.0, 2  # refiner |x̂ − z1| inside / outside light, consecutive epochs
 NEAR_CAP_SIGMA, NEAR_CAP_FLAG = 100.0, 0.2  # σ within one grid step of the cap (140)
 NEAR_LIGHT_PX = 8  # "near" light stratum: within 8 px of the light mask
+SIGMA_EDGE_FLAG = 0.05  # share of samples with σ within 1 % of its range ends (10, the cap)
 TILE_FLAG = 0.10  # epoch-mean share of the loss area dropped by the tile mask (2× the 4.9 %)
 
 
@@ -233,6 +234,12 @@ class ChainLightningModule(BaseLightningModule):
         rec.setdefault("tile_masked", []).extend(
             (1 - kept / before).where(before > 0, torch.nan).tolist()
         )
+        log_s, log_c = (t.detach().float() for t in out["params_h"])  # σ ×1/255
+        rec.setdefault("log_sigma", []).extend(log_s.tolist())
+        rec.setdefault("log_c_sigma2", []).extend((log_c + 2 * log_s).tolist())
+        cap = self.model.predictor.sigma_max
+        edge = (log_s.exp() <= 10 * 1.01) | (log_s.exp() >= cap * 0.99)
+        rec.setdefault("sigma_edge", []).extend(edge.float().tolist())
         if stage != "val":
             return
         from torch.nn import functional as F
@@ -280,6 +287,16 @@ class ChainLightningModule(BaseLightningModule):
             raise LossAreaError(f"train loss area {area:.3f} < {LOSS_AREA_ABORT}")
         if area < LOSS_AREA_FLAG:
             self._flag("loss_area", stage=stage, value=area)
+        for name in ("log_sigma", "log_c_sigma2"):  # the valley (σ) and its well-set direction
+            values = torch.tensor(rec[name])
+            self.log(f"{stage}/predictor/{name}_mean", float(values.mean()))
+            self.log(
+                f"{stage}/predictor/{name}_std", float(values.std()) if len(values) > 1 else 0.0
+            )
+        edge = nanmean(rec["sigma_edge"])
+        self.log(f"{stage}/predictor/sigma_edge", edge)
+        if edge > SIGMA_EDGE_FLAG:
+            self._flag("sigma_edge", stage=stage, value=edge)
         tiled = nanmean(rec["tile_masked"])
         self.log(f"{stage}/monitor/tile_masked_share", tiled)
         if tiled > TILE_FLAG:

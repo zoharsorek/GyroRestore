@@ -235,3 +235,7 @@ def test_tile_mask_narrows_the_loss_but_not_the_loss_area():
     area = out["area_mask"][:, 0].flatten(1).float().sum(1) / 32**2
     assert rec["loss_area"] == pytest.approx(area.tolist())
     assert rec["tile_masked"][1] == 0 and rec["tile_masked"][0] > 0.3
+    log_s, log_c = out["params_h"]  # predictor monitors: σ, its well-set c·σ² direction, edges
+    assert rec["log_sigma"] == pytest.approx(log_s.tolist())
+    assert rec["log_c_sigma2"] == pytest.approx((log_c + 2 * log_s).tolist())
+    assert rec["sigma_edge"] == [0.0, 0.0]  # the init σ is far from 10 and the cap

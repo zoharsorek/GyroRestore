@@ -6087,3 +6087,55 @@ SSD benchmarks/s32-valley-ab, with sidecars. Both arms ran 100 steps on MPS, see
   0.088734 vs 0.088708 logged on MPS, a 0.03 % difference. Consistent.
 - **Decision (rule):** valley=True is adopted for the full run (e2e config). Reading: the predictor now moves; the
   loss effect is not measurable on 12 val frames at 100 steps.
+
+### §32 Full run: data-generation plan and quote (1 Nov; for the user's go; nothing launched)
+
+Basis: the operator density is unchanged by the timing fix (acceptance, 8f77f3e), so the §32 L4 timings stand. The
+initial c·σ² is 219 at (25, 0.35) vs 588 at the timed re-fit point (49, 0.245), i.e. better conditioned, and the
+adopted valley parameterisation drifts along constant c·σ², which keeps the conditioning near the init.
+
+- **Stage 0, data generation (Mac CPU, 0 GPU units):** `s30_table --whole` on the R1 operator plus tile_record,
+  into SSD benchmarks/s32-full/frames, with sidecars.
+  - Train: the first N of table_ids("train") (4,181 available; the order is the P2 sample order). Val: the 102
+    val_monitor.json frames (1b3c803). This needs a small `--cases` option on s30_table, committed before generation.
+  - Measured: s32-dev, 60 frames in 28 min with 8 processes on an idle Mac ≈ 130 frames/h. The tile map adds
+    ≈ 10 %, so ≈ 120 frames/h expected. Worst: ≈ 17 frames/h when another session saturates the CPU (s32-dev-r1).
+  - 10.3 MB per record. The SSD has 702 GB free.
+- **Options for N** (the training cost does not depend on N: 2,000 steps × batch 8 = 16,000 window samples in all):
+
+| N train | windows per frame | generation, expected / worst | size (incl. 102 val) |
+|---|---|---|---|
+| 1,000 | ≈ 16 | ≈ 9 h / ≈ 65 h | 11.3 GB |
+| 2,000 (recommended) | ≈ 8 | ≈ 18 h / ≈ 125 h | 21.6 GB |
+| 4,181 (all) | ≈ 4 | ≈ 36 h / ≈ 250 h | 44 GB |
+
+- **Transfer:** tar packs of about 2 GB each go to Drive BEFORE the VM starts, so there is no idle L4 during the
+  upload. At VM start they are copied to the VM's local disk and checked against the sidecars (vm_sync); that is
+  ≈ 5–10 min of L4 idle, ≈ 0.3 units. Outputs come back to SSD benchmarks/s32-full/run through vm_sync, which
+  verifies before the VM is stopped.
+- **One L4 VM, two stages back to back** (one transfer; the VM is released at JOB_DONE):
+  - **Stage 1, recipe_pretrain** (6,000 steps × 32; RecipeNet alone on the R1 maps; image=False reads only the
+    1 MB inputs). Not timed on GPU. Expected ≈ 20 min ≈ 0.6 units. Cap 1.5 units → backstop 0.9 h + 15 min →
+    ceiling ≈ 1.9 units. Its best checkpoint warm-starts stage 2.
+  - **Stage 2, e2e full_joint** (valley=True, tile mask, 16,000 sample-steps, deterministic ON). Expected
+    2.32 s/sample (measured at the re-fit point, + 6 % val/anchor, + 15 % loader bound) ≈ 12.6 h ≈ 21 units; likely
+    lower at (25, 0.35). Worst case unbounded in principle (the (255, 1) corner everywhere ≈ 169 units), so a
+    CostGuard cap of 26 units (≈ 15.3 h) applies; backstop 15.3 h + 15 min → ceiling ≈ 26.4 units. If the cap
+    binds, training stops with N fixed to the samples done, the last checkpoint ships, and this is flagged.
+  - **Pace gate:** after stage 2's first 100 steps, the measured s/sample, the loader share and the projected total
+    are written to SSD. A projection above the cap stops the run before more is spent.
+- **Totals:** expected ≈ 0.3 + 0.6 + 21 ≈ 22 units. Hard ceiling ≈ 0.3 + 1.9 + 26.4 ≈ 28.6 units, plus any
+  mount-window idle (5 min ≈ 0.15).
+- **T4 vs L4:** L4, which is measured: 91–98 % GPU utilisation since the cached-operator fix, i.e. compute-bound.
+  T4 is not measured on this pipeline. Its fp32 throughput is about ¼–⅓ of the L4's, so it is not cheaper per step
+  at T4's rate; it is not used.
+- **Pre-registered stop and flag rules (in code):**
+  - Aborts: CGConvergenceError (any forward solve at the 300 cap); train loss_area < 0.5; > 1 % empty live
+    support per epoch; non-finite steps logged; CostGuard cap.
+  - Flags: loss_area < 0.8; tile_masked_share > 0.10; sigma_near_cap > 0.2; predictor sigma_edge > 0.05; refiner
+    correction ratio > 3 for 2 epochs.
+  - Selection is on the masked val/loss; the untiled val loss is logged beside it every epoch.
+- **Sealed sets:** nothing in stages 0–2 reads the S-test, the V1 test or val, 016, lfl100 or GBR's sealed 69.
+  - Stage 0 generates train and val-monitor frames only. The S-test, the real-set NR metrics and the R20 blind
+    gallery are scored ONCE, at the end, on the shipped (last) checkpoint, under a separate evaluation quote.
+  - R20 and the monitor scenes are never used for tuning.

@@ -6160,3 +6160,17 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   6. **Mount windows:** both stages are chained on one VM, so there is one mount window, ≈ 0.15 units.
   - Revised totals: expected ≈ 0.3 + (0.3–1.2) + 21 + 0.15 ≈ 22–23 units. Hard ceiling ≈ 28.8 units, reached
     only with training unfinished.
+
+### §32 Fast iteration (user, 1 Nov: "go ahead with N=500 and 4 epochs on L4"; auditor-reviewed)
+
+- **Data** (2e76720, reports/s32/fast_frames.json, sha 143f5ec4…, committed before generation): 500 train frames
+  (the first 500 of the shuffled table_ids("train")) and the 102 val-monitor frames, R1 operator plus tile maps,
+  in SSD benchmarks/s32-fast. Frames 0–47 are reused from s32-dev-r1 (same ids by index).
+- **e2e:fast:** each frame visited twice per epoch at fresh windows (PatchSampler per_frame=2); 125 steps × batch 8
+  × 4 epochs = 4,000 window samples, 25 % of the full-run budget. Fixed schedule.
+- **recipe_pretrain:fast:** 1,000 steps × 32, about 64 passes over 500 frames, instead of 6,000; the same early
+  stopping; gate at 200; cap ≈ 0.5 units.
+  - Pre-registered reading: if val recipe_mse is still falling at step 1,000 (slope of the last 20 % < 0), log
+    "under-trained in the fast iteration". That is not a reason to re-run now.
+- **Framing:** this is a fast iteration, not the joint result. Any comparison with GyroDeblurNet from it is dev-only,
+  on the val monitor. Sealed sets are not touched.

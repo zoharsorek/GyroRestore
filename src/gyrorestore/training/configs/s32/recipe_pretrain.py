@@ -43,3 +43,17 @@ def get_config() -> ConfigDict:
     }
     base.budget(cfg, STEPS, BATCHES_PER_EPOCH)
     return cfg
+
+
+FAST_STEPS = 1000  # e2e:fast's 500 frames: 64 passes, not 6,000 steps' 384 (auditor, 1 Nov)
+
+
+def fast() -> ConfigDict:
+    """recipe_pretrain for e2e:fast: FAST_STEPS steps of the same batch, the same early stop.
+
+    Returns: the config.
+    """
+    cfg = get_config()
+    cfg.callbacks = [c for c in cfg.callbacks if "EarlyStopping" not in c["cls"]]
+    base.budget(cfg, FAST_STEPS, BATCHES_PER_EPOCH)
+    return cfg

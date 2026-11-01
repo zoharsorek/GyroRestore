@@ -6182,3 +6182,10 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Reading: whether the warm start matters is NOT answered by this run (no warm-start arm). Pre-registered
     monitors to report: train/pose_error and val recipe_mse per epoch (does RecipeNet leave the identity recipe?),
     plus the predictor u/v spread as before.
+- **Readings added before launch (auditor, 1 Nov):**
+  1. Step-0 reference: e2e:fast_step0 validates the untrained chain (identity recipe = raw gyro; fresh predictor
+     and refiner; same seed) on the val monitor before training. RecipeNet "helps" only if the final val
+     pose_error is below step 0's. If not, the reading is "RecipeNet untrained after 500 steps from scratch", not
+     "the recipe does not help".
+  2. Attribution: a val loss gain can come from the predictor or refiner alone. Report val pose_error and the
+     predictor u-spread next to the loss; do not credit joint training without them.

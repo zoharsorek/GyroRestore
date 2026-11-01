@@ -116,6 +116,17 @@ def fast() -> ConfigDict:
     return cfg
 
 
+def fast_step0() -> ConfigDict:
+    """e2e:fast's step-0 reference (auditor, 1 Nov): validate the untrained chain (identity recipe =
+    raw gyro, fresh predictor and refiner) on the val monitor, same seed and init as the run.
+
+    Returns: the config.
+    """
+    cfg = fast()
+    cfg.mode = "validate"
+    return cfg
+
+
 def dev() -> ConfigDict:
     """The local fast loop (mechanics and the monitors only; never cite its numbers): 300 train /
     47 val frames, small batches, 3 short epochs.

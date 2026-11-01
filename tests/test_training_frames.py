@@ -289,3 +289,18 @@ def test_loader_workers_draw_the_same_windows_as_the_main_process(frames):
                                num_workers=workers))  # fmt: skip
 
     assert run(0) == run(2)
+
+
+@needs_data
+def test_a_partial_pass_before_training_leaves_the_epoch_whole(frames):
+    """Lightning opens the epoch's iterator, then AuxWeightCalibration reads a few batches from the
+    loader; with persistent workers both share one iterator and the epoch lost batches (1 Nov)."""
+    from gyrorestore.training.dataloaders import build_dataloaders
+
+    sampler = {"cls": "gyrorestore.training.datasets.frames:PatchSampler", "batch": 1, "steps": 4,
+               "per_frame": 4}  # fmt: skip
+    data = {"num_workers": 2, "train": {"batch_sampler": sampler}}
+    loader = build_dataloaders({"train": frames}, data, seed=0)["train"]
+    epoch = iter(loader)
+    next(iter(loader))
+    assert len(list(epoch)) == 4

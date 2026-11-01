@@ -46,7 +46,6 @@ def build_dataloaders(datasets: dict[str, Dataset], data: Any, seed: int) -> dic
             "num_workers": data.get("num_workers", 0),
             "collate_fn": getattr(ds, "collate_fn", None),
         }
-        kw["persistent_workers"] = kw["num_workers"] > 0
         if spec.get("batch_sampler"):
             kw["batch_sampler"] = build_from_cls_cfg(spec["batch_sampler"], n=len(ds))
         else:

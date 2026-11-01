@@ -36,3 +36,12 @@ def test_pull_verification(tmp_path: Path):
     listing = tmp_path / "listing.txt"
     listing.write_text(_listing(files))
     assert vm_sync.main(["verify", str(listing), str(tmp_path)]) == 1
+
+
+def test_nested_names_verify_with_basename_sidecars(tmp_path: Path):
+    files = {"e2e/checkpoints/gate.ckpt": b"ckpt"}
+    remote = vm_sync.parse(_listing(files))
+    (tmp_path / "e2e/checkpoints").mkdir(parents=True)
+    (tmp_path / "e2e/checkpoints/gate.ckpt").write_bytes(b"ckpt")
+    vm_sync.write_sidecar(tmp_path / "e2e/checkpoints/gate.ckpt")
+    assert vm_sync.problems(remote, tmp_path) == []

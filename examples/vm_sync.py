@@ -2,7 +2,8 @@
 """Verify a VM → SSD pull before the VM is stopped (019 §32: smoke 3 lost timing.json to one empty
 listing). The VM side prints one "FILE <name> <sha256>" line per output; a pull verifies only when
 the listing is non-empty and every listed file is on the SSD with that SHA and a standard
-"<sha256>  <name>" sidecar.
+"<sha256>  <name>" sidecar. Names may be relative paths (run/checkpoints/last.ckpt); the sidecar
+holds the basename, as shasum -c run from the file's directory expects.
 
     python examples/vm_sync.py verify LISTING OUT_DIR   → exit 0 (OK) or 1 (problems printed)
     python examples/vm_sync.py todo LISTING OUT_DIR     → the names still to download
@@ -36,7 +37,7 @@ def problems(remote: dict[str, str], out: Path) -> list[str]:
             found.append(f"missing {name}")
         elif hashlib.sha256(local.read_bytes()).hexdigest() != sha:
             found.append(f"sha mismatch {name}")
-        elif sidecar(local) != f"{sha}  {name}":
+        elif sidecar(local) != f"{sha}  {local.name}":
             found.append(f"bad sidecar {name}")
     return found
 
@@ -59,7 +60,7 @@ def main(argv: list[str]) -> int:
         for name in sorted(remote):
             local = out / name
             ok = local.is_file() and hashlib.sha256(local.read_bytes()).hexdigest() == remote[name]
-            if ok and sidecar(local) != f"{remote[name]}  {name}":
+            if ok and sidecar(local) != f"{remote[name]}  {local.name}":
                 write_sidecar(local)
             if not ok:
                 print(name)

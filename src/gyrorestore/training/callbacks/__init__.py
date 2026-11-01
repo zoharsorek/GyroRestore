@@ -404,7 +404,8 @@ def build_callbacks(config: Any, experiment_dir: Path) -> list[L.Callback]:
     if pairs := config.training.get("val_image_pairs"):
         out.append(ValImagePairs(**dict(pairs)))
     if (cap := config.training.get("cost_cap")) is not None:  # set by the user, never defaulted
-        out.append(CostGuard(cap["units"], cap["units_per_hour"], cap.get("gate_step", 100)))
+        out.append(CostGuard(cap["units"], cap["units_per_hour"], cap.get("gate_step", 100),
+                              cap.get("max_wait", 0.15)))  # fmt: skip
     for entry in config.get("callbacks", []):
         flag = entry.get("enabled_if")
         if flag is not None and not config.training.get(flag, False):

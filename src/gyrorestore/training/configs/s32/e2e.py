@@ -35,6 +35,7 @@ CLIP = 1.0  # per-group max grad norm (not tuned: pre-clip norms and the clipped
 AUX_SHARE, AUX_BATCHES = 0.1, 50  # recipe_mse: 10 % of image_l1 at step 0 (auditor rule)
 DEV_TRAIN, DEV_VAL, DEV_BATCH, DEV_BATCHES, DEV_EPOCHS = 300, 47, 4, 10, 3
 FAST_FRAMES, FAST_PER_FRAME, FAST_EPOCHS = 500, 2, 4  # user, 1 Nov: 1,000 windows/epoch
+FAST_WORKERS = 2  # serial cold loading: ≈14% data_wait at the step-100 gate (auditor, 1 Nov)
 
 
 def get_config() -> ConfigDict:
@@ -111,6 +112,7 @@ def fast() -> ConfigDict:
     cfg.data.train.batch_sampler.per_frame = FAST_PER_FRAME
     cfg.callbacks = [c for c in cfg.callbacks if "EarlyStopping" not in c["cls"]]
     cfg.training.max_epochs = FAST_EPOCHS
+    cfg.data.num_workers = FAST_WORKERS
     return cfg
 
 

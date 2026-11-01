@@ -271,3 +271,21 @@ def test_per_frame_sampler_visits_every_frame_exactly_twice_per_epoch():
     assert list(s) != batches
     with pytest.raises(ValueError, match="frames"):
         fr.PatchSampler(5, 2, 4, per_frame=2)
+
+
+def boxes(batch):
+    return [item["box"].tolist() for item in batch]
+
+
+@needs_data
+def test_loader_workers_draw_the_same_windows_as_the_main_process(frames):
+    """e2e:fast loads with FAST_WORKERS workers: the seeded windows must not depend on it."""
+    from torch.utils.data import DataLoader
+
+    def run(workers):
+        sampler = fr.PatchSampler(1, 1, 2, seed=5, per_frame=2)
+        sampler.set_epoch(0)
+        return list(DataLoader(frames, batch_sampler=sampler, collate_fn=boxes,
+                               num_workers=workers))  # fmt: skip
+
+    assert run(0) == run(2)

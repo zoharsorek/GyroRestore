@@ -6201,3 +6201,18 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Mechanism to test next iteration, not now: aux_weights.json gives recipe_mse weight 0.0067 so its value is 10 %
     of image_l1's; that balances values, not gradients. If R-b fires, first measure the per-head gradient-norm share
     (‖∇_recipe image_l1‖ vs ‖∇_recipe w·recipe_mse‖) on a few synthetic batches, then choose the fix.
+- **Incident (2 Nov 00:37): the watcher stopped a healthy run.** Its stall check hashed the tail of job.log, which
+  changes only at STEP lines; the trainer writes to e2e.log and metrics.csv. After 30 min without a job.log change it
+  declared STALL, pulled (109 files verified) and stopped the VM at train step ~169 of 500.
+  - Segment 1: VM 23:40–00:37 ≈ 1.6 units. Waste ≈ 0.9 units: the setup (≈ 0.6), plus steps 126–169 (≈ 0.3).
+  - Fix: tail.py reports a progress byte count of /content/out/*.log + metrics.csv; the stall limit is 60 min
+    (> one epoch + val); a resume writes to its own SSD dir.
+  - Resume (segment 2, a new per-run user go): e2e:fast --resume from run/e2e/checkpoints/last.ckpt (global_step 125,
+    epoch-0 end, sha 3f970638…); cap 5.1 (= 6.0 − 0.92); gate_step 150. The job asserts that the checkpoint's restored
+    recipe_mse aux weight = 0.00671873870483409 (aux_weights.json), and AuxWeightCalibration does not re-calibrate
+    on resume. PatchSampler is seeded by (seed, epoch), so epochs 2–4 draw the batches of an uninterrupted run.
+  - CostGuard's projected_units undercounts on resume (elapsed covers this process only; the step count is
+    global). The step-150 gate's projection is not a pace check: pace = spent / 25 local steps, by hand. Fix
+    CostGuard (count local steps) in the next code change.
+  - The run's record is two metrics.csv files: SSD s32-fast/run (steps 0–169, the epoch-1 val row) and
+    s32-fast/run_resume (epochs 2–4). The R-a/b/c reading (bc6241d) uses the resumed segment's epoch-4 val row.

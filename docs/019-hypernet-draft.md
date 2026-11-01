@@ -6039,3 +6039,22 @@ SSD benchmarks/s32-{forward-check,landscape,landscape-truth,pose-error}-r1 and s
     the operator either.
   - recipe_pretrain has never been run at full scale; o3 joint_init is a smoke checkpoint. So it runs as a stage
     of the full run on the R1 records, and its cost is in the quote. No v1 checkpoint is reused.
+
+### §32 Predictor valley reparameterisation: MPS dev-loop A/B (pre-registration, 1 Nov, user go)
+
+- **Change:** ParamPredictor(valley=True). The c pre-activation is shifted by −2·(log σ − log σ_init)/k, where k is
+  d log c/dv at init. So near init, output 1 moves along the solve's c·σ² valley (log σ +0.82 per unit, c·σ²
+  unchanged to first order) and output 2 moves c/ρ alone. The init output is bit-identical (test_predictor).
+  This is not a new range or init; no learning-rate retuning.
+- **Runs:** both arms identical except model.predictor.valley.
+  - e2e:dev config, frames s32-dev-r1 (with tile maps), RecipeNet warm start s32-smoke o3 joint_init.
+  - Seed 0, MPS, 5 epochs × 20 steps of batch 4 (100 steps, as the s32-dev run), all 48 train and 12 val frames.
+  - The two arms run in parallel. MPS is mechanics only: the final val step is spot-checked on CPU for one arm.
+- **Reading** (val, each epoch, from metrics.csv):
+  - (1) Does the predictor leave its init? |log(mean σ / 25)| or |log(mean c / 0.35)| > 0.05 at the last epoch,
+    per arm.
+  - (2) Masked val image_l1 at the last epoch, valley minus plain, reported with the untiled loss beside it.
+  - With 12 val frames, (2) is descriptive. A difference within the epoch-to-epoch spread of the plain arm is
+    "no difference".
+  - Adopt valley=True for the full run iff (1) holds for valley and not for plain, AND (2) is not worse beyond
+    that spread. Otherwise keep the current parameterisation and log the result.

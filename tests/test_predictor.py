@@ -172,3 +172,28 @@ def test_log_every_and_descriptive_overfit_gap():
     log = [{"step": s, "tr": t, "hl": h} for s, t, h in zip(steps, train, held, strict=True)]
     assert sp.overfit(log, "tr", "hl", 1000) is True
     assert sp.overfit([{"step": 1, "tr": 1.0}], "tr", "hl", 10) is None  # no held curve
+
+
+def test_valley_parameterisation_keeps_the_init_and_decouples_c_sigma2():
+    """019 §32 item 7: valley=True leaves the init output bit-identical; near init the first
+    output moves log σ with c·σ² fixed to first order, the second moves c alone."""
+    from gyrorestore.predictor import ParamPredictor
+
+    x, s, r = torch.rand(2, 9, 36, 64), torch.rand(2), torch.rand(2, 10)
+    torch.manual_seed(0)
+    plain = ParamPredictor(recipe_dim=10, sigma_max=140, init=(25, 0.35))
+    torch.manual_seed(0)
+    valley = ParamPredictor(recipe_dim=10, sigma_max=140, init=(25, 0.35), valley=True)
+    assert all(torch.equal(a, b) for a, b in zip(plain(x, s, r), valley(x, s, r), strict=True))
+    assert set(valley.state_dict()) == set(plain.state_dict())  # old checkpoints still load
+    ls0, lc0 = valley(x, s, r)
+    with torch.no_grad():
+        valley.out.bias[0] += 1e-3
+    ls, lc = valley(x, s, r)
+    assert ((ls - ls0).abs() > 5e-4).all()
+    assert ((lc + 2 * ls) - (lc0 + 2 * ls0)).abs().max() < 1e-5
+    with torch.no_grad():
+        valley.out.bias[0] -= 1e-3
+        valley.out.bias[1] += 1e-3
+    ls, lc = valley(x, s, r)
+    assert torch.equal(ls, ls0) and ((lc - lc0).abs() > 1e-4).all()

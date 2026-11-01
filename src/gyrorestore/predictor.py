@@ -89,9 +89,12 @@ class ParamPredictor(nn.Module):
     a zero-initialised linear map, so at init the output is bit-identical to recipe_dim = 0."""
 
     def __init__(self, widths=(16, 32, 64, 96), hidden=64, recipe_dim=0,
-                 sigma_max=GRID_SIGMA[-1], init=None):  # fmt: skip
+                 sigma_max=GRID_SIGMA[-1], init=None, valley=False):  # fmt: skip
         """sigma_max: σ cap (×1/255). init: (σ, c) the step-0 output (the zero-initialised last
-        layer's bias); None keeps (49, 1.0)."""
+        layer's bias); None keeps (49, 1.0). valley (019 §32 item 7): the c pre-activation is
+        shifted by −2·(log σ − log σ_init)/k (k = d log c/dv at init), so near init the first
+        output moves along the solve's c·σ² valley and the second moves c/ρ alone; the init
+        output is unchanged."""
         super().__init__()
         self.sigma_max = float(sigma_max)
         chans = (10, *widths)
@@ -106,6 +109,14 @@ class ParamPredictor(nn.Module):
             with torch.no_grad():
                 self.out.bias.copy_(torch.tensor([sigma_inverse(init[0], self.sigma_max),
                                                   c_inverse(init[1])]))  # fmt: skip
+        self.valley = valley
+        with torch.no_grad():  # the init point's log σ and the slope of c_map there
+            u0, v0 = self.out.bias.double()
+            self.register_buffer("log_s0", sigma_map(u0, self.sigma_max).float(), persistent=False)
+            v = v0.clone().requires_grad_(True)
+        with torch.enable_grad():
+            (slope,) = torch.autograd.grad(c_map(v), v)
+        self.register_buffer("c_slope", slope.float(), persistent=False)
         self.recipe = nn.Linear(recipe_dim, hidden) if recipe_dim else None
         if self.recipe is not None:
             nn.init.zeros_(self.recipe.weight)
@@ -136,4 +147,7 @@ class ParamPredictor(nn.Module):
         else:
             hidden = self.head[1](self.head[0](features) + self.recipe(recipe.float()))
         u, v = self.out(hidden).unbind(1)
-        return sigma_map(u, self.sigma_max), c_map(v)
+        log_s = sigma_map(u, self.sigma_max)
+        if self.valley:
+            v = v - 2 * (log_s - self.log_s0) / self.c_slope
+        return log_s, c_map(v)

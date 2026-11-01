@@ -6189,3 +6189,15 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
      "the recipe does not help".
   2. Attribution: a val loss gain can come from the predictor or refiner alone. Report val pose_error and the
      predictor u-spread next to the loss; do not credit joint training without them.
+- **RecipeNet reading, pre-registered mid-run (auditor, 2 Nov 00:2x; before any epoch-end val is visible; the
+  local copy ends at step ~110).** Step-0 reference (e2e:fast_step0, 102-frame monitor): val pose_error 4.944 px,
+  recipe_mse 1.074, image_l1 0.07231 (untiled 0.07931). Early train recipe_mse_step rose ~0.7 → 1.77 (steps 9–109)
+  with image_l1 flat; not read.
+  - R-a: RecipeNet "helps" iff the final val pose_error < 4.944.
+  - R-b: "the image loss pulls RecipeNet off-physics" iff the final val recipe_mse > 1.074 AND the final val
+    pose_error ≥ 4.944.
+  - R-c: otherwise "RecipeNet ~unchanged at 500 steps" (|Δ| within the epoch-to-epoch spread).
+  - No mid-run change (aux weight, LR, cap stay); only the existing stop rules apply.
+  - Mechanism to test next iteration, not now: aux_weights.json gives recipe_mse weight 0.0067 so its value is 10 %
+    of image_l1's; that balances values, not gradients. If R-b fires, first measure the per-head gradient-norm share
+    (‖∇_recipe image_l1‖ vs ‖∇_recipe w·recipe_mse‖) on a few synthetic batches, then choose the fix.

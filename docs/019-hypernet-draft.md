@@ -6139,3 +6139,24 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Stage 0 generates train and val-monitor frames only. The S-test, the real-set NR metrics and the R20 blind
     gallery are scored ONCE, at the end, on the shipped (last) checkpoint, under a separate evaluation quote.
   - R20 and the monitor scenes are never used for tuning.
+- **Amendments (auditor, review of 78271b4):**
+  1. **Worst case = 28.6 units with training UNFINISHED.** The ceiling holds only because CostGuard stops the run.
+     - A per-epoch pace check FLAGs when the projected total exceeds the cap.
+     - At the cap: last.ckpt is saved, the vm_sync pull is verified, then the run stops. A stopped run still yields
+       a usable checkpoint.
+  2. **The pace gate is also the GPU smoke:** this e2e configuration (R1, tile mask, valley, pooled loss) has never
+     run on CUDA. At step 100, check:
+     - 0 non-finite skips; every CG solve converged;
+     - loss_area and tile_masked_share in their measured range; deterministic ON;
+     - a verified mid-run vm_sync pull of last.ckpt and the metrics to the SSD.
+     Any failure stops the run, with ≈ 0.3–0.5 units at risk.
+  3. **recipe_pretrain** gets the same smoke checks plus a pace check after 200 steps against its cap of 1.5 units.
+     It is untimed on GPU, so its expected cost is quoted as a range: 0.3–1.2 units.
+  4. **N:** the GPU cost does not depend on N, so more frames only cost Mac time. The auditor prefers 4,181
+     (≈ 36 h) unless the calendar matters more. 2,000 (≈ 18 h) is the faster option. During stage 0 nothing else
+     runs on the Mac.
+  5. **Loader:** the data-wait fraction is logged per epoch. Above 15 % at the pace gate, workers or prefetch are
+     raised before continuing; the cost is not absorbed.
+  6. **Mount windows:** both stages are chained on one VM, so there is one mount window, ≈ 0.15 units.
+  - Revised totals: expected ≈ 0.3 + (0.3–1.2) + 21 + 0.15 ≈ 22–23 units. Hard ceiling ≈ 28.8 units, reached
+    only with training unfinished.

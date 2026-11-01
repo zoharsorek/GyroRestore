@@ -5993,3 +5993,36 @@ Each script and its ids are committed before its output. CPU, local. Outputs go 
   - The "full" definition also counts our perturbation's drawn object and the saturation term. Both are part of the
     designed target world (§30) or the light handling, so "diag" is the definition a filter should use.
     It is decided by the user with the unit.
+
+### §32 Timing fix, items 3–4: results on s32-dev-r1 (1 Nov; pre-registered 19cdb85, expected direction 2c3522b)
+
+Same 24 patches, grid and dev-run checkpoint as before; only the operator (and so the frame records) changed.
+SSD benchmarks/s32-{forward-check,landscape,landscape-truth,pose-error}-r1 and s32-init-r1, with sidecars.
+
+- **Check A** (operator v1 → R1), on track.
+  - Median rms(e_model)/σ_n 0.54 → 0.27 (edges 0.74 → 0.37, flat 0.27 → 0.17). rms(e_noise)/σ_n stays 1.22.
+  - Best z1, model+noise / real+noise: 0.835 → 0.914. That is above the 0.9 line, so "forward mismatch
+    dominates" no longer holds by its own reading.
+  - Best z1, real clean / real+noise: 0.93 → 0.795. Removing the noise now sharpens a lot, so on these patches
+    the noise is the larger remaining limit of the 1-stage solve.
+- **Exact operator (--truth):**
+  - Gains over y (L1 0.0962): s1 0.0070 → 0.0099, z1 0.0300 → 0.0356, x̂ 0.0307 → 0.0364. Best s1 cell (15, 0.35)
+    → (25, 0.35).
+  - Live H′ (the dev RecipeNet, trained on v1 records): gains s1 0.0028 → 0.0025, z1 0.0161 → 0.0153 (≈ unchanged).
+  - The truth s1 gain is now 4.0× the live gain, up from 2.5×. By the pre-registered reading (≥ 3×), the
+    accuracy of the live H′, i.e. RecipeNet's estimate, is now the bottleneck. The headroom it leaves is
+    z1 0.0811 (live) vs 0.0605 (truth).
+  - σ-gradient sign agreement on the live landscape stays at 0.58 (the (σ, c) degeneracy is unchanged).
+- **RecipeNet pose error** (px, all 60 records, centred window; descriptive):
+
+| split | raw gyro mean / median | warm start | dev run |
+|---|---|---|---|
+| train (48) | 6.21 / 1.68 | 6.19 / 1.66 | 5.48 / 2.16 |
+| val (12) | 9.54 / 3.47 | 9.51 / 3.44 | 8.46 / 2.46 |
+
+  - The warm start barely moves off raw gyro. The dev run lowers the mean (the large errors), but its train
+    median rises. Both RecipeNets were trained on v1 records.
+- **Predictor init, re-derived** (reports/s32/fit_uniform_r1.json): σ {20, 25, 35} × c {0.25, 0.35, 0.5}, with no
+  edge extension needed.
+  - The best cell is (25, 0.35) under the TOL / larger-σ rule, so the init is UNCHANGED.
+  - The top cell (20, 0.35) is 19.428 dB vs 19.415 at (25, 0.35), and the surface is flat to 0.05 dB over 5 cells.

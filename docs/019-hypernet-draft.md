@@ -6026,3 +6026,16 @@ SSD benchmarks/s32-{forward-check,landscape,landscape-truth,pose-error}-r1 and s
   edge extension needed.
   - The best cell is (25, 0.35) under the TOL / larger-σ rule, so the init is UNCHANGED.
   - The top cell (20, 0.35) is 19.428 dB vs 19.415 at (25, 0.35), and the surface is flat to 0.05 dB over 5 cells.
+
+### §32 Before the full-run quote (1 Nov; auditor after c0d1d7f)
+
+- **Comparability:** c0d1d7f made masked_l1 batch-pooled. s32_landscape.py calls it, so landscape runs after
+  c0d1d7f are comparable to the v1/r1 landscapes (2fbb793) only at batch = 1, which is what that script uses.
+- **RecipeNet pretraining depends on the operator through its inputs, not its targets:**
+  - Inputs (s30_table.inputs_of): the ×4 maps r0 = Hᵀ(H s0 − y), the PSF length of f.op.homographies, and
+    f.op.mask, all from r27.operator. These are now R1.
+  - The gyro input (gyro_of) is the model rates, which do not depend on the operator.
+  - Targets: FramePatches' `labels(row["perturbation"])`, the perturbation's own fields. These do not depend on
+    the operator either.
+  - recipe_pretrain has never been run at full scale; o3 joint_init is a smoke checkpoint. So it runs as a stage
+    of the full run on the R1 records, and its cost is in the quote. No v1 checkpoint is reused.

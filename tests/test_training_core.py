@@ -218,21 +218,35 @@ def test_stage_metrics_are_separate_and_do_not_shadow_train():
     assert holder.metrics["train"]["m"] is not holder.metrics["val"]["m"]
 
 
-def test_cost_guard_aborts_past_the_cap_and_cuda_needs_a_cap(tmp_path: Path):
+def test_cost_guard_gates_flags_and_stops_gracefully_at_the_cap(tmp_path: Path, capsys):
+    import time
     from types import SimpleNamespace
 
-    from gyrorestore.training.callbacks import CostCapError, CostGuard
+    from gyrorestore.training.callbacks import CostGuard
 
-    guard = CostGuard(cap_units=1.0, units_per_hour=1.7, burn_in=2, every=1)
-    guard.start = 0.0
-    trainer = SimpleNamespace(global_step=1, estimated_stepping_batches=1000)
-    guard.on_train_batch_end(trainer)  # before the burn-in: no check
+    guard = CostGuard(cap_units=1.0, units_per_hour=1.7, gate_step=2)
+    trainer = SimpleNamespace(global_step=1, estimated_stepping_batches=1000, should_stop=False,
+                              default_root_dir=str(tmp_path), logger=None,
+                              save_checkpoint=lambda p: Path(p).write_text("ckpt"))  # fmt: skip
+    (tmp_path / "checkpoints").mkdir()
+    module = SimpleNamespace(nonfinite=0, monitor={"train": {"loss_area": [0.9],
+                                                             "tile_masked": [0.02]}})  # fmt: skip
+    guard.on_train_start(trainer)
+    guard.on_train_epoch_start(trainer)
+    guard.on_train_batch_start(trainer)
+    guard.on_train_batch_end(trainer, module)  # before the gate step: nothing
+    assert guard.gate is None and not trainer.should_stop
     trainer.global_step = 2
-    import time
-
-    guard.start = time.perf_counter() - 10  # 10 s for 2 steps → 1000 steps ≈ 1.4 h ≈ 2.4 units
-    with pytest.raises(CostCapError, match="cap 1.0"):
-        guard.on_train_batch_end(trainer)
+    guard.start = time.perf_counter() - 10  # 10 s for 2 steps → 1000 steps ≈ 2.4 units > 1.0
+    guard.on_train_batch_end(trainer, module)
+    assert "projected_units" in guard.gate["failed"] and trainer.should_stop
+    assert (tmp_path / "gate.json").exists() and (tmp_path / "checkpoints/gate.ckpt").exists()
+    trainer.should_stop = False
+    guard.on_train_epoch_end(trainer)
+    assert "COST_FLAG" in capsys.readouterr().out and not trainer.should_stop  # flag, no stop
+    guard.start = time.perf_counter() - 3600  # 1 h at 1.7 units/h ≥ the 1.0 cap: graceful stop
+    guard.on_train_batch_end(trainer, module)
+    assert trainer.should_stop
     cfg = toy_config()
     cfg.training.allow_dirty = True
     with pytest.raises(RuntimeError, match="cost_cap"):

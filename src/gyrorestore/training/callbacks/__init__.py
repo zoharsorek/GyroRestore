@@ -42,37 +42,101 @@ class PaceGate(L.Callback):
         trainer.should_stop = trainer.should_stop or self.failed
 
 
-class CostCapError(RuntimeError):
-    """The projected run cost passed the user's unit cap (fail closed; checkpoints so far kept)."""
-
-
 class CostGuard(L.Callback):
-    """019 §32 auditor: every `every` steps after `burn_in`, project the fit's cost as
-    elapsed + (elapsed / steps) × remaining steps, in units at `units_per_hour`; abort when it
-    exceeds `cap_units`. Prints COST each check. Covers the fit (validation included), not the
-    post-fit test/eval."""
+    """019 §32 cost cap and GPU smoke gate (auditor, after the full-run quote 78271b4).
 
-    def __init__(self, cap_units: float, units_per_hour: float, burn_in: int = 20, every: int = 10):
+    - Gate at `gate_step` (also the run's GPU smoke): stop when the projected fit cost
+      (elapsed / steps × total, in units at `units_per_hour`) exceeds `cap_units`, or when a
+      smoke check fails (non-finite steps, loss area < 0.8, tile-masked share > 0.10, data
+      wait > `max_wait`, deterministic algorithms off). Writes <run>/gate.json and saves
+      checkpoints/gate.ckpt for a verified mid-run pull; prints GATE_OK or GATE_FAIL.
+    - Each epoch end: COST line; FLAG (COST_FLAG) when the projection exceeds the cap.
+    - Spend reaching the cap: COST_CAP_STOP and a graceful stop (the runner then saves
+      last.ckpt), so a capped run still ships a usable checkpoint.
+    - The data-wait fraction (time between a batch's end and the next batch's start) is
+      logged per epoch as pace/data_wait.
+    """
+
+    def __init__(self, cap_units: float, units_per_hour: float, gate_step: int = 100,
+                 max_wait: float = 0.15) -> None:  # fmt: skip
         if cap_units <= 0 or units_per_hour <= 0:
             raise ValueError("cost cap and unit rate must be positive")
-        self.cap, self.rate, self.burn_in, self.every = cap_units, units_per_hour, burn_in, every
+        self.cap, self.rate, self.gate_step, self.max_wait = (
+            cap_units,
+            units_per_hour,
+            gate_step,
+            max_wait,
+        )
         self.start: float | None = None
+        self.wait = self.span_start = self.last_end = None
+        self.gate: dict[str, Any] | None = None
 
     def on_train_start(self, trainer, *_):
         self.start = time.perf_counter()
 
-    def on_train_batch_end(self, trainer, *_):
-        step = trainer.global_step
-        if step < self.burn_in or step % self.every:
-            return
+    def on_train_epoch_start(self, trainer, *_):
+        self.wait, self.span_start, self.last_end = 0.0, time.perf_counter(), None
+
+    def on_train_batch_start(self, trainer, *_):
+        if self.last_end is not None:
+            self.wait += time.perf_counter() - self.last_end
+
+    def _cost(self, trainer) -> dict[str, float]:
+        step = max(trainer.global_step, 1)
         elapsed = (time.perf_counter() - self.start) / 3600
-        total = trainer.estimated_stepping_batches
-        projected = elapsed * max(total, step) / step * self.rate
-        cost = {"step": step, "elapsed_h": elapsed, "projected_units": projected,
+        total = max(trainer.estimated_stepping_batches, step)
+        projected = elapsed * total / step * self.rate
+        return {"step": step, "spent_units": elapsed * self.rate, "projected_units": projected,
                 "cap_units": self.cap}  # fmt: skip
+
+    def _wait_share(self) -> float:
+        span = time.perf_counter() - self.span_start
+        return self.wait / span if span > 0 else 0.0
+
+    def on_train_batch_end(self, trainer, pl_module, *_):
+        self.last_end = time.perf_counter()
+        cost = self._cost(trainer)
+        if cost["spent_units"] >= self.cap:
+            print("COST_CAP_STOP", json.dumps(cost), flush=True)
+            trainer.should_stop = True
+        if self.gate is None and trainer.global_step >= self.gate_step:
+            self._run_gate(trainer, pl_module, cost)
+
+    def _run_gate(self, trainer, pl_module, cost) -> None:
+        train = getattr(pl_module, "monitor", {}).get("train", {})
+        mean = lambda v: float(np.nanmean(v)) if v else float("nan")  # noqa: E731
+        checks = {
+            "nonfinite_steps": int(getattr(pl_module, "nonfinite", 0)),
+            "loss_area": mean(train.get("loss_area", [])),
+            "tile_masked_share": mean(train.get("tile_masked", [])),
+            "data_wait": self._wait_share(),
+            "deterministic": torch.are_deterministic_algorithms_enabled(),
+        }
+        failed = [k for k, bad in (
+            ("projected_units", cost["projected_units"] > self.cap),
+            ("nonfinite_steps", checks["nonfinite_steps"] > 0),
+            ("loss_area", checks["loss_area"] < 0.8),
+            ("tile_masked_share", checks["tile_masked_share"] > 0.10),
+            ("data_wait", checks["data_wait"] > self.max_wait),
+            ("deterministic", not checks["deterministic"]),
+        ) if bad]  # fmt: skip
+        self.gate = cost | checks | {"failed": failed}
+        root = Path(trainer.default_root_dir)
+        (root / "gate.json").write_text(json.dumps(self.gate, indent=1) + "\n")
+        trainer.save_checkpoint(root / "checkpoints" / "gate.ckpt")
+        print("GATE_FAIL" if failed else "GATE_OK", json.dumps(self.gate), flush=True)
+        if failed:
+            trainer.should_stop = True
+
+    def on_train_epoch_end(self, trainer, *_):
+        cost = self._cost(trainer) | {"data_wait": self._wait_share()}
         print("COST", json.dumps(cost), flush=True)
-        if projected > self.cap:
-            raise CostCapError(f"projected {projected:.1f} units > cap {self.cap} at step {step}")
+        if trainer.logger:
+            trainer.logger.log_metrics({"pace/data_wait": cost["data_wait"],
+                                        "pace/projected_units": cost["projected_units"]},
+                                       trainer.global_step)  # fmt: skip
+        if cost["projected_units"] > self.cap:
+            print("FLAG", json.dumps({"flag": "COST_FLAG"} | cost), flush=True)
 
 
 class ValCurve(L.Callback):
@@ -340,7 +404,7 @@ def build_callbacks(config: Any, experiment_dir: Path) -> list[L.Callback]:
     if pairs := config.training.get("val_image_pairs"):
         out.append(ValImagePairs(**dict(pairs)))
     if (cap := config.training.get("cost_cap")) is not None:  # set by the user, never defaulted
-        out.append(CostGuard(cap["units"], cap["units_per_hour"]))
+        out.append(CostGuard(cap["units"], cap["units_per_hour"], cap.get("gate_step", 100)))
     for entry in config.get("callbacks", []):
         flag = entry.get("enabled_if")
         if flag is not None and not config.training.get(flag, False):

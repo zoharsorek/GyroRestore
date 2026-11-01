@@ -446,9 +446,15 @@ def main():
         action="store_true",
         help="§32 task-level run: whole frames, no table, one record per file",
     )
+    parser.add_argument("--cases", type=Path, help='json whose "ids" keep only those frames')
     args = parser.parse_args()
     device = torch.device(args.device)
-    ids = table_ids(args.split)[args.offset : args.offset + args.frames]
+    ids = table_ids(args.split)
+    if args.cases is not None:  # e.g. the §32 val monitor subset (split order kept)
+        keep = set(json.loads(args.cases.read_text())["ids"])
+        ids = [c for c in ids if c in keep]
+        assert len(ids) == len(keep), f"{len(keep) - len(ids)} --cases ids not in {args.split}"
+    ids = ids[args.offset : args.offset + args.frames]
     assert len(ids) == args.frames, f"only {len(ids)} {args.split} frames from offset {args.offset}"
     work = [(c, d) for c in ids for d in range(args.first_draw, args.first_draw + args.draws)]
     size = 1 if args.frame_records else SHARD  # a frame record is read alone, per patch

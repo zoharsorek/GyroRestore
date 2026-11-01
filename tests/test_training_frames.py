@@ -258,3 +258,16 @@ def test_no_table_config_fails_closed_on_a_table_batch():
     assert set(loss(out, clean)) == {"image_l1"}  # no table term built
     with pytest.raises(ValueError, match="no table term"):
         loss(out, NS(sharp=clean.sharp, table_l1=torch.zeros(1, 9, 7), recipe=None))
+
+
+def test_per_frame_sampler_visits_every_frame_exactly_twice_per_epoch():
+    s = fr.PatchSampler(5, 2, 5, seed=3, per_frame=2)
+    s.set_epoch(1)
+    batches = list(s)
+    frames = sorted(f for b in batches for f, _ in b)
+    assert frames == sorted(list(range(5)) * 2) and len(batches) == 5
+    assert len({seed for b in batches for _, seed in b}) == 10  # fresh window seeds
+    s.set_epoch(2)
+    assert list(s) != batches
+    with pytest.raises(ValueError, match="frames"):
+        fr.PatchSampler(5, 2, 4, per_frame=2)

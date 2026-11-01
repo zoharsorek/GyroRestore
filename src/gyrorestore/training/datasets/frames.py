@@ -169,9 +169,14 @@ class PatchSampler(Sampler[list[tuple[int, int]]]):
     """Train batches of (frame, window seed): frames uniform with replacement, each with a fresh
     window seed, from a generator seeded by (seed, epoch), so a resumed epoch replays exactly."""
 
-    def __init__(self, n: int, batch: int, steps: int, seed: int = 0) -> None:
-        """n: frames; batch: samples per step; steps: steps per epoch; seed: run seed."""
+    def __init__(self, n: int, batch: int, steps: int, seed: int = 0, per_frame: int = 0) -> None:
+        """n: frames; batch: samples per step; steps: steps per epoch; seed: run seed; per_frame
+        > 0 (fast iteration, user 1 Nov): each epoch visits every frame exactly per_frame times in
+        a shuffled order (steps must equal n·per_frame / batch), each with a fresh window seed."""
+        if per_frame and n * per_frame != steps * batch:
+            raise ValueError(f"{n} frames × {per_frame} ≠ {steps} steps × batch {batch}")
         self.n, self.batch, self.steps, self.seed, self.epoch = n, batch, steps, seed, 0
+        self.per_frame = per_frame
 
     def set_epoch(self, epoch: int) -> None:  # Lightning calls it on the batch sampler
         self.epoch = epoch
@@ -181,7 +186,17 @@ class PatchSampler(Sampler[list[tuple[int, int]]]):
 
     def __iter__(self) -> Iterator[list[tuple[int, int]]]:
         gen = torch.Generator().manual_seed(self.seed * 1_000_003 + self.epoch)
-        for _ in range(self.steps):
-            frames = torch.randint(self.n, (self.batch,), generator=gen).tolist()
+        order = None
+        if self.per_frame:
+            order = (
+                torch.arange(self.n)
+                .repeat(self.per_frame)[torch.randperm(self.n * self.per_frame, generator=gen)]
+                .tolist()
+            )
+        for step in range(self.steps):
+            if order is None:
+                frames = torch.randint(self.n, (self.batch,), generator=gen).tolist()
+            else:
+                frames = order[step * self.batch : (step + 1) * self.batch]
             seeds = torch.randint(2**62, (self.batch,), generator=gen).tolist()
             yield list(zip(frames, seeds, strict=True))

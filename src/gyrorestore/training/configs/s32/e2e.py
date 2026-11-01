@@ -34,6 +34,7 @@ LR = {"recipe": 5e-4, "predictor": 1e-3, "refiner": 5e-4}
 CLIP = 1.0  # per-group max grad norm (not tuned: pre-clip norms and the clipped share are logged)
 AUX_SHARE, AUX_BATCHES = 0.1, 50  # recipe_mse: 10 % of image_l1 at step 0 (auditor rule)
 DEV_TRAIN, DEV_VAL, DEV_BATCH, DEV_BATCHES, DEV_EPOCHS = 300, 47, 4, 10, 3
+FAST_FRAMES, FAST_PER_FRAME, FAST_EPOCHS = 500, 2, 4  # user, 1 Nov: 1,000 windows/epoch
 
 
 def get_config() -> ConfigDict:
@@ -93,6 +94,23 @@ def get_config() -> ConfigDict:
         "batch_size": BATCH,
     }
     base.budget(cfg, STEPS, BATCHES_PER_EPOCH)
+    return cfg
+
+
+def fast() -> ConfigDict:
+    """Fast iteration (user, 1 Nov): FAST_FRAMES train frames, each visited FAST_PER_FRAME times
+    per epoch at fresh random windows, FAST_EPOCHS epochs, a fixed schedule (no early stop); the
+    102-frame val monitor as in the full run.
+
+    Returns: the config.
+    """
+    cfg = get_config()
+    steps = FAST_FRAMES * FAST_PER_FRAME // BATCH
+    cfg.data.train.params.frames = FAST_FRAMES
+    cfg.data.train.batches_per_epoch = cfg.data.train.batch_sampler.steps = steps
+    cfg.data.train.batch_sampler.per_frame = FAST_PER_FRAME
+    cfg.callbacks = [c for c in cfg.callbacks if "EarlyStopping" not in c["cls"]]
+    cfg.training.max_epochs = FAST_EPOCHS
     return cfg
 
 

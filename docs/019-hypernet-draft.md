@@ -6564,3 +6564,8 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - The direction decision (the learned restorer, §33) rests on S0(a) instead: classical DPIR with the clean-gyro operator scores 23.5 vs GyroDeblurNet's 27.6 noise-free.
   - The other baseline numbers (chain, identity, GyroDeblurNet B6-fair and clean) are unaffected.
 - **§33 fix:** the loss mask's "valid" is now computed under the true-corrected operator, as the audit required. The loader adds it, and the chain path's .to() still overwrites it with its own operators' masks.
+- **Auditor ruling (2 Nov):**
+  - The §32 reading "restorer, not pose, is the bottleneck" is WITHDRAWN as a reading. G measured RecipeNet's correction over raw H (+0.0036 L1). The restorer conclusion rests on S0(a).
+  - The true_op arm is retracted and not re-scored.
+  - R-a is unaffected: PoseError compares the live H′ against hprime.poses(g, labels).
+  - A regression test pins the §33 loader's valid to the true-corrected operator (≠ the record-H mask on case 2058).

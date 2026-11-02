@@ -213,3 +213,27 @@ def test_lightning_advances_the_patch_sampler_epoch():
     s = PatchSampler(n=8, batch=2, steps=4, per_frame=1, ramp=6)
     _set_sampler_epoch(DataLoader(list(range(8)), batch_sampler=s), 3)
     assert s.epoch == 3
+
+
+FRAMES = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/frames")
+GYRO = Path("/Volumes/PortableSSD/Zohar Research/repo-data/GyroBlur-Synth")
+
+
+@pytest.mark.skipif(not FRAMES.exists(), reason="s32-fast frames not mounted")
+def test_the_loader_valid_is_under_the_true_corrected_operator():
+    """019 §33 (auditor): the loss mask's valid comes from hprime.poses(g, labels), not from the
+    record's uncorrected H; on a k > 1 record the two differ."""
+    from gyrorestore.operator import valid_mask
+    from gyrorestore.training.configs.s32.e2e import VAL_MONITOR
+    from gyrorestore.training.datasets.frames import WINDOW, FramePatches, crop_homographies
+
+    val = FramePatches(str(FRAMES), "val", str(GYRO), cases=VAL_MONITOR)
+    i = next(j for j, p in enumerate(val.paths) if int(val.record_at(p)["case"]) == 2058)
+    item, row = val[i], val.record(i)
+    h, w = hprime.poses(item["geometry"], item["recipe"].double())
+    want = valid_mask(h.float(), w.float(), (WINDOW, WINDOW))
+    assert torch.equal(item["valid"][0] > 0, want)
+    top, left = (int(v) for v in item["box"])
+    raw = valid_mask(crop_homographies(row["homographies"], left, top).float(),
+                     row["weights"].float(), (WINDOW, WINDOW))  # fmt: skip
+    assert not torch.equal(raw, want)

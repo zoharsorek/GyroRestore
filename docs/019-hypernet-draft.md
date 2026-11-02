@@ -6540,3 +6540,16 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - S3: batch size is chosen from the timing smoke's peak memory and recorded.
   - S4: the eval script asserts the val boxes equal the §32 boxes (centred 168/448, even, so the field's even-pixel shift is a no-op).
 - **Note:** during the ramp, ŝ is trained on the full t_d error while the residual the set uses is α·e (harmless; it ends at 40% of the steps). Train metrics before α = 1 are not comparable to val.
+
+### §32 note (2 Nov 2026; auditor ruling): PatchSampler epoch stuck at 0
+
+- **The bug:** PatchSampler's epoch was stuck at 0 (fixed in 752d133, 2 Nov). Lightning's _set_sampler_epoch reaches only dataloader.sampler and batch_sampler.sampler, and PatchSampler is the batch sampler.
+- **Effect on the §32 fast run:** all 4 epochs, including the resume, replayed epoch 0's 1,000 windows (500 frames × 2) and seeds.
+  - The readings stand as measured, but the data diversity was 1,000 distinct windows, not 2,000.
+  - The R-a reading and the val baselines are unaffected as measurements.
+  - The chain's 21.55 dB / 0.0683 came from a model that saw each window 4×. Together with the scene leak, its val number may be optimistic, which makes the §33 "chain + 2 dB" gate stricter, so the gate is unchanged.
+- **Other runs that used PatchSampler for more than 1 epoch** (run.json survey of SSD benchmarks/s32-*):
+  - s32-valley-ab: valley and plain, 5 epochs, ADOPTED. Both arms had the same replay, so the paired A/B is like for like, with reduced diversity.
+  - s32-dev and s32-e2e-smoke: mechanics only, never cited.
+  - No run outside §32 used PatchSampler (it exists from a31b255).
+- **Sidecar READMEs** were added on the SSD under s32-fast, s32-valley-ab, s32-dev and s32-e2e-smoke.

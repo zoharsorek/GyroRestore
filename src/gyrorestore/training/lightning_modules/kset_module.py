@@ -50,6 +50,34 @@ class KernelSetModel(nn.Module):
             backbone, frozen=self.arm == "B", tokens=cfg.encoder.get("out", 64)
         )
 
+    def forward(self, y: Tensor, field: Tensor | None, geometry: list, inputs_h: Tensor,
+                sigma_n: Tensor, gyro: Tensor, labels: Tensor | None = None,
+                alpha: Tensor | None = None) -> dict[str, Tensor]:  # fmt: skip
+        """y: B×3×H×W (a window or the full frame, each geometry's box matching); field: arm B's
+        B×16×H/2×W/2 (None in arm A); labels, alpha: the curriculum's blend (None: α = 1).
+        Returns: recipe, scale, x_hat, mass."""
+        recipe, raw = self.recipe.with_scale(inputs_h, sigma_n, gyro)
+        scale = kernel_set.scale_from(raw)
+        used = recipe
+        if alpha is not None:
+            a = alpha.to(recipe.dtype)[:, None]
+            used = a * recipe + (1 - a) * labels  # curriculum: residual error × α
+        shape = tuple(y.shape[-2:])
+        d, t, mass = [], [], []
+        for i, g in enumerate(geometry):
+            h, ti, mi = kernel_set.trajectory(g, used[i], scale[i])
+            d.append(kernel_set.cell_sets(h, shape))
+            t.append(ti)
+            mass.append(mi)
+        dev = y.device
+        grid = (shape[0] // kernel_set.CELL, shape[1] // kernel_set.CELL)
+        tokens = self.encoder(torch.stack(d).float().to(dev), torch.stack(t).float().to(dev),
+                              torch.stack(mass).float().to(dev), grid)  # fmt: skip
+        if field is None or self.arm == "A":
+            field = y.new_zeros(len(y), 16, shape[0] // 2, shape[1] // 2)
+        return {"recipe": recipe, "scale": scale, "x_hat": self.restorer(y, field, tokens),
+                "mass": torch.stack(mass)}  # fmt: skip
+
 
 class KernelSetLightningModule(BaseLightningModule):
     """config.model: arm, recipe, encoder, gdn_checkpoint (arm B), init_seed."""
@@ -78,29 +106,12 @@ class KernelSetLightningModule(BaseLightningModule):
         self.loss_weights["td_nll"] = w
 
     def outputs(self, batch: Any) -> dict[str, Any]:
-        m = self.model
-        recipe, raw = m.recipe.with_scale(batch.inputs_h, batch.sigma_n, batch.gyro)
-        scale = kernel_set.scale_from(raw)
-        alpha = batch.alpha.to(recipe.dtype)[:, None]
-        used = alpha * recipe + (1 - alpha) * batch.recipe  # curriculum: residual error × α
-        shape = tuple(batch.y.shape[-2:])
-        d, t, mass = [], [], []
-        for i, g in enumerate(batch.geometry):
-            h, ti, mi = kernel_set.trajectory(g, used[i], scale[i])
-            d.append(kernel_set.cell_sets(h, shape))
-            t.append(ti)
-            mass.append(mi)
-        dev = batch.y.device
-        grid = (shape[0] // kernel_set.CELL, shape[1] // kernel_set.CELL)
-        tokens = m.encoder(torch.stack(d).float().to(dev), torch.stack(t).float().to(dev),
-                           torch.stack(mass).float().to(dev), grid)  # fmt: skip
-        half = (len(batch), 16, shape[0] // 2, shape[1] // 2)
-        field = batch.field if m.arm == "B" else batch.y.new_zeros(half)
+        out = self.model(batch.y, batch.field, batch.geometry, batch.inputs_h, batch.sigma_n,
+                         batch.gyro, batch.recipe, batch.alpha)  # fmt: skip
         mask = batch.valid > 0
         if batch.tile_ok is not None:
             mask = mask & batch.tile_ok[:, None]
-        return {"recipe": recipe, "scale": scale, "x_hat": m.restorer(batch.y, field, tokens),
-                "loss_mask": mask, "mass": torch.stack(mass)}  # fmt: skip
+        return out | {"loss_mask": mask}
 
     def _step(self, batch: Any, stage: str) -> tuple[Tensor, dict[str, Any]]:
         out = self.outputs(batch)

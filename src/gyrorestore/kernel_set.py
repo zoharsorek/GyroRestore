@@ -215,7 +215,7 @@ def scale_from(raw: Tensor) -> Tensor:
     return S_MIN + (S_MAX - S_MIN) * torch.sigmoid(raw + math.log((1 - S_MIN) / (S_MAX - 1)))
 
 
-def fair_field(g: hprime.Geometry, case: int, top: int, left: int, size: int) -> Tensor:
+def fair_field(g: hprime.Geometry, case: int, top: int, left: int, size: int | tuple) -> Tensor:
     """GyroDeblurNet's B6-fair input field (s_fair_eval.fair_field: the uncorrected model rates +
     the case's supplement noise, the generator's 9 knots, its centre shift) on the size² window at
     (top, left) of the 720×1280 frame: 16 × size/2 × size/2, motion_field.encode on the sub-grid.
@@ -232,7 +232,7 @@ def fair_field(g: hprime.Geometry, case: int, top: int, left: int, size: int) ->
     return _encode_window(poses, top, left, size)
 
 
-def clean_field(g: hprime.Geometry, top: int, left: int, size: int) -> Tensor:
+def clean_field(g: hprime.Geometry, top: int, left: int, size: int | tuple) -> Tensor:
     """GyroDeblurNet's clean-gyro field (the generator on the raw rates at the frame's samples: no
     t_d, bias, noise or centre shift) on the window; the curriculum's α = 0 end."""
     import numpy as np
@@ -245,13 +245,15 @@ def clean_field(g: hprime.Geometry, top: int, left: int, size: int) -> Tensor:
                           top, left, size)  # fmt: skip
 
 
-def _encode_window(poses, top: int, left: int, size: int) -> Tensor:
-    """motion_field.encode on the window's sub-grid of the frame's even pixels: 16 × size/2²."""
+def _encode_window(poses, top: int, left: int, size: int | tuple) -> Tensor:
+    """motion_field.encode on the window's sub-grid of the frame's even pixels: 16 × h/2 × w/2
+    for size = h (square) or (h, w); (0, 0, (720, 1280)) is the released full-frame field."""
     import numpy as np
 
     if top % 2 or left % 2:
         raise ValueError("the field window needs an even (top, left)")
-    y, x = np.mgrid[top : top + size : 2, left : left + size : 2]
+    h, w = (size, size) if isinstance(size, int) else size
+    y, x = np.mgrid[top : top + h : 2, left : left + w : 2]
     source = np.stack((x, y, np.ones_like(x)), -1).astype(np.float64)
     moved = np.einsum("kij,hwj->khwi", poses, source)
     points = moved[..., :2] / moved[..., 2:]

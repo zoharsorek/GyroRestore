@@ -196,8 +196,15 @@ class PatchSampler(Sampler[list[tuple[int, int]]]):
         self.n, self.batch, self.steps, self.seed, self.epoch = n, batch, steps, seed, 0
         self.per_frame, self.ramp = per_frame, ramp
 
-    def set_epoch(self, epoch: int) -> None:  # Lightning calls it on the batch sampler
+    def set_epoch(self, epoch: int) -> None:
         self.epoch = epoch
+
+    @property
+    def sampler(self) -> PatchSampler:
+        """Lightning calls set_epoch on dataloader.sampler and batch_sampler.sampler only, never on
+        the batch sampler itself (fabric _set_sampler_epoch): without this the epoch stayed 0, so
+        every epoch replayed epoch 0's windows (found by the 019 §33 smoke, 2 Nov)."""
+        return self
 
     def __len__(self) -> int:
         return self.steps

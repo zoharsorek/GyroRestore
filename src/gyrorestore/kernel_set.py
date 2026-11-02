@@ -67,7 +67,7 @@ def trajectory(g: hprime.Geometry, pred: Tensor, s_norm: Tensor) -> tuple[Tensor
     steps = (frame[:-1, None] + (frame[1:] - frame[:-1])[:, None] * frac).flatten()
     t = torch.cat([steps, frame[-1:]])[::STRIDE]
     t0, t1 = g.frame[0], g.frame[-1]
-    s = s_norm.double().cpu() * SD[0]
+    s = s_norm.cpu().double() * SD[0]
     return crop_homographies(g, rot, corr), (t - t0) / (t1 - t0), mass(t, t0, t1, s)
 
 

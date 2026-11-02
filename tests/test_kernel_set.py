@@ -203,3 +203,13 @@ def test_step_zero_add_on_is_published_gyrodeblurnet_on_the_full_frame():
     with torch.no_grad():
         out = r(y, field, torch.randn(1, 64, 90, 160))
         assert torch.equal(out, published(y, field, field, 100))
+
+
+def test_lightning_advances_the_patch_sampler_epoch():
+    """fabric _set_sampler_epoch reaches PatchSampler only through batch_sampler.sampler."""
+    from lightning.fabric.utilities.data import _set_sampler_epoch
+    from torch.utils.data import DataLoader
+
+    s = PatchSampler(n=8, batch=2, steps=4, per_frame=1, ramp=6)
+    _set_sampler_epoch(DataLoader(list(range(8)), batch_sampler=s), 3)
+    assert s.epoch == 3

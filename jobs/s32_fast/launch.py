@@ -1,6 +1,6 @@
 """VM side, any job (generalises launch_resume.py): /content/launch.json (uploaded by upload.sh)
 names the job and its guard order. Arm the backstop, start the job detached, mirror the logs to
-Drive every 5 min; at JOB_DONE copy /content/out to Drive with a "FILE name sha256" listing,
+Drive every 60 s; at JOB_DONE copy /content/out to Drive with a "FILE name sha256" listing,
 flush Drive (its FUSE upload is asynchronous) and release RELEASE_MIN later. The backstop flushes
 too. Status lines go to job.log."""
 

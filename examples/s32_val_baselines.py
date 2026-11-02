@@ -19,9 +19,10 @@ valid ∧ tile mask, and its untiled area mask):
   gdn_clean  context row only: GyroDeblurNet with the clean gyro field (its ceiling; what the
              fair-input rule costs it).
 Image space: record y, sharp and GyroDeblurNet's input and output are all the GyroBlur-Synth
-PNG convention (linear RGB, PNG value / 255; rsblur's doc), so no conversion: identity map,
-asserted on every frame. crop(full-frame y, box) == the loader's window y is asserted bit for bit.
-L1 is unclamped (as the run's loss); PSNR is on clamp(0, 1) over the masked pixels.
+PNG convention (linear RGB, PNG value / 255; rsblur's doc), so no conversion: identity map
+(not asserted). crop(full-frame y, box) == the loader's window y is asserted bit for bit.
+L1 is unclamped (as the run's loss; GyroDeblurNet's own output may be clamped, which can only
+favour it); PSNR is on clamp(0, 1) over the masked pixels.
 Pooling: "lightning" = the run's epoch value (per-batch masked_l1 weighted by batch size; the
 sanity check aborts unless the chain reproduces val image_l1 0.068624 within 1e-4); "pooled" =
 every masked pixel of the 102 frames at once (the reading's number); per-frame means beside.

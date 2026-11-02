@@ -33,6 +33,9 @@ verified=0
 while [ $(date +%s) -lt $HARD ]; do listing; pull
   if $PY verify listing.txt "$OUT"; then verified=1; break; fi; sleep 30; done
 [ $verified = 1 ] || echo "PULL_UNVERIFIED (VM release reached): outputs are on Drive s32fast/run_resume_out"
+t0=$(date +%s)  # the VM's own Drive mirror (polls every 5 min) must land before the stop (2 Nov: stopped 9 s before it)
+while [ $(( $(date +%s) - t0 )) -lt 720 ]; do perl -e 'alarm 60; exec @ARGV' colab exec -s $S --timeout 45 -f $J/tail.py > last.txt 2>&1
+  grep -qE "MIRRORED|MIRROR_FAIL" last.txt && { grep -E "MIRRORED|MIRROR_FAIL|DRIVE_" last.txt; break; }; sleep 30; done
 perl -e 'alarm 300; exec @ARGV' colab download -s $S /content/job.log "$OUT/job.log" >/dev/null 2>&1 \
   && (cd "$OUT" && echo "$(shasum -a 256 job.log | cut -c1-64)  job.log" > job.log.sha256)
 stopvm; echo WATCHER_END

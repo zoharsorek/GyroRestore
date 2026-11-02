@@ -6434,3 +6434,38 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - Same-scene pairs reach 187 indices apart.
 - So, with these 102 val frames fixed, no train set is scene-safe. The "keep val fixed" plan is infeasible.
 - Not tuned on: the rule is not re-thresholded. A new split design goes to the user and the auditor.
+
+### §33 block split: rules (2 Nov; user go on (a) and local steps; pre-registered before any computation)
+
+**Metadata:**
+- GyroDeblurNet's README names 4KRD (Deng et al., ICCV 2021; < 100 scenes) as the source of the sharp images.
+- GyroBlur-Synth's files carry no video boundaries, and no public 4KRD file list was found. So the split falls back to index blocks.
+
+**Guard rule:**
+- Measure the |Δindex| of every direct edge under the 8ff20a8 rule (dHash ≤ 10 OR thumbnail correlation ≥ 0.9) over all 5,500 images, within a ±600 band.
+- G = ceil(max(1.5 × the max |Δindex|, the 99.9th percentile)).
+- Generic-texture false edges can only raise G, so the rule is conservative.
+
+**Blocks:**
+- K = 4 val blocks of B = 125 consecutive indices.
+- Centres c_k = 1 + round(k·5499/3), k = 0..3, clipped to [1, 5500]. The end blocks are [1, 125] and [5376, 5500].
+- Indices within G of a block are excluded from train.
+- Train = every other index.
+
+**Samples:**
+- Val monitor = 102 frames drawn from the 500 block indices.
+- Pilot train = 500 frames drawn from train.
+- Both draws: numpy default_rng(0), without replacement, sorted.
+
+**Leak gate** (must hold before any pack is generated; reported, never tuned):
+- Count of val-monitor frames with ANY train-split image at dHash ≤ 10 = 0.
+- Also report: the counts at ≤ 14 and ≤ 18, the max correlation, and the 10 closest val–train pairs, inspected by eye.
+- If it fails: stop, and a new design goes to the user.
+
+**Pilot gate**, (a), the user's choice; it replaces the chain term:
+- Arm A passes iff val mean clamped PSNR ≥ GyroDeblurNet B6-fair − 2 dB AND ≥ identity + 4.7 dB.
+- 4.7 dB is the old gate's bar relative to identity: chain 21.55 + 2 − identity 18.83 = 4.72.
+- Both references are re-scored on the new val monitor, the GyroDeblurNet re-score under its own quote.
+- The gate line records N_train and the number of distinct train scenes.
+
+**Packs:** examples/s30_table.py with --inputs-only (no (σ, c) table), sidecars on the SSD.

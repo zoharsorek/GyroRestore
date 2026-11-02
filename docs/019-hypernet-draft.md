@@ -6502,3 +6502,12 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
    - Plus an eyeball of the 10 closest remaining pairs.
    - If it fails: stop.
 7. **Report:** final N_train pool, the pilot N_train, the distinct-scene count (8ff20a8 components; known to over-merge), and the number of candidates by label.
+
+### §33 USER DECISION (2 Nov): run the pilot on s32-fast as it is
+
+- **User:** "dont be so concerned about leakage, lets run with what we already have."
+- **Data:** the block split is abandoned before computation (e4fbffa and the rules after 6f4fd51 are superseded, and the panels were never generated). The pilot uses the existing s32-fast packs: 500 train, 102 val monitor.
+- **Gate:** back to a19918d. Arm A passes iff val mean clamped PSNR ≥ 23.55 dB (chain + 2) AND ≥ 23.44 dB (GyroDeblurNet B6-fair − 2). The §32 references are valid on these same frames.
+- **Caveat** (stated in every pilot table): 43 of the 102 val frames have a same-scene train frame (10a2fb1). Dev numbers for the learned arms may be optimistic.
+- **Secondary reading, free and reported beside the main one, not a gate:** the same metrics on the 59 val frames with no flagged train neighbour (dHash ≤ 10; source_manifest.json).
+- **Claims** remain on the sealed S-test only, a separate set that this leak does not touch.

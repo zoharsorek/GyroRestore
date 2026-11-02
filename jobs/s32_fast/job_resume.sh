@@ -3,8 +3,10 @@
 # Each stage's CostGuard gate must pass (gate.json "failed" empty); JOB_DONE always ends the log.
 fail() { echo "STEP_FAIL $1 $(date +%T)"; echo JOB_DONE; exit 1; }
 D=/content/drive/MyDrive/s32fast; cd /content
-echo "STEP copy $(date +%T)"; cp $D/*.tar $D/packs.sha $D/commit.txt /content/ || fail copy
-sha256sum -c packs.sha || fail packs_sha
+# data (frames, gyro) from Drive, uploaded once; code (repo.tar, commit.txt, code.sha) uploaded to /content by the Mac
+echo "STEP copy $(date +%T)"; cp $D/frames_*.tar $D/gyro.tar $D/packs.sha /content/ || fail copy
+grep -E " (frames_[0-9]+|gyro)\.tar$" packs.sha | sha256sum -c || fail packs_sha
+sha256sum -c code.sha || fail code_sha
 mkdir -p frames gyro && for t in frames_*.tar; do tar -xf $t -C frames || fail untar; done && tar -xf gyro.tar -C gyro || fail gyro
 n=$(ls frames/*_frames_*.pt | wc -l); [ "$n" = 602 ] || fail "frame_count_$n"
 (cd frames && for f in *_frames_*.pt; do echo "$(cat $f.sha256 | cut -c1-64)  $f"; done | sha256sum -c --quiet) || fail frame_sha
@@ -14,7 +16,7 @@ cd /content/repo && OUT=/content/out && mkdir -p $OUT && cp /content/commit.txt 
 RUN=".venv/bin/python -u -m gyrorestore.training.run"
 gate_ok() { .venv/bin/python -c "import json,sys; g=json.load(open('$1')); sys.exit(1 if g['failed'] else 0)"; }
 echo "STEP e2e_resume $(date +%T)"
-(cd /content && sha256sum -c resume.sha) || fail resume_sha
+(cd /content && echo "3f97063837dc5ab443c695c0c1a00e8d651b2f44aeb27a5c58fb198ac9ca39bc  last.ckpt" | sha256sum -c) || fail resume_sha  # the step-125 checkpoint
 .venv/bin/python -c "import torch; w=torch.load('/content/last.ckpt', map_location='cpu', weights_only=False)['callbacks']['AuxWeightCalibration']['weights']['recipe_mse']; print('AUX_RESTORED', w); assert w == 0.00671873870483409" || fail aux_weight
 timeout 130m $RUN -c gyrorestore.training.configs.s32.e2e:fast -d $OUT/e2e --device cuda --resume --ckpt /content/last.ckpt \
   --override paths.frames=/content/frames paths.gyro=/content/gyro \

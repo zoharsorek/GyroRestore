@@ -5,6 +5,7 @@ image_l1 + w·(recipe_mse + td_nll), w calibrated on recipe_mse only (AuxWeightC
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from typing import Any
 
@@ -49,6 +50,7 @@ class KernelSetModel(nn.Module):
         self.restorer = kernel_set.KernelSetRestorer(
             backbone, frozen=self.arm == "B", tokens=cfg.encoder.get("out", 64)
         )
+        self.set_build_s = 0.0
 
     def forward(self, y: Tensor, field: Tensor | None, geometry: list, inputs_h: Tensor,
                 sigma_n: Tensor, gyro: Tensor, labels: Tensor | None = None,
@@ -63,12 +65,14 @@ class KernelSetModel(nn.Module):
             a = alpha.to(recipe.dtype)[:, None]
             used = a * recipe + (1 - a) * labels  # curriculum: residual error × α
         shape = tuple(y.shape[-2:])
+        tick = time.perf_counter()
         d, t, mass = [], [], []
         for i, g in enumerate(geometry):
             h, ti, mi = kernel_set.trajectory(g, used[i], scale[i])
             d.append(kernel_set.cell_sets(h, shape))
             t.append(ti)
             mass.append(mi)
+        self.set_build_s = time.perf_counter() - tick  # CPU float64 builder (auditor S1)
         dev = y.device
         grid = (shape[0] // kernel_set.CELL, shape[1] // kernel_set.CELL)
         tokens = self.encoder(torch.stack(d).float().to(dev), torch.stack(t).float().to(dev),
@@ -130,7 +134,12 @@ class KernelSetLightningModule(BaseLightningModule):
 
     def training_step(self, batch: Any, batch_idx: int) -> Tensor:
         self.log("train/alpha", batch.alpha.float().mean(), on_step=True, batch_size=len(batch))
-        return self._step(batch, "train")[0]
+        tick = time.perf_counter()
+        total = self._step(batch, "train")[0]
+        n = len(batch)
+        self.log("train/time/set_build_s", self.model.set_build_s, on_step=True, batch_size=n)
+        self.log("train/time/forward_s", time.perf_counter() - tick, on_step=True, batch_size=n)
+        return total
 
     def validation_step(self, batch: Any, batch_idx: int) -> dict[str, Tensor]:
         total, out = self._step(batch, "val")
@@ -147,6 +156,10 @@ class KernelSetLightningModule(BaseLightningModule):
 
     def on_train_epoch_end(self) -> None:
         self._log_metrics("train")
+        if torch.cuda.is_available():  # auditor S3: batch size from the peak
+            peak = torch.cuda.max_memory_allocated() / 2**30
+            self.log("train/peak_gib", peak)
+            print(f"PEAK_GIB {peak:.2f}", flush=True)
 
     def on_validation_epoch_end(self) -> None:
         self._log_metrics("val")

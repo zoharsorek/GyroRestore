@@ -115,5 +115,27 @@ def dev_b() -> ConfigDict:
     return cfg
 
 
+def _timing(arm: str) -> ConfigDict:
+    """019 §33 GPU timing smoke: 40 steps at the pilot batch (160 frames × 2 windows, the ramp at
+    40 %), then the full 102-frame val. Step time, set-build share, data_wait, peak memory."""
+    cfg = _config(arm)
+    frames, steps = 160, 40
+    cfg.data.train.params.frames = frames
+    cfg.data.train.batches_per_epoch = cfg.data.train.batch_sampler.steps = steps
+    cfg.data.train.batch_sampler.ramp = round(RAMP * steps)
+    cfg.callbacks[0]["params"]["batches"] = 10
+    cfg.training.max_epochs = 1
+    cfg.training.log_every_n_steps = 1
+    return cfg
+
+
+def timing_b() -> ConfigDict:
+    return _timing("B")
+
+
+def timing_a() -> ConfigDict:
+    return _timing("A")
+
+
 def get_config() -> ConfigDict:
     return arm_b()

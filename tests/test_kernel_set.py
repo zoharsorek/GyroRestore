@@ -1,0 +1,181 @@
+"""019 §33 kernel set, its encoder and the GyroDeblurNet add-on (auditor's pre-smoke list)."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import pytest
+import torch
+
+from gyrorestore import gyrodeblur, hprime, kernel_set
+from gyrorestore.benchmark import K
+from gyrorestore.recipe_head import SD, RecipeHead
+from gyrorestore.training.configs.s33 import kset
+from gyrorestore.training.datasets.frames import PatchSampler
+
+DT = 4.7577e-3  # S-train gyro interval (s), measured 2 Nov
+GDN = Path.home() / "thesis/weights/gdn_synth_epoch300.pt"
+
+
+def knot_times(span: tuple[int, int] = (-10, 20), per: int = 2) -> torch.Tensor:
+    n = (span[1] - span[0]) * per + 1
+    return torch.linspace(span[0] * DT, span[1] * DT, n, dtype=torch.float64)
+
+
+def geometry(seed: int = 0) -> hprime.Geometry:
+    g = torch.Generator().manual_seed(seed)
+    times = torch.arange(-20, 31, dtype=torch.float64) * DT
+    f64 = lambda *s: torch.randn(*s, generator=g, dtype=torch.float64)  # noqa: E731
+    return hprime.Geometry(
+        times=times, rates=f64(51, 3) * 0.3, frame=times[20:31], white=f64(11, 3) * 1e-3,
+        noise=f64(11, 3) * 1e-3, t_d=torch.tensor(3e-3, dtype=torch.float64),
+        bias=f64(3) * 1e-2, ois=torch.tensor(1.0, dtype=torch.float64),
+        pivot=f64(2), focal=torch.tensor(1.0, dtype=torch.float64), dr=f64(3) * 1e-3,
+        k=torch.tensor(K, dtype=torch.float64), box=(168, 448), count=81,
+    )  # fmt: skip
+
+
+def test_mass_sums_to_one_at_the_cap_and_is_the_indicator_as_s_vanishes():
+    t = knot_times()
+    t0, t1 = torch.tensor(0.0, dtype=t.dtype), torch.tensor(10 * DT, dtype=t.dtype)
+    m = kernel_set.mass(t, t0, t1, torch.tensor(kernel_set.S_MAX * SD[0], dtype=t.dtype))
+    assert 0.995 <= float(m.sum()) <= 1.005
+    m0 = kernel_set.mass(t, t0, t1, torch.tensor(1e-9, dtype=t.dtype))
+    inside = (t > t0) & (t < t1)
+    assert torch.allclose(m0[inside] > 0, torch.ones_like(m0[inside], dtype=torch.bool))
+    assert float(m0[(t < t0 - 1e-6) | (t > t1 + 1e-6)].abs().max()) == 0.0
+    assert abs(float(m0.sum()) - 1) < 1e-9
+
+
+def test_the_extension_and_the_gyro_window_cover_the_capped_uncertainty():
+    s_max = kernel_set.S_MAX * SD[0]  # 15.5 ms
+    assert kernel_set.EXT * DT >= 3 * s_max
+    margin = 20 * DT  # hprime.WINDOW (20, 31) around 11 samples: 20 each side
+    assert 3 * SD[0] + kernel_set.EXT * DT <= margin  # |t̂_d| ≤ 3 SD (RecipeHead BOUND)
+
+
+def test_scale_starts_at_one_sd_and_stays_inside_its_bounds():
+    s = kernel_set.scale_from(torch.tensor([0.0, -50.0, 50.0]))
+    assert abs(float(s[0]) - 1) < 1e-6
+    assert kernel_set.S_MIN * (1 - 1e-6) <= float(s.min()) <= float(s.max()) <= kernel_set.S_MAX
+
+
+def test_flat_scores_pool_to_the_mass_weighted_mean():
+    torch.manual_seed(0)
+    enc = kernel_set.KernelSetEncoder(dim=8, heads=2, seeds=1)
+    attn = enc.pma.attn
+    with torch.no_grad():
+        attn.in_proj_weight[:16].zero_()  # q and k: every score 0
+        attn.in_proj_bias[:16].zero_()
+    x = torch.randn(3, 5, 8)
+    m = torch.rand(3, 5)
+    m = m / m.sum(1, keepdim=True)
+    bias = m.log()[:, None, None].expand(3, 2, 1, 5).reshape(6, 1, 5)
+    seed = enc.pma.seed.expand(3, -1, -1)
+    out = attn(seed, x, x, attn_mask=bias, need_weights=False)[0]
+    v = x @ attn.in_proj_weight[16:].T + attn.in_proj_bias[16:]
+    want = attn.out_proj((m[..., None] * v).sum(1, keepdim=True))
+    torch.testing.assert_close(out, want)
+
+
+def test_the_trajectory_keeps_hprime_inside_the_exposure_and_carries_the_graph():
+    g = geometry()
+    pred = torch.zeros(10, dtype=torch.float64, requires_grad=True)
+    s = torch.tensor(0.5, dtype=torch.float64, requires_grad=True)
+    h, t, m = kernel_set.trajectory(g, pred, s)
+    core = hprime.knots(g.frame, hprime.model_rates(g, hprime.correction(pred)))
+    first = kernel_set.EXT * 8 // kernel_set.STRIDE
+    want = kernel_set.crop_homographies(g, core[:: kernel_set.STRIDE], hprime.correction(pred))
+    torch.testing.assert_close(h[first : first + len(want)], want)
+    assert abs(float(t[first])) < 1e-12 and abs(float(t[first + len(want) - 1]) - 1) < 1e-12
+    assert 0.995 <= float(m.detach().sum()) <= 1.005
+    (h.sum() + m.sum()).backward()
+    assert pred.grad is not None and float(pred.grad.abs().sum()) > 0
+    assert s.grad is not None and float(s.grad.abs()) > 0
+
+
+def test_the_crop_homographies_copy_matches_hprime_poses():
+    g = geometry(1)
+    pred = torch.randn(10, dtype=torch.float64)
+    corr = hprime.correction(pred)
+    rot = hprime.slerp(hprime.knots(g.frame, hprime.model_rates(g, corr)), g.count)
+    torch.testing.assert_close(kernel_set.crop_homographies(g, rot, corr), hprime.poses(g, pred)[0])
+
+
+def test_cell_sets_are_displacements_on_the_cell_grid():
+    h = torch.eye(3, dtype=torch.float64).expand(4, 3, 3).clone()
+    h[:, 0, 2] = torch.arange(4.0)  # shift x by 0..3 px
+    d = kernel_set.cell_sets(h, 32)
+    assert d.shape == (16, 4, 2)
+    torch.testing.assert_close(d[..., 0], torch.arange(4.0, dtype=torch.float64).expand(16, 4))
+    assert float(d[..., 1].abs().max()) == 0.0
+
+
+def addon(frozen: bool = True) -> kernel_set.KernelSetRestorer:
+    torch.manual_seed(0)
+    return kernel_set.KernelSetRestorer(gyrodeblur.network(), frozen=frozen)
+
+
+def test_step_zero_add_on_is_the_backbone_bit_for_bit():
+    r = addon().train()
+    y, field = torch.rand(1, 3, 32, 32), torch.randn(1, 16, 16, 16)
+    tokens = torch.randn(1, 64, 4, 4)
+    torch.manual_seed(0)
+    bare = gyrodeblur.network().eval()  # the same seeded init, without the hooks
+    with torch.no_grad():
+        assert torch.equal(r(y, field, tokens), bare(y, field, field, 100))
+    assert not any(p.requires_grad for p in r.backbone.parameters())
+    assert not r.backbone.training
+    assert all(p.requires_grad for p in r.delta.parameters())
+
+
+@pytest.mark.skipif(not GDN.exists(), reason="published GyroDeblurNet weights not on this machine")
+def test_step_zero_add_on_is_published_gyrodeblurnet_in_fp32():
+    published = gyrodeblur.load_network(GDN)
+    r = kernel_set.KernelSetRestorer(gyrodeblur.load_network(GDN), frozen=True)
+    y, field = torch.rand(1, 3, 32, 32), torch.randn(1, 16, 16, 16)
+    with torch.no_grad():
+        out = r(y, field, torch.randn(1, 64, 4, 4))
+        assert torch.equal(out, published(y, field, field, 100))
+
+
+def test_kam_is_the_identity_at_init():
+    kam = kernel_set.KAM(8, 4)
+    x = torch.randn(2, 8, 6, 6)
+    assert torch.equal(kam(x, torch.randn(2, 4, 3, 3)), x)
+
+
+def test_recipe_head_without_uncertainty_is_unchanged_and_the_scale_starts_at_zero():
+    torch.manual_seed(0)
+    a = RecipeHead()
+    torch.manual_seed(0)
+    b = kernel_set.UncertainRecipeHead()
+    inputs, sigma, gyro = torch.rand(2, 9, 16, 16), torch.rand(2), torch.randn(2, 3, 64)
+    pa = a(inputs, sigma, gyro)
+    pb, raw = b.with_scale(inputs, sigma, gyro)
+    assert torch.equal(pa, pb)
+    assert float(raw.detach().abs().max()) == 0.0
+
+
+def test_the_curriculum_ramps_alpha_to_one_and_stays():
+    s = PatchSampler(n=8, batch=2, steps=4, per_frame=1, ramp=6)
+    alphas = []
+    for epoch in range(3):
+        s.set_epoch(epoch)
+        alphas += [b[0][2] for b in s]
+    assert alphas[0] == 0.0 and alphas[-1] == 1.0
+    assert all(a <= b for a, b in zip(alphas, alphas[1:], strict=False))
+    assert math.isclose(alphas[3], 0.5)
+
+
+def test_the_nll_never_enters_the_aux_calibration():
+    for cfg in (kset.arm_a(), kset.arm_b()):
+        (aux,) = [c for c in cfg.callbacks if c["cls"].endswith("AuxWeightCalibration")]
+        assert tuple(aux["params"]["terms"]) == ("recipe_mse",)
+        assert cfg.loss.weights["td_nll"] == 0.0
+
+
+def test_the_field_window_must_start_on_even_pixels():
+    with pytest.raises(ValueError, match="even"):
+        kernel_set.clean_field(geometry(), 1, 0, 32)

@@ -1,0 +1,145 @@
+"""019 §33 KernelSetLightningModule: RecipeNet (+ its t_d scale) → the weighted kernel set
+→ PMA tokens → GyroDeblurNet's architecture (arm "B": the published weights frozen, the tokens as
+zero-initialised add-ons; arm "A": the same architecture from scratch). One loss, per task:
+image_l1 + w·(recipe_mse + td_nll), w calibrated on recipe_mse only (AuxWeightCalibration)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+import torch
+from ml_collections import ConfigDict
+from torch import Tensor, nn
+
+from gyrorestore import gyrodeblur, kernel_set
+from gyrorestore.training.base import BaseLightningModule
+from gyrorestore.training.losses.chain import masked_l1
+from gyrorestore.training.metrics import build_stage_metrics
+
+ARMS = ("A", "B")
+
+
+class KernelSetLoss(nn.Module):
+    """image_l1 on the loss mask; recipe_mse = Σ of the 9 non-t_d fields' MSE / 10; td_nll =
+    (½(e/ŝ)² + log ŝ) / 10 in SD units (one field's share; may be ≤ 0, so never calibrated)."""
+
+    def forward(self, outputs: dict[str, Any], batch: Any) -> dict[str, Tensor]:
+        err = outputs["recipe"] - batch.recipe
+        s = outputs["scale"]
+        return {
+            "image_l1": masked_l1(outputs["x_hat"], batch.sharp, outputs["loss_mask"]),
+            "recipe_mse": err[:, 1:].square().sum(1).mean() / 10,
+            "td_nll": (0.5 * (err[:, 0] / s).square() + s.log()).mean() / 10,
+        }
+
+
+class KernelSetModel(nn.Module):
+    def __init__(self, cfg: ConfigDict) -> None:
+        super().__init__()
+        self.arm = cfg.arm
+        if self.arm not in ARMS:
+            raise ValueError(f"model.arm {self.arm!r} not in {ARMS}")
+        torch.manual_seed(cfg.get("init_seed", 0))
+        self.recipe = kernel_set.UncertainRecipeHead(**dict(cfg.recipe))
+        self.encoder = kernel_set.KernelSetEncoder(**dict(cfg.encoder))
+        backbone = (
+            gyrodeblur.load_network(cfg.gdn_checkpoint) if self.arm == "B" else gyrodeblur.network()
+        )
+        self.restorer = kernel_set.KernelSetRestorer(
+            backbone, frozen=self.arm == "B", tokens=cfg.encoder.get("out", 64)
+        )
+
+
+class KernelSetLightningModule(BaseLightningModule):
+    """config.model: arm, recipe, encoder, gdn_checkpoint (arm B), init_seed."""
+
+    def __init__(self, config: ConfigDict) -> None:
+        super().__init__()
+        self.config = config
+        self.model = KernelSetModel(config.model)
+        if self.model.arm == "B":  # pinned by the published checkpoint's SHA, refilled on load
+            self.checkpoint_excluded = ("model.restorer.backbone.",)
+        self.loss_fns = nn.ModuleDict({"chain": KernelSetLoss()})
+        self.loss_weights = dict(config.loss.weights)
+        self.metrics = build_stage_metrics(config.get("metrics", []))
+        self.optim_cfg = config.training.optim
+        self.scheduler_cfg = config.training.get("scheduler")
+        self.coverage: list[Tensor] = []
+
+    def transfer_batch_to_device(self, batch: Any, device: Any, dataloader_idx: int) -> Any:
+        return replace(batch, poses=None).to(device)  # no crop operators: valid comes ready
+
+    def on_train_start(self) -> None:
+        """After AuxWeightCalibration: td_nll takes recipe_mse's calibrated weight (019 §33 B2)."""
+        w = self.loss_weights["recipe_mse"]
+        if not (w > 0 and torch.isfinite(torch.tensor(w))):
+            raise RuntimeError(f"calibrated recipe_mse weight {w} is not positive and finite")
+        self.loss_weights["td_nll"] = w
+
+    def outputs(self, batch: Any) -> dict[str, Any]:
+        m = self.model
+        recipe, raw = m.recipe.with_scale(batch.inputs_h, batch.sigma_n, batch.gyro)
+        scale = kernel_set.scale_from(raw)
+        alpha = batch.alpha.to(recipe.dtype)[:, None]
+        used = alpha * recipe + (1 - alpha) * batch.recipe  # curriculum: residual error × α
+        size = batch.y.shape[-1]
+        d, t, mass = [], [], []
+        for i, g in enumerate(batch.geometry):
+            h, ti, mi = kernel_set.trajectory(g, used[i], scale[i])
+            d.append(kernel_set.cell_sets(h, size))
+            t.append(ti)
+            mass.append(mi)
+        dev = batch.y.device
+        tokens = m.encoder(torch.stack(d).float().to(dev), torch.stack(t).float().to(dev),
+                           torch.stack(mass).float().to(dev))  # fmt: skip
+        field = batch.field if m.arm == "B" else batch.y.new_zeros(len(batch), 16, size // 2,
+                                                                     size // 2)  # fmt: skip
+        mask = batch.valid > 0
+        if batch.tile_ok is not None:
+            mask = mask & batch.tile_ok[:, None]
+        return {"recipe": recipe, "scale": scale, "x_hat": m.restorer(batch.y, field, tokens),
+                "loss_mask": mask, "mass": torch.stack(mass)}  # fmt: skip
+
+    def _step(self, batch: Any, stage: str) -> tuple[Tensor, dict[str, Any]]:
+        out = self.outputs(batch)
+        terms = self.loss_fns["chain"](out, batch)
+        total = self.log_terms(terms, self.loss_weights, stage, len(batch))
+        if not torch.isfinite(total):
+            raise RuntimeError(f"{stage}: non-finite loss at step {self.global_step}")
+        for metric in self.metrics[stage].values():
+            metric.update(out, batch)
+        if stage == "val":  # ŝ calibration (019 §33 B2): reported, never tuned
+            e = (out["recipe"][:, 0] - batch.recipe[:, 0]).abs().detach()
+            s = out["scale"].detach()
+            self.coverage.append(torch.stack([e <= s, e <= 2 * s], 1).float().cpu())
+            self.log("val/scale/mean", s.mean(), on_epoch=True, batch_size=len(batch))
+        return total, out
+
+    def training_step(self, batch: Any, batch_idx: int) -> Tensor:
+        self.log("train/alpha", batch.alpha.float().mean(), on_step=True, batch_size=len(batch))
+        return self._step(batch, "train")[0]
+
+    def validation_step(self, batch: Any, batch_idx: int) -> dict[str, Tensor]:
+        total, out = self._step(batch, "val")
+        return {"loss": total, "x_hat": out["x_hat"].detach()}
+
+    def _log_metrics(self, stage: str) -> None:
+        for name, metric in self.metrics[stage].items():
+            if metric.update_count and getattr(metric, "n", 1):
+                value = metric.compute()
+                items = value.items() if isinstance(value, dict) else [(name, value)]
+                for key, v in items:
+                    self.log(f"{stage}/{key}", float(v))
+            metric.reset()
+
+    def on_train_epoch_end(self) -> None:
+        self._log_metrics("train")
+
+    def on_validation_epoch_end(self) -> None:
+        self._log_metrics("val")
+        if self.coverage:
+            cov = torch.cat(self.coverage).mean(0)
+            self.log("val/scale/coverage_1s", float(cov[0]))  # nominal 0.683
+            self.log("val/scale/coverage_2s", float(cov[1]))  # nominal 0.954
+            self.coverage = []

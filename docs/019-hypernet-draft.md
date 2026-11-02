@@ -6514,3 +6514,16 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - **Memorisation diagnostic** (auditor, 2 Nov; pre-registered before any arm-B output; report only, not a gate):
   - The paired gain is reported separately on the 43 leaked and the 59 clean val frames, using the committed s33-source-check list (10a2fb1).
   - Flag "possible memorisation" iff gain(43) − gain(59) > 0.5 dB with a grouped-bootstrap one-sided 95% lower bound > 0.
+
+### §33 implementation (2 Nov): where the code differs from the spec text, for the auditor
+
+1. **Set grid H/8, not H/2.** One set per 8×8 cells (48² per 384² window), with the tokens bilinearly upsampled to intro_gyro's H/2. The H′ field is smooth (homographies), and H/2 sets would cost 16× the memory in SAB.
+2. **Curriculum by blending, not perturb.scale.**
+   - Scaling the perturbation in the loader would change H′, but not RecipeNet's recorded gyro input (row["gyro"] carries the full corruption).
+   - So the curriculum blends instead, as GyroDeblurNet does. The kernel set uses the correction α·pred + (1 − α)·true label (residual error × α); the gradient to RecipeNet's image path is × α.
+   - Arm B's field is α·B6-fair + (1 − α)·clean (the generator on the raw rates).
+   - The ramp is PatchSampler's ramp: α = min(1, step / (0.4 × total steps)). Val uses α = 1.
+3. **fp32 throughout** (no bf16 yet), so arm B's step-0 identity holds bit for bit in the run's dtype. bf16 for arm A is revisited only if the timing smoke requires it.
+4. **Elements:** J = 61 knots, every 4th of hprime's 8 per gyro interval (Δt/2 ≈ 2.4 ms), over 11 + 2·10 samples. Elements with mass < 1e-6 are padding. Extension samples carry no GyroDeblurNet white noise or fair_field supplement noise (those draws exist for the exposure's 11 samples only); inside the exposure the knots equal hprime's (tested).
+5. **Pinned files unchanged.** hprime.py and recipe_head.py are pinned by audited gate scripts, so they stay byte-identical. kernel_set holds a tested copy of hprime.poses' tail and UncertainRecipeHead, a RecipeHead subclass whose only extra state is scale.*.
+6. **Loss mask** = valid(true H) ∧ tile_ok on the full window. Val gate readings come later from a pinned eval script on the §32 masks, the same pixels as the baselines.

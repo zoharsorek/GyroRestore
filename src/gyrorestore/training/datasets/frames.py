@@ -72,14 +72,16 @@ class FramePatches(Dataset):
     collate_fn = staticmethod(collate)
 
     def __init__(self, root: str, split: str, gyro_root: str | None = None, image: bool = True,
-                 frames: int | None = None, cases: str | None = None) -> None:  # fmt: skip
+                 frames: int | None = None, cases: str | None = None,
+                 field: bool = False) -> None:  # fmt: skip
         """root: record directory; split: "train" or "val"; gyro_root: GyroBlur-Synth directory
         (each patch carries its hprime.Geometry, image=True); image: patch fields; frames: the
         first N records only (the dev loop); cases: a json file whose "ids" keep only those
-        frames (the fixed val monitor subset; every id must be present)."""
+        frames (the fixed val monitor subset; every id must be present); field: also GyroDeblurNet's
+        B6-fair field on the window (019 §33 arm B; windows then start on even pixels)."""
         if split not in ("train", "val"):
             raise ValueError(f"split {split!r} not in (train, val)")
-        self.split, self.image = split, image
+        self.split, self.image, self.field = split, image, field
         self.paths = frame_paths(root, split)[:frames]
         if not self.paths:
             raise ValueError(f"no {split}_frames_NNNN.pt records under {root}")
@@ -129,9 +131,10 @@ class FramePatches(Dataset):
         return top, left
 
     def __getitem__(self, index: int | tuple[int, int]) -> dict[str, Any]:
-        i, seed = index if isinstance(index, tuple) else (index, None)
+        i, seed, alpha = (*index, 1.0)[:3] if isinstance(index, tuple) else (index, None, 1.0)
         row = self.record(i)
-        item = {"inputs_h": row["inputs"].float(), "sigma_n": torch.tensor(float(row["sigma_n"])),
+        item = {"alpha": torch.tensor(float(alpha)),
+                "inputs_h": row["inputs"].float(), "sigma_n": torch.tensor(float(row["sigma_n"])),
                 "gyro": torch.as_tensor(row["gyro"]).float(), "recipe": labels(row["perturbation"]),
                 "k": torch.tensor(float(row["k"])), "case": torch.tensor(int(row["case"])),
                 "draw": torch.tensor(int(row["draw"]))}  # fmt: skip
@@ -142,6 +145,8 @@ class FramePatches(Dataset):
 
         h, w = row["homographies"], row["weights"].float()
         top, left = self.window(h, w, seed)
+        if self.field:  # the released field sits on even pixels
+            top, left = top - top % 2, left - left % 2
         rows, cols = slice(top, top + WINDOW), slice(left, left + WINDOW)
         hc = crop_homographies(h, left, top).float()
         light = row["light"][rows, cols].clone()
@@ -151,7 +156,18 @@ class FramePatches(Dataset):
         if row.get("tile_operator") != hprime.OPERATOR:  # fail closed: map from another H′
             raise ValueError(f"case {row['case']}: tile map from operator "
                              f"{row.get('tile_operator')!r}, not {hprime.OPERATOR!r}")  # fmt: skip
+        if self.field:
+            from gyrorestore.kernel_set import fair_field
+
+            item["field"] = fair_field(g, int(row["case"]), top, left, WINDOW)
+            if alpha != 1.0:  # 019 §33 curriculum: α·fair + (1 − α)·clean (GyroDeblurNet's blend)
+                from gyrorestore.kernel_set import clean_field
+
+                item["field"] = alpha * item["field"] + (1 - alpha) * clean_field(
+                    g, top, left, WINDOW
+                )
         return item | {
+            "valid": valid[None].float(),
             "y": row["y"][:, rows, cols].float(),
             "sharp": row["sharp"][rows, cols].permute(2, 0, 1).float() / 255,
             "light": light[None].float(),
@@ -169,14 +185,16 @@ class PatchSampler(Sampler[list[tuple[int, int]]]):
     """Train batches of (frame, window seed): frames uniform with replacement, each with a fresh
     window seed, from a generator seeded by (seed, epoch), so a resumed epoch replays exactly."""
 
-    def __init__(self, n: int, batch: int, steps: int, seed: int = 0, per_frame: int = 0) -> None:
+    def __init__(self, n: int, batch: int, steps: int, seed: int = 0, per_frame: int = 0,
+                 ramp: int = 0) -> None:  # fmt: skip
         """n: frames; batch: samples per step; steps: steps per epoch; seed: run seed; per_frame
         > 0 (fast iteration, user 1 Nov): each epoch visits every frame exactly per_frame times in
-        a shuffled order (steps must equal n·per_frame / batch), each with a fresh window seed."""
+        a shuffled order (steps must equal n·per_frame / batch), each with a fresh window seed;
+        ramp > 0 (019 §33 curriculum): each index also carries α = min(1, global step / ramp)."""
         if per_frame and n * per_frame != steps * batch:
             raise ValueError(f"{n} frames × {per_frame} ≠ {steps} steps × batch {batch}")
         self.n, self.batch, self.steps, self.seed, self.epoch = n, batch, steps, seed, 0
-        self.per_frame = per_frame
+        self.per_frame, self.ramp = per_frame, ramp
 
     def set_epoch(self, epoch: int) -> None:  # Lightning calls it on the batch sampler
         self.epoch = epoch
@@ -199,4 +217,8 @@ class PatchSampler(Sampler[list[tuple[int, int]]]):
             else:
                 frames = order[step * self.batch : (step + 1) * self.batch]
             seeds = torch.randint(2**62, (self.batch,), generator=gen).tolist()
-            yield list(zip(frames, seeds, strict=True))
+            if not self.ramp:
+                yield list(zip(frames, seeds, strict=True))
+                continue
+            alpha = min(1.0, (self.epoch * self.steps + step) / self.ramp)
+            yield [(f, s, alpha) for f, s in zip(frames, seeds, strict=True)]

@@ -68,6 +68,8 @@ class ChainBatch:
     psf_mean: Tensor | None = None  # B: mean PSF length (px) over the window (val strata)
     box: Tensor | None = None  # B×2: the window's (top, left) in the frame (datasets.frames)
     tile_ok: Tensor | None = None  # B×S×S bool: GT-side tile mask (datasets.frames; loss only)
+    field: Tensor | None = None  # B×16×S/2×S/2: GyroDeblurNet's B6-fair field (019 §33 arm B)
+    alpha: Tensor | None = None  # B: curriculum strength of the input-gyro corruption (019 §33)
 
     def __len__(self) -> int:
         return next(len(v) for v in vars(self).values() if v is not None)

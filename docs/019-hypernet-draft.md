@@ -6289,7 +6289,7 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - The input gyro's corruption is perturb.scale(p, α) with α ramping 0 → 1 over the first 40% of steps, then 1.
   - y is unchanged: it was rendered from the true motion.
 - **Engineering:**
-  - The forward is fully batched (no per-sample CG), so the GPU is no longer latency-bound.
+  - No per-sample CG. But the kernel set is built per sample on CPU in float64 (trajectory, cell_sets), and the loader computes the fields (≈ 0.1 s/sample). The timing smoke measures the set-build and data_wait shares (auditor S1); the builder is batched only if they bind.
   - bf16 autocast for the restorer; RecipeNet and H′ stay in fp32.
   - Workers sized by the timing smoke.
 - **Init:** RecipeNet from run_resume; the rest is seeded from scratch.
@@ -6527,3 +6527,16 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 4. **Elements:** J = 61 knots, every 4th of hprime's 8 per gyro interval (Δt/2 ≈ 2.4 ms), over 11 + 2·10 samples. Elements with mass < 1e-6 are padding. Extension samples carry no GyroDeblurNet white noise or fair_field supplement noise (those draws exist for the exposure's 11 samples only); inside the exposure the knots equal hprime's (tested).
 5. **Pinned files unchanged.** hprime.py and recipe_head.py are pinned by audited gate scripts, so they stay byte-identical. kernel_set holds a tested copy of hprime.poses' tail and UncertainRecipeHead, a RecipeHead subclass whose only extra state is scale.*.
 6. **Loss mask** = valid(true H) ∧ tile_ok on the full window. Val gate readings come later from a pinned eval script on the §32 masks, the same pixels as the baselines.
+
+### §33 audit of 66440df (2 Nov): cleared for the MPS mechanics smoke; conditions
+
+- **M1, window vs full frame.** The published GyroDeblurNet and the §32 25.44 reference run on the full 720×1280 frame; arm B trains on 384² windows.
+  - (a) The pinned eval script reports arm B's step 0 (windowed) against §32 gdn_fair (full frame, cropped) on the §32 masks, as a dB difference. Arm B's paired reading stays against its own step 0, as pre-registered.
+  - (b) Every arm-B claim, and the sealed S-test, run in full-frame mode: tokens on the 90×160 cell grid, Δ and the KAMs at full size. Done in code: cell_sets and the encoder take (H, W). Tests: a non-square fast test, plus a slow test that step 0 on 720×1280 equals load_network (passed, 8 s CPU).
+  - (c) Arm A is also scored full-frame in the eval script, so its gate is read against the full-frame 25.44.
+- **Smoke checks:**
+  - S1: the set-build time and data_wait are reported separately; CostGuard's data_wait gate is 0.15.
+  - S2: train/alpha rises monotonically across an epoch boundary and through a resume.
+  - S3: batch size is chosen from the timing smoke's peak memory and recorded.
+  - S4: the eval script asserts the val boxes equal the §32 boxes (centred 168/448, even, so the field's even-pixel shift is a no-op).
+- **Note:** during the ramp, ŝ is trained on the full t_d error while the residual the set uses is α·e (harmless; it ends at 40% of the steps). Train metrics before α = 1 are not comparable to val.

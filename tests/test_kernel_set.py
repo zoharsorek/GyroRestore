@@ -106,9 +106,9 @@ def test_the_crop_homographies_copy_matches_hprime_poses():
 def test_cell_sets_are_displacements_on_the_cell_grid():
     h = torch.eye(3, dtype=torch.float64).expand(4, 3, 3).clone()
     h[:, 0, 2] = torch.arange(4.0)  # shift x by 0..3 px
-    d = kernel_set.cell_sets(h, 32)
-    assert d.shape == (16, 4, 2)
-    torch.testing.assert_close(d[..., 0], torch.arange(4.0, dtype=torch.float64).expand(16, 4))
+    d = kernel_set.cell_sets(h, (32, 48))
+    assert d.shape == (24, 4, 2)  # 4 × 6 cells
+    torch.testing.assert_close(d[..., 0], torch.arange(4.0, dtype=torch.float64).expand(24, 4))
     assert float(d[..., 1].abs().max()) == 0.0
 
 
@@ -179,3 +179,27 @@ def test_the_nll_never_enters_the_aux_calibration():
 def test_the_field_window_must_start_on_even_pixels():
     with pytest.raises(ValueError, match="even"):
         kernel_set.clean_field(geometry(), 1, 0, 32)
+
+
+def test_the_encoder_and_add_on_run_on_a_non_square_frame():
+    """Full-frame mode (auditor M1): tokens on an (H/8)×(W/8) grid, the add-on at full size."""
+    torch.manual_seed(0)
+    enc = kernel_set.KernelSetEncoder()
+    d, t, m = torch.randn(1, 4 * 6, 7, 2), torch.rand(1, 7), torch.full((1, 7), 1 / 7)
+    tokens = enc(d, t, m, (4, 6))
+    assert tokens.shape == (1, 64, 4, 6)
+    r = addon()
+    out = r(torch.rand(1, 3, 32, 48), torch.randn(1, 16, 16, 24), tokens)
+    assert out.shape == (1, 3, 32, 48)
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not GDN.exists(), reason="published GyroDeblurNet weights not on this machine")
+def test_step_zero_add_on_is_published_gyrodeblurnet_on_the_full_frame():
+    """Auditor M1(b): 720×1280 input, 90×160 token grid; step 0 equals load_network (minutes)."""
+    published = gyrodeblur.load_network(GDN)
+    r = kernel_set.KernelSetRestorer(gyrodeblur.load_network(GDN), frozen=True)
+    y, field = torch.rand(1, 3, 720, 1280), torch.randn(1, 16, 360, 640)
+    with torch.no_grad():
+        out = r(y, field, torch.randn(1, 64, 90, 160))
+        assert torch.equal(out, published(y, field, field, 100))

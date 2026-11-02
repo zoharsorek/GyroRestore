@@ -112,10 +112,12 @@ class UncertainRecipeHead(RecipeHead):
         return BOUND * torch.tanh(self.out(h) / BOUND), self.scale(h)[:, 0]
 
 
-def cell_sets(h: Tensor, size: int) -> Tensor:
-    """Displacements d_j(p) = H_j p − p at each cell centre: (size/CELL)² × J × 2 (px)."""
-    c = torch.arange(CELL / 2 - 0.5, size, CELL, dtype=h.dtype, device=h.device)
-    ys, xs = torch.meshgrid(c, c, indexing="ij")
+def cell_sets(h: Tensor, shape: tuple[int, int]) -> Tensor:
+    """Displacements d_j(p) = H_j p − p at each cell centre, row-major over the (H/CELL)×(W/CELL)
+    grid of an H×W image (a window or the full frame): N × J × 2 (px)."""
+    rows, cols = (torch.arange(CELL / 2 - 0.5, n, CELL, dtype=h.dtype, device=h.device)
+                  for n in shape)  # fmt: skip
+    ys, xs = torch.meshgrid(rows, cols, indexing="ij")
     p = torch.stack([xs.ravel(), ys.ravel(), torch.ones_like(xs.ravel())])
     q = h @ p  # J × 3 × N
     return (q[:, :2] / q[:, 2:] - p[:2]).permute(2, 0, 1)
@@ -136,8 +138,9 @@ class KernelSetEncoder(nn.Module):
         self.proj = nn.Conv2d(seeds * dim, out, 1)
         self.heads, self.seeds = heads, seeds
 
-    def forward(self, d: Tensor, t: Tensor, m: Tensor) -> Tensor:
-        """d: B×N×J×2 displacements; t: B×J times; m: B×J masses → B×out×√N×√N tokens."""
+    def forward(self, d: Tensor, t: Tensor, m: Tensor, grid: tuple[int, int]) -> Tensor:
+        """d: B×N×J×2 displacements on a grid (rows, cols) of N cells; t: B×J times; m: B×J
+        masses → B×out×rows×cols tokens."""
         b, n, j, _ = d.shape
         ang = 2 * math.pi * d @ self.omega.T
         tt = t[:, None, :, None].expand(b, n, j, 1)
@@ -146,8 +149,7 @@ class KernelSetEncoder(nn.Module):
         bias = m.clamp_min(MASS_MIN).log()[:, None, None].expand(b, n, self.heads * self.seeds, j)
         bias = bias.reshape(b * n * self.heads, self.seeds, j).to(x.dtype)
         tokens = self.pma(self.sab(x, pad), key_padding_mask=pad, attention_bias=bias)
-        side = math.isqrt(n)
-        tokens = tokens.reshape(b, side, side, -1).permute(0, 3, 1, 2)
+        tokens = tokens.reshape(b, *grid, -1).permute(0, 3, 1, 2)
         return self.proj(tokens)
 
 

@@ -83,18 +83,19 @@ class KernelSetLightningModule(BaseLightningModule):
         scale = kernel_set.scale_from(raw)
         alpha = batch.alpha.to(recipe.dtype)[:, None]
         used = alpha * recipe + (1 - alpha) * batch.recipe  # curriculum: residual error × α
-        size = batch.y.shape[-1]
+        shape = tuple(batch.y.shape[-2:])
         d, t, mass = [], [], []
         for i, g in enumerate(batch.geometry):
             h, ti, mi = kernel_set.trajectory(g, used[i], scale[i])
-            d.append(kernel_set.cell_sets(h, size))
+            d.append(kernel_set.cell_sets(h, shape))
             t.append(ti)
             mass.append(mi)
         dev = batch.y.device
+        grid = (shape[0] // kernel_set.CELL, shape[1] // kernel_set.CELL)
         tokens = m.encoder(torch.stack(d).float().to(dev), torch.stack(t).float().to(dev),
-                           torch.stack(mass).float().to(dev))  # fmt: skip
-        field = batch.field if m.arm == "B" else batch.y.new_zeros(len(batch), 16, size // 2,
-                                                                     size // 2)  # fmt: skip
+                           torch.stack(mass).float().to(dev), grid)  # fmt: skip
+        half = (len(batch), 16, shape[0] // 2, shape[1] // 2)
+        field = batch.field if m.arm == "B" else batch.y.new_zeros(half)
         mask = batch.valid > 0
         if batch.tile_ok is not None:
             mask = mask & batch.tile_ok[:, None]

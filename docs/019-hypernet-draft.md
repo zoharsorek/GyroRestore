@@ -6216,3 +6216,25 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
     CostGuard (count local steps) in the next code change.
   - The run's record is two metrics.csv files: SSD s32-fast/run (steps 0–169, the epoch-1 val row) and
     s32-fast/run_resume (epochs 2–4). The R-a/b/c reading (bc6241d) uses the resumed segment's epoch-4 val row.
+
+### §32 fast run: val baselines, pre-registered (2 Nov, before any full output)
+
+- **Request:** the user asked to run GyroDeblurNet on the same val frames as the chain. The auditor approved the plan with 8 conditions.
+- **Script:** examples/s32_val_baselines.py. It is eval only and report only: no tuning.
+  - Frames: the 102 val-monitor frames at the run's own centred 384² windows.
+  - Masks: the chain's own loss mask (inner 256² ∧ live valid ∧ tile mask) and its untiled area mask, the same for every arm.
+- **Arms:**
+  - chain: run_resume step 500.
+  - identity: the blurred y.
+  - true_op: only H is replaced, by the record's true crop operator. σ and c stay as the run produced them.
+  - GyroDeblurNet B6-fair: run on the full frame and cropped to the window. Its field is built from the same corrupted gyro as the chain's raw H′.
+  - GyroDeblurNet clean-gyro: a context row only.
+- **Sanity:** the chain must reproduce val image_l1 0.068624 (Lightning pooling) within 1e-4, otherwise the run aborts.
+- **Assertions:** crop(full-frame y) equals the loader window bit for bit. The image space is the GyroBlur-Synth PNG convention for every arm, so no conversion is applied.
+- **Caveat:** dev, synthetic, our generator. The clean frames are S-train sources that GyroDeblurNet trained on, so this may favour GyroDeblurNet. Not the S-test.
+- **Mechanics only:** a 2-frame local CPU check ran the code path. Its numbers are not cited.
+- **Reading** (pooled masked L1 over all 102 frames). Let G = L1(chain) − L1(true_op) and D = L1(identity) − L1(chain).
+  - If G ≥ 0.5·D: "the pose (RecipeNet's H′) is the bottleneck".
+  - Otherwise: "the restorer is the bottleneck".
+  - GyroDeblurNet B6-fair vs chain is reported with no threshold, as the SOTA reference for this dev set.
+- **Visual:** panels of blurred | chain | true_op | GyroDeblurNet B6-fair | clean for the 16 val_images cases. These are looked at before any claim.

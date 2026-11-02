@@ -6386,3 +6386,31 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - the sealed S-test scored ONCE, with the grouped one-sided 95% lower bound > 0;
   - the real-set NR metrics;
   - the R20 blind gallery (randomised order, labels hidden) showing no new ghosting or ringing.
+
+### §33 source check: result and the scene-grouping rule (2 Nov; auditor-confirmed FAIL; rule pre-registered before the run)
+
+**Result on the fast subset** (10a2fb1; SSD benchmarks/s33-source-check, 21 sidecars OK):
+- Every record's sharp image equals sharp/{case:06d}.png bit for bit.
+- 0 exact cross-split duplicates.
+- 43 of the 102 val frames have a same-scene train frame (dHash ≤ 10). 26 of them have thumbnail correlation ≥ 0.9.
+- GyroBlur-Synth comes from video. Matched |Δindex|: median 45, max 184.
+- The val_split grouping by gyro start does not separate scenes.
+
+**Rule** (fixed before looking at what it drops):
+- Graph over ALL 5,500 S-train sharp images, all pairs.
+- Edge iff dHash Hamming ≤ 10 OR 32×32 luminance-thumbnail correlation ≥ 0.9. These are the same features as examples/s33_source_check.py.
+- Scene = connected component.
+- Pilot train = the fast subset's train frames whose scene contains no val-monitor frame. No refill. Val = the 102 frames, unchanged.
+- The unit test asserts the pilot train and val scene sets are disjoint, against the committed scene manifest.
+
+**Reported, not tuned:**
+- The count of val frames with any remaining train neighbour at dHash ≤ 10 (must be 0), ≤ 14 and ≤ 18.
+- The max remaining correlation.
+- The 5 closest remaining pairs, inspected by eye.
+- N_train and the number of distinct train scenes.
+
+**Caveat:** the §32 chain was trained on the leaked 500, so its 21.55 dB val reference may be inflated. That makes the "chain + 2 dB" gate stricter, so the gate is unchanged. The gate line is read with the post-drop N_train.
+
+**Full run:** regroup 4,181/470 by this rule BEFORE any full-run quote. Pre-registered choice: the 102 val-monitor frames must lie inside the new val scenes. If they can't, the §32 references are re-scored on the new val (quoted) before use.
+
+**S-test:** not hashed and not inspected. Any benchmark-level train/test scene overlap affects GyroDeblurNet equally.

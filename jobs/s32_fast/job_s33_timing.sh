@@ -2,7 +2,7 @@
 # 019 §33 GPU timing smoke: (1) the pinned eval at step 0 (GyroDeblurNet full frame vs window, §32 masks
 # asserted: auditor M1a/S4); (2) arm B and (3) arm A, 40 train steps each at batch 8 plus the 102-frame
 # val (step time, set-build share, data_wait, peak memory: auditor S1/S3). An arm's failure is logged and
-# the job goes on; on OOM the arm is retried once at batch 4, 20 steps (auditor F3). Timeouts come from
+# the job goes on; on OOM the arm is retried once at batch 4, 40 steps (auditor F3). Timeouts come from
 # launch.json's timeouts_min, which launch.py sums into the guard order (F1); each arm's CostGuard cap sits
 # below its timeout (F2). JOB_DONE always ends the log.
 nvidia-smi --query-gpu=name,memory.total --format=csv > /content/gpu.txt; nproc > /content/nproc.txt

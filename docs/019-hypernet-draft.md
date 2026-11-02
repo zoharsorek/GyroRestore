@@ -6326,7 +6326,7 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - **Not distillation:** no GyroDeblurNet output is ever a target. The loss is L1 to the sharp frame, as in §33.
 - **Data and curriculum:** the same as §33. GyroDeblurNet already trained on S-train sources, so arm B adds no new source frames.
 - **Reading:** paired against its own step-0 output, which is GyroDeblurNet B6-fair on the same 102 val frames and masks.
-  - Mean clamped-PSNR gain, with a frame-bootstrap 95% CI (10k, rng 0).
+  - Mean clamped-PSNR gain, with a 95% CI from a paired bootstrap GROUPED by source case (10k, rng 0).
   - The >0.1 count and the 3 blow-up cases.
   - The ×1.5 stress.
   - R20 by eye.

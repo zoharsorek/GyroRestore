@@ -1,6 +1,7 @@
 {
  "job": "job_s33_timing.sh",
- "setup_h": 0.15, "cap_h": 0.55, "pull_h": 0.25, "backstop_h": 1.0,
+ "setup_h": 0.15, "pull_h": 0.25, "backstop_h": 1.3,
+ "timeouts_min": {"eval": 15, "arm_b": 10, "arm_b_retry": 8, "arm_a": 10, "arm_a_retry": 8},
  "drive_out": "/content/drive/MyDrive/s32fast/s33_timing_out",
  "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s33-timing",
  "mid": "commit.txt",

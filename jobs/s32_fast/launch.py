@@ -16,6 +16,8 @@ from google.colab import drive, runtime
 
 CFG = json.load(open("/content/launch.json"))
 RELEASE_MIN, DRIVE = 10, CFG["drive_out"]
+if "timeouts_min" in CFG:  # serial per-step timeouts = the job budget, one source (auditor F1)
+    CFG["cap_h"] = sum(CFG["timeouts_min"].values()) / 60
 LOGS = "cp /content/job.log /content/out/*.log {}"
 assert CFG["setup_h"] + CFG["cap_h"] + CFG["pull_h"] < CFG["backstop_h"], "guard order"
 

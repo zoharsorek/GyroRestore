@@ -6511,3 +6511,6 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - **Caveat** (stated in every pilot table): 43 of the 102 val frames have a same-scene train frame (10a2fb1). Dev numbers for the learned arms may be optimistic.
 - **Secondary reading, free and reported beside the main one, not a gate:** the same metrics on the 59 val frames with no flagged train neighbour (dHash ≤ 10; source_manifest.json).
 - **Claims** remain on the sealed S-test only, a separate set that this leak does not touch.
+- **Memorisation diagnostic** (auditor, 2 Nov; pre-registered before any arm-B output; report only, not a gate):
+  - The paired gain is reported separately on the 43 leaked and the 59 clean val frames, using the committed s33-source-check list (10a2fb1).
+  - Flag "possible memorisation" iff gain(43) − gain(59) > 0.5 dB with a grouped-bootstrap one-sided 95% lower bound > 0.

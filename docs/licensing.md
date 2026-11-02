@@ -70,3 +70,5 @@ loaded weights-only through the hash-checked `load_drunet` (`COLOR_CHECKPOINT_SH
 M0 (`unrolled.py`, 002 Amendment 2 part 4) is a first-party implementation of DPIR's
 half-quadratic splitting made trainable. No DMBSR or deepinv code is used; DMBSR's code has
 no license and is cited, not copied.
+
+`src/gyrorestore/_vendor/psistar/` holds the Set Transformer blocks (MAB, SAB, ISAB, PMA) and the seeded Gaussian Fourier features from the private `maverick-ai-inc/psistar` research tree, revision `ee08320f09ae4cec9b26fb1b2174c0a946dca53c`. The user holds the rights to reuse this code (user, 2 Nov 2026). It is not under an open-source licence, so check before redistributing the repository publicly. The files are verbatim except for import paths, with hashes in `ORIGIN.json`. Method citation: Lee et al., ICML 2019.

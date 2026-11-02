@@ -6269,7 +6269,7 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 3. **Set encoder.**
    - φ(e) = [Fourier features of d (fixed frequencies) ⊕ MLP(d, t)].
    - One SAB (2 heads) over the elements.
-   - PMA with k = 4 seeds and the mass as a logit bias: a_ij ∝ m_j · exp(q_iᵀK e_j). When the scores are flat, this reduces to the mass-weighted measure embedding, which is physically exact: with the Fourier part it is the kernel's frequency response.
+   - PMA with k = 4 seeds and the mass as a logit bias: a_ij ∝ m_j · exp(q_iᵀK e_j). When the scores are flat, the ATTENTION OUTPUT is the mass-weighted measure embedding, which is physically exact: with the Fourier part it is the kernel's frequency response. PMA's LayerNorm and rFF then transform it, so the module output is a function of that embedding, not the embedding itself. PMA, SAB and the Fourier features come from the psistar research tree (src/gyrorestore/_vendor/psistar, verbatim; user holds the rights), used with dropout = 0. The Fourier features are extended from one scalar to 2-D frequencies (ω·d) in our own code.
    - The 4 tokens are concatenated and passed through a 1×1 conv, giving 64 channels at H/2, in place of GyroDeblurNet's intro_gyro output.
 4. **Restorer.**
    - GyroDeblurNet's published architecture (vendored, same widths and block counts), trained from scratch. Arm A uses no GyroDeblurNet weights (arm B does, frozen); no distillation in either arm.

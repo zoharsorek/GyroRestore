@@ -6481,3 +6481,24 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - The top 3 by correlation (2627–2869, 2662–2880, 2662–2962; gaps 218–300) are the SAME street and storefronts: genuine scene recurrence. The correlation rule misses them (0.52–0.72).
   - 111–632 and 4645–4972 / 4649–4957 are false generic-texture matches.
 - **Not re-tuned.** An amended rule goes to the user and the auditor.
+
+### §33 block split: amended rule (2 Nov; auditor's mechanism; pre-registered before any computation)
+
+**Metadata (step 0) result:**
+- NONE. GyroBlur-Synth's files carry no video boundaries.
+- GyroDeblurNet's README names 4KRD as the source of the sharp images, but no public 4KRD file list was found (as recorded in 6f4fd51).
+
+**Rule:**
+1. G = 300, from the dense regime only: ceil(1.5 × 199) = 299, rounded up to 300. Correlation edges stop at Δ 199.
+2. The blocks are as in 6f4fd51 (K = 4, B = 125, same centres). Train pool = indices farther than G from every block.
+3. **Far recurrence.** Candidates are every train-pool image with an edge (dHash ≤ 10 OR correlation ≥ 0.9) to ANY val-pool image, computed over all pairs, with the best val partner per candidate.
+4. **Blind labelling of the candidates:**
+   - panels in randomised order, with case indices and Δ hidden in a separate key;
+   - labels same / different / unsure, saved to the SSD with the panel BEFORE the key is read or any count is computed;
+   - same and unsure → removed from train.
+5. **Draws:** 102 val monitor from the val pool, and 500 pilot train from the remaining train pool. numpy default_rng(0), without replacement, sorted.
+6. **Leak gate:**
+   - Val monitor vs ALL remaining train, same edge rule. The count must be 0, excluding only pairs blind-labelled "different". The raw count is reported too.
+   - Plus an eyeball of the 10 closest remaining pairs.
+   - If it fails: stop.
+7. **Report:** final N_train pool, the pilot N_train, the distinct-scene count (8ff20a8 components; known to over-merge), and the number of candidates by label.

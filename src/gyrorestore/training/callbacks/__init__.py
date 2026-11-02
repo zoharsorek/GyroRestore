@@ -46,7 +46,8 @@ class CostGuard(L.Callback):
     """019 §32 cost cap and GPU smoke gate (auditor, after the full-run quote 78271b4).
 
     - Gate at `gate_step` (also the run's GPU smoke): stop when the projected fit cost
-      (elapsed / steps × total, in units at `units_per_hour`) exceeds `cap_units`, or when a
+      (elapsed / steps × total, in units at `units_per_hour`; steps and total counted from this
+      process's first step, so a resumed run projects its own pace) exceeds `cap_units`, or when a
       smoke check fails (non-finite steps, loss area < 0.8, tile-masked share > 0.10, data
       wait > `max_wait`, deterministic algorithms off). Writes <run>/gate.json and saves
       checkpoints/gate.ckpt for a verified mid-run pull; prints GATE_OK or GATE_FAIL.
@@ -68,11 +69,13 @@ class CostGuard(L.Callback):
             max_wait,
         )
         self.start: float | None = None
+        self.step0 = 0  # global_step at train start (a resume starts past 0)
         self.wait = self.span_start = self.last_end = None
         self.gate: dict[str, Any] | None = None
 
     def on_train_start(self, trainer, *_):
         self.start = time.perf_counter()
+        self.step0 = trainer.global_step
 
     def on_train_epoch_start(self, trainer, *_):
         self.wait, self.span_start, self.last_end = 0.0, time.perf_counter(), None
@@ -82,12 +85,13 @@ class CostGuard(L.Callback):
             self.wait += time.perf_counter() - self.last_end
 
     def _cost(self, trainer) -> dict[str, float]:
-        step = max(trainer.global_step, 1)
+        step = trainer.global_step
+        local = max(step - self.step0, 1)
         elapsed = (time.perf_counter() - self.start) / 3600
-        total = max(trainer.estimated_stepping_batches, step)
-        projected = elapsed * total / step * self.rate
-        return {"step": step, "spent_units": elapsed * self.rate, "projected_units": projected,
-                "cap_units": self.cap}  # fmt: skip
+        total = max(trainer.estimated_stepping_batches - self.step0, local)
+        projected = elapsed * total / local * self.rate
+        return {"step": step, "local_steps": local, "spent_units": elapsed * self.rate,
+                "projected_units": projected, "cap_units": self.cap}  # fmt: skip
 
     def _wait_share(self) -> float:
         span = time.perf_counter() - self.span_start

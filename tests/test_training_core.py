@@ -218,6 +218,21 @@ def test_stage_metrics_are_separate_and_do_not_shadow_train():
     assert holder.metrics["train"]["m"] is not holder.metrics["val"]["m"]
 
 
+def test_cost_guard_projects_a_resumed_run_from_its_own_steps():
+    import time
+    from types import SimpleNamespace
+
+    from gyrorestore.training.callbacks import CostGuard
+
+    guard = CostGuard(cap_units=1.0, units_per_hour=1.7)
+    trainer = SimpleNamespace(global_step=125, estimated_stepping_batches=500)
+    guard.on_train_start(trainer)
+    trainer.global_step, guard.start = 150, time.perf_counter() - 36  # 36 s for 25 local steps
+    cost = guard._cost(trainer)
+    assert cost["local_steps"] == 25
+    assert abs(cost["projected_units"] - 36 / 3600 * 375 / 25 * 1.7) < 1e-3  # not 375/150
+
+
 def test_cost_guard_gates_flags_and_stops_gracefully_at_the_cap(tmp_path: Path, capsys):
     import time
     from types import SimpleNamespace

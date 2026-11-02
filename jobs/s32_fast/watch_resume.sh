@@ -1,7 +1,7 @@
 #!/bin/bash
 # watch.sh: poll job.log; when e2e/gate.json appears, pull everything listed and VERIFY it (the mid-run pull the
-# auditor requires: proves the output path; unverified within 15 min → stop the VM). At JOB_DONE / deadline / 30-min
-# stall, pull /content/out/** and verify (examples/vm_sync.py, nested names), retry until the VM's own release; then stop.
+# auditor requires: proves the output path; unverified within 15 min → stop the VM). At JOB_DONE / deadline / 60-min
+# stall (successful reads only), pull /content/out/** and verify (examples/vm_sync.py, nested names), retry until the VM's own release; then stop.
 J=$(cd "$(dirname "$0")" && pwd); W=${WORK:?set WORK to a scratch dir}; cd $W; S=$(cat session.txt); L=$(cat launched.txt)
 DL=$(( L + 9900 )); HARD=$(( L + 10800 ))  # job deadline 2.75 h; the VM self-releases at 3.0 h
 OUT="/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/run_resume"; mkdir -p "$OUT"
@@ -15,8 +15,10 @@ stopvm() { perl -e 'alarm 120; exec @ARGV' colab stop -s $S 2>&1 | tail -1; echo
 last=""; lastchg=$(date +%s); mid=0
 while true; do
   perl -e 'alarm 60; exec @ARGV' colab exec -s $S --timeout 45 -f $J/tail.py > last.txt 2>&1
-  cur=$(grep -v "colab\]" last.txt | md5); now=$(date +%s)
-  [ "$cur" != "$last" ] && { last=$cur; lastchg=$now; grep -E "^(STEP|ENV_READY|COMMIT|FRAMES_OK)" last.txt | tail -2; }
+  now=$(date +%s)  # stall = the run's log bytes unchanged across SUCCESSFUL reads (a failed exec is no evidence)
+  if grep -q "^PROGRESS" last.txt; then cur=$(grep -v "colab\]" last.txt | md5)
+    [ "$cur" != "$last" ] && { last=$cur; lastchg=$now; grep -E "^(STEP|ENV_READY|COMMIT|FRAMES_OK)" last.txt | tail -2; }
+  else echo "EXEC_FAILED $(date +%T)"; [ $((now-lastchg)) -gt 3600 ] && lastchg=$((now-3600)); fi
   if grep -q JOB_DONE last.txt; then grep -h "STEP_FAIL" last.txt; echo DONE; break; fi
   if [ $mid = 0 ]; then listing; if grep -q "^FILE e2e/gate.json " listing.txt; then
     t0=$(date +%s); while [ $(( $(date +%s) - t0 )) -lt 900 ]; do pull; listing
@@ -30,7 +32,7 @@ done
 verified=0
 while [ $(date +%s) -lt $HARD ]; do listing; pull
   if $PY verify listing.txt "$OUT"; then verified=1; break; fi; sleep 30; done
-[ $verified = 1 ] || echo "PULL_UNVERIFIED (VM release reached): see listing.txt"
+[ $verified = 1 ] || echo "PULL_UNVERIFIED (VM release reached): outputs are on Drive s32fast/run_resume_out"
 perl -e 'alarm 300; exec @ARGV' colab download -s $S /content/job.log "$OUT/job.log" >/dev/null 2>&1 \
   && (cd "$OUT" && echo "$(shasum -a 256 job.log | cut -c1-64)  job.log" > job.log.sha256)
 stopvm; echo WATCHER_END

@@ -6310,3 +6310,24 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - shapes;
   - the curriculum: α = 0 gives the clean H′.
 - A short MPS mechanics smoke, then a T4/L4 timing smoke with its own quote, then the pilot quote with expected and worst case. Each needs the user's go.
+
+### §33 arm B: the kernel set as an add-on to the frozen published GyroDeblurNet (user, 2 Nov)
+
+- **User:** "take the pretrained GyroDeblurNet, freeze it, and train only this suggested solution ... if we achieve SOTA results, it's also an achievement."
+- **Backbone:** gdn_synth_epoch300.pt (sha-checked by gyrodeblur.load_network), all weights frozen. The derived research use of these weights is recorded in docs/licensing.md.
+- **Gyro input:**
+  - x_gyro = intro_gyro(B6-fair field) + Δ(tokens), where Δ is a zero-initialised 1×1 conv on the §33 set tokens.
+  - The set tokens are built from RecipeNet's corrected H′ and P mass, so the image loss reaches RecipeNet through Δ.
+  - The B6-fair field is the same uncorrected field as the §32 val baselines. GyroDeblurNet's own blend gets gyro_acc = gyro_inacc (epoch ≥ 100 ⇒ α = 1).
+- **Decoder:** the §33 KAM modulation, with its residual branch zero-initialised.
+- **At step 0**, the arm is exactly GyroDeblurNet B6-fair. Unit test: the outputs are bit-identical on 2 frames.
+- **Trained:** Δ, the KAM adapters, the set encoder and RecipeNet. Nothing else.
+- **Not distillation:** no GyroDeblurNet output is ever a target. The loss is L1 to the sharp frame, as in §33.
+- **Data and curriculum:** the same as §33. GyroDeblurNet already trained on S-train sources, so arm B adds no new source frames.
+- **Reading:** paired against its own step-0 output, which is GyroDeblurNet B6-fair on the same 102 val frames and masks.
+  - Mean clamped-PSNR gain, with a frame-bootstrap 95% CI (10k, rng 0).
+  - The >0.1 count and the 3 blow-up cases.
+  - The ×1.5 stress.
+  - R20 by eye.
+  - Claim "improves the published SOTA" only if the CI excludes 0 on val AND R20 shows no new ghosting or ringing.
+- **Claim scope:** an add-on to GyroDeblurNet, reported separately from arm A (from scratch). Arm B's win does not stand in for arm A's.

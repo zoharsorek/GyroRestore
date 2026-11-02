@@ -6272,9 +6272,9 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
    - PMA with k = 4 seeds and the mass as a logit bias: a_ij ∝ m_j · exp(q_iᵀK e_j). When the scores are flat, this reduces to the mass-weighted measure embedding, which is physically exact: with the Fourier part it is the kernel's frequency response.
    - The 4 tokens are concatenated and passed through a 1×1 conv, giving 64 channels at H/2, in place of GyroDeblurNet's intro_gyro output.
 4. **Restorer.**
-   - GyroDeblurNet's published architecture (vendored, same widths and block counts), trained from scratch. No GyroDeblurNet weights and no distillation.
+   - GyroDeblurNet's published architecture (vendored, same widths and block counts), trained from scratch. Arm A uses no GyroDeblurNet weights (arm B does, frozen); no distillation in either arm.
    - Its gyro path (refinement blocks → deformable middle blocks) is fed the set tokens.
-   - Added: KAM-style modulation at each decoder level, x ← x ⊙ σ(conv[x, ↓tokens]) + x (GyroDVD evidence). GyroDeblurNet has no gyro in its decoder.
+   - Added: KAM-style modulation at each decoder level, x ← x ⊙ (1 + tanh(conv[x, ↓tokens])) with the conv zero-initialised, so it is the identity at init (GyroDVD evidence; the earlier form x ⊙ σ(·) + x gave 1.5x at init, an auditor catch). GyroDeblurNet has no gyro in its decoder.
    - Input: the noisy blurred y only. The classical one-stage estimate is dropped: it is the ringing source and serial CG is the latency bound.
    - The (σ, c) predictor, CG, DRUNet and refiner all leave the forward path.
 5. **Confidence map** = the per-cell mass spread (1 − Σ_{j∈core} m_j) from P. It is reported, never read off the attention.
@@ -6319,7 +6319,8 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - x_gyro = intro_gyro(B6-fair field) + Δ(tokens), where Δ is a zero-initialised 1×1 conv on the §33 set tokens.
   - The set tokens are built from RecipeNet's corrected H′ and P mass, so the image loss reaches RecipeNet through Δ.
   - The B6-fair field is the same uncorrected field as the §32 val baselines. GyroDeblurNet's own blend gets gyro_acc = gyro_inacc (epoch ≥ 100 ⇒ α = 1).
-- **Decoder:** the §33 KAM modulation, with its residual branch zero-initialised.
+- **Decoder:** the §33 KAM modulation x ⊙ (1 + tanh(conv)), conv zero-initialised. Δ's last layer is zero-initialised too.
+- **Backbone mode:** frozen GyroDeblurNet in eval mode and fp32, as in the published eval. The step-0 bit-identity test runs in the run's dtype; bf16 only on the trained modules.
 - **At step 0**, the arm is exactly GyroDeblurNet B6-fair. Unit test: the outputs are bit-identical on 2 frames.
 - **Trained:** Δ, the KAM adapters, the set encoder and RecipeNet. Nothing else.
 - **Not distillation:** no GyroDeblurNet output is ever a target. The loss is L1 to the sharp frame, as in §33.
@@ -6331,3 +6332,57 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - R20 by eye.
   - Claim "improves the published SOTA" only if the CI excludes 0 on val AND R20 shows no new ghosting or ringing.
 - **Claim scope:** an add-on to GyroDeblurNet, reported separately from arm A (from scratch). Arm B's win does not stand in for arm A's.
+
+### §33 audit amendments (2 Nov; auditor on e799169 and 51fcaf6). These supersede the text above where they differ.
+
+**B1: the ŝ cap and the gyro window.**
+- The gyro interval is 4.7577 ms (210.2 Hz; measured on gyro_train.txt).
+- hprime.WINDOW = (20, 31) raw samples around an exposure of 11 samples, so the margin is 20 samples = 95.2 ms on each side.
+- The 5.17 ms is recipe_head.SD[0]: the t_d label SD under the s30 draw (perturb.TD_STD_MS = 6.0, clipped at ±20 ms, scaled by k ~ U[0, 1.5]). It is not 3·SD.
+- **Rule:** ŝ ≤ ŝ_max = 15.5 ms (= 3·5.17 ms). The window then extends by ≤ 3ŝ_max = 46.5 ms.
+- RecipeNet's |t̂_d| ≤ 3·SD = 15.5 ms (BOUND), so the worst case reaches 62.0 ms < 95.2 ms.
+- Unit test: |t̂_d|_max + 3·ŝ_max ≤ the margin in ms, computed from the stream.
+
+**B2: aux weighting with the NLL.**
+- AuxWeightCalibration is calibrated on the 9 MSE fields only.
+- The recipe aux loss is w_cal · (Σ_9 MSE_i + NLL_td)/10, where NLL_td = ½(e/ŝ)² + log ŝ in SD-normalised units. The NLL gets one field's share at a fixed relative weight and never enters the calibration.
+- The calibration asserts mean(MSE_9) > 0.
+- **ŝ calibration check on val** (reported, never tuned): the share of |t_d error| ≤ ŝ (nominal 68%) and ≤ 2ŝ (nominal 95%). Without this, "confidence" is an unchecked name.
+
+**(2) The mass.**
+- w_j = Δt_j / T is the trapezoid normalised to the exposure T, not to the extended window.
+- Unit test: Σm ∈ [0.995, 1.005] at ŝ_max. Truncation at ±3ŝ loses ≤ 0.27%.
+- P models only the t_d uncertainty. Bias, OIS scale, pivot and dr errors are not in the mass.
+
+**(3) Training loss mask.**
+- "valid" comes from the TRUE homographies (the label side, never an input). Pixels whose true kernel leaves the window are excluded.
+- The tile mask STAYS in the training loss, consistent with the §32 val masks.
+- Val uses the §32 masks, the same pixels for every arm.
+
+**(4) Pilot gate**, replacing the pilot-scale caveat. Pre-registered thresholds:
+- Arm A passes iff val mean clamped PSNR ≥ 23.55 dB (the chain's 21.55 + 2) AND ≥ 23.44 dB (GyroDeblurNet B6-fair's 25.44 − 2).
+- If it fails: no full run without a new user decision.
+- At full scale there is no scale caveat. A loss to GyroDeblurNet B6-fair on the sealed S-test falsifies the "beat GyroDeblurNet" claim for this design.
+- The full run uses all 4,181 train-split cases (public S release: 5,500; GyroDeblurNet trained on 14,600). This asymmetry is stated now, and a loss is reported as a loss.
+
+**Source disjointness (arms A and B).**
+- val_split.json groups cases by gyro starting position (137 val groups), not by sharp source image.
+- Before any training: a hashed manifest of the sharp source images for train and val, with a unit test asserting they are disjoint. If they overlap, the split is regrouped by source before any run.
+
+**(1) Claims.**
+- Arm A, system claim: "beats the published GyroDeblurNet (B6-fair) on the sealed S-test".
+- Arm A attribution, "our kernel set + RecipeNet + curriculum is why": NOT TESTED. The same-budget GyroDeblurNet-from-scratch control was skipped (user, 2 Nov); that control is the minimum if attribution is wanted later.
+- Arm B claim: "improves the published GyroDeblurNet under the B6-fair gyro protocol (our corruption model)". It is never "a new method beats it". The two arms' claims stay separate in every table.
+
+**(5)/(8) Readings.**
+- Arm A primary (dev): win iff the mean clamped-PSNR margin over GyroDeblurNet B6-fair > 0 with a one-sided 95% lower bound > 0. The bootstrap is paired, GROUPED by source case (the s0a-matched-gap machinery), 10k, rng 0.
+- Arm B primary (dev): the paired gain over its own step-0 output, with the same grouped bootstrap.
+- Robustness win iff count(masked L1 > 0.1) < 14 AND no frame worse than GyroDeblurNet B6-fair on 2047, 2235 and 1183.
+- Stress win iff our PSNR drop at ×1.5 corruption < GyroDeblurNet B6-fair's drop.
+- Checkpoint: the LAST one. No best-of-val selection.
+- Single seed (0), stated in every table.
+- A dev result is only a go/no-go for spending the single sealed scoring. It is not evidence of improvement: arm B can gain by adapting to our generator and our corruption model.
+- SOTA wording requires all three:
+  - the sealed S-test scored ONCE, with the grouped one-sided 95% lower bound > 0;
+  - the real-set NR metrics;
+  - the R20 blind gallery (randomised order, labels hidden) showing no new ghosting or ringing.

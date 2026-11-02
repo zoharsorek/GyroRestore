@@ -6238,3 +6238,75 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Otherwise: "the restorer is the bottleneck".
   - GyroDeblurNet B6-fair vs chain is reported with no threshold, as the SOTA reference for this dev set.
 - **Visual:** panels of blurred | chain | true_op | GyroDeblurNet B6-fair | clean for the 16 val_images cases. These are looked at before any claim.
+
+## §33 Learned restorer on a confidence-weighted kernel set (DRAFT spec, 2 Nov 2026; user decision; pending auditor; no code, no runs)
+
+**User decisions (2 Nov).**
+- The classical restorer (CG data term + frozen DRUNet + refiner) is wrong in the first place: one stage rings and duplicates, and more stages amplify it (§28–§29; §32 val baselines: the restorer, not the pose, is the bottleneck).
+- Replace it with a learned restorer that takes the physics as soft evidence.
+- The user chose the kernel-set design directly, with **no encoder A/B**. This means:
+  - no PMA vs Attention-MIL vs concatenation comparison;
+  - no mass vs feature ablation;
+  - no denoise-first front end. The literature gives no support for gyro white-noise denoising (≈ 0.07 px over the exposure). With a known kernel, a joint model beats a cascade. GyroBlur-Synth already carries realistic noise.
+
+**Literature basis** (literature_reviewer, 2 Nov; V = the reviewer read the paper):
+- GyroDeblurNet Table 2 (V): clean-gyro training gives nothing on real data. The gains come from erroneous-gyro training, a correction module and a clean→erroneous curriculum.
+- GyroDVD Table 4 (V): concatenating the kernel in the decoder scores below no kernel (33.42 vs 33.51). Kernel-guided modulation scores 34.15.
+- Treating the kernel as a set: not found in the literature checked (U). Claim it as such, not as "novel".
+- Attention weights are not confidence (V: Jain & Wallace 2019; Javed 2022; SGPMIL 2025). Confidence stays an explicit quantity, used as mass.
+
+### Model (one design)
+
+1. **RecipeNet (kept; initialised from s32-fast/run_resume step 500).**
+   - Same 10 corrections.
+   - New output: log s_td, the predicted SD of its own t_d error. Trained by Gaussian NLL on the t_d label in place of that field's MSE term.
+2. **Kernel set per cell.** Built on the H/2 grid, the resolution where GyroDeblurNet's field enters.
+   - The trajectory comes from the corrected H′ over an extended window [t₀ − 3ŝ, t₁ + 3ŝ] (ŝ = exp log s_td, capped at 3·SD(t_d) = 15.5 ms; the gyro margin in hprime.WINDOW covers it).
+   - Elements: e_j = (d_j = H_j p − p in px, t_j normalised to the exposure).
+   - Mass: m_j = w_j·P_j, where w_j is the trapezoid weight and P_j = Φ((t_j − t₀)/ŝ) − Φ((t_j − t₁)/ŝ) is the probability that the sample lies inside the true exposure, given RecipeNet's t_d uncertainty.
+   - Σ m_j ≈ 1 by construction (∫P dt = T). μ_p = Σ m_j δ_{d_j} is the expected kernel under the t_d posterior.
+   - Rolling shutter: not modelled (MotionBlur can't represent it, and GyroBlur-Synth is not RS-rendered). With RS, P would become row-dependent; noted for real data.
+3. **Set encoder.**
+   - φ(e) = [Fourier features of d (fixed frequencies) ⊕ MLP(d, t)].
+   - One SAB (2 heads) over the elements.
+   - PMA with k = 4 seeds and the mass as a logit bias: a_ij ∝ m_j · exp(q_iᵀK e_j). When the scores are flat, this reduces to the mass-weighted measure embedding, which is physically exact: with the Fourier part it is the kernel's frequency response.
+   - The 4 tokens are concatenated and passed through a 1×1 conv, giving 64 channels at H/2, in place of GyroDeblurNet's intro_gyro output.
+4. **Restorer.**
+   - GyroDeblurNet's published architecture (vendored, same widths and block counts), trained from scratch. No GyroDeblurNet weights and no distillation.
+   - Its gyro path (refinement blocks → deformable middle blocks) is fed the set tokens.
+   - Added: KAM-style modulation at each decoder level, x ← x ⊙ σ(conv[x, ↓tokens]) + x (GyroDVD evidence). GyroDeblurNet has no gyro in its decoder.
+   - Input: the noisy blurred y only. The classical one-stage estimate is dropped: it is the ringing source and serial CG is the latency bound.
+   - The (σ, c) predictor, CG, DRUNet and refiner all leave the forward path.
+5. **Confidence map** = the per-cell mass spread (1 − Σ_{j∈core} m_j) from P. It is reported, never read off the attention.
+
+### Training
+
+- **Data:** S-train frame records only (the same pipeline as s32 fast; no real data). Windows 384² random per (frame, seed); val = the 102 val-monitor frames, centred window.
+- **Loss:**
+  - image: L1 over the window's valid pixels (no inner box: no solve support constraint now);
+  - plus RecipeNet's recipe aux loss (NLL for t_d, MSE for the rest), with AuxWeightCalibration as in §32.
+- **Curriculum (GyroDeblurNet's idea, applied to the input gyro):**
+  - The input gyro's corruption is perturb.scale(p, α) with α ramping 0 → 1 over the first 40% of steps, then 1.
+  - y is unchanged: it was rendered from the true motion.
+- **Engineering:**
+  - The forward is fully batched (no per-sample CG), so the GPU is no longer latency-bound.
+  - bf16 autocast for the restorer; RecipeNet and H′ stay in fp32.
+  - Workers sized by the timing smoke.
+- **Init:** RecipeNet from run_resume; the rest is seeded from scratch.
+
+### Readings (pre-registered here; the numbers come after the timing smoke and the quote)
+
+- **Val** (the same masks and script family as the §32 val baselines): pooled masked L1 and clamped PSNR against the chain (0.068294) and GyroDeblurNet B6-fair (25.44 dB mean clamped PSNR; 14 of 102 frames with masked L1 > 0.1).
+  - Primary: report the margin over GyroDeblurNet B6-fair on clamped PSNR.
+  - Robustness count: frames with masked L1 > 0.1, plus the result on GyroDeblurNet's 3 blow-up cases (2047, 2235, 1183).
+- **Robustness:** val with the input corruption scaled ×1.5 (k-stress). Report the PSNR drop for both models.
+- **R20 real:** a panel against GyroDeblurNet, inspected by eye before any claim (NR metrics reward ghosting, §23). No tuning on R20.
+- **Pilot scale caveat:** the pilot uses the existing 500-frame fast packs. Not beating GyroDeblurNet at pilot scale does not falsify the design; a loss to our own chain on val would.
+
+### Before any GPU
+
+- **Local unit tests:**
+  - the set builder: Σm ≈ 1; P → the indicator as ŝ → 0; flat-score PMA = the mass mean;
+  - shapes;
+  - the curriculum: α = 0 gives the clean H′.
+- A short MPS mechanics smoke, then a T4/L4 timing smoke with its own quote, then the pilot quote with expected and worst case. Each needs the user's go.

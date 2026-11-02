@@ -5,6 +5,7 @@ fail() { echo "STEP_FAIL $1 $(date +%T)"; echo JOB_DONE; exit 1; }
 D=/content/drive/MyDrive/s32fast; cd /content
 # data (frames, gyro) from Drive, uploaded once; code (repo.tar, commit.txt, code.sha) uploaded to /content by the Mac
 echo "STEP copy $(date +%T)"; cp $D/frames_*.tar $D/gyro.tar $D/packs.sha /content/ || fail copy
+[ "$(grep -cE ' (frames_[0-9]+|gyro)\.tar$' packs.sha)" = 5 ] || fail packs_count
 grep -E " (frames_[0-9]+|gyro)\.tar$" packs.sha | sha256sum -c || fail packs_sha
 sha256sum -c code.sha || fail code_sha
 mkdir -p frames gyro && for t in frames_*.tar; do tar -xf $t -C frames || fail untar; done && tar -xf gyro.tar -C gyro || fail gyro

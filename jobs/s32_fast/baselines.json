@@ -1,0 +1,11 @@
+{
+ "job": "job_baselines.sh",
+ "setup_h": 0.15, "cap_h": 0.67, "pull_h": 0.25, "backstop_h": 1.25,
+ "drive_out": "/content/drive/MyDrive/s32fast/baselines_out",
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s32-val-baselines",
+ "mid": "commit.txt",
+ "files": {
+  "last.ckpt": "/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/run_resume/e2e/checkpoints/last.ckpt",
+  "gdn.pt": "/Users/zoharsorek/thesis/weights/gdn_synth_epoch300.pt"
+ }
+}

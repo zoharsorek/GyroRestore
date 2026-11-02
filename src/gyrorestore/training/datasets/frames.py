@@ -166,8 +166,12 @@ class FramePatches(Dataset):
                 item["field"] = alpha * item["field"] + (1 - alpha) * clean_field(
                     g, top, left, WINDOW
                 )
+        # 019 §33 loss mask: valid under the TRUE-corrected crop operator (label side; the record's
+        # "homographies" are the uncorrected model H). The chain path's .to() overwrites "valid"
+        # with its operators' masks, so the §32 chain is unchanged.
+        true_h, true_w = hprime.poses(g, item["recipe"].double())
         return item | {
-            "valid": valid[None].float(),
+            "valid": valid_mask(true_h.float(), true_w.float(), (WINDOW, WINDOW))[None].float(),
             "y": row["y"][:, rows, cols].float(),
             "sharp": row["sharp"][rows, cols].permute(2, 0, 1).float() / 255,
             "light": light[None].float(),

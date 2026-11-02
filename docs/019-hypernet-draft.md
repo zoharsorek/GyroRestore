@@ -6553,3 +6553,14 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - s32-dev and s32-e2e-smoke: mechanics only, never cited.
   - No run outside §32 used PatchSampler (it exists from a31b255).
 - **Sidecar READMEs** were added on the SSD under s32-fast, s32-valley-ab, s32-dev and s32-e2e-smoke.
+
+### §32 val baselines: CORRECTION (2 Nov 2026), found while writing the §33 eval
+
+- **The error:** the frame records' "homographies" are the UNCORRECTED model H (r27.operator(case, p) = hprime.poses(g, None); they match to 1e-4 px on 3 val records), not the true operator.
+  - On case 2058 (k = 1.27) they are 13.3 px from the true-corrected H, hprime.poses(g, labels(p)).
+  - So the val-baselines "true_op" arm (batch.ops) was the chain on the raw corrupted gyro, and G = L1(chain) − L1(true_op) = −0.0036 measures RecipeNet's correction over raw H, not the distance to the truth.
+- **What changes:**
+  - The pre-registered "restorer, not pose, is the bottleneck" reading is unsupported by G.
+  - The direction decision (the learned restorer, §33) rests on S0(a) instead: classical DPIR with the clean-gyro operator scores 23.5 vs GyroDeblurNet's 27.6 noise-free.
+  - The other baseline numbers (chain, identity, GyroDeblurNet B6-fair and clean) are unaffected.
+- **§33 fix:** the loss mask's "valid" is now computed under the true-corrected operator, as the audit required. The loader adds it, and the chain path's .to() still overwrites it with its own operators' masks.

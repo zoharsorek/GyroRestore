@@ -6414,3 +6414,23 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 **Full run:** regroup 4,181/470 by this rule BEFORE any full-run quote. Pre-registered choice: the 102 val-monitor frames must lie inside the new val scenes. If they can't, the §32 references are re-scored on the new val (quoted) before use.
 
 **S-test:** not hashed and not inspected. Any benchmark-level train/test scene overlap affects GyroDeblurNet equally.
+
+### §33 scene grouping: result (2 Nov; rule 8ff20a8; SSD benchmarks/s33-scenes, sidecars)
+
+**Numbers:**
+- 905 components over 5,500 images. The 102 val frames fall in 62 of them.
+- Pilot train after the drop: N_train = 256 of 500, in 175 scenes.
+- Val frames with a remaining train neighbour: dHash ≤ 10: 0; ≤ 14: 10; ≤ 18: 70. Max remaining correlation 0.887.
+
+**The rule FAILS its eyeball check:**
+- The closest remaining pair (val 4394 vs train 4207, dHash 12, correlation 0.887) is the same scene: the same gate and sign, with different pasted movers.
+- 4234 vs 4247 and 4389 look like the same street.
+- The components also over-merge: the largest holds 982 images spanning indices 3–5499, chained through low-texture frames.
+- Global thumbnail features miss matches when large movers are pasted in, and chain unrelated scenes.
+
+**Structural finding:**
+- The 102 val frames sit about every 42 indices (max gap 231).
+- No pilot train frame is more than 150 indices from a val frame (49 are more than 50 away; 2 more than 100).
+- Same-scene pairs reach 187 indices apart.
+- So, with these 102 val frames fixed, no train set is scene-safe. The "keep val fixed" plan is infeasible.
+- Not tuned on: the rule is not re-thresholded. A new split design goes to the user and the auditor.

@@ -6469,3 +6469,15 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - The gate line records N_train and the number of distinct train scenes.
 
 **Packs:** examples/s30_table.py with --inputs-only (no (σ, c) table), sidecars on the SSD.
+
+### §33 block split: the guard rule FAILS (2 Nov; s33_split.py on rule 6f4fd51)
+
+- **The run stopped:** the train pool is empty.
+- **Gap distribution** of direct edges within ±600 (features cached at SSD benchmarks/s33-split/features.npz):
+  - correlation ≥ 0.9 edges: 19,934; max 199; p99.9 193; none beyond 200.
+  - dHash ≤ 10 edges: 33,150; dense up to 200 (2,050 in 150–200); then only 46 edges in 201–600, max 600.
+  - So G = ceil(1.5 × 600) = 900. Four blocks spaced about 1,833 apart each exclude 125 + 2·900 indices, which leaves nothing.
+- **Eyeball of 6 of the 46 far edges:**
+  - The top 3 by correlation (2627–2869, 2662–2880, 2662–2962; gaps 218–300) are the SAME street and storefronts: genuine scene recurrence. The correlation rule misses them (0.52–0.72).
+  - 111–632 and 4645–4972 / 4649–4957 are false generic-texture matches.
+- **Not re-tuned.** An amended rule goes to the user and the auditor.

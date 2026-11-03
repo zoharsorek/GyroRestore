@@ -25,4 +25,8 @@ if [ -f $CKPT ]; then
   [ -d $OUT/eval_$A/panels ] && tar -cf $OUT/eval_$A/panels.tar -C $OUT/eval_$A panels \
     && rm -r $OUT/eval_$A/panels
 fi
+# one file per image folder: the arm A pull (3 Nov) was still fetching ~400 val PNGs one by one when
+# the VM released, and missed the eval summary
+[ -d $OUT/arm_$A/val_images ] && tar -cf $OUT/arm_$A/val_images.tar -C $OUT/arm_$A val_images \
+  && rm -r $OUT/arm_$A/val_images
 echo "STEP done $(date +%T)"; echo JOB_DONE

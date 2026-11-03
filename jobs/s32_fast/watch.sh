@@ -27,8 +27,9 @@ while true; do
     echo "CONFIG_UNVERIFIED: no $MIDF after $polls polls; stopping"; stopvm; echo WATCHER_END; exit 1; }
   if [ $mid = 0 ]; then listing; if grep -q "^FILE $MIDF " listing.txt; then
     t0=$(date +%s); while [ $(( $(date +%s) - t0 )) -lt 900 ]; do pull; listing
-      if $PY verify listing.txt "$OUT" >/dev/null; then mid=1; break; fi; sleep 30; done
-    if [ $mid = 1 ]; then echo "MIDPULL_VERIFIED $(date +%T)"; head -c 600 "$OUT/$MIDF"
+      grep "^FILE $MIDF " listing.txt > mid.txt  # the mid file only: live logs never verify mid-run (3 Nov)
+      if $PY verify mid.txt "$OUT" >/dev/null; then mid=1; break; fi; sleep 30; done
+    if [ $mid = 1 ]; then echo "MIDPULL_VERIFIED $(date +%T)"; head -c 600 "$OUT/$MIDF"; echo
       # arm identity, fail closed (3 Nov): a missing or different launch.json stops the VM
       cmp -s "$OUT/launch.json" "$C" && echo "CONFIG_OK $(date +%T)" || {
         echo "CONFIG_MISMATCH: the VM's out/launch.json is missing or not $C; stopping"; stopvm; echo WATCHER_END; exit 1; }

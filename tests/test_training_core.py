@@ -228,9 +228,13 @@ def test_cost_guard_projects_a_resumed_run_from_its_own_steps():
     trainer = SimpleNamespace(global_step=125, estimated_stepping_batches=500)
     guard.on_train_start(trainer)
     trainer.global_step, guard.start = 150, time.perf_counter() - 36  # 36 s for 25 local steps
+    guard.first = guard.start  # no setup
     cost = guard._cost(trainer)
     assert cost["local_steps"] == 25
     assert abs(cost["projected_units"] - 36 / 3600 * 375 / 25 * 1.7) < 1e-3  # not 375/150
+    guard.first = guard.start + 20  # 20 s one-off setup (aux calibration), then 16 s for 25 steps
+    want = (20 + 16 * 375 / 25) / 3600 * 1.7  # setup once, not extrapolated (019 §33 pilot)
+    assert abs(guard._cost(trainer)["projected_units"] - want) < 1e-3
 
 
 def test_cost_guard_gates_flags_and_stops_gracefully_at_the_cap(tmp_path: Path, capsys):
@@ -252,7 +256,7 @@ def test_cost_guard_gates_flags_and_stops_gracefully_at_the_cap(tmp_path: Path, 
     guard.on_train_batch_end(trainer, module)  # before the gate step: nothing
     assert guard.gate is None and not trainer.should_stop
     trainer.global_step = 2
-    guard.start = time.perf_counter() - 10  # 10 s for 2 steps → 1000 steps ≈ 2.4 units > 1.0
+    guard.start = guard.first = time.perf_counter() - 10  # 10 s for 2 steps → 1000 ≈ 2.4 u > 1.0
     guard.on_train_batch_end(trainer, module)
     assert "projected_units" in guard.gate["failed"] and trainer.should_stop
     assert (tmp_path / "gate.json").exists() and (tmp_path / "checkpoints/gate.ckpt").exists()

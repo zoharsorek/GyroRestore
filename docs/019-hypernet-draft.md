@@ -6612,3 +6612,13 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Panels (auditor): the output is the blurred input, slightly smoothed, with no recovered structure. Its blow-up-case scores (2047 / 2235 / 1183: 13.7 / 19.2 / 18.0 vs identity 12.8 / 19.0 / 17.9) come from staying near identity, not from robustness.
   - Reading: 500 steps (4 epochs × 500 frames) of training the GyroDeblurNet backbone from scratch learn almost no deblurring. The pilot cannot separate "design bad" from "far too little training" (GyroDeblurNet trained 300 epochs on 14,600 samples). It fails as pre-registered. Per §33 (4): no full arm A run without a new user decision.
 - **Arm B relaunch:** s33pb3-1102 ran no job (an ungated upload failure, then Drive was unmounted; ≈ 0.25 u). s33pb4-1111 was launched without an explicit fresh go under the stopping rule; the user was told afterwards. Gated launcher: jobs/s32_fast/launch_gated.sh. Infrastructure waste is now about 1.85 u.
+- **Arm B reading (pilot, s33pb4-1111 on bf25329; SSD s33-pilot-b3; training 0.48 u):**
+  - Pre-registered: gain over GyroDeblurNet (full frame) +0.23 dB, one-sided 95 % LB −0.04: **not significant**. Memorisation flag false (leaked − clean +0.15, LB −0.44).
+    - model_full 25.67 vs gdn_full 25.44 dB; window 25.55. Pooled L1 0.047 vs 0.452. Frames with L1 > 0.1: 12 vs 14.
+    - Blow-up cases 2047 / 2235 / 1183: 12.1 / 12.0 / 13.8 vs 6.2 / 1.3 / 7.0.
+  - Visual (auditor and me; 2235, 3714, 5238, 3316, the median frame 1272, random 1672): indistinguishable from GyroDeblurNet on typical frames. On GyroDeblurNet's failure frames arm B also fails, less extremely (colour-fringed checkerboard, invented streaks), so the dB gain there is not a restoration.
+  - [EXPLORATORY, not pre-registered:]
+    - 27/102 frames improved; median −0.06 dB; mean +0.003 dB excluding the 3 pre-registered blow-up cases. The mean is carried by failure frames.
+    - FFT of the saved panels: the 8-px-period power of model_full vs gdn_full has median ratio 1.05; > 2× on 3 frames, > 10× on 1. The grid texture is confined to failure frames.
+- **Pilot outcome:** arm A fails its gate; arm B is not distinguishable from GyroDeblurNet. Neither arm supports a full run as designed. The next step is the user's decision.
+- **§33 GPU spend (3 Nov, L4 at 1.7 u/h, VM wall-clock):** timing smoke ≈ 0.8; attempt 1 ≈ 1.2; relaunch arm A ≈ 1.1; arm B relaunch ≈ 0.65; s33pb3 ≈ 0.25; s33pb4 ≈ 0.9. **Total ≈ 4.9 u.** Of that, training 0.53 (arm A) + 0.48 (arm B), and infrastructure waste about 1.85 u.

@@ -6733,3 +6733,9 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - **Compute:** Mac CPU where it fits in about 30 min per step (the user is told), otherwise a quoted GPU job with the user's go.
 - **Add-on analysis, step 1 result (pre-registered, R20-informed):** RecipeNet with log_ois = 0 gives **NO_VISIBLE_CHANGE on 19 of 20** R20 scenes (zero_ok 20/20; only 005 changed, mean 1.03/255; key sha 22911df1…; SSD s34-real-noois with images.tar plus sidecars). Reading: **no effect on R20**, as predicted. Scene 005 goes into the blind gallery.
 - **Timing correction:** the step-2 CPU figure of "~15 min per scene" came from CPU contention with the concurrent step-1 run. Alone, a scene takes 28 s, so steps 2 and 3 run on the Mac CPU (about 10 min each, step 3 strictly after step 2) and the prepared GPU job (1a87e66) is not used.
+- **Add-on analysis, step 2 run (R20, CPU, 75208e2; SSD s34-real-pma with images.tar plus sidecars):**
+  - Checks: zero_ok; extent ratio 0.976–1.042 on all 20 scenes; ADDON_SHA before = after (2072d12d…); toggle assert (pma_noois log_ois = 0 everywhere, pma's ≠ 0).
+  - NO_VISIBLE_CHANGE 9/20 for both pma and pma_noois. The 11 changed scenes are the same for both, at a mean of 1.0–1.7/255. pma and pma_noois differ from each other by ≤ 0.11/255.
+  - Keys: pma 8fde4577…, pma_noois 76e3928a…, with the no-OIS 005 pair from step 1. A shuffled 23-pair blind gallery has gone to the user (pair IDs only; map in gallery_pair_ids.json).
+- **Step 3, drone (6 frames: 88, 95, 127, 196, 257, 411; SSD s34-drone):** reblur RMSE of every arm is above identity on all 6 frames. **Uninterpretable, as pre-registered; arms are not ranked.**
+  - Visually (frame 95): all three outputs are near-identical, brighter and harsher than the input, with no blur removed.

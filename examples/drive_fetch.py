@@ -28,6 +28,10 @@ def main(src: str, stage: str) -> int:
             continue
         dst = stage_p / name
         dst.parent.mkdir(parents=True, exist_ok=True)
+        if not (src_p / "out" / name).is_file():
+            print("MISSING", name)
+            bad += 1
+            continue
         shutil.copyfile(src_p / "out" / name, dst)
         with open(dst, "rb") as f:
             ok = hashlib.file_digest(f, "sha256").hexdigest() == sha

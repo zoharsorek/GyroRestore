@@ -102,6 +102,9 @@ def main() -> None:
             row = {"scene": scene, "zero_ok": zero_ok, "recipe_pred": raw[0].cpu().tolist(),
                    "corr": physical}  # fmt: skip
             pix = {"blurry": encode(y)} | {k: encode(x) for k, x in xs.items()}
+            diff = np.abs(pix["b6"].astype(np.int16) - pix["b6_recipe"].astype(np.int16))
+            row["diff_mean_255"], row["diff_max_255"] = float(diff.mean()), int(diff.max())
+            row["no_visible_change"] = row["diff_mean_255"] < 1.0  # C5: < 1/255 on average
             for k, im in pix.items():
                 Image.fromarray(im).save(args.out / f"{scene}_{k}.png")
                 if k != "blurry" and nr:
@@ -110,7 +113,7 @@ def main() -> None:
                         row[k] = {m: float(f(tt)) for m, f in nr.items()}
             order = ["b6", "b6_recipe"]
             rng.shuffle(order)
-            key[scene] = order
+            key[scene] = {"order": order, "no_visible_change": row["no_visible_change"]}
             strip = np.concatenate([pix["blurry"]] + [pix[k] for k in order], 1)
             Image.fromarray(strip).save(args.out / "strips" / f"{scene}.png")
             fh.write(json.dumps(row) + "\n")
@@ -119,6 +122,8 @@ def main() -> None:
     blob = json.dumps(key, sort_keys=True).encode()
     (args.out / "blind_key.json").write_bytes(blob)
     print("BLIND_KEY_SHA256", hashlib.sha256(blob).hexdigest(), flush=True)
+    same = sum(v["no_visible_change"] for v in key.values())
+    print("NO_VISIBLE_CHANGE", same, "of", len(key), flush=True)  # C5: printed, not hidden
     print("REAL_DONE", flush=True)
 
 

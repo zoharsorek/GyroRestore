@@ -6646,3 +6646,13 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Otherwise report that the correctable recipe error is not GyroDeblurNet's bottleneck, and stop this line.
   - Step 2's own design (a differentiable field, its gates, its R20 check) is pre-registered separately, after step 1.
 - **Not done:** the add-on on the retired s32 chain; a longer arm A or arm B (§33 (4): user decision).
+- **Audit conditions (dfb47a4 cleared with C1–C5):**
+  - C1 (test): a zero pred reproduces the B6-fair field exactly.
+  - C2 (test): the real-path correction inverts a known corruption written as a gyro.txt stream (t_d, bias, dr, OIS gain) to 1e-9.
+  - C3: report gdn_recipe − gdn_full with its LB, and the gap gdn_true − gdn_recipe (summary `gap_true_minus_recipe`): the headroom step 2 would have to recover.
+  - C4 (descriptive): |RecipeNet pred| in SD units on R20 vs on the 102 synthetic frames, median and 90th percentile per field. If the real corrections stay much smaller than the synthetic ones, a passed step-2 rule goes to the user as "synthetic headroom exists, real applicability unshown", not as a plain proceed.
+  - C5: per R20 scene, mean and max |b6 − b6_recipe| (in /255 units). Scenes with a mean below 1/255 are marked "no visible change" in the key, and their count is printed. A blind choice between identical pictures is not a result.
+  - The step-2 rule (+0.4 dB, LB > 0) is necessary, not sufficient.
+  - **R20 is a monitor set: look at it, never tune on it.**
+  - Mechanics already seen (CPU, 2 scenes): scene 002 shows no visible change (0.07/255); scene 005 changes by a mean of 3.8/255, max 152, from a correction of a few hundredths of an SD.
+- **GPU:** L4 (the known 1.7 u/h rate and the tested gated launcher). Expected ≈ 0.85 u; ceiling (0.15 + 1.0) × 1.7 ≈ 1.95 u.

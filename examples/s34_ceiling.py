@@ -131,6 +131,8 @@ def main() -> None:
         if lk.any() and (~lk).any():
             g |= {"leaked": float(diff[lk].mean()), "clean": float(diff[~lk].mean())}
         summary[f"gain_{k}"] = g
+    gap = col("gdn_true") - col("gdn_recipe")  # C3: what step 2 would have to recover
+    summary["gap_true_minus_recipe"] = {"all": float(gap.mean()), "median": float(np.median(gap))}
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     print("SUMMARY", json.dumps(summary), flush=True)
     print("EVAL_DONE", flush=True)

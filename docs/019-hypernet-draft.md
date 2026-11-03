@@ -6654,5 +6654,5 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - C5: per R20 scene, mean and max |b6 − b6_recipe| (in /255 units). Scenes with a mean below 1/255 are marked "no visible change" in the key, and their count is printed. A blind choice between identical pictures is not a result.
   - The step-2 rule (+0.4 dB, LB > 0) is necessary, not sufficient.
   - **R20 is a monitor set: look at it, never tune on it.**
-  - Mechanics already seen (CPU, 2 scenes): scene 002 shows no visible change (0.07/255); scene 005 changes by a mean of 3.8/255, max 152, from a correction of a few hundredths of an SD.
+  - Mechanics already seen (CPU, 2 scenes): scene 002 shows no visible change (0.07/255); scene 005 changes by a mean of 3.8/255, max 152, from a correction of a few hundredths of an SD. That is the same sensitivity behind GyroDeblurNet's blow-ups: on real scenes a large change can be instability, not improvement, so a visible change counts only through the blind gallery, never through |Δ| or NR alone (auditor).
 - **GPU:** L4 (the known 1.7 u/h rate and the tested gated launcher). Expected ≈ 0.85 u; ceiling (0.15 + 1.0) × 1.7 ≈ 1.95 u.

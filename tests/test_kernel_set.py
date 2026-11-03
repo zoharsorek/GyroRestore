@@ -275,3 +275,26 @@ def test_step_zero_arm_b_model_is_published_gyrodeblurnet_on_a_real_window():
         half = torch.full((1,), 0.5)  # the curriculum path too
         out = model(b.y, b.field, b.geometry, b.inputs_h, b.sigma_n, b.gyro, b.recipe, half)
         assert torch.equal(out["x_hat"], want)
+
+
+@pytest.mark.skipif(not (FRAMES.exists() and GDN.exists()), reason="frames or weights missing")
+def test_arm_c_starts_at_gyrodeblurnet_and_trains_recipenet_through_it():
+    """019 §34 arm C: a zero RecipeNet's native field ≈ the B6-fair field, so step 0 is the
+    published GyroDeblurNet; the image loss reaches RecipeNet (not the frozen network)."""
+    from gyrorestore.training.datasets.chain import collate
+    from gyrorestore.training.datasets.frames import FramePatches
+    from gyrorestore.training.lightning_modules.kset_module import KernelSetModel
+
+    cfg = kset.arm_c().model
+    cfg.gdn_checkpoint = str(GDN)
+    model = KernelSetModel(cfg).train()
+    assert not model.backbone.training
+    assert not any(p.requires_grad for p in model.backbone.parameters())
+    b = collate([FramePatches(str(FRAMES), "val", str(GYRO), frames=1, field=True)[0]])
+    out = model(b.y, None, b.geometry, b.inputs_h, b.sigma_n, b.gyro, case=b.case, box=b.box)
+    with torch.no_grad():
+        want = gyrodeblur.load_network(GDN)(b.y, b.field, b.field, 100)
+    torch.testing.assert_close(out["x_hat"].detach(), want, atol=2e-3, rtol=0)
+    (out["x_hat"] - b.sharp).abs().mean().backward()
+    grads = [p.grad for p in model.recipe.parameters() if p.grad is not None]
+    assert grads and any(g.abs().sum() > 0 for g in grads)

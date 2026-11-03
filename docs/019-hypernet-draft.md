@@ -6774,3 +6774,26 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - **Drone:** uninterpretable (out of regime, axes unverified).
   - **Reading:** in their current trained form, neither add-on enhances GyroDeblurNet **on R20 (20 dev-monitor scenes, blind visual)**. The only effect observed there is harm, through the OIS term. The sealed GBR set (the real claim set) is untouched.
 - **§34 GPU spend:** s34s1-1301 ≈ 0.2 u (false mount stop), s34s1b-1306 ≈ 0.6 u (import crash), s34s1c-1343 ≈ 0.6 u (step 1 readings): **≈ 1.4 u**, of which ≈ 0.8 u was waste. Everything else ran on the Mac CPU.
+
+### §34 step 2: arm C, RecipeNet trained through the frozen GyroDeblurNet (pre-registered 3 Nov, before any arm C output; user: "lets try b first", i.e. testing whether a different training signal teaches RecipeNet what direct supervision did not)
+
+- **Design:** RecipeNet (warm start from §32; t_d scale head fresh) gives corrected rates (timing, bias, alignment). **log_ois is forced to 0** (the OIS prior is unmeasured and hurt on R20). The rates feed a differentiable native field (kernel_set.native_field = fair_field to 2e-4 px, tested with gradients), then the published GyroDeblurNet, frozen in eval mode, outputs the image.
+  - Only RecipeNet trains (277K params).
+  - Loss: masked image L1 + the aux recipe_mse and td_nll at a 10 % share (auditor S2: keeps the correction physical).
+  - Training: s32-fast, 500 frames × 2 windows × 4 epochs = 500 steps at batch 8; LR 5e-4; 50-step warm-up, then cosine; no curriculum.
+  - The synthetic inputs keep the full §26 perturbation (OIS included), which arm C cannot correct.
+- **Reference points (102 val frames, full frame):**
+  - gdn_full 25.44;
+  - ceiling = the true correction without OIS: +0.51 dB (LB +0.27, median +0.055);
+  - start = the §32 RecipeNet without OIS: −0.04 dB.
+- **Readings** (examples/s34_ceiling.py --no-ois with the arm C checkpoint as --chain-ckpt; gdn_true is re-scored without OIS in the same run):
+  - gain over gdn_full with LB;
+  - **S1:** typical frames (excluding the 3 blow-ups), mean with LB and median;
+  - **S3:** frames below −0.5 dB, with panels of the worst 3;
+  - share of the no-OIS headroom captured (gain / gdn_true's gain);
+  - **S2:** |pred − true| per field and the error of the corrected field against the true one, arm C vs the §32 RecipeNet.
+- **Pass (synthetic):** S1 typical LB > 0 AND typical median > 0, AND S2 recipe error not larger than §32's (otherwise flag "possible exploitation"). Expected difficulty: the ceiling's median is only +0.055 dB.
+- **Real (S4):** examples/s34_real.py --no-ois with the arm C checkpoint on R20 (blind gallery, changed-scene count, real |pred| distribution); answers committed before keys; no tuning. Any real claim stays for the sealed GBR.
+- **S5:** the 43/102 leak caveat with the 59-clean secondary (the oracle shows the same leaked − clean gap).
+- **S6:** L4 via launch_gated.sh, an import preflight, cost from the CostGuard pace (arm B's 0.00126 u/step suggests about 0.65 u to train). The user's go is required.
+- **CPU mechanics:** dev_c trains (4 steps × 2 epochs, 277K trainable); the eval runs with the dev checkpoint (3 frames, --no-ois); a test shows step 0 ≈ GyroDeblurNet (atol 2e-3) and the image loss reaching RecipeNet.

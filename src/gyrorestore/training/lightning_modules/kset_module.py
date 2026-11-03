@@ -14,11 +14,12 @@ from ml_collections import ConfigDict
 from torch import Tensor, nn
 
 from gyrorestore import gyrodeblur, kernel_set
+from gyrorestore.recipe_head import FIELDS
 from gyrorestore.training.base import BaseLightningModule
 from gyrorestore.training.losses.chain import masked_l1
 from gyrorestore.training.metrics import build_stage_metrics
 
-ARMS = ("A", "B")
+ARMS = ("A", "B", "C")  # C (019 §34): RecipeNet → its corrected native field → frozen GDN
 
 
 class KernelSetLoss(nn.Module):
@@ -43,6 +44,11 @@ class KernelSetModel(nn.Module):
             raise ValueError(f"model.arm {self.arm!r} not in {ARMS}")
         torch.manual_seed(cfg.get("init_seed", 0))
         self.recipe = kernel_set.UncertainRecipeHead(**dict(cfg.recipe))
+        self.set_build_s = 0.0
+        if self.arm == "C":  # no add-on: only RecipeNet trains, through the published network
+            self.backbone = gyrodeblur.load_network(cfg.gdn_checkpoint).eval().requires_grad_(False)
+            self.drop_ois = bool(cfg.get("drop_ois", True))  # 019 §34: OIS prior unmeasured
+            return
         self.encoder = kernel_set.KernelSetEncoder(**dict(cfg.encoder))
         backbone = (
             gyrodeblur.load_network(cfg.gdn_checkpoint) if self.arm == "B" else gyrodeblur.network()
@@ -50,11 +56,17 @@ class KernelSetModel(nn.Module):
         self.restorer = kernel_set.KernelSetRestorer(
             backbone, frozen=self.arm == "B", tokens=cfg.encoder.get("out", 64)
         )
-        self.set_build_s = 0.0
+
+    def train(self, mode: bool = True) -> KernelSetModel:
+        super().train(mode)
+        if self.arm == "C":
+            self.backbone.eval()  # frozen in eval mode, as arm B's backbone
+        return self
 
     def forward(self, y: Tensor, field: Tensor | None, geometry: list, inputs_h: Tensor,
                 sigma_n: Tensor, gyro: Tensor, labels: Tensor | None = None,
-                alpha: Tensor | None = None) -> dict[str, Tensor]:  # fmt: skip
+                alpha: Tensor | None = None, case: Tensor | None = None,
+                box: Tensor | None = None) -> dict[str, Tensor]:  # fmt: skip
         """y: B×3×H×W (a window or the full frame, each geometry's box matching); field: arm B's
         B×16×H/2×W/2 (None in arm A); labels, alpha: the curriculum's blend (None: α = 1).
         Returns: recipe, scale, x_hat, mass."""
@@ -66,6 +78,18 @@ class KernelSetModel(nn.Module):
             used = a * recipe + (1 - a) * labels  # curriculum: residual error × α
         shape = tuple(y.shape[-2:])
         tick = time.perf_counter()
+        if self.arm == "C" and self.drop_ois:  # the field ignores the OIS-gain output
+            used = used.clone()
+            used[:, FIELDS.index("log_ois")] = 0.0
+        if self.arm == "C":  # each window's field from its corrected rates (CPU float64 graph)
+            fields = [
+                kernel_set.native_field(g, int(case[i]), int(box[i][0]), int(box[i][1]), shape,
+                                        used[i])
+                for i, g in enumerate(geometry)
+            ]  # fmt: skip
+            self.set_build_s = time.perf_counter() - tick
+            f = torch.stack(fields).to(y.device)
+            return {"recipe": recipe, "scale": scale, "x_hat": self.backbone(y, f, f, 100)}
         d, t, mass = [], [], []
         for i, g in enumerate(geometry):
             h, ti, mi = kernel_set.trajectory(g, used[i], scale[i])
@@ -92,6 +116,8 @@ class KernelSetLightningModule(BaseLightningModule):
         self.model = KernelSetModel(config.model)
         if self.model.arm == "B":  # pinned by the published checkpoint's SHA, refilled on load
             self.checkpoint_excluded = ("model.restorer.backbone.",)
+        if self.model.arm == "C":
+            self.checkpoint_excluded = ("model.backbone.",)
         self.loss_fns = nn.ModuleDict({"chain": KernelSetLoss()})
         self.loss_weights = dict(config.loss.weights)
         self.metrics = build_stage_metrics(config.get("metrics", []))
@@ -111,7 +137,7 @@ class KernelSetLightningModule(BaseLightningModule):
 
     def outputs(self, batch: Any) -> dict[str, Any]:
         out = self.model(batch.y, batch.field, batch.geometry, batch.inputs_h, batch.sigma_n,
-                         batch.gyro, batch.recipe, batch.alpha)  # fmt: skip
+                         batch.gyro, batch.recipe, batch.alpha, batch.case, batch.box)  # fmt: skip
         mask = batch.valid > 0
         if batch.tile_ok is not None:
             mask = mask & batch.tile_ok[:, None]

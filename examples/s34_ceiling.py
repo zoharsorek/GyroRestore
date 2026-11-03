@@ -34,6 +34,7 @@ from s33_eval import BLOWUPS, BOX, REPORTS, chain_recipe, lower_bound, psnr, sha
 from gyrorestore import gyrodeblur, hprime, kernel_set  # noqa: E402
 from gyrorestore.benchmark import K  # noqa: E402
 from gyrorestore.operator import valid_mask  # noqa: E402
+from gyrorestore.recipe_head import FIELDS  # noqa: E402
 from gyrorestore.training.callbacks import encode_display  # noqa: E402
 from gyrorestore.training.configs.s32.e2e import VAL_MONITOR  # noqa: E402
 from gyrorestore.training.datasets.chain import collate  # noqa: E402
@@ -46,6 +47,7 @@ from gyrorestore.training.datasets.frames import (  # noqa: E402
 from gyrorestore.training.losses.chain import masked_l1  # noqa: E402
 
 ARMS = ("identity", "gdn_full", "gdn_true", "gdn_recipe")
+OIS = FIELDS.index("log_ois")
 
 
 def main() -> None:
@@ -54,6 +56,7 @@ def main() -> None:
         a.add_argument(k, required=True)
     a.add_argument("--device", default="cuda")
     a.add_argument("--limit", type=int, default=0, help="first N frames (mechanics only)")
+    a.add_argument("--no-ois", action="store_true", help="gdn_true/gdn_recipe with log_ois = 0")
     args = a.parse_args()
     out, dev = Path(args.out), torch.device(args.device)
     (out / "panels").mkdir(parents=True, exist_ok=True)
@@ -74,6 +77,10 @@ def main() -> None:
             top, left = (int(v) for v in b.box[0])
             assert (top, left) == BOX, f"case {case}: window {top, left} != §32 {BOX}"
             pred = recipe(b.inputs_h.to(dev), b.sigma_n.to(dev), b.gyro.to(dev))[0]
+            true = b.recipe[0].clone()
+            if args.no_ois:  # 019 §34 arm C: the OIS-gain term is not corrected
+                pred, true = pred.clone(), true
+                pred[OIS] = true[OIS] = 0.0
             h, w = hprime.poses(b.geometry[0], pred)
             valid = valid_mask(h.float(), w.float(), (WINDOW, WINDOW))
             if not (valid & (b.light[0, 0] == 0)).any():
@@ -91,7 +98,7 @@ def main() -> None:
                 return x[..., top : top + WINDOW, left : left + WINDOW]
 
             xs = {"identity": b.y.to(dev), "gdn_full": run(None),
-                  "gdn_true": run(b.recipe[0]), "gdn_recipe": run(pred.cpu())}  # fmt: skip
+                  "gdn_true": run(true), "gdn_recipe": run(pred.cpu())}  # fmt: skip
             t = b.sharp.to(dev)
             rec = {"case": case, "leaked": case in leaked, "mask_px": float(mask.sum()),
                    "recipe_pred": pred.cpu().tolist(),
@@ -130,6 +137,11 @@ def main() -> None:
              "median": float(np.median(diff)), "improved": int((diff > 0).sum())}  # fmt: skip
         if lk.any() and (~lk).any():
             g |= {"leaked": float(diff[lk].mean()), "clean": float(diff[~lk].mean())}
+        typical = ~np.isin([r["case"] for r in rows], BLOWUPS)  # §34 S1: typical frames
+        g |= {"typical_mean": float(diff[typical].mean()),
+              "typical_lower_bound": lower_bound(diff[typical], rng),
+              "typical_median": float(np.median(diff[typical])),
+              "below_minus_0.5": int((diff < -0.5).sum())}  # fmt: skip  # S3
         summary[f"gain_{k}"] = g
     gap = col("gdn_true") - col("gdn_recipe")  # C3: what step 2 would have to recover
     summary["gap_true_minus_recipe"] = {"all": float(gap.mean()), "median": float(np.median(gap))}

@@ -71,7 +71,8 @@ def chain_recipe(path: str, dev: torch.device):
     state = torch.load(path, map_location="cpu", weights_only=False)["state_dict"]
     head = RecipeHead()
     head.load_state_dict({k[len("model.recipe.") :]: v for k, v in state.items()
-                          if k.startswith("model.recipe.")})  # fmt: skip
+                          if k.startswith("model.recipe.")
+                          and not k.startswith("model.recipe.scale.")})  # fmt: skip  # §34 arm C
     return head.to(dev).eval()
 
 

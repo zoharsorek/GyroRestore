@@ -248,6 +248,65 @@ def clean_field(g: hprime.Geometry, top: int, left: int, size: int | tuple) -> T
                           top, left, size)  # fmt: skip
 
 
+def _rotation(a: Tensor) -> Tensor:
+    """The vendored generator's compute_rotation_matrix: Rx(−a_x) Ry(−a_y) Rz(a_z), batched."""
+    one, zero = torch.ones_like(a[:, 0]), torch.zeros_like(a[:, 0])
+    cx, sx = torch.cos(-a[:, 0]), torch.sin(-a[:, 0])
+    cy, sy = torch.cos(-a[:, 1]), torch.sin(-a[:, 1])
+    cz, sz = torch.cos(a[:, 2]), torch.sin(a[:, 2])
+    rx = torch.stack([one, zero, zero, zero, cx, -sx, zero, sx, cx], -1).view(-1, 3, 3)
+    ry = torch.stack([cy, zero, sy, zero, one, zero, -sy, zero, cy], -1).view(-1, 3, 3)
+    rz = torch.stack([cz, sz, zero, -sz, cz, zero, zero, zero, one], -1).view(-1, 3, 3)
+    return rx @ ry @ rz
+
+
+def native_field(g: hprime.Geometry, case: int, top: int, left: int, size: int | tuple,
+                 pred: Tensor | None = None) -> Tensor:  # fmt: skip
+    """019 §34 arm C: fair_field in torch, differentiable in pred (float64 on the CPU): the
+    vendored generator's 8 rotations (rates interpolated 2 steps per interval, × 10/8 of each
+    interval), chained from the exposure middle into 9 point homographies, the case's centre
+    shift, encoded on the window. Equals fair_field (test_s34)."""
+    import numpy as np
+
+    from gyrorestore.recipe import supplement_corruption
+
+    rates = hprime.model_rates(g, hprime.correction(pred))
+    t_ns = torch.round(g.frame * 1e9)
+    dt = (t_ns[1:] - t_ns[:-1]) * (10 / 8) * 1e-9
+    idx = [i for i in range(10) if i % 5 != 4]
+    step = torch.tensor([2 * (i % 5) for i in idx], dtype=rates.dtype)[:, None] / 8
+    ang = (rates[idx] + (rates[[i + 1 for i in idx]] - rates[idx]) * step) * dt[idx, None]
+    rot = _rotation(ang)
+    k = g.k
+    k_inv = torch.linalg.inv(k)
+    eye = torch.eye(3, dtype=rates.dtype)
+    pro, r = [], eye
+    for i in range(4, 8):
+        r = rot[i] @ r
+        pro.append(k @ r @ k_inv)
+    pre, r = [], eye
+    for i in range(3, -1, -1):
+        r = r @ rot[i]
+        pre.append(k @ r @ k_inv)
+    poses = torch.stack([*[torch.linalg.inv(h) for h in pre[::-1]], eye, *pro])  # = generate's
+    _, shift = supplement_corruption(11, np.random.default_rng(case + hprime.FAIR_SEED_OFFSET))
+    t = torch.tensor([[1, 0, shift[0]], [0, 1, shift[1]], [0, 0, 1.0]], dtype=rates.dtype)
+    poses = t @ poses @ torch.linalg.inv(t)
+    if top % 2 or left % 2:
+        raise ValueError("the field window needs an even (top, left)")
+    h, w = (size, size) if isinstance(size, int) else size
+    ys, xs = torch.meshgrid(
+        torch.arange(top, top + h, 2, dtype=rates.dtype),
+        torch.arange(left, left + w, 2, dtype=rates.dtype),
+        indexing="ij",
+    )
+    src = torch.stack([xs, ys, torch.ones_like(xs)], -1)
+    moved = torch.einsum("kij,hwj->khwi", poses, src)
+    points = moved[..., :2] / moved[..., 2:]
+    field = torch.cat([points[i + 1] - points[i] for i in range(8)], -1)
+    return field.permute(2, 0, 1).float()
+
+
 def _encode_window(poses, top: int, left: int, size: int | tuple) -> Tensor:
     """motion_field.encode on the window's sub-grid of the frame's even pixels: 16 × h/2 × w/2
     for size = h (square) or (h, w); (0, 0, (720, 1280)) is the released full-frame field."""

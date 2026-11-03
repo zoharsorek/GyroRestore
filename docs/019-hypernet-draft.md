@@ -6660,3 +6660,19 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - s34s1-1301 was stopped by a false mount re-check (one dropped exec), ≈ 0.2 u. Fixed in 8800a6b (3 retries).
   - s34s1b-1306: both scripts crashed on import, ≈ 0.6 u. pyiqa pulls matplotlib, which rejects Colab's exported MPLBACKEND (inline). The local checks missed it because the Mac had neither pyiqa nor that variable. Fixed in 7250296 (MPLBACKEND=Agg), plus an import preflight after any VM-side package install (every script's --help, and import pyiqa).
   - Waste on §34 so far ≈ 0.8 u.
+- **Step 1 readings (s34s1c-1343 on 88c0bc0; SSD s34-step1; PREFLIGHT_OK, PULL_VERIFIED, MIRRORED; auditor-verified):**
+  - **Synthetic (pre-registered):**
+    - gdn_full 25.44 (vs s32 within 0.012 dB);
+    - **gdn_true 27.78: gain +2.34 dB, LB +1.58**; median +0.24; 77/102 improved;
+    - **gdn_recipe 26.59: gain +1.15 dB, LB +0.56**; median +0.003; 55/102 improved;
+    - gap true − recipe 1.19 (median 0.21);
+    - blow-ups 2047 / 2235 / 1183: true 19.0 / 25.9 / 28.6; recipe 18.9 / 17.9 / 25.8; gdn_full 6.2 / 1.3 / 7.0.
+    - **Step-2 rule PASSED.**
+  - **Exploratory:**
+    - Excluding the 3 blow-ups: true +1.82 (LB +1.22), recipe +0.70 (LB +0.26; median 0.002).
+    - Recipe: 8 frames below −0.5 dB. These are RecipeNet mis-corrections, not noise (the auditor's panel of the worst, 3423: blurrier, with motion streaks left).
+  - **Panels** (me: 2235, 3629; auditor: also 3423 and random 2218, 1050): on failure frames, gdn_true and gdn_recipe are real restorations (structure recovered, no saturation), unlike §33. Typical frames are indistinguishable.
+  - **Leak:** leaked − clean is about +0.9 dB for BOTH recipe (LB −0.37) and the training-free oracle gdn_true (LB −0.68; frame bootstrap, auditor). So the gap reflects which frames are leaked (harder, more blow-ups), not memorisation; flag false.
+  - **C4:** RecipeNet under-corrects everywhere. |pred| median 0.01–0.13 SD per field, against |labels| about 0.45. Real and synthetic |pred| are alike (p90 e.g. log_ois 1.79 / 1.78), so the "real smaller" branch is not triggered.
+  - **R20:** zero_ok 20/20. **No visible change on 15/20 scenes**; changed: 005, 014, 024, 028, 053. The blind gallery has gone to the user (key sha a76a7eb4…). NR metrics are read only after the judgment. Real benefit is not yet shown.
+- **Reading:** correcting the gyro input is where GyroDeblurNet's headroom is (oracle +2.3 dB). The §32 RecipeNet captures half the mean, but only through failure frames, because it under-corrects. Step 2 (arm C) must make RecipeNet correct more, physically, and help typical frames.

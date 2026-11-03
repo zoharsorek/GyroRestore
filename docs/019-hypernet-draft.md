@@ -6731,3 +6731,5 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - **Uninterpretable for comparing methods:** a bad output cannot be separated from a wrong axis assumption.
 - **Protocol:** blind galleries, with the user's answers committed verbatim before any key is opened; changed-scene counts; NR metrics only after judgment.
 - **Compute:** Mac CPU where it fits in about 30 min per step (the user is told), otherwise a quoted GPU job with the user's go.
+- **Add-on analysis, step 1 result (pre-registered, R20-informed):** RecipeNet with log_ois = 0 gives **NO_VISIBLE_CHANGE on 19 of 20** R20 scenes (zero_ok 20/20; only 005 changed, mean 1.03/255; key sha 22911df1…; SSD s34-real-noois with images.tar plus sidecars). Reading: **no effect on R20**, as predicted. Scene 005 goes into the blind gallery.
+- **Timing correction:** the step-2 CPU figure of "~15 min per scene" came from CPU contention with the concurrent step-1 run. Alone, a scene takes 28 s, so steps 2 and 3 run on the Mac CPU (about 10 min each, step 3 strictly after step 2) and the prepared GPU job (1a87e66) is not used.

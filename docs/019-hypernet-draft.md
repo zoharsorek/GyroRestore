@@ -6606,3 +6606,9 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
     - Evidence: arm A's projection was 1.03 u at step 15 and 0.57 u at step 125. Arm B's step-15 projection recomputes to ≤ 0.67 u. The pace (0.00126 u/step) and the aux cost (0.00082 u/batch) are an exact solve of 2 equations (timing and pilot spend at step 15), not an independent check; b3's own gate.json confirms it.
   - **Waste:** about 1.6 u (attempt 1 ≈ 1.2, arm B relaunch ≈ 0.4). The steps-15 evals of both are never cited (SSD NOTE.txt).
   - **Stopping rule (auditor):** if arm B fails again for any infrastructure reason, there is no further relaunch without a fresh user decision.
+- **Arm A reading (pilot, 194b559, s33_eval.py on 102 frames; SSD s33-pilot-a2, partly via the Drive mirror per its NOTE.txt):**
+  - model_full 20.19 dB (window 20.22) vs gdn_full 25.44 and identity 18.84. **Gate FAILED** (needs ≥ 23.55 AND ≥ 23.44).
+  - Gain over gdn_full −5.25 dB, LB −6.15. Leaked − clean +1.36 dB, LB −0.47: memorisation flag false.
+  - Panels (auditor): the output is the blurred input, slightly smoothed, with no recovered structure. Its blow-up-case scores (2047 / 2235 / 1183: 13.7 / 19.2 / 18.0 vs identity 12.8 / 19.0 / 17.9) come from staying near identity, not from robustness.
+  - Reading: 500 steps (4 epochs × 500 frames) of training the GyroDeblurNet backbone from scratch learn almost no deblurring. The pilot cannot separate "design bad" from "far too little training" (GyroDeblurNet trained 300 epochs on 14,600 samples). It fails as pre-registered. Per §33 (4): no full arm A run without a new user decision.
+- **Arm B relaunch:** s33pb3-1102 ran no job (an ungated upload failure, then Drive was unmounted; ≈ 0.25 u). s33pb4-1111 was launched without an explicit fresh go under the stopping rule; the user was told afterwards. Gated launcher: jobs/s32_fast/launch_gated.sh. Infrastructure waste is now about 1.85 u.

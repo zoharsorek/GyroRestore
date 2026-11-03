@@ -6700,3 +6700,9 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
     - GyroDeblurNet's own synthesis does not model OIS.
     - The planned empirical check (observed vs gyro-predicted blur extent on calibration scenes) was never run.
   - **Reading:** the synthetic headroom found in step 1 is mostly an artefact of our own unverified OIS-gain corruption, and the R20 result fits that: the correction hurt, through the OIS term. The B6-fair baseline is also handicapped on synthetic data by that same assumption.
+- **Which sets carry the OIS prior (code check, nothing unsealed; auditor point 1):**
+  - **Sealed S-test and dev150 (§10c B6-fair):** examples/s_fair_eval.py:84–86, supplement_corruption only (GyroDeblurNet's own white noise and centre shift). **No OIS, t_d, bias or dr.** The sealed-test criterion is not inflated by the OIS assumption, provided the final scoring script pins §10c's field. That script is not written yet and must be pre-registered so.
+  - **The §26–§34 dev monitor** (s30-table records; s32-fast; the 102 val frames): examples/s30_table.py:87–92, perturb.sample (OIS_P 0.5, OIS_RANGE (0.3, 1.0) at perturb.py:30), scaled by k.
+  - **Caveat attached to every synthetic comparison against GyroDeblurNet on those frames:** §26 run 2 / feasibility2; §30 W / the s30 table; §31 table draws (not the k = 0 S50 path); §32 fast run and val baselines (gdn_fair 25.44); §33 pilot; §34 step 1. They were all made under the unmeasured §26 OIS prior.
+  - **Under (b), the oracle ceiling** is about +0.5 dB on the mean and about 0 on a typical frame (median +0.055).
+  - The T3 re-score ran on the Mac CPU (~10 min). Its numerics are exploratory, within about 0.01 dB of GPU.

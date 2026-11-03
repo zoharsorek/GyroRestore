@@ -6,6 +6,7 @@
 # always ends the log.
 nvidia-smi --query-gpu=name,memory.total --format=csv > /content/gpu.txt; nproc > /content/nproc.txt
 source /content/prelude.sh
+export MPLBACKEND=Agg  # pyiqa pulls matplotlib; Colab exports its inline backend, which it rejects (3 Nov)
 cp /content/gpu.txt /content/nproc.txt $OUT/
 T() { python3 -c "import json; print(json.load(open('/content/launch.json'))['timeouts_min']['$1'])"; }
 mkdir -p /content/r20 && tar -xf /content/r20.tar -C /content/r20 || echo "STEP_FAIL r20_untar $(date +%T)"

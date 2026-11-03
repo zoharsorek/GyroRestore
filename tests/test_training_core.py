@@ -256,6 +256,15 @@ def test_cost_guard_gates_flags_and_stops_gracefully_at_the_cap(tmp_path: Path, 
     guard.on_train_batch_end(trainer, module)
     assert "projected_units" in guard.gate["failed"] and trainer.should_stop
     assert (tmp_path / "gate.json").exists() and (tmp_path / "checkpoints/gate.ckpt").exists()
+    bare = CostGuard(cap_units=1.0, units_per_hour=1.7, gate_step=0)  # kset: no monitors logged
+    bare.on_train_start(trainer)
+    bare.on_train_epoch_start(trainer)
+    bare._run_gate(trainer, SimpleNamespace(), {"projected_units": 0.0})
+    assert bare.gate["loss_area"] == bare.gate["nonfinite_steps"] == "n/a"  # skipped, not NaN
+    assert not {"loss_area", "nonfinite_steps", "tile_masked_share"} & set(bare.gate["failed"])
+    module.monitor["train"]["loss_area"] = [0.5]
+    bare._run_gate(trainer, module, {"projected_units": 0.0})
+    assert "loss_area" in bare.gate["failed"]
     trainer.should_stop = False
     guard.on_train_epoch_end(trainer)
     assert "COST_FLAG" in capsys.readouterr().out and not trainer.should_stop  # flag, no stop

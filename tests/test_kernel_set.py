@@ -237,3 +237,41 @@ def test_the_loader_valid_is_under_the_true_corrected_operator():
     raw = valid_mask(crop_homographies(row["homographies"], left, top).float(),
                      row["weights"].float(), (WINDOW, WINDOW))  # fmt: skip
     assert not torch.equal(raw, want)
+
+
+def test_arms_share_the_effective_batch_and_the_ramp_point():
+    """Auditor Q2 (3 Nov): arm A is batch 4 × accumulate 2; its ramp, counted in micro-batches,
+    ends at the same 40 % of training as arm B's, and its aux calibration sees as many samples."""
+    from gyrorestore.training.configs.s33 import kset
+
+    share = {}
+    for name in ("arm_a", "arm_b"):
+        cfg = getattr(kset, name)()
+        s, acc = cfg.data.train.batch_sampler, cfg.training.accumulate_grad_batches
+        assert s.batch * acc == 8
+        share[name] = (s.ramp / (s.steps * cfg.training.max_epochs),
+                       cfg.callbacks[0]["params"]["batches"] * s.batch)  # fmt: skip
+    assert share["arm_a"] == share["arm_b"]
+
+
+@pytest.mark.skipif(not (FRAMES.exists() and GDN.exists()), reason="frames or weights missing")
+def test_step_zero_arm_b_model_is_published_gyrodeblurnet_on_a_real_window():
+    """Auditor Q3 (3 Nov): the full arm B path (RecipeNet, scale, trajectory, cell sets, encoder,
+    add-on, the loader's fair field), not the restorer alone, is GyroDeblurNet at step 0."""
+    from gyrorestore.training.datasets.chain import collate
+    from gyrorestore.training.datasets.frames import FramePatches
+    from gyrorestore.training.lightning_modules.kset_module import KernelSetModel
+
+    cfg = kset.arm_b().model
+    cfg.gdn_checkpoint = str(GDN)
+    model = KernelSetModel(cfg).eval()
+    val = FramePatches(str(FRAMES), "val", str(GYRO), frames=1, field=True)
+    b = collate([val[0]])
+    published = gyrodeblur.load_network(GDN)
+    with torch.no_grad():
+        want = published(b.y, b.field, b.field, 100)
+        out = model(b.y, b.field, b.geometry, b.inputs_h, b.sigma_n, b.gyro)["x_hat"]
+        assert torch.equal(out, want)
+        half = torch.full((1,), 0.5)  # the curriculum path too
+        out = model(b.y, b.field, b.geometry, b.inputs_h, b.sigma_n, b.gyro, b.recipe, half)
+        assert torch.equal(out["x_hat"], want)

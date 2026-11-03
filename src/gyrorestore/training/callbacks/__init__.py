@@ -108,22 +108,26 @@ class CostGuard(L.Callback):
 
     def _run_gate(self, trainer, pl_module, cost) -> None:
         train = getattr(pl_module, "monitor", {}).get("train", {})
-        mean = lambda v: float(np.nanmean(v)) if v else float("nan")  # noqa: E731
+        mean = lambda v: float(np.nanmean(v)) if v else "n/a"  # noqa: E731
+        nonfinite = getattr(pl_module, "nonfinite", None)  # kset raises instead of counting
         checks = {
-            "nonfinite_steps": int(getattr(pl_module, "nonfinite", 0)),
+            "nonfinite_steps": "n/a" if nonfinite is None else int(nonfinite),
             "loss_area": mean(train.get("loss_area", [])),
             "tile_masked_share": mean(train.get("tile_masked", [])),
             "data_wait": self._wait_share(),
             "deterministic": torch.are_deterministic_algorithms_enabled(),
         }
-        failed = [k for k, bad in (
-            ("projected_units", cost["projected_units"] > self.cap),
-            ("nonfinite_steps", checks["nonfinite_steps"] > 0),
-            ("loss_area", checks["loss_area"] < 0.8),
-            ("tile_masked_share", checks["tile_masked_share"] > 0.10),
-            ("data_wait", checks["data_wait"] > self.max_wait),
-            ("deterministic", not checks["deterministic"]),
-        ) if bad]  # fmt: skip
+        # a check whose monitor this module doesn't log is "n/a" and skipped, never a NaN that
+        # passes vacuously (auditor, 3 Nov)
+        tests = {
+            "nonfinite_steps": lambda v: v > 0,
+            "loss_area": lambda v: v < 0.8,
+            "tile_masked_share": lambda v: v > 0.10,
+            "data_wait": lambda v: v > self.max_wait,
+            "deterministic": lambda v: not v,
+        }
+        failed = ["projected_units"] if cost["projected_units"] > self.cap else []
+        failed += [k for k, bad in tests.items() if checks[k] != "n/a" and bad(checks[k])]
         self.gate = cost | checks | {"failed": failed}
         root = Path(trainer.default_root_dir)
         (root / "gate.json").write_text(json.dumps(self.gate, indent=1) + "\n")

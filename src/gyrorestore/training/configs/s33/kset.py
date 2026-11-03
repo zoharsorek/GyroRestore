@@ -26,10 +26,17 @@ MODULE = "gyrorestore.training.lightning_modules.kset_module:KernelSetLightningM
 GDN = str(Path.home() / "thesis/weights/gdn_synth_epoch300.pt")
 FRAMES_N, PER_FRAME, BATCH, EPOCHS, RAMP = 500, 2, 8, 4, 0.4
 LR = {"recipe": 5e-4, "encoder": 1e-3, "restorer": 1e-3}
+# arm B add-ons on the frozen GyroDeblurNet: Adam moves each zero-init weight ≈ lr per step; at
+# 1e-3 the timing smoke's arm B fell 2.1 → 2.7 dB below GyroDeblurNet by steps 15 → 40 (2 dev-val
+# frames, step 0 exact; auditor Q3, 3 Nov). The one pre-pilot LR change; warm-up in both arms.
+LR_B = {"recipe": 5e-4, "encoder": 1e-4, "restorer": 1e-4}
+WARMUP = 50  # optimizer steps, linear
 CLIP, AUX_SHARE, AUX_BATCHES, WORKERS = 1.0, 0.1, 50, 4
 
 
-def _config(arm: str) -> ConfigDict:
+def _config(arm: str, batch: int = BATCH, accumulate: int = 1) -> ConfigDict:
+    """batch × accumulate = the effective batch (8 in both arms); the ramp and the aux calibration
+    count micro-batches, so both scale with accumulate: the same share of training, same samples."""
     cfg = base.get_config()
     cfg.lightning_module = MODULE
     cfg.paths.frames = ""
@@ -46,14 +53,17 @@ def _config(arm: str) -> ConfigDict:
     cfg.training.max_epochs = EPOCHS
     cfg.training.optim.param_groups = [
         {"modules": (f"model.{name}",), "lr": lr, "clip": CLIP, "name": name}
-        for name, lr in LR.items()
+        for name, lr in (LR_B if arm == "B" else LR).items()
     ]
+    cfg.training.scheduler.warmup = WARMUP
     cfg.callbacks = [{
         "cls": "gyrorestore.training.callbacks.aux_weight:AuxWeightCalibration",
-        "params": {"terms": ("recipe_mse",), "share": AUX_SHARE, "batches": AUX_BATCHES},
+        "params": {"terms": ("recipe_mse",), "share": AUX_SHARE,
+                   "batches": AUX_BATCHES * accumulate},  # fmt: skip
     }]  # fmt: skip
     frames, gyro = cfg.paths.get_ref("frames"), cfg.paths.get_ref("gyro")
-    steps = FRAMES_N * PER_FRAME // BATCH
+    steps = FRAMES_N * PER_FRAME // batch
+    cfg.training.accumulate_grad_batches = accumulate
     field = arm == "B"
     cfg.data.train = {
         "cls": f"{FRAMES}:FramePatches",
@@ -64,11 +74,11 @@ def _config(arm: str) -> ConfigDict:
             "frames": FRAMES_N,
             "field": field,
         },  # fmt: skip
-        "batch_size": BATCH,
+        "batch_size": batch,
         "batches_per_epoch": steps,
         "batch_sampler": {
             "cls": f"{FRAMES}:PatchSampler",
-            "batch": BATCH,
+            "batch": batch,
             "steps": steps,
             "seed": 0,
             "per_frame": PER_FRAME,
@@ -84,7 +94,7 @@ def _config(arm: str) -> ConfigDict:
             "cases": VAL_MONITOR,
             "field": field,
         },  # fmt: skip
-        "batch_size": BATCH,
+        "batch_size": batch,
     }
     cfg.data.num_workers = WORKERS
     return cfg
@@ -95,7 +105,8 @@ def arm_b() -> ConfigDict:
 
 
 def arm_a() -> ConfigDict:
-    return _config("A")
+    """Batch 4 × accumulate 2 (auditor Q2, 3 Nov): OOM at batch 8 on the L4, peak 12.35 GiB at 4."""
+    return _config("A", batch=4, accumulate=2)
 
 
 def dev_b() -> ConfigDict:

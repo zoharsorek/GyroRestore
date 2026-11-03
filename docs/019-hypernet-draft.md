@@ -6569,3 +6569,32 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - The true_op arm is retracted and not re-scored.
   - R-a is unaffected: PoseError compares the live H′ against hprime.poses(g, labels).
   - A regression test pins the §33 loader's valid to the true-corrected operator (≠ the record-H mask on case 2058).
+
+### §33 timing smoke and pilot pre-registration (3 Nov 2026; auditor cleared)
+
+- **Timing smoke (L4, 6cb4ae6; SSD benchmarks/s33-timing; about 0.8 units):**
+  - The §32 masks were asserted on all 102 frames.
+  - gdn_full = 25.439 dB mean clamped PSNR. It reproduces s32 to max 0.012 dB per frame (different GPU and cuDNN; accepted). gdn_window − gdn_full = −0.082 dB. identity = 18.83 dB.
+  - Arm B at batch 8: peak 14.70 GiB; forward 0.65 s; set build 0.07 s.
+  - Arm A at batch 8: OOM. At batch 4: peak 12.35 GiB.
+  - The in-training val/psnr is unmasked over the whole 384² crop and is never cited. Readings come from s33_eval.py only.
+- **Arm A runs at batch 4 × accumulate 2** (OOM at 8, peak 12.35 GiB at 4; auditor Q2).
+  - Effective batch is 8 in both arms. The α ramp and the aux calibration count micro-batches, so both scale with accumulate: the ramp ends at the same 40 % of optimizer steps, and the calibration sees 400 samples in both arms.
+- **The one pre-pilot LR change (auditor Q3):** arm B's encoder and restorer add-ons go to 1e-4 (recipe 5e-4); a 50-step linear warm-up applies in both arms; arm A keeps 1e-3.
+  - Mechanism: Adam moves every zero-init adapter weight by about lr per step, so at 1e-3 the add-on pushes the frozen GyroDeblurNet off its operating point within tens of steps.
+  - Evidence (2 dev-val frames, cases 82 and 115, CPU, s33_eval.py):
+    - step 0: exactly gdn_full (0.000 dB);
+    - step 15: −2.09 / −2.44 dB;
+    - step 40: −2.79 / −2.60 dB;
+    - spikes in the train loss.
+  - Step 0 is also pinned by a unit test of the full arm B path on a real window.
+  - No further LR or warm-up changes are made on pilot val results. A failed pilot is reported as failed.
+- **Pilot (two L4s, one arm each; jobs/s32_fast/job_s33_pilot.sh, s33_pilot_{a,b}.json):**
+  - Training: 500 frames × 2 windows × 4 epochs = 500 optimizer steps.
+  - Then s33_eval.py on last.ckpt: 102 frames, full frame and window.
+  - Guards per arm: CostGuard cap 0.9 u < train timeout 35 min (0.99 u); eval timeout 12 min; setup 0.15 + 0.78 + pull 0.25 = 1.18 < backstop 1.3 h.
+- **Readings (pre-registered; s33_eval.py only):**
+  - Arm B: the gain over gdn_full with a one-sided 95 % bootstrap lower bound. SOTA on the dev val if LB > 0.
+  - Arm A: the gate, ≥ 23.55 AND ≥ 23.44 dB.
+  - Both arms: the 43 leaked vs 59 clean frames, with the memorisation flag (difference > 0.5 dB and LB > 0); the 3 blow-up cases; window − full; pooled L1; frames with L1 > 0.1.
+  - Caveat in every table: 43/102 val frames share a scene with train frames (user, 2 Nov: run as is). Claims are made on the sealed S-test, the real-set NR metrics and the R20 gallery only.

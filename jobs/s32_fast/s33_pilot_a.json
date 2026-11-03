@@ -1,0 +1,13 @@
+{
+ "job": "job_s33_pilot.sh", "arm": "a", "cap_units": 0.9,
+ "setup_h": 0.15, "pull_h": 0.25, "backstop_h": 1.3,
+ "timeouts_min": {"train": 35, "eval": 12},
+ "drive_out": "/content/drive/MyDrive/s32fast/s33_pilot_a_out",
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s33-pilot-a",
+ "mid": "commit.txt",
+ "files": {
+  "last.ckpt": "/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/run_resume/e2e/checkpoints/last.ckpt",
+  "gdn.pt": "/Users/zoharsorek/thesis/weights/gdn_synth_epoch300.pt",
+  "rows.jsonl": "/Volumes/PortableSSD/Zohar Research/benchmarks/s32-val-baselines/baselines/rows.jsonl"
+ }
+}

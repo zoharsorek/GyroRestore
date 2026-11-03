@@ -75,11 +75,13 @@ def chain_recipe(path: str, dev: torch.device):
     return head.to(dev).eval()
 
 
-def model_from(config: str, ckpt: str, dev: torch.device):
+def model_from(config: str, ckpt: str, gdn: str, dev: torch.device):
     from gyrorestore.training.factory import import_callable
     from gyrorestore.training.runners.training_runner import build_lightning_module, load_weights
 
-    module = build_lightning_module(import_callable(config)())
+    cfg = import_callable(config)()
+    cfg.model.gdn_checkpoint = gdn  # arm B's checkpoint excludes the frozen backbone
+    module = build_lightning_module(cfg)
     load_weights(module, torch.load(ckpt, map_location="cpu", weights_only=False)["state_dict"],
                  module.checkpoint_excluded)  # fmt: skip
     return module.model.to(dev).eval()
@@ -103,7 +105,7 @@ def main() -> None:
     stream = hprime.stream(args.gyro)
     recipe = chain_recipe(args.chain_ckpt, dev)
     gdn = gyrodeblur.load_network(args.gdn, device=args.device)
-    model = model_from(args.config, args.ckpt, dev) if args.ckpt else None
+    model = model_from(args.config, args.ckpt, args.gdn, dev) if args.ckpt else None
     arms = ["identity", "gdn_full", "gdn_window"]
     arms += ["model_full", "model_window"] if model else []
     rows, pooled = [], {k: [0.0, 0.0] for k in arms}

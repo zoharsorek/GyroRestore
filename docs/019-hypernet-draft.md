@@ -6820,3 +6820,21 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - **Real (S4):** arm C's checkpoint is verified as used (per-scene |Δpred| vs §32 0.10–0.37 SD; job CKPT = arm_c last.ckpt, sha 56356abc…). NO_VISIBLE_CHANGE 19/20 (key 22911df1…, identical to step 1's because the seed is the same and the same single scene, 005, changed).
   - **Reading:** RecipeNet does not learn timing, bias or alignment from this input, through either its auxiliary loss (§32) or the image loss through GyroDeblurNet (arm C), at 500 steps.
   - Cost: training 0.348 u; VM s34c-1742 17:42–18:18 ≈ 1.0 u in total.
+
+### §34 step 3: arm D, RecipeNet plus the PMA kernel set, both into GyroDeblurNet's native field (pre-registered 3 Nov, before any arm D code output; user: "train both recipenet and pma kernel set in the native gyrodeblurnet input, not in side hooks")
+
+- **Design:**
+  - field = V(θ̂) + ΔV, where V(θ̂) is arm C's differentiable native field from RecipeNet's corrected rates (log_ois forced to 0).
+  - ΔV = a 1×1 conv (64 → 16, **zero-initialised**) on the PMA encoder's tokens (the §33 kernel set from the same corrected trajectory with RecipeNet's timing uncertainty), bilinearly upsampled from H/8 to the field's H/2 grid. It is a learned per-cell correction in pixel units.
+  - The field feeds the published GyroDeblurNet, frozen in eval mode. No Δ or KAM hooks.
+  - Trained: RecipeNet (5e-4), encoder and ΔV head (1e-4: the §33 lesson that 1e-3 knocks a frozen GyroDeblurNet off). 50-step warm-up, then cosine; 500 steps at batch 8; masked L1 + aux recipe_mse / td_nll at a 10 % share.
+  - At step 0, ΔV = 0, so arm D's step 0 equals arm C's step 0 (≈ GyroDeblurNet).
+- **Synthetic readings and gate: identical to arm C** (s34_ceiling --no-ois with the scoring mask fixed by the §32 chain):
+  - pass = typical LB > 0 AND typical median ≥ +0.025 dB, AND S2 (recipe error not larger than §32's);
+  - S3 below −0.5 dB with the worst-3 panels;
+  - in addition, |ΔV| statistics (mean and p99, px) against |V|.
+  - References: oracle without OIS +0.51 (typical median +0.049); arm C −0.02 (typical median −0.0005).
+- **Real (S4):** R20 through the same field path. On real frames the generator field equals GyroDeblurNet's released real-data field within 0.004 px mean (max 0.06 px; checked on 002 and 005; no centre shift on real). Blind gallery on changed scenes, answers committed before keys, no tuning.
+- **What a pass means:** the same as arm C's, i.e. the dev-monitor prior only. It is not an S-test claim (no correctable error there) and not a real claim (that needs S4, then the sealed GBR and measured real error statistics).
+- **Prior expectation (stated now):** limited. Both add-ons see the same gyro data from which RecipeNet failed to recover the terms (arm C). ΔV adds per-cell freedom but no new information.
+- **Compute:** CPU mechanics (dev config, step-0 test), then L4 via launch_gated with the import preflight, cost from the CostGuard pace. The user's go is required.

@@ -6767,9 +6767,10 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   P22: No real difference
   P23: No real difference
   ```
-- **Unblinded (key hashes verified):** all 23 answers were "No real difference", so no order mapping is needed. Duplicate agreement is 11/11 (same category). The prediction is confirmed.
+- **Unblinded (key hashes verified):** all 23 answers were "No real difference", so no order mapping is needed. Duplicate agreement is consistent (all "no difference"), trivially so, not evidence of reliability. The prediction is confirmed.
 - **Add-on analysis, conclusion (R20 and drone; with §33 and §34 step 1):**
   - **RecipeNet correction into GyroDeblurNet's field:** with the OIS term, plausibly hurts on R20 (0/3 decisive scenes preferred); without it, no effect (19/20 unchanged, the 1 changed scene judged no difference). Its synthetic gain (+1.15 dB) is entirely the invented OIS error.
   - **PMA kernel-set add-on (arm B), with or without OIS:** changes 11/20 R20 scenes by about 1–2/255, judged **no real difference on all 22 pairs**. On synthetic data it is +0.23 dB, not significant.
   - **Drone:** uninterpretable (out of regime, axes unverified).
-  - **Reading:** in their current trained form, neither add-on enhances GyroDeblurNet on real images. The only real-data effect observed is harm, through the OIS term.
+  - **Reading:** in their current trained form, neither add-on enhances GyroDeblurNet **on R20 (20 dev-monitor scenes, blind visual)**. The only effect observed there is harm, through the OIS term. The sealed GBR set (the real claim set) is untouched.
+- **§34 GPU spend:** s34s1-1301 ≈ 0.2 u (false mount stop), s34s1b-1306 ≈ 0.6 u (import crash), s34s1c-1343 ≈ 0.6 u (step 1 readings): **≈ 1.4 u**, of which ≈ 0.8 u was waste. Everything else ran on the Mac CPU.

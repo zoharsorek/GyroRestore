@@ -6685,3 +6685,7 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   Scene 053: No real difference
   Scene 028: No real difference
   ```
+- **R20 unblinded** (key sha verified a76a7eb4…, after the answers were committed in 0c9630e): **the user preferred the uncorrected GyroDeblurNet on all 3 decisive scenes** (024, 014, 005); 053 and 028 were judged no real difference. 15 of 20 scenes had no visible change.
+  - NR, read after the judgment: TopIQ favours uncorrected on all 5 (0.242 vs 0.186, 0.320 vs 0.280, 0.363 vs 0.343, 0.316 vs 0.308, 0.360 vs 0.356). NIQE is mixed.
+  - Mechanism (descriptive): on every changed scene RecipeNet applied a large negative OIS-gain correction (log_ois −0.25 to −0.87, i.e. the motion scaled to 0.42–0.78×) plus timing shifts of −0.3 to −1.3 ms. GyroDeblurNet then under-deblurs. The synthetic recipe's OIS-gain error does not describe these real phones.
+  - **Reading:** the §32 RecipeNet's correction helps on synthetic data (+1.15 dB) and hurts on real data (0/3 preferred). Real benefit is unshown and the sign is negative, so arm C's design must treat the OIS-gain correction (and real transfer in general) as the main risk.

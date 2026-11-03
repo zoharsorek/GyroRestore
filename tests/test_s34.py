@@ -47,3 +47,43 @@ def test_the_real_correction_inverts_a_known_corruption(tmp_path: Path, monkeypa
     meta = {"times_ns": [round(t * 1e9) for t in times], "raw_rates": [[0.0] * 3] * len(times)}
     got = np.asarray(s34_real.corrected_meta(meta, "001", corr)["raw_rates"])
     np.testing.assert_allclose(got, truth(times) @ a, atol=1e-9)
+
+
+def test_the_torch_field_is_the_generator_field_and_carries_gradients():
+    """§34 arm C: native_field ≡ fair_field (the vendored numpy generator), with and without a
+    correction, on a non-square window; and pred gets a gradient through it."""
+    g = geometry()
+    pred = torch.randn(10, generator=torch.Generator().manual_seed(1)) * 0.5
+    for p in (None, pred):
+        want = kernel_set.fair_field(g, 7, 2, 4, (64, 96), p)
+        got = kernel_set.native_field(g, 7, 2, 4, (64, 96), p)
+        torch.testing.assert_close(got, want, atol=2e-4, rtol=0)
+    p = pred.clone().requires_grad_(True)
+    kernel_set.native_field(g, 7, 2, 4, (64, 96), p).square().sum().backward()
+    assert p.grad is not None and p.grad[[0, 1, 4, 7]].abs().min() > 0  # t_d, bias, OIS, dr
+
+
+def test_the_real_adapter_rebuilds_the_native_trajectory():
+    """Auditor Q2(a): a synthetic record's clean geometry, written as a gyro.txt-style raw IMU
+    stream (raw = Aᵀ·c) and rebuilt by s34_real_pma.real_geometry, gives the native trajectory
+    and masses (zero correction)."""
+    from dataclasses import replace
+
+    import s34_real_pma
+    from r_factorial import AXES
+
+    g = geometry()
+    zero3 = torch.zeros(3, dtype=torch.float64)
+    clean = replace(g, white=torch.zeros(11, 3, dtype=torch.float64),
+                    noise=torch.zeros(11, 3, dtype=torch.float64), t_d=g.t_d * 0, bias=zero3,
+                    ois=g.ois * 0 + 1, pivot=torch.zeros(2, dtype=torch.float64),
+                    focal=g.focal * 0 + 1, dr=zero3, box=(0, 0))  # fmt: skip
+    a = np.asarray(AXES, np.float64)
+    t_ns = np.round(clean.times.numpy() * 1e9).astype(np.int64)
+    frame_ns = np.round(clean.frame.numpy() * 1e9).astype(np.int64)
+    raw = clean.rates.numpy() @ a  # c = A·raw with A a signed permutation
+    built = s34_real_pma.real_geometry(t_ns, raw, frame_ns, AXES, clean.k.numpy())
+    s = torch.tensor(1.0)
+    for x, y in zip(kernel_set.trajectory(built, torch.zeros(10), s),
+                    kernel_set.trajectory(clean, torch.zeros(10), s), strict=True):  # fmt: skip
+        torch.testing.assert_close(x, y, atol=1e-6, rtol=1e-6)

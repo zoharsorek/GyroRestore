@@ -27,6 +27,8 @@ while true; do
     t0=$(date +%s); while [ $(( $(date +%s) - t0 )) -lt 900 ]; do pull; listing
       if $PY verify listing.txt "$OUT" >/dev/null; then mid=1; break; fi; sleep 30; done
     if [ $mid = 1 ]; then echo "MIDPULL_VERIFIED $(date +%T)"; head -c 600 "$OUT/$MIDF"
+      if [ -f "$OUT/launch.json" ] && ! cmp -s "$OUT/launch.json" "$C"; then  # arm identity (3 Nov)
+        echo "CONFIG_MISMATCH: the VM's launch.json is not $C; stopping"; stopvm; echo WATCHER_END; exit 1; fi
     else echo "MIDPULL_UNVERIFIED: stopping"; stopvm; echo WATCHER_END; exit 1; fi; fi; fi
   [ $((now-lastchg)) -gt 3600 ] && { echo STALL; break; }
   [ $now -gt $DL ] && { echo DEADLINE; break; }

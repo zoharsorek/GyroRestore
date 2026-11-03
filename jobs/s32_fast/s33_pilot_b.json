@@ -9,9 +9,9 @@
   "train": 52,
   "eval": 12
  },
- "drive_out": "/content/drive/MyDrive/s32fast/s33_pilot_b_out",
- "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s33-pilot-b",
- "mid": "commit.txt",
+ "drive_out": "/content/drive/MyDrive/s32fast/s33_pilot_b2_out",
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s33-pilot-b2",
+ "mid": "launch.json",
  "files": {
   "last.ckpt": "/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/run_resume/e2e/checkpoints/last.ckpt",
   "gdn.pt": "/Users/zoharsorek/thesis/weights/gdn_synth_epoch300.pt",

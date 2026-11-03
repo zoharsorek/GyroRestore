@@ -66,6 +66,12 @@ def mirror_and_release() -> None:
             runtime.unassign()
 
 
+# arm identity (auditor, 3 Nov: a swapped launch.json ran 20 min unnoticed): the first pull
+# compares this copy with its local config byte for byte and stops the VM on a mismatch
+os.makedirs("/content/out", exist_ok=True)
+shutil.copy("/content/launch.json", "/content/out/launch.json")
+with open("/content/launch.json", "rb") as f:
+    log(f"ARM {CFG.get('arm')} {hashlib.file_digest(f, 'sha256').hexdigest()}")
 threading.Timer(CFG["backstop_h"] * 3600, flush_and_release).start()
 # append mode: log() writes to job.log too, so the job's own writes must not overwrite its lines
 subprocess.Popen(f"nohup bash /content/{CFG['job']} >> /content/job.log 2>&1 &", shell=True)

@@ -8,7 +8,9 @@ set -euo pipefail
 S=${1:?session}; CONF=$(cd "$(dirname "${2:?config}")" && pwd)/$(basename "$2")
 REPO=$(cd "$(dirname "$0")/../.." && pwd); cd "$REPO"; J=jobs/s32_fast
 [ -z "$(git status --porcelain -- src jobs examples)" ] || { echo "UPLOAD_FAIL dirty tree"; exit 1; }
-C=$(git rev-parse HEAD); P="/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/code/$C"
+# staged per session: parallel uploads of one commit shared $P and swapped launch.json (3 Nov: both pilot
+# VMs ran arm A)
+C=$(git rev-parse HEAD); P="/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/code/$C/$S"
 mkdir -p "$P"; git archive HEAD -o "$P/repo.tar"; echo "$C" > "$P/commit.txt"
 JOB=$(.venv/bin/python -c "import json,sys; print(json.load(open(sys.argv[1]))['job'])" "$CONF")
 cp "$J/$JOB" "$J/prelude.sh" "$J/bootstrap.sh" "$P/"; cp "$CONF" "$P/launch.json"

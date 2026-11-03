@@ -1,7 +1,14 @@
 {
- "job": "job_s33_pilot.sh", "arm": "b", "cap_units": 0.9,
- "setup_h": 0.15, "pull_h": 0.25, "backstop_h": 1.3,
- "timeouts_min": {"train": 35, "eval": 12},
+ "job": "job_s33_pilot.sh",
+ "arm": "b",
+ "cap_units": 1.35,
+ "setup_h": 0.15,
+ "pull_h": 0.25,
+ "backstop_h": 1.6,
+ "timeouts_min": {
+  "train": 52,
+  "eval": 12
+ },
  "drive_out": "/content/drive/MyDrive/s32fast/s33_pilot_b_out",
  "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s33-pilot-b",
  "mid": "commit.txt",

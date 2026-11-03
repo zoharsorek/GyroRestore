@@ -1,0 +1,18 @@
+#!/bin/bash
+# Mac side: one arm, every step gated (3 Nov, after an ungated chain launched on a failed upload):
+#   WORKROOT=SCRATCH bash jobs/s32_fast/launch_gated.sh SESSION jobs/s32_fast/CONFIG.json
+set -u
+S=$1; CONF=$2; WORKROOT=${WORKROOT:?set WORKROOT to a scratch dir}
+REPO=$(cd "$(dirname "$0")/../.." && pwd); cd $REPO; J=jobs/s32_fast; W=$WORKROOT/$S; mkdir -p $W; echo $S > $W/session.txt
+cp $J/mnt.py $W/
+stop() { echo "ABORT $1"; perl -e 'alarm 120; exec @ARGV' colab stop -s $S 2>&1 | tail -1; exit 1; }
+perl -e 'alarm 300; exec @ARGV' colab new -s $S --gpu L4 2>&1 | grep -q READY || stop new; date +%s > $W/created.txt; echo "READY $S $(date +%T)"
+for try in 1 2; do bash jobs/s32_fast/upload.sh $S $CONF 2>&1 | grep -q UPLOAD_OK && { ok=1; break; }; ok=0; done
+[ $ok = 1 ] || stop upload; echo "UPLOAD_OK $(date +%T) — waiting for: ! colab drivemount -s $S"
+bash $J/mountwait.sh $S $W | grep -q MOUNTED || stop mount
+r=$(perl -e 'alarm 60; exec @ARGV' colab exec -s $S --timeout 45 -f $W/mnt.py 2>&1 | grep MOUNT); [ "$r" = "MOUNT True" ] || stop mount_recheck
+date +%s > $W/launched.txt
+perl -e 'alarm 320; exec @ARGV' colab exec -s $S --timeout 300 -f jobs/s32_fast/launch.py 2>&1 | grep -q launched || stop launch
+echo "LAUNCHED $(date +%T)"
+D=$WORKROOT/w_$S; mkdir -p $D; cp jobs/s32_fast/watch.sh jobs/s32_fast/tail.py jobs/s32_fast/ls.py $D/
+WORK=$W CONF=$REPO/$CONF bash $D/watch.sh

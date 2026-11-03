@@ -6849,3 +6849,8 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Training 500 steps, 0.422 u, PEAK 12.3 GiB.
   - **R20 (shared-port reference, D2):** NO_VISIBLE_CHANGE 17/20 (key 221b3f3c…). The 3 changed scenes go to a blind gallery.
   - **Reading:** adding the PMA kernel set as a per-cell field correction does not help. RecipeNet, now co-trained with it, drifts further from the true errors and the images get worse on typical frames, at 500 steps.
+- **Arm D, auditor follow-ups:**
+  - **S5 memorisation flag FIRES:** leaked +0.320 vs clean −0.360, leaked − clean +0.680 (grouped bootstrap 5 % LB +0.078 > 0, above the 0.5 dB threshold). The oracle in the same run shows only +0.21 (frame difficulty). Arm D gains on train-scene frames and loses on clean frames: **possible memorisation**, consistent with RecipeNet's val error growing while training fits. Arm C, for comparison: +0.304 (LB +0.024), flag false.
+  - 3629: arm D turns a GyroDeblurNet failure into a saturation blow-up (−18 dB). gdn_full and the oracle without OIS are both broken there (an OIS-type frame). Same failure family as §33's 2235.
+  - D1: the field moved away from the truth (E_field +47 % mean, +49 % p99). The exploitation flag, which requires a PSNR rise, did not fire because PSNR fell. ΔV contributes little (0.09 px), so the drift is RecipeNet's, consistent with S2.
+  - **§34 GPU spend:** step 1 ≈ 1.4 u; arm C ≈ 1.0 u; arm D (VM 21:14–21:58) ≈ 1.25 u; **total ≈ 3.65 u**, of which ≈ 0.8 u was infrastructure waste.

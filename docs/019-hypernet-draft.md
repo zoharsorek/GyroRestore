@@ -6740,3 +6740,30 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - **Step 3, drone (6 frames: 88, 95, 127, 196, 257, 411; SSD s34-drone):** reblur RMSE of every arm is above identity on all 6 frames. **Uninterpretable, as pre-registered; arms are not ranked.**
   - Visually (frame 95): all three outputs are near-identical, brighter and harsher than the input, with no blur removed.
 - **Pre-registered before the 23-pair answers (auditor):** the 11 pma and 11 pma_noois pairs show the same scenes with outputs ≤ 0.11/255 apart, effectively duplicates, each shuffled independently. **Agreement on duplicates** = the share of the 11 scenes where the user's choice maps to the same arm in both pairs, with "no difference" as its own category. If agreement is below about 8/11, the gallery judgments are at noise level for changes this small (1.0–1.7/255), and the step-2 reading is "no reliable effect", whatever the majority says. **Prediction:** mostly "no real difference" at these magnitudes.
+- **23-pair add-on gallery: the user's answers, verbatim, recorded before any key was opened** (keys pma 8fde4577…, pma_noois 76e3928a…, no-OIS 22911df1…):
+  ```
+  R20 add-on gallery answers
+  P01: No real difference
+  P02: No real difference
+  P03: No real difference
+  P04: No real difference
+  P05: No real difference
+  P06: No real difference
+  P07: No real difference
+  P08: No real difference
+  P09: No real difference
+  P10: No real difference
+  P11: No real difference
+  P12: No real difference
+  P13: No real difference
+  P14: No real difference
+  P15: No real difference
+  P16: No real difference
+  P17: No real difference
+  P18: No real difference
+  P19: No real difference
+  P20: No real difference
+  P21: No real difference
+  P22: No real difference
+  P23: No real difference
+  ```

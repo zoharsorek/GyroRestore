@@ -6708,3 +6708,26 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - The T3 re-score ran on the Mac CPU (~10 min). Its numerics are exploratory, within about 0.01 dB of GPU.
 - **Pre-registered (3 Nov, auditor): the final sealed S-test scoring uses examples/s_fair_eval.fair_field (§10c; lines 84–87 as of commit d579413)** as GyroDeblurNet's input and as the corrupted gyro every method receives. Never the perturb.sample prior.
 - **Consequence (headline, not a caveat):** the sealed S-test contains none of the gyro errors the §30–§34 line learns to correct (t_d, bias, OIS gain, dr). A corrector can at best tie GyroDeblurNet there; beating it needs a better restorer, which §33 did not produce. The §30–§34 dev monitor is a different problem and does not predict the S-test. Gyro correction can only pay off on real phones (GBR, R20), where the error statistics are unmeasured.
+
+### §34 add-on analysis on real data (3 Nov; user: "lets continue analyze whether our add-ons (recipenet + PMA) helps enhance GyroDeblurNet", plus the extra SSD captures; pre-registered before any output; auditor rulings Q1–Q3)
+
+- **Data:**
+  - R20, analysis readings only; no design choice follows from any result here (T2).
+  - Drone capture_20251215_120113: 6 seeded frames (random.Random("s34-drone")), visual only.
+  - capture_20251215_123513 is **excluded**: no IMU file, 2 ms exposures.
+- **Step 1, R20-informed (a confirmation look, not an independent test):** GDN vs GDN + RecipeNet with log_ois = 0 (timing, bias, alignment only). examples/s34_real.py --no-ois, blind seed "s34-real-blind-noois".
+  - **Prediction:** non-OIS |pred| is about 0.01–0.04 SD, so most scenes show NO_VISIBLE_CHANGE.
+  - If so, the result is reported as "no effect on R20", not as a tie won.
+- **Step 2, the PMA add-on:** the trained arm B checkpoint (s33-pilot-b3), on R20 at full frame, field = b6_field, kernel sets from a real-data Geometry adapter. Two arms, one blind key per pair (GDN vs each):
+  - (i) the add-on as trained: its RecipeNet includes the OIS term;
+  - (ii) the same with log_ois = 0, so the add-on's effect is not confounded with the OIS failure.
+  - **Prediction:** arm B was level with GDN on synthetic data and visually identical, so no visible change is expected.
+  - **Gates before any reading:**
+    - the add-on zeroed gives exactly GDN;
+    - (a) adapter test: a synthetic record written as a raw stream through the adapter gives the native Geometry's trajectory and masses on a clean case;
+    - (b) per scene, the kernel set's exposure path length in px agrees with b6_field's motion magnitude within a few percent. Both are logged.
+- **Step 3, drone, 6 frames:** arms identity, GDN, GDN + RecipeNet (no OIS), GDN + PMA add-on; reblur residual per arm.
+  - Every strip is captioned "axis = GBR AXES (unverified), exposure 190 ms, outside the training regime".
+  - **Uninterpretable for comparing methods:** a bad output cannot be separated from a wrong axis assumption.
+- **Protocol:** blind galleries, with the user's answers committed verbatim before any key is opened; changed-scene counts; NR metrics only after judgment.
+- **Compute:** Mac CPU where it fits in about 30 min per step (the user is told), otherwise a quoted GPU job with the user's go.

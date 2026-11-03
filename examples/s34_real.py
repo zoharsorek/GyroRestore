@@ -44,7 +44,7 @@ from s33_eval import chain_recipe  # noqa: E402
 
 from gyrorestore import gyrodeblur  # noqa: E402
 from gyrorestore.recipe import so3_exp  # noqa: E402
-from gyrorestore.recipe_head import to_correction  # noqa: E402
+from gyrorestore.recipe_head import FIELDS, to_correction  # noqa: E402
 
 SEED = "s34-real-blind"
 PREP, RAW = (Path(os.environ.get(k, v)) for k, v in (("R20_PREP", PREP), ("R20_RAW", RAW)))  # VM
@@ -71,6 +71,7 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--device", default="cuda")
     p.add_argument("--limit", type=int, default=0)
+    p.add_argument("--no-ois", action="store_true", help="log_ois = 0: no OIS-gain correction")
     args = p.parse_args()
     dev = torch.device(args.device)
     (args.out / "strips").mkdir(parents=True, exist_ok=True)
@@ -79,7 +80,7 @@ def main() -> None:
     dru, nr = drunet_on(dev), nr_metrics(dev)
     scenes = json.loads(SPLITS.read_text())["monitor"]
     scenes = scenes[: args.limit] if args.limit else scenes
-    rng, key = random.Random(SEED), {}
+    rng, key = random.Random(SEED + ("-noois" if args.no_ois else "")), {}
     with open(args.out / "rows.jsonl", "w") as fh:
         for scene in scenes:
             meta, y = load(PREP, scene, dev)
@@ -90,6 +91,8 @@ def main() -> None:
                 t = (np.asarray(meta["times_ns"], np.float64) - meta["times_ns"][0]) * 1e-9
                 gyro = tab.resample(t, np.asarray(meta["raw_rates"]) @ np.asarray(AXES).T)
                 raw = recipe(maps.to(dev), sigma_n.to(dev), torch.as_tensor(gyro)[None].to(dev))
+                if args.no_ois:  # 019 §34 analysis: timing, bias and alignment only
+                    raw[0, FIELDS.index("log_ois")] = 0.0
                 corr = to_correction(raw[0].cpu())
                 zero = {"t_d": 0.0, "bias": (0.0,) * 3, "log_ois": 0.0, "dr": (0.0,) * 3}
                 field = b6_field(meta, dev)

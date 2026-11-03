@@ -6598,3 +6598,11 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Arm A: the gate, ≥ 23.55 AND ≥ 23.44 dB.
   - Both arms: the 43 leaked vs 59 clean frames, with the memorisation flag (difference > 0.5 dB and LB > 0); the 3 blow-up cases; window − full; pooled L1; frames with L1 > 0.1.
   - Caveat in every table: 43/102 val frames share a scene with train frames (user, 2 Nov: run as is). Claims are made on the sealed S-test, the real-set NR metrics and the R20 gallery only.
+- **Pilot launch log (3 Nov):**
+  - **Attempt 1 (d99cd4f), no readings:** both VMs ran arm A, because parallel uploads shared one staging folder. Arm A then GATE_FAILed at step 15. Fixed: per-session staging and a fail-closed arm-identity check.
+  - **Relaunch (194b559):** arm A runs (CONFIG_OK, GATE_OK). Arm B GATE_FAILed at step 15 (projected 2.00 u > cap 1.35).
+  - **Root cause of both GATE_FAILs:** CostGuard extrapolated the one-off setup (the aux calibration pass, 50 to 100 batches) with the steps.
+    - Fix in a47c02b: projected = setup + pace × total.
+    - Evidence: arm A's projection was 1.03 u at step 15 and 0.57 u at step 125. Arm B's step-15 projection recomputes to ≤ 0.67 u; the per-step pace of 0.00126 u is the same in the timing and pilot runs.
+  - **Waste:** about 1.6 u (attempt 1 ≈ 1.2, arm B relaunch ≈ 0.4). The steps-15 evals of both are never cited (SSD NOTE.txt).
+  - **Stopping rule (auditor):** if arm B fails again for any infrastructure reason, there is no further relaunch without a fresh user decision.

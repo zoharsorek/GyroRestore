@@ -6797,3 +6797,14 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - **S5:** the 43/102 leak caveat with the 59-clean secondary (the oracle shows the same leaked − clean gap).
 - **S6:** L4 via launch_gated.sh, an import preflight, cost from the CostGuard pace (arm B's 0.00126 u/step suggests about 0.65 u to train). The user's go is required.
 - **CPU mechanics:** dev_c trains (4 steps × 2 epochs, 277K trainable); the eval runs with the dev checkpoint (3 frames, --no-ois); a test shows step 0 ≈ GyroDeblurNet (atol 2e-3) and the image loss reaching RecipeNet.
+- **Arm C gate amended before launch (auditor):** "median > 0" was too weak. The start (§32 RecipeNet, no OIS) already has a typical median of +0.0005 (CPU noise).
+  - **Pass = typical LB > 0 AND typical median ≥ +0.025 dB** (half the oracle's), AND S2.
+  - Typical-frame references (n = 99, excluding 2047/2235/1183, frame bootstrap):
+    - oracle without OIS: mean +0.52, LB +0.28, median +0.049, 67/99 improved;
+    - start: mean −0.04, LB −0.16, median +0.0005, 51/99.
+  - The oracle passes both halves, so the gate can be won.
+  - Training uses native_field; the eval uses fair_field(pred). They agree within 2e-4 px.
+- **What a pass means:** a pass shows RecipeNet can learn the timing, bias and alignment correction through GyroDeblurNet on the dev-monitor prior.
+  - It is **not** a claim on the sealed S-test, whose field contains none of these errors (b8b1e9f).
+  - It is **not** a real-image claim. That comes only from S4 (R20, blind, dev) and finally the sealed GBR set, and it depends on real error statistics nobody has measured yet.
+  - If arm C's recipe error does not move (S2 per field), the reading is "RecipeNet does not learn these terms from this input", not "undertrained".

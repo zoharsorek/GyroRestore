@@ -10,7 +10,10 @@ perl -e 'alarm 300; exec @ARGV' colab new -s $S --gpu L4 2>&1 | grep -q READY ||
 for try in 1 2; do bash jobs/s32_fast/upload.sh $S $CONF 2>&1 | grep -q UPLOAD_OK && { ok=1; break; }; ok=0; done
 [ $ok = 1 ] || stop upload; echo "UPLOAD_OK $(date +%T) — waiting for: ! colab drivemount -s $S"
 bash $J/mountwait.sh $S $W | grep -q MOUNTED || stop mount
-r=$(perl -e 'alarm 60; exec @ARGV' colab exec -s $S --timeout 45 -f $W/mnt.py 2>&1 | grep MOUNT); [ "$r" = "MOUNT True" ] || stop mount_recheck
+for try in 1 2 3; do  # a dropped exec reads as "not mounted": retry before stopping (3 Nov)
+  r=$(perl -e 'alarm 60; exec @ARGV' colab exec -s $S --timeout 45 -f $W/mnt.py 2>&1 | grep MOUNT)
+  [ "$r" = "MOUNT True" ] && break; sleep 10; done
+[ "$r" = "MOUNT True" ] || stop mount_recheck
 date +%s > $W/launched.txt
 perl -e 'alarm 320; exec @ARGV' colab exec -s $S --timeout 300 -f jobs/s32_fast/launch.py 2>&1 | grep -q launched || stop launch
 echo "LAUNCHED $(date +%T)"

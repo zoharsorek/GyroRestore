@@ -88,7 +88,7 @@ def main() -> None:
     recipe = chain_recipe(args.chain_ckpt, dev)
     mask_recipe = chain_recipe(args.mask_ckpt or args.chain_ckpt, dev)  # the §32 mask, fixed
     model = model_from(args.config, args.model_ckpt, args.gdn, dev) if args.model_ckpt else None
-    dv_stats = []
+    dv_stats, field_err = [], {}
     gdn = gyrodeblur.load_network(args.gdn, device=args.device)
     rows, pooled = [], {k: [0.0, 0.0] for k in ARMS}
     n = len(val) if not args.limit else args.limit
@@ -131,6 +131,15 @@ def main() -> None:
                 pred[OIS] = 0.0
                 dv = mo["dv"].abs()
                 dv_stats.append([float(dv.mean()), float(dv.flatten().quantile(0.99))])
+                # D1 (auditor): field error vs the true-corrected field without OIS (the oracle's)
+                v_true, v_fair, v_rec = (kernel_set.fair_field(g_full, case, 0, 0, (720, 1280), p)
+                                         for p in (true, None, pred.cpu()))  # fmt: skip
+                fields = {"fair": v_fair, "recipe": v_rec, "final": v_rec + mo["dv"][0].cpu()}
+                for name, v in fields.items():
+                    e = (v - v_true).abs().flatten()
+                    field_err.setdefault(name, []).append(
+                        [float(e.mean()), float(e.quantile(0.99))]
+                    )
             t = b.sharp.to(dev)
             rec = {"case": case, "leaked": case in leaked, "mask_px": float(mask.sum()),
                    "recipe_pred": pred.cpu().tolist(),
@@ -175,6 +184,10 @@ def main() -> None:
               "typical_median": float(np.median(diff[typical])),
               "below_minus_0.5": int((diff < -0.5).sum())}  # fmt: skip  # S3
         summary[f"gain_{k}"] = g
+    if field_err:  # D1: E_field mean / p99 (px), averaged over frames
+        summary["field_err_px"] = {k: {"mean": float(np.mean([e[0] for e in v])),
+                                       "p99": float(np.mean([e[1] for e in v]))}
+                                   for k, v in field_err.items()}  # fmt: skip
     if dv_stats:  # §34 arm D: the learned field correction's size (px)
         summary["dv_px"] = {"mean": float(np.mean([v[0] for v in dv_stats])),
                             "p99_mean": float(np.mean([v[1] for v in dv_stats]))}  # fmt: skip

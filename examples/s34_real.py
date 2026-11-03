@@ -43,7 +43,7 @@ from r_t1 import PREP, RAW  # noqa: E402
 from s33_eval import chain_recipe, model_from  # noqa: E402
 from s34_real_pma import real_geometry  # noqa: E402
 
-from gyrorestore import gyrodeblur  # noqa: E402
+from gyrorestore import gyrodeblur, kernel_set  # noqa: E402
 from gyrorestore.recipe import so3_exp  # noqa: E402
 from gyrorestore.recipe_head import FIELDS, to_correction  # noqa: E402
 
@@ -124,7 +124,14 @@ def main() -> None:
                     raw = mo["recipe"].clone()
                     raw[0, FIELDS.index("log_ois")] = 0.0
                     corr = to_correction(raw[0].cpu())
-                    xs = {"b6": gyrodeblur.predict(gdn, y, field), "b6_recipe": mo["x_hat"][0]}
+                    # D2 (auditor): the reference shares arm D's field port (zero correction)
+                    ref = kernel_set.native_field(
+                        g, None, 0, 0, tuple(y.shape[-2:]), torch.zeros(10)
+                    )
+                    xs = {
+                        "b6": gyrodeblur.predict(gdn, y, ref.to(dev)),
+                        "b6_recipe": mo["x_hat"][0],
+                    }
             physical = {k: list(v) if isinstance(v, tuple) else v for k, v in corr.items()}
             row = {"scene": scene, "zero_ok": zero_ok, "recipe_pred": raw[0].cpu().tolist(),
                    "corr": physical}  # fmt: skip

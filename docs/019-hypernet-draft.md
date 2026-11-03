@@ -6812,3 +6812,10 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - The synthetic eval on the Mac CPU (~15 min, s34-armc-ceiling-cpu) is the pre-registered reading only if (i) its gdn_full reproduces step 1's GPU gdn_full per frame to max |Δ| ≤ 0.02 dB. Otherwise it is a preview.
   - (ii) **BORDERLINE band:** typical median in 0.005–0.045 dB, or typical LB within ±0.02 of 0. Then a GPU eval-only re-score (≈ 0.3 u, user's go) decides. Outside the band, the CPU result stands.
   - The GPU eval had STEP_FAILed on `mask != §32 rows` (case 620): my script built the scoring mask from the evaluated RecipeNet. Fixed with --mask-ckpt (the §32 chain).
+- **Arm C readings (Mac CPU, ~15 min, s34-armc-ceiling-cpu; anchor: gdn_full vs step 1's GPU rows, max |Δ| 0.012 dB ≤ 0.02 → the reading stands):**
+  - **gain −0.015 dB (LB −0.17); typical mean −0.064, typical LB −0.211, typical median −0.0005** (outside the borderline band) → **FAIL** (median ≥ +0.025 AND LB > 0 required). 52/102 improved; below −0.5 dB: 8 (S3).
+  - Oracle without OIS, re-scored in the same run: +0.51 (LB +0.27, typical median +0.049), reproducing the T3 numbers.
+  - **S2:** mean |pred − true| in SD grew in every corrected field vs the §32 RecipeNet (t_d 0.718 → 0.759, bias 0.69/0.64/0.57 → 0.72/0.70/0.59, dr 0.63/0.71/0.71 → 0.65/0.73/0.75). The training log's explained variance went negative (−0.1 to −0.38). Flag: corrections moved away from the truth without improving images.
+  - Training: 500 steps, 0.348 u, PEAK 8.9 GiB.
+  - **Real (S4):** arm C's checkpoint is verified as used (per-scene |Δpred| vs §32 0.10–0.37 SD; job CKPT = arm_c last.ckpt, sha 56356abc…). NO_VISIBLE_CHANGE 19/20 (key 22911df1…, identical to step 1's because the seed is the same and the same single scene, 005, changed).
+  - **Reading:** RecipeNet does not learn the timing, bias and alignment terms from this input, either from direct supervision (§32) or through GyroDeblurNet's image loss (arm C). The pre-registered arm C test fails; not "undertrained".

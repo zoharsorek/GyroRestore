@@ -45,3 +45,14 @@ def test_nested_names_verify_with_basename_sidecars(tmp_path: Path):
     (tmp_path / "e2e/checkpoints/gate.ckpt").write_bytes(b"ckpt")
     vm_sync.write_sidecar(tmp_path / "e2e/checkpoints/gate.ckpt")
     assert vm_sync.problems(remote, tmp_path) == []
+
+
+def test_pull_order_puts_the_reading_first():
+    """Auditor (3 Nov): results and logs, then run records, then checkpoints, then tars/images."""
+    names = ["arm_a/val_images.tar", "arm_a/checkpoints/last.ckpt", "eval_a/panels.tar",
+             "arm_a/gate.json", "eval_a/rows.jsonl", "arm_a.log",
+             "eval_a/summary.json"]  # fmt: skip
+    got = sorted(names, key=vm_sync.rank)
+    assert got[:3] == ["arm_a.log", "eval_a/rows.jsonl", "eval_a/summary.json"]
+    assert got[3:] == ["arm_a/gate.json", "arm_a/checkpoints/last.ckpt", "arm_a/val_images.tar",
+                       "eval_a/panels.tar"]  # fmt: skip

@@ -42,6 +42,20 @@ def problems(remote: dict[str, str], out: Path) -> list[str]:
     return found
 
 
+FIRST = ("summary.json", "rows.jsonl", "gpu.txt", "nproc.txt", "commit.txt", "launch.json")
+
+
+def rank(name: str) -> tuple[int, str]:
+    """Pull order (auditor, 3 Nov: the arm A pull lost the eval summary behind ~400 PNGs when the
+    VM released): results and logs, then run records, then checkpoints, then images and tars."""
+    base = Path(name).name
+    if base in FIRST or base.endswith(".log"):
+        return 0, name
+    if base.endswith((".json", ".csv", ".html", ".txt")):
+        return 1, name
+    return (2 if base.endswith(".ckpt") else 3), name
+
+
 def sidecar(path: Path) -> str | None:
     side = path.with_name(path.name + ".sha256")
     return side.read_text().strip() if side.is_file() else None
@@ -57,7 +71,7 @@ def main(argv: list[str]) -> int:
     cmd, listing, out = argv[0], Path(argv[1]).read_text(), Path(argv[2])
     remote = parse(listing)
     if cmd == "todo":
-        for name in sorted(remote):
+        for name in sorted(remote, key=rank):
             local = out / name
             ok = local.is_file() and hashlib.sha256(local.read_bytes()).hexdigest() == remote[name]
             if ok and sidecar(local) != f"{remote[name]}  {local.name}":

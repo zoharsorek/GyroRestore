@@ -10,7 +10,10 @@ B=$(cfg backstop_h); HARD=$(perl -e "print int($L + $B * 3600)"); DL=$(( HARD - 
 OUT=$(cfg ssd_out); MIDF=$(cfg mid); mkdir -p "$OUT"
 PY="$REPO/.venv/bin/python $REPO/examples/vm_sync.py"
 listing() { perl -e 'alarm 120; exec @ARGV' colab exec -s $S --timeout 100 -f $J/ls.py 2>&1 > listing.txt; }
-pull() {  # download what is missing or changed, then write sidecars for files that now match
+gone() { perl -e 'alarm 60; exec @ARGV' colab ls -s $S 2>&1 | grep -q "not found"; }
+pull() {  # job.log first, then what is missing or changed in vm_sync's priority order; sidecars for matches
+  perl -e 'alarm 120; exec @ARGV' colab download -s $S /content/job.log "$OUT/job.log" >/dev/null 2>&1 \
+    && (cd "$OUT" && echo "$(shasum -a 256 job.log | cut -c1-64)  job.log" > job.log.sha256)
   for f in $($PY todo listing.txt "$OUT"); do mkdir -p "$OUT/$(dirname "$f")"
     perl -e 'alarm 900; exec @ARGV' colab download -s $S "/content/out/$f" "$OUT/$f" >/dev/null 2>&1; done
   $PY todo listing.txt "$OUT" > /dev/null; }
@@ -40,7 +43,9 @@ while true; do
 done
 verified=0
 while [ $(date +%s) -lt $HARD ]; do listing; pull
-  if $PY verify listing.txt "$OUT"; then verified=1; break; fi; sleep 30; done
+  if $PY verify listing.txt "$OUT"; then verified=1; break; fi
+  gone && { echo "PULL_INCOMPLETE: the VM is gone; the rest is on Drive (drive_out, listing.txt)"; echo WATCHER_END; exit 1; }
+  sleep 30; done
 [ $verified = 1 ] || echo "PULL_UNVERIFIED (VM release reached): see the Drive copy (drive_out, listing.txt)"
 t0=$(date +%s)  # the VM's own Drive mirror (polls every 60 s) must land before the stop (2 Nov: stopped 9 s before it)
 while [ $(( $(date +%s) - t0 )) -lt 720 ]; do perl -e 'alarm 60; exec @ARGV' colab exec -s $S --timeout 45 -f $J/tail.py > last.txt 2>&1

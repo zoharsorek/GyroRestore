@@ -6676,3 +6676,12 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - **C4:** RecipeNet under-corrects everywhere. |pred| median 0.01–0.13 SD per field, against |labels| about 0.45. Real and synthetic |pred| are alike (p90 e.g. log_ois 1.79 / 1.78), so the "real smaller" branch is not triggered.
   - **R20:** zero_ok 20/20. **No visible change on 15/20 scenes**; changed: 005, 014, 024, 028, 053. The blind gallery has gone to the user (key sha a76a7eb4…). NR metrics are read only after the judgment. Real benefit is not yet shown.
 - **Reading:** correcting the gyro input is where GyroDeblurNet's headroom is (oracle +2.3 dB). The §32 RecipeNet captures half the mean, but only through failure frames, because it under-corrects. Step 2 (arm C) must make RecipeNet correct more, physically, and help typical frames.
+- **R20 blind gallery: the user's answers, verbatim, recorded before the key was opened** (key sha256 a76a7eb448bf853cfbb75f8202660da348c50dd07ecd747e9bf605f9cb637eb1):
+  ```
+  R20 blind gallery answers
+  Scene 024: Y is better
+  Scene 014: Y is better
+  Scene 005: X is better
+  Scene 053: No real difference
+  Scene 028: No real difference
+  ```

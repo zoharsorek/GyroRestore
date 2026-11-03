@@ -57,6 +57,11 @@ def main() -> None:
     a.add_argument("--device", default="cuda")
     a.add_argument("--limit", type=int, default=0, help="first N frames (mechanics only)")
     a.add_argument("--no-ois", action="store_true", help="gdn_true/gdn_recipe with log_ois = 0")
+    a.add_argument(
+        "--mask-ckpt",
+        help="§32 chain checkpoint fixing the scoring mask (default: "
+        "--chain-ckpt, which is otherwise only the evaluated RecipeNet)",
+    )
     args = a.parse_args()
     out, dev = Path(args.out), torch.device(args.device)
     (out / "panels").mkdir(parents=True, exist_ok=True)
@@ -66,6 +71,7 @@ def main() -> None:
     val = FramePatches(args.frames, "val", args.gyro, cases=VAL_MONITOR, field=True)
     stream = hprime.stream(args.gyro)
     recipe = chain_recipe(args.chain_ckpt, dev)
+    mask_recipe = chain_recipe(args.mask_ckpt or args.chain_ckpt, dev)  # the §32 mask, fixed
     gdn = gyrodeblur.load_network(args.gdn, device=args.device)
     rows, pooled = [], {k: [0.0, 0.0] for k in ARMS}
     n = len(val) if not args.limit else args.limit
@@ -76,12 +82,13 @@ def main() -> None:
             case = int(b.case[0])
             top, left = (int(v) for v in b.box[0])
             assert (top, left) == BOX, f"case {case}: window {top, left} != §32 {BOX}"
-            pred = recipe(b.inputs_h.to(dev), b.sigma_n.to(dev), b.gyro.to(dev))[0]
+            ins = (b.inputs_h.to(dev), b.sigma_n.to(dev), b.gyro.to(dev))
+            pred = recipe(*ins)[0]
             true = b.recipe[0].clone()
             if args.no_ois:  # 019 §34 arm C: the OIS-gain term is not corrected
                 pred, true = pred.clone(), true
                 pred[OIS] = true[OIS] = 0.0
-            h, w = hprime.poses(b.geometry[0], pred)
+            h, w = hprime.poses(b.geometry[0], mask_recipe(*ins)[0])  # the scoring mask
             valid = valid_mask(h.float(), w.float(), (WINDOW, WINDOW))
             if not (valid & (b.light[0, 0] == 0)).any():
                 hc = crop_homographies(row["homographies"], left, top).float()

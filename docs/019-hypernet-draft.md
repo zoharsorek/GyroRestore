@@ -6808,3 +6808,7 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - It is **not** a claim on the sealed S-test, whose field contains none of these errors (b8b1e9f).
   - It is **not** a real-image claim. That comes only from S4 (R20, blind, dev) and finally the sealed GBR set, and it depends on real error statistics nobody has measured yet.
   - If arm C's recipe error does not move (S2 per field), the reading is "RecipeNet does not learn these terms from this input", not "undertrained".
+- **Arm C eval, conditions committed before its output (auditor):**
+  - The synthetic eval on the Mac CPU (~15 min, s34-armc-ceiling-cpu) is the pre-registered reading only if (i) its gdn_full reproduces step 1's GPU gdn_full per frame to max |Δ| ≤ 0.02 dB. Otherwise it is a preview.
+  - (ii) **BORDERLINE band:** typical median in 0.005–0.045 dB, or typical LB within ±0.02 of 0. Then a GPU eval-only re-score (≈ 0.3 u, user's go) decides. Outside the band, the CPU result stands.
+  - The GPU eval had STEP_FAILed on `mask != §32 rows` (case 620): my script built the scoring mask from the evaluated RecipeNet. Fixed with --mask-ckpt (the §32 chain).

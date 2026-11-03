@@ -15,7 +15,7 @@ pull() {  # download what is missing or changed, then write sidecars for files t
     perl -e 'alarm 900; exec @ARGV' colab download -s $S "/content/out/$f" "$OUT/$f" >/dev/null 2>&1; done
   $PY todo listing.txt "$OUT" > /dev/null; }
 stopvm() { perl -e 'alarm 120; exec @ARGV' colab stop -s $S 2>&1 | tail -1; echo "VM_STOPPED $(date +%T)"; }
-last=""; lastchg=$(date +%s); mid=0
+last=""; lastchg=$(date +%s); mid=0; polls=0
 while true; do
   perl -e 'alarm 60; exec @ARGV' colab exec -s $S --timeout 45 -f $J/tail.py > last.txt 2>&1
   now=$(date +%s)  # stall = the run's log bytes unchanged across SUCCESSFUL reads (a failed exec is no evidence)
@@ -23,12 +23,15 @@ while true; do
     [ "$cur" != "$last" ] && { last=$cur; lastchg=$now; grep -E "^(STEP|ENV_READY|COMMIT|FRAMES_OK)" last.txt | tail -2; }
   else echo "EXEC_FAILED $(date +%T)"; [ $((now-lastchg)) -gt 3600 ] && lastchg=$((now-3600)); fi
   if grep -q JOB_DONE last.txt; then grep -h "STEP_FAIL" last.txt; echo DONE; break; fi
+  polls=$((polls+1)); [ $mid = 0 ] && [ $polls -gt 6 ] && {  # the mid file never appeared: fail closed
+    echo "CONFIG_UNVERIFIED: no $MIDF after $polls polls; stopping"; stopvm; echo WATCHER_END; exit 1; }
   if [ $mid = 0 ]; then listing; if grep -q "^FILE $MIDF " listing.txt; then
     t0=$(date +%s); while [ $(( $(date +%s) - t0 )) -lt 900 ]; do pull; listing
       if $PY verify listing.txt "$OUT" >/dev/null; then mid=1; break; fi; sleep 30; done
     if [ $mid = 1 ]; then echo "MIDPULL_VERIFIED $(date +%T)"; head -c 600 "$OUT/$MIDF"
-      if [ -f "$OUT/launch.json" ] && ! cmp -s "$OUT/launch.json" "$C"; then  # arm identity (3 Nov)
-        echo "CONFIG_MISMATCH: the VM's launch.json is not $C; stopping"; stopvm; echo WATCHER_END; exit 1; fi
+      # arm identity, fail closed (3 Nov): a missing or different launch.json stops the VM
+      cmp -s "$OUT/launch.json" "$C" && echo "CONFIG_OK $(date +%T)" || {
+        echo "CONFIG_MISMATCH: the VM's out/launch.json is missing or not $C; stopping"; stopvm; echo WATCHER_END; exit 1; }
     else echo "MIDPULL_UNVERIFIED: stopping"; stopvm; echo WATCHER_END; exit 1; fi; fi; fi
   [ $((now-lastchg)) -gt 3600 ] && { echo STALL; break; }
   [ $now -gt $DL ] && { echo DEADLINE; break; }

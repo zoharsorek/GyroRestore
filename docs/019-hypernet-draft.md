@@ -6603,6 +6603,6 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - **Relaunch (194b559):** arm A runs (CONFIG_OK, GATE_OK). Arm B GATE_FAILed at step 15 (projected 2.00 u > cap 1.35).
   - **Root cause of both GATE_FAILs:** CostGuard extrapolated the one-off setup (the aux calibration pass, 50 to 100 batches) with the steps.
     - Fix in a47c02b: projected = setup + pace × total.
-    - Evidence: arm A's projection was 1.03 u at step 15 and 0.57 u at step 125. Arm B's step-15 projection recomputes to ≤ 0.67 u; the per-step pace of 0.00126 u is the same in the timing and pilot runs.
+    - Evidence: arm A's projection was 1.03 u at step 15 and 0.57 u at step 125. Arm B's step-15 projection recomputes to ≤ 0.67 u. The pace (0.00126 u/step) and the aux cost (0.00082 u/batch) are an exact solve of 2 equations (timing and pilot spend at step 15), not an independent check; b3's own gate.json confirms it.
   - **Waste:** about 1.6 u (attempt 1 ≈ 1.2, arm B relaunch ≈ 0.4). The steps-15 evals of both are never cited (SSD NOTE.txt).
   - **Stopping rule (auditor):** if arm B fails again for any infrastructure reason, there is no further relaunch without a fresh user decision.

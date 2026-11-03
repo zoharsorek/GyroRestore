@@ -6841,3 +6841,11 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
 - **Arm D amendments before launch (auditor D1, D2):**
   - **D1, field-level exploitation check:** E_field = mean and p99 |V − V_true| (px, full frame, averaged over the 102 frames), with V_true = the true-corrected native field without OIS (the oracle's). Reported for V_fair (start), V(θ̂) (RecipeNet only, ΔV dropped) and V_final = V(θ̂) + ΔV. **Flag "possible exploitation" if E_field(final) > E_field(fair) while PSNR rises**, reported next to the PSNR gain. Recipe error (S2) and |ΔV| mean / p99 are kept.
   - **D2, real reference:** on R20 the reference arm is GDN(native_field, zero correction, no centre shift), not b6_field, so both sides share the field port. The port differs from b6_field by 0.004 / 0.0006 px mean on 002 / 005, and GyroDeblurNet is sensitive.
+- **Arm D readings (s34d-2114 on 1c9a850, GPU; SSD s34-armd; PULL_VERIFIED 23, MIRRORED; gdn_full vs step 1 max |Δ| 0.000 dB):**
+  - **gain −0.073 dB (LB −0.46); typical mean −0.190, typical LB −0.554, typical median −0.0135 → FAIL.** 46/102 improved; **below −0.5 dB: 13** (worst 3629 at −18.1, 4520 at −3.0, 3740 at −2.0). Best: 1183 +9.5, 1278 +4.4, 3714 +3.0 (GyroDeblurNet failure frames).
+  - Oracle without OIS in the same run: +0.51 (typical median +0.049).
+  - **D1, E_field mean / p99 (px) vs the true-no-OIS field:** fair 0.599 / 1.457; recipe-only 0.863 / 2.139; final 0.878 / 2.172. The field moved further from the truth than the start. PSNR did not rise, so the pre-registered flag condition ("while PSNR rises") is not met, but the field error grew. Mostly through RecipeNet: |ΔV| mean 0.091 px, p99 0.202 px.
+  - **S2:** recipe error grew in every field vs §32 and more than in arm C (t_d 0.718 → 0.929; bias 0.69/0.64/0.57 → 0.84/0.69/0.75; dr 0.63/0.71/0.71 → 0.75/0.76/0.82).
+  - Training 500 steps, 0.422 u, PEAK 12.3 GiB.
+  - **R20 (shared-port reference, D2):** NO_VISIBLE_CHANGE 17/20 (key 221b3f3c…). The 3 changed scenes go to a blind gallery.
+  - **Reading:** adding the PMA kernel set as a per-cell field correction does not help. RecipeNet, now co-trained with it, drifts further from the true errors and the images get worse on typical frames, at 500 steps.

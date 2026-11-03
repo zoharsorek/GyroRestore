@@ -6689,3 +6689,14 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - NR, read after the judgment: TopIQ favours uncorrected on all 5 (0.242 vs 0.186, 0.320 vs 0.280, 0.363 vs 0.343, 0.316 vs 0.308, 0.360 vs 0.356). NIQE is mixed.
   - Mechanism (descriptive): on every changed scene RecipeNet applied a large negative OIS-gain correction (log_ois −0.25 to −0.87, i.e. the motion scaled to 0.42–0.78×) plus timing shifts of −0.3 to −1.3 ms. GyroDeblurNet then under-deblurs. The synthetic recipe's OIS-gain error does not describe these real phones.
   - **Reading:** the §32 RecipeNet's correction helps on synthetic data (+1.15 dB) and hurts on real data (0/3 preferred). Real benefit is unshown and the sign is negative, so arm C's design must treat the OIS-gain correction (and real transfer in general) as the main risk.
+- **Auditor T3/T4, the OIS-gain term (3 Nov; design input, not a gate):**
+  - **T3** (examples/s34_ois.py; CPU, the 102 frames, step-1 masks asserted; compared with step 1's GPU rows; SSD s34-ois-cpu):
+    - RecipeNet's correction WITHOUT its OIS term: **−0.04 dB** (LB −0.16, median 0.0005), against +1.15 with it;
+    - the true correction WITHOUT the OIS term: **+0.51 dB** (LB +0.27, median 0.06), against +2.34 with it.
+    - So **all of RecipeNet's synthetic gain, and about 78 % of the oracle's, comes from undoing the synthetic OIS-gain error.** The non-OIS headroom (timing, bias, alignment) is +0.5 dB, and the §32 RecipeNet captures none of it.
+  - **T4, the OIS-gain prior's origin** (019 §26, 25 Oct):
+    - The S22 main camera has OIS hardware by spec. Whether OIS was active during the GyroBlur-Real captures is unknown (the DNGs carry no OIS tag).
+    - The gain U[0.3, 1] on 50 % of samples was kept as a hypothesis. The range is not tied to any measurement.
+    - GyroDeblurNet's own synthesis does not model OIS.
+    - The planned empirical check (observed vs gyro-predicted blur extent on calibration scenes) was never run.
+  - **Reading:** the synthetic headroom found in step 1 is mostly an artefact of our own unverified OIS-gain corruption, and the R20 result fits that: the correction hurt, through the OIS term. The B6-fair baseline is also handicapped on synthetic data by that same assumption.

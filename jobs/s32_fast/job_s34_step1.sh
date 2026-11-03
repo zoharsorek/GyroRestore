@@ -11,6 +11,10 @@ cp /content/gpu.txt /content/nproc.txt $OUT/
 T() { python3 -c "import json; print(json.load(open('/content/launch.json'))['timeouts_min']['$1'])"; }
 mkdir -p /content/r20 && tar -xf /content/r20.tar -C /content/r20 || echo "STEP_FAIL r20_untar $(date +%T)"
 uv pip install -q --python .venv/bin/python pyiqa==0.1.16 && echo PYIQA_INSTALLED || echo PYIQA_INSTALL_FAIL
+# import preflight in the VM's own env (auditor, 3 Nov: the Mac had neither pyiqa nor Colab's MPLBACKEND,
+# so an import crash cost a whole run); --help runs after every import in both scripts
+$RUN examples/s34_ceiling.py --help >/dev/null && $RUN examples/s34_real.py --help >/dev/null \
+  && $RUN -c "import pyiqa" && echo PREFLIGHT_OK || { echo "STEP_FAIL preflight $(date +%T)"; echo JOB_DONE; exit 1; }
 echo "STEP ceiling $(date +%T)"
 timeout $(T ceiling)m $RUN examples/s34_ceiling.py --frames /content/frames --gyro /content/gyro \
   --chain-ckpt /content/last.ckpt --gdn /content/gdn.pt --baselines /content/rows.jsonl \

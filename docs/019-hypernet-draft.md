@@ -6656,3 +6656,7 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - **R20 is a monitor set: look at it, never tune on it.**
   - Mechanics already seen (CPU, 2 scenes): scene 002 shows no visible change (0.07/255); scene 005 changes by a mean of 3.8/255, max 152, from a correction of a few hundredths of an SD. That is the same sensitivity behind GyroDeblurNet's blow-ups: on real scenes a large change can be instability, not improvement, so a visible change counts only through the blind gallery, never through |Δ| or NR alone (auditor).
 - **GPU:** L4 (the known 1.7 u/h rate and the tested gated launcher). Expected ≈ 0.85 u; ceiling (0.15 + 1.0) × 1.7 ≈ 1.95 u.
+- **Step 1 launch log:**
+  - s34s1-1301 was stopped by a false mount re-check (one dropped exec), ≈ 0.2 u. Fixed in 8800a6b (3 retries).
+  - s34s1b-1306: both scripts crashed on import, ≈ 0.6 u. pyiqa pulls matplotlib, which rejects Colab's exported MPLBACKEND (inline). The local checks missed it because the Mac had neither pyiqa nor that variable. Fixed in 7250296 (MPLBACKEND=Agg), plus an import preflight after any VM-side package install (every script's --help, and import pyiqa).
+  - Waste on §34 so far ≈ 0.8 u.

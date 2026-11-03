@@ -1,0 +1,22 @@
+{
+ "job": "job_s34_armd.sh",
+ "arm": "d",
+ "cap_units": 1.2,
+ "setup_h": 0.15,
+ "pull_h": 0.25,
+ "backstop_h": 1.85,
+ "timeouts_min": {
+  "train": 45,
+  "ceiling": 20,
+  "real": 15
+ },
+ "drive_out": "/content/drive/MyDrive/s32fast/s34_armd_out",
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s34-armd",
+ "mid": "launch.json",
+ "files": {
+  "last.ckpt": "/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/run_resume/e2e/checkpoints/last.ckpt",
+  "gdn.pt": "/Users/zoharsorek/thesis/weights/gdn_synth_epoch300.pt",
+  "rows.jsonl": "/Volumes/PortableSSD/Zohar Research/benchmarks/s32-val-baselines/baselines/rows.jsonl",
+  "r20.tar": "/Volumes/PortableSSD/Zohar Research/benchmarks/s34-inputs/r20.tar"
+ }
+}

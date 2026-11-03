@@ -12,6 +12,7 @@ from typing import Any
 import torch
 from ml_collections import ConfigDict
 from torch import Tensor, nn
+from torch.nn import functional as F
 
 from gyrorestore import gyrodeblur, kernel_set
 from gyrorestore.recipe_head import FIELDS
@@ -19,7 +20,7 @@ from gyrorestore.training.base import BaseLightningModule
 from gyrorestore.training.losses.chain import masked_l1
 from gyrorestore.training.metrics import build_stage_metrics
 
-ARMS = ("A", "B", "C")  # C (019 §34): RecipeNet → its corrected native field → frozen GDN
+ARMS = ("A", "B", "C", "D")  # §34 C: RecipeNet → native field → frozen GDN; D: + PMA ΔV on it
 
 
 class KernelSetLoss(nn.Module):
@@ -45,9 +46,14 @@ class KernelSetModel(nn.Module):
         torch.manual_seed(cfg.get("init_seed", 0))
         self.recipe = kernel_set.UncertainRecipeHead(**dict(cfg.recipe))
         self.set_build_s = 0.0
-        if self.arm == "C":  # no add-on: only RecipeNet trains, through the published network
+        if self.arm in ("C", "D"):  # the published network frozen; its native field is learned
             self.backbone = gyrodeblur.load_network(cfg.gdn_checkpoint).eval().requires_grad_(False)
             self.drop_ois = bool(cfg.get("drop_ois", True))  # 019 §34: OIS prior unmeasured
+            if self.arm == "D":  # the PMA kernel set as a per-cell field correction ΔV (px)
+                self.encoder = kernel_set.KernelSetEncoder(**dict(cfg.encoder))
+                self.dv = nn.Conv2d(cfg.encoder.get("out", 64), 16, 1)
+                nn.init.zeros_(self.dv.weight)
+                nn.init.zeros_(self.dv.bias)
             return
         self.encoder = kernel_set.KernelSetEncoder(**dict(cfg.encoder))
         backbone = (
@@ -59,7 +65,7 @@ class KernelSetModel(nn.Module):
 
     def train(self, mode: bool = True) -> KernelSetModel:
         super().train(mode)
-        if self.arm == "C":
+        if self.arm in ("C", "D"):
             self.backbone.eval()  # frozen in eval mode, as arm B's backbone
         return self
 
@@ -78,18 +84,8 @@ class KernelSetModel(nn.Module):
             used = a * recipe + (1 - a) * labels  # curriculum: residual error × α
         shape = tuple(y.shape[-2:])
         tick = time.perf_counter()
-        if self.arm == "C" and self.drop_ois:  # the field ignores the OIS-gain output
-            used = used.clone()
-            used[:, FIELDS.index("log_ois")] = 0.0
-        if self.arm == "C":  # each window's field from its corrected rates (CPU float64 graph)
-            fields = [
-                kernel_set.native_field(g, int(case[i]), int(box[i][0]), int(box[i][1]), shape,
-                                        used[i])
-                for i, g in enumerate(geometry)
-            ]  # fmt: skip
-            self.set_build_s = time.perf_counter() - tick
-            f = torch.stack(fields).to(y.device)
-            return {"recipe": recipe, "scale": scale, "x_hat": self.backbone(y, f, f, 100)}
+        if self.arm in ("C", "D"):
+            return self._native(y, geometry, recipe, scale, used, case, box, shape, tick)
         d, t, mass = [], [], []
         for i, g in enumerate(geometry):
             h, ti, mi = kernel_set.trajectory(g, used[i], scale[i])
@@ -106,6 +102,37 @@ class KernelSetModel(nn.Module):
         return {"recipe": recipe, "scale": scale, "x_hat": self.restorer(y, field, tokens),
                 "mass": torch.stack(mass)}  # fmt: skip
 
+    def _native(self, y, geometry, recipe, scale, used, case, box, shape, tick):
+        """Arms C/D: each sample's native field from its corrected rates (CPU float64 graph);
+        D adds ΔV from the PMA tokens of the same corrected trajectory. case None: a real frame
+        (no centre shift); box None: the full frame."""
+        if self.drop_ois:  # the field ignores the OIS-gain output
+            used = used.clone()
+            used[:, FIELDS.index("log_ois")] = 0.0
+        fields = []
+        for i, g in enumerate(geometry):
+            c = None if case is None else int(case[i])
+            top, left = (0, 0) if box is None else (int(box[i][0]), int(box[i][1]))
+            fields.append(kernel_set.native_field(g, c, top, left, shape, used[i]))
+        f = torch.stack(fields).to(y.device)
+        out = {"recipe": recipe, "scale": scale}
+        if self.arm == "D":
+            d, t, mass = [], [], []
+            for i, g in enumerate(geometry):
+                h, ti, mi = kernel_set.trajectory(g, used[i], scale[i])
+                d.append(kernel_set.cell_sets(h, shape))
+                t.append(ti)
+                mass.append(mi)
+            grid = (shape[0] // kernel_set.CELL, shape[1] // kernel_set.CELL)
+            dev = y.device
+            tokens = self.encoder(torch.stack(d).float().to(dev), torch.stack(t).float().to(dev),
+                                  torch.stack(mass).float().to(dev), grid)  # fmt: skip
+            up = F.interpolate(tokens, size=f.shape[-2:], mode="bilinear", align_corners=False)
+            out["dv"] = self.dv(up)
+            f = f + out["dv"]
+        self.set_build_s = time.perf_counter() - tick
+        return out | {"x_hat": self.backbone(y, f, f, 100)}
+
 
 class KernelSetLightningModule(BaseLightningModule):
     """config.model: arm, recipe, encoder, gdn_checkpoint (arm B), init_seed."""
@@ -116,7 +143,7 @@ class KernelSetLightningModule(BaseLightningModule):
         self.model = KernelSetModel(config.model)
         if self.model.arm == "B":  # pinned by the published checkpoint's SHA, refilled on load
             self.checkpoint_excluded = ("model.restorer.backbone.",)
-        if self.model.arm == "C":
+        if self.model.arm in ("C", "D"):
             self.checkpoint_excluded = ("model.backbone.",)
         self.loss_fns = nn.ModuleDict({"chain": KernelSetLoss()})
         self.loss_weights = dict(config.loss.weights)

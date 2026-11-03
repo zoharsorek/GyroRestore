@@ -32,6 +32,7 @@ LR = {"recipe": 5e-4, "encoder": 1e-3, "restorer": 1e-3}
 LR_B = {"recipe": 5e-4, "encoder": 1e-4, "restorer": 1e-4}
 WARMUP = 50  # optimizer steps, linear
 LR_C = {"recipe": 5e-4}  # 019 §34 arm C: only RecipeNet trains (published GDN frozen, no add-on)
+LR_D = {"recipe": 5e-4, "encoder": 1e-4, "dv": 1e-4}  # §34 arm D: the add-on at arm B's safe LR
 CLIP, AUX_SHARE, AUX_BATCHES, WORKERS = 1.0, 0.1, 50, 4
 
 
@@ -54,7 +55,7 @@ def _config(arm: str, batch: int = BATCH, accumulate: int = 1) -> ConfigDict:
     cfg.training.max_epochs = EPOCHS
     cfg.training.optim.param_groups = [
         {"modules": (f"model.{name}",), "lr": lr, "clip": CLIP, "name": name}
-        for name, lr in {"A": LR, "B": LR_B, "C": LR_C}[arm].items()
+        for name, lr in {"A": LR, "B": LR_B, "C": LR_C, "D": LR_D}[arm].items()
     ]
     cfg.training.scheduler.warmup = WARMUP
     cfg.callbacks = [{
@@ -65,7 +66,7 @@ def _config(arm: str, batch: int = BATCH, accumulate: int = 1) -> ConfigDict:
     frames, gyro = cfg.paths.get_ref("frames"), cfg.paths.get_ref("gyro")
     steps = FRAMES_N * PER_FRAME // batch
     cfg.training.accumulate_grad_batches = accumulate
-    field = arm in ("B", "C")  # C: the loader's even windows (its field is rebuilt in the model)
+    field = arm in ("B", "C", "D")  # C/D: the loader's even windows (field rebuilt in the model)
     cfg.data.train = {
         "cls": f"{FRAMES}:FramePatches",
         "params": {
@@ -83,7 +84,7 @@ def _config(arm: str, batch: int = BATCH, accumulate: int = 1) -> ConfigDict:
             "steps": steps,
             "seed": 0,
             "per_frame": PER_FRAME,
-            "ramp": round(RAMP * steps * EPOCHS) if arm != "C" else 0,  # C: RecipeNet directly
+            "ramp": round(RAMP * steps * EPOCHS) if arm in ("A", "B") else 0,  # C/D: no ramp
         },  # fmt: skip
     }
     cfg.data.val = {
@@ -116,7 +117,7 @@ def _dev(cfg: ConfigDict) -> ConfigDict:
     cfg.data.train.batch_size = cfg.data.train.batch_sampler.batch = 2
     cfg.data.train.batches_per_epoch = cfg.data.train.batch_sampler.steps = 4
     cfg.data.train.batch_sampler.per_frame = 1
-    cfg.data.train.batch_sampler.ramp = 4 if cfg.model.arm != "C" else 0
+    cfg.data.train.batch_sampler.ramp = 4 if cfg.model.arm in ("A", "B") else 0
     cfg.data.val.params.cases = None
     cfg.data.val.params.frames = 4
     cfg.data.val.batch_size = 2
@@ -132,6 +133,10 @@ def dev_b() -> ConfigDict:
 
 def dev_c() -> ConfigDict:
     return _dev(arm_c())
+
+
+def dev_d() -> ConfigDict:
+    return _dev(arm_d())
 
 
 def _timing(arm: str) -> ConfigDict:
@@ -159,6 +164,11 @@ def timing_a() -> ConfigDict:
 def arm_c() -> ConfigDict:
     """019 §34 step 2: RecipeNet → its corrected native field → the frozen published GDN."""
     return _config("C")
+
+
+def arm_d() -> ConfigDict:
+    """019 §34 step 3: RecipeNet + the PMA kernel set, both into the frozen GDN's native field."""
+    return _config("D")
 
 
 def get_config() -> ConfigDict:

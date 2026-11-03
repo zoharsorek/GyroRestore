@@ -37,10 +37,11 @@ import s31_chain  # noqa: E402
 from r30_trust import drunet_on  # noqa: E402
 from r_eval import SHAPE, SPLITS, nr_metrics  # noqa: E402
 from r_factorial import AXES  # noqa: E402
-from r_gyroblur_real import b6_field, encode, load  # noqa: E402
+from r_gyroblur_real import K_S22, b6_field, encode, load  # noqa: E402
 from r_gyroblur_real import operator as own_operator  # noqa: E402
 from r_t1 import PREP, RAW  # noqa: E402
-from s33_eval import chain_recipe  # noqa: E402
+from s33_eval import chain_recipe, model_from  # noqa: E402
+from s34_real_pma import real_geometry  # noqa: E402
 
 from gyrorestore import gyrodeblur  # noqa: E402
 from gyrorestore.recipe import so3_exp  # noqa: E402
@@ -72,10 +73,19 @@ def main() -> None:
     p.add_argument("--device", default="cuda")
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--no-ois", action="store_true", help="log_ois = 0: no OIS-gain correction")
+    p.add_argument(
+        "--model-ckpt",
+        help="§34 arm D: the whole model (RecipeNet + ΔV) on the real "
+        "geometry replaces the RecipeNet-corrected b6_field arm",
+    )
+    p.add_argument("--config", default="gyrorestore.training.configs.s33.kset:arm_d")
     args = p.parse_args()
     dev = torch.device(args.device)
     (args.out / "strips").mkdir(parents=True, exist_ok=True)
     recipe = chain_recipe(args.chain_ckpt, dev)
+    model = model_from(args.config, args.model_ckpt, args.gdn, dev) if args.model_ckpt else None
+    k_real = np.asarray(K_S22, np.float64).copy()
+    k_real[:2] /= 4  # the 1000 × 760 frame
     gdn = gyrodeblur.load_network(args.gdn, device=args.device)
     dru, nr = drunet_on(dev), nr_metrics(dev)
     scenes = json.loads(SPLITS.read_text())["monitor"]
@@ -98,9 +108,23 @@ def main() -> None:
                 field = b6_field(meta, dev)
                 zero_ok = bool(torch.equal(b6_field(corrected_meta(meta, scene, zero), dev),
                                            field))  # fmt: skip
-                xs = {"b6": gyrodeblur.predict(gdn, y, field),
-                      "b6_recipe": gyrodeblur.predict(
-                          gdn, y, b6_field(corrected_meta(meta, scene, corr), dev))}  # fmt: skip
+                if model is None:
+                    f_rec = b6_field(corrected_meta(meta, scene, corr), dev)
+                    xs = {"b6": gyrodeblur.predict(gdn, y, field),
+                          "b6_recipe": gyrodeblur.predict(gdn, y, f_rec)}  # fmt: skip
+                else:  # arm D: native field from its own RecipeNet + ΔV, on the real geometry
+                    rows_g = [r.split() for r in (RAW / scene / "gyro.txt").read_text().splitlines()
+                              if r.strip()]  # fmt: skip
+                    g = real_geometry([int(r[0]) for r in rows_g],
+                                      [[float(v) for v in r[1:4]] for r in rows_g],
+                                      meta["times_ns"], AXES, k_real)  # fmt: skip
+                    g_in = torch.as_tensor(gyro)[None].to(dev)
+                    mo = model(y[None], None, [g], maps.to(dev), sigma_n.to(dev), g_in,
+                               case=None, box=None)  # fmt: skip
+                    raw = mo["recipe"].clone()
+                    raw[0, FIELDS.index("log_ois")] = 0.0
+                    corr = to_correction(raw[0].cpu())
+                    xs = {"b6": gyrodeblur.predict(gdn, y, field), "b6_recipe": mo["x_hat"][0]}
             physical = {k: list(v) if isinstance(v, tuple) else v for k, v in corr.items()}
             row = {"scene": scene, "zero_ok": zero_ok, "recipe_pred": raw[0].cpu().tolist(),
                    "corr": physical}  # fmt: skip

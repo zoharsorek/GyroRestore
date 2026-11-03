@@ -260,7 +260,7 @@ def _rotation(a: Tensor) -> Tensor:
     return rx @ ry @ rz
 
 
-def native_field(g: hprime.Geometry, case: int, top: int, left: int, size: int | tuple,
+def native_field(g: hprime.Geometry, case: int | None, top: int, left: int, size: int | tuple,
                  pred: Tensor | None = None) -> Tensor:  # fmt: skip
     """019 §34 arm C: fair_field in torch, differentiable in pred (float64 on the CPU): the
     vendored generator's 8 rotations (rates interpolated 2 steps per interval, × 10/8 of each
@@ -289,9 +289,10 @@ def native_field(g: hprime.Geometry, case: int, top: int, left: int, size: int |
         r = r @ rot[i]
         pre.append(k @ r @ k_inv)
     poses = torch.stack([*[torch.linalg.inv(h) for h in pre[::-1]], eye, *pro])  # = generate's
-    _, shift = supplement_corruption(11, np.random.default_rng(case + hprime.FAIR_SEED_OFFSET))
-    t = torch.tensor([[1, 0, shift[0]], [0, 1, shift[1]], [0, 0, 1.0]], dtype=rates.dtype)
-    poses = t @ poses @ torch.linalg.inv(t)
+    if case is not None:  # the synthetic supplement's centre shift; a real frame has none
+        _, shift = supplement_corruption(11, np.random.default_rng(case + hprime.FAIR_SEED_OFFSET))
+        t = torch.tensor([[1, 0, shift[0]], [0, 1, shift[1]], [0, 0, 1.0]], dtype=rates.dtype)
+        poses = t @ poses @ torch.linalg.inv(t)
     if top % 2 or left % 2:
         raise ValueError("the field window needs an even (top, left)")
     h, w = (size, size) if isinstance(size, int) else size

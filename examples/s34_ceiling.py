@@ -29,7 +29,16 @@ import torch
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
-from s33_eval import BLOWUPS, BOX, REPORTS, chain_recipe, lower_bound, psnr, sha256  # noqa: E402
+from s33_eval import (  # noqa: E402
+    BLOWUPS,
+    BOX,
+    REPORTS,
+    chain_recipe,
+    lower_bound,
+    model_from,
+    psnr,
+    sha256,
+)
 
 from gyrorestore import gyrodeblur, hprime, kernel_set  # noqa: E402
 from gyrorestore.benchmark import K  # noqa: E402
@@ -62,6 +71,12 @@ def main() -> None:
         help="§32 chain checkpoint fixing the scoring mask (default: "
         "--chain-ckpt, which is otherwise only the evaluated RecipeNet)",
     )
+    a.add_argument(
+        "--model-ckpt",
+        help="§34 arm D: evaluate the whole model (RecipeNet + ΔV) as "
+        "gdn_recipe instead of a RecipeNet's field",
+    )
+    a.add_argument("--config", default="gyrorestore.training.configs.s33.kset:arm_d")
     args = a.parse_args()
     out, dev = Path(args.out), torch.device(args.device)
     (out / "panels").mkdir(parents=True, exist_ok=True)
@@ -72,6 +87,8 @@ def main() -> None:
     stream = hprime.stream(args.gyro)
     recipe = chain_recipe(args.chain_ckpt, dev)
     mask_recipe = chain_recipe(args.mask_ckpt or args.chain_ckpt, dev)  # the §32 mask, fixed
+    model = model_from(args.config, args.model_ckpt, args.gdn, dev) if args.model_ckpt else None
+    dv_stats = []
     gdn = gyrodeblur.load_network(args.gdn, device=args.device)
     rows, pooled = [], {k: [0.0, 0.0] for k in ARMS}
     n = len(val) if not args.limit else args.limit
@@ -104,8 +121,16 @@ def main() -> None:
                 x = gyrodeblur.predict(gdn, y_full, field)[None]
                 return x[..., top : top + WINDOW, left : left + WINDOW]
 
-            xs = {"identity": b.y.to(dev), "gdn_full": run(None),
-                  "gdn_true": run(true), "gdn_recipe": run(pred.cpu())}  # fmt: skip
+            xs = {"identity": b.y.to(dev), "gdn_full": run(None), "gdn_true": run(true)}
+            if model is None:
+                xs["gdn_recipe"] = run(pred.cpu())
+            else:  # arm D at full frame: its own RecipeNet, native field and ΔV
+                mo = model(y_full[None], None, [g_full], *ins, case=b.case, box=None)
+                xs["gdn_recipe"] = mo["x_hat"][..., top : top + WINDOW, left : left + WINDOW]
+                pred = mo["recipe"][0].clone()
+                pred[OIS] = 0.0
+                dv = mo["dv"].abs()
+                dv_stats.append([float(dv.mean()), float(dv.flatten().quantile(0.99))])
             t = b.sharp.to(dev)
             rec = {"case": case, "leaked": case in leaked, "mask_px": float(mask.sum()),
                    "recipe_pred": pred.cpu().tolist(),
@@ -150,6 +175,9 @@ def main() -> None:
               "typical_median": float(np.median(diff[typical])),
               "below_minus_0.5": int((diff < -0.5).sum())}  # fmt: skip  # S3
         summary[f"gain_{k}"] = g
+    if dv_stats:  # §34 arm D: the learned field correction's size (px)
+        summary["dv_px"] = {"mean": float(np.mean([v[0] for v in dv_stats])),
+                            "p99_mean": float(np.mean([v[1] for v in dv_stats]))}  # fmt: skip
     gap = col("gdn_true") - col("gdn_recipe")  # C3: what step 2 would have to recover
     summary["gap_true_minus_recipe"] = {"all": float(gap.mean()), "median": float(np.median(gap))}
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")

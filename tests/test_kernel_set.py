@@ -298,3 +298,29 @@ def test_arm_c_starts_at_gyrodeblurnet_and_trains_recipenet_through_it():
     (out["x_hat"] - b.sharp).abs().mean().backward()
     grads = [p.grad for p in model.recipe.parameters() if p.grad is not None]
     assert grads and any(g.abs().sum() > 0 for g in grads)
+
+
+@pytest.mark.skipif(not (FRAMES.exists() and GDN.exists()), reason="frames or weights missing")
+def test_arm_d_starts_at_arm_c_and_trains_its_field_correction():
+    """019 §34 arm D: ΔV is zero at init, so step 0 is arm C's (≈ GyroDeblurNet) exactly; the image
+    loss reaches the ΔV head and RecipeNet; the frozen network stays untouched."""
+    from gyrorestore.training.datasets.chain import collate
+    from gyrorestore.training.datasets.frames import FramePatches
+    from gyrorestore.training.lightning_modules.kset_module import KernelSetModel
+
+    models = {}
+    for arm in ("C", "D"):
+        cfg = getattr(kset, f"arm_{arm.lower()}")().model
+        cfg.gdn_checkpoint = str(GDN)
+        models[arm] = KernelSetModel(cfg).train()
+    b = collate([FramePatches(str(FRAMES), "val", str(GYRO), frames=1, field=True)[0]])
+    args = (b.y, None, b.geometry, b.inputs_h, b.sigma_n, b.gyro)
+    out = models["D"](*args, case=b.case, box=b.box)
+    with torch.no_grad():
+        want = models["C"](*args, case=b.case, box=b.box)["x_hat"]
+    assert not out["dv"].abs().any()
+    # 1.1e-6 measured: grad-mode vs no-grad CPU kernels
+    torch.testing.assert_close(out["x_hat"].detach(), want, atol=1e-5, rtol=0)
+    (out["x_hat"] - b.sharp).abs().mean().backward()
+    assert models["D"].dv.weight.grad.abs().sum() > 0
+    assert not any(p.requires_grad for p in models["D"].backbone.parameters())

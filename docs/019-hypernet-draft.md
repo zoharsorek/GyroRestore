@@ -6621,4 +6621,4 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
     - 27/102 frames improved; median −0.06 dB; mean +0.003 dB excluding the 3 pre-registered blow-up cases. The mean is carried by failure frames.
     - FFT of the saved panels: the 8-px-period power of model_full vs gdn_full has median ratio 1.05; > 2× on 3 frames, > 10× on 1. The grid texture is confined to failure frames.
 - **Pilot outcome:** arm A fails its gate; arm B is not distinguishable from GyroDeblurNet. Neither arm supports a full run as designed. The next step is the user's decision.
-- **§33 GPU spend (3 Nov, L4 at 1.7 u/h, VM wall-clock):** timing smoke ≈ 0.8; attempt 1 ≈ 1.2; relaunch arm A ≈ 1.1; arm B relaunch ≈ 0.65; s33pb3 ≈ 0.25; s33pb4 ≈ 0.9. **Total ≈ 4.9 u.** Of that, training 0.53 (arm A) + 0.48 (arm B), and infrastructure waste about 1.85 u.
+- **§33 GPU spend (3 Nov, L4 at 1.7 u/h, VM wall-clock):** timing smoke ≈ 0.8; attempt 1 ≈ 1.2; relaunch arm A ≈ 1.1; arm B relaunch ≈ 0.65; s33pb3 ≈ 0.25; s33pb4 ≈ 0.9. **Total ≈ 4.9 u.** Useful pilot runs: pa2 ≈ 1.1 + pb4 ≈ 0.9 (training 0.53 + 0.48). Infrastructure waste ≈ 2.1 u (attempt 1, pb2, pb3).

@@ -6622,3 +6622,27 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
     - FFT of the saved panels: the 8-px-period power of model_full vs gdn_full has median ratio 1.05; > 2× on 3 frames, > 10× on 1. The grid texture is confined to failure frames.
 - **Pilot outcome:** arm A fails its gate; arm B is not distinguishable from GyroDeblurNet. Neither arm supports a full run as designed. The next step is the user's decision.
 - **§33 GPU spend (3 Nov, L4 at 1.7 u/h, VM wall-clock):** timing smoke ≈ 0.8; attempt 1 ≈ 1.2; relaunch arm A ≈ 1.1; arm B relaunch ≈ 0.65; s33pb3 ≈ 0.25; s33pb4 ≈ 0.9. **Total ≈ 4.9 u.** Useful pilot runs: pa2 ≈ 1.1 + pb4 ≈ 0.9 (training 0.53 + 0.48). Infrastructure waste ≈ 2.1 u (attempt 1, pb2, pb3).
+
+## §34 Corrected motion into GyroDeblurNet's own input (3 Nov 2026; user: "Go ahead. remember to test also R, because we mostly care about real images")
+
+- **Motivation:** the §33 pilot fed GyroDeblurNet its corrupted field (B6-fair) and the corrected motion only through side hooks.
+  - Existing s32-val-baselines rows on the same 102 frames: GyroDeblurNet with the CLEAN gyro scores 27.92 dB vs 25.44 with the B6-fair field (+2.5 dB), and the 3 blow-up cases vanish (19.3 / 26.0 / 28.6 vs 6.2 / 1.3 / 7.0).
+  - The idea (raised by the user via an outside review): drive GyroDeblurNet's native motion field with RecipeNet's correction.
+  - The PMA set encoder comes back later as a zero-init residual on that field, not via Δ/KAM hooks.
+- **Step 1, forward only (one L4 job: examples/s34_ceiling.py + s34_real.py, jobs/s32_fast/job_s34_step1.sh):**
+  - (a) **Synthetic:** 102 frames, §32 masks asserted, full frame. GyroDeblurNet with:
+    - gdn_full: the B6-fair field;
+    - gdn_true: the same rates corrected by the TRUE recipe (a perfect RecipeNet; white noise, supplement noise and centre shift kept);
+    - gdn_recipe: corrected by the §32 chain RecipeNet.
+    - Readings: mean clamped PSNR; paired gain over gdn_full with the one-sided 95 % bootstrap LB (10k, rng 0); median gain and frames improved; 43/59 split; blow-up cases; pooled L1; frames with L1 > 0.1. gdn_full must reproduce s32 gdn_fair (as in §33).
+  - (b) **Real (R20, the 20 GyroBlur-Real monitor scenes):** GyroDeblurNet with its released real field (b6_field) vs the field rebuilt from the RecipeNet-corrected raw gyro.
+    - RecipeNet's real inputs are s31_eval's R20 path. The correction is applied in the camera frame: t̂ earlier, bias, R(d̂r), OIS gain; no pivot (the field has none).
+    - A zero correction rebuilds b6_field bit for bit; checked per scene and logged (`zero_ok`).
+    - Readings: the predicted corrections per scene (magnitude in SD units); NIQE-MATLAB and TopIQ-NR per arm, paired and descriptive only (they reward ghosting).
+    - **Main real reading:** a blind gallery, one strip per scene [blurry | X | Y] in seeded order. The key's SHA-256 is recorded before viewing; the user and the auditor look before unblinding.
+  - CPU mechanics (2 frames, 2 scenes): gdn_full reproduces s32 to 5e-7 dB; zero_ok on both scenes. Already seen: on real scenes the §32 RecipeNet predicts corrections of about 0.01–0.05 SD, so (b) may show almost no change. That is itself the reading on real.
+- **Decision rule for step 2 (training "arm C": RecipeNet → corrected native field → frozen GyroDeblurNet; only RecipeNet trains, through the image loss):**
+  - Proceed if gdn_true − gdn_full ≥ +0.4 dB with LB > 0 (headroom from the correctable error).
+  - Otherwise report that the correctable recipe error is not GyroDeblurNet's bottleneck, and stop this line.
+  - Step 2's own design (a differentiable field, its gates, its R20 check) is pre-registered separately, after step 1.
+- **Not done:** the add-on on the retired s32 chain; a longer arm A or arm B (§33 (4): user decision).

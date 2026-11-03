@@ -215,17 +215,20 @@ def scale_from(raw: Tensor) -> Tensor:
     return S_MIN + (S_MAX - S_MIN) * torch.sigmoid(raw + math.log((1 - S_MIN) / (S_MAX - 1)))
 
 
-def fair_field(g: hprime.Geometry, case: int, top: int, left: int, size: int | tuple) -> Tensor:
+def fair_field(g: hprime.Geometry, case: int, top: int, left: int, size: int | tuple,
+               pred: Tensor | None = None) -> Tensor:  # fmt: skip
     """GyroDeblurNet's B6-fair input field (s_fair_eval.fair_field: the uncorrected model rates +
     the case's supplement noise, the generator's 9 knots, its centre shift) on the size² window at
     (top, left) of the 720×1280 frame: 16 × size/2 × size/2, motion_field.encode on the sub-grid.
-    top and left must be even (the released field lives on the frame's even pixels)."""
+    top and left must be even (the released field lives on the frame's even pixels).
+    pred (019 §34): 10 SD-normalised corrections on the rates (t_d, bias, OIS gain, dr; the field
+    has no pivot), e.g. RecipeNet's or the true labels; None is the uncorrected B6-fair field."""
     import numpy as np
 
     from gyrorestore.motion_field import generate
     from gyrorestore.recipe import centre_shift, supplement_corruption
 
-    rates = hprime.model_rates(g, hprime.correction(None)).numpy()
+    rates = hprime.model_rates(g, hprime.correction(pred)).detach().numpy()
     t_ns = np.round(g.frame.numpy() * 1e9).astype(np.int64)
     _, shift = supplement_corruption(11, np.random.default_rng(case + hprime.FAIR_SEED_OFFSET))
     poses = centre_shift(generate(t_ns, rates, g.k.numpy(), (720, 1280)).point_homographies, shift)

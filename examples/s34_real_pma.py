@@ -22,6 +22,7 @@ import json
 import os
 import random
 import sys
+import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
@@ -112,6 +113,23 @@ def zeroed(model):
                 q.copy_(v)
 
 
+def addon_sha(model) -> str:
+    """sha256 of the add-on's Δ last layer and KAM convolutions (auditor F2: zeroed() must not
+    leak into the readings)."""
+    h = hashlib.sha256()
+    params = [model.restorer.delta[-1].weight, model.restorer.delta[-1].bias]
+    params += [p for kam in model.restorer.kams for p in (kam.conv.weight, kam.conv.bias)]
+    for q in params:
+        h.update(q.detach().cpu().numpy().tobytes())
+    return h.hexdigest()
+
+
+def write_keys(out: Path, keys: dict) -> None:
+    """Both blind keys, rewritten after every scene (auditor F1: a timeout keeps the gallery)."""
+    for a, key in keys.items():
+        (out / f"blind_key_{a}.json").write_bytes(json.dumps(key, sort_keys=True).encode())
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--ckpt", required=True)
@@ -124,6 +142,8 @@ def main() -> None:
     (args.out / "strips").mkdir(parents=True, exist_ok=True)
     model = model_from(CONFIG, args.ckpt, args.gdn, dev)
     arms = {"pma": nullcontext, "pma_noois": no_ois}
+    sha_before = addon_sha(model)
+    print("ADDON_SHA_BEFORE", sha_before, flush=True)
     gdn = gyrodeblur.load_network(args.gdn, device=args.device)
     dru, nr = drunet_on(dev), nr_metrics(dev)
     k = np.asarray(K_S22, np.float64).copy()
@@ -134,6 +154,7 @@ def main() -> None:
     keys = {a: {} for a in arms}
     with open(args.out / "rows.jsonl", "w") as fh:
         for n, scene in enumerate(scenes):
+            tick = time.perf_counter()
             meta, y = load(PREP, scene, dev)
             rows = [r.split() for r in (RAW / scene / "gyro.txt").read_text().splitlines()
                     if r.strip()]  # fmt: skip
@@ -176,13 +197,18 @@ def main() -> None:
                 keys[a][scene] = {"order": order, "no_visible_change": same}
                 strip = np.concatenate([pix["blurry"]] + [pix[o] for o in order], 1)
                 Image.fromarray(strip).save(args.out / "strips" / f"{a}_{scene}.png")
+            row["seconds"] = time.perf_counter() - tick
             fh.write(json.dumps(row) + "\n")
             fh.flush()
-            print("SCENE", scene, "extent_ratio", round(row["extent"]["ratio"], 3),
-                  "zero_ok", row.get("zero_ok"), flush=True)  # fmt: skip
+            write_keys(args.out, keys)
+            print("SCENE", scene, f"{row['seconds']:.0f}s", "extent_ratio",
+                  round(row["extent"]["ratio"], 3), "zero_ok", row.get("zero_ok"),
+                  flush=True)  # fmt: skip
+    sha_after = addon_sha(model)
+    print("ADDON_SHA_AFTER", sha_after, flush=True)
+    assert sha_after == sha_before, "the zeroed block leaked into the add-on's weights"
     for a, key in keys.items():
         blob = json.dumps(key, sort_keys=True).encode()
-        (args.out / f"blind_key_{a}.json").write_bytes(blob)
         print("BLIND_KEY_SHA256", a, hashlib.sha256(blob).hexdigest(), flush=True)
         same = sum(v["no_visible_change"] for v in key.values())
         print("NO_VISIBLE_CHANGE", a, same, "of", len(key), flush=True)

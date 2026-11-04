@@ -6862,3 +6862,7 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   Q03: Y is better
   Q04: No real difference
   ```
+- **Unblinded (key hashes verified 221b3f3c…, 22911df1…):** Q01 / Q02 / Q04 = arm D on 005 / 014 / 053, all no real difference. **Q03 = arm C on 005 (order: X = GDN, Y = arm C): the user preferred arm C.**
+  - **Arm C S4:** 1/1 decisive scene preferred corrected (n = 1; p = 0.5 under a coin flip). Not evidence of real benefit on its own, and arm C failed its synthetic gate. Recorded, not claimed.
+  - **Arm D S4:** 0 decisive of 3 changed scenes (all no difference). No visible real effect.
+- **§34 add-on line, closing reading:** with the OIS term set aside, no combination of RecipeNet and the PMA kernel set improved GyroDeblurNet on the dev monitor (arms B, C, D) or visibly on R20. RecipeNet does not recover timing, bias or alignment from its input under either training signal, at 500 steps. Arm D adds a memorisation flag. The only real-data signals are one harm (the OIS term, 0/3) and one single-scene preference (arm C, 1/1), both too small to claim.

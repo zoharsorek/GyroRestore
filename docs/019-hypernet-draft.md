@@ -6866,3 +6866,33 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - **Arm C S4:** 1/1 decisive scene preferred corrected (n = 1; p = 0.5 under a coin flip). Not evidence of real benefit on its own, and arm C failed its synthetic gate. Recorded, not claimed.
   - **Arm D S4:** 0 decisive of 3 changed scenes (all no difference). No visible real effect.
 - **§34 add-on line, closing reading:** with the OIS term set aside, no combination of RecipeNet and the PMA kernel set improved GyroDeblurNet on the dev monitor (arms B, C, D) or visibly on R20. RecipeNet does not recover timing, bias or alignment from its input under either training signal, at 500 steps. Arm D adds a memorisation flag. The only real-data signals are one harm (the OIS term, 0/3) and one single-scene preference (arm C, 1/1), both too small to claim.
+
+## §35 Measuring real gyro error statistics from point-light streaks (pre-registered 4 Nov 2026, before any fit or synthetic eligibility count; user: "go with 1 first"; auditor rulings Q1–Q3)
+
+- **Why:** §34 showed every gyro-correction gain came from an invented error (OIS) and none transferred to R20. Any further correction work needs error statistics measured on real data.
+  - History: image-only timing estimators already failed validation (§23 echo / ripple), and the drone axis gate was inconclusive. So this measurement is validated on known truth first and **fails closed**.
+- **Data:** GBR calibration 10 only (003, 009, 037, 044, 056, 060, 062, 078, 096, 099). Never the monitor or sealed sets.
+  - Feasibility, disclosed (blob counts only, 15–3000 px saturated components): 5, 16, 7, 15, 3, 8, 1, 25, 29, 6.
+- **Metadata facts (checked):** every GBR capture's DNG EXIF says ExposureTime 1/20 s (50 ms), with ISO varying (50–400). The exposure is a fixed capture setting, not a default. Focal (K) error still confounds with extent, so the fitted scale is named **"extent scale g"** (exposure, focal and OIS combined; OIS is read from it only through the mapping below).
+- **Eligibility (fixed now):** a saturated component (max RGB ≥ 0.98) of 15–3000 px; ≥ 20 px from the border; no other saturated component within its predicted-trajectory bounding box + 10 px; its 2-px ring ≥ 80 % below 0.9; per scene ≥ 2 eligible blobs.
+- **Primary estimator (the dwell model, auditor M1):** the predicted saturated set = {pixels where b · (dwell-weighted trajectory PSF ⊛ source disc) ≥ 0.98}.
+  - The trajectory is the gyro-predicted path of the blob's centroid: gyro.txt in the camera frame (AXES, as R20), K = image_info fx, fy, cx, cy scaled to the prep frame, exposure 50 ms.
+  - Fitted per blob on grids: g ∈ 0.30–1.30 (step 0.05); t_d ∈ −20…+20 ms (step 1); brightness b (log-spaced nuisance); source radius from the blob's minor-axis width.
+  - Score = IoU (predicted vs observed mask). The single pre-declared fallback is Chamfer instead of IoU.
+  - Per scene: the median over eligible blobs, plus the spread.
+- **Rolling shutter (M3):** each blob's centroid row is recorded, and per-scene t̂_d vs row is reported (fit t_d(y) = t₀ + y·t_line if a trend appears). The synthetic frames have no rolling shutter (the generator cannot represent it), so **validation cannot test RS**, a stated limitation. If RS is present on real data, the t_d prior applies to t₀ only.
+- **t_d identifiability (M4):** per blob, the IoU curvature over t_d at the argmax. Blobs with a flat profile (best minus the median over t_d < 0.02 IoU) are marked "t_d unidentified" and excluded from t_d. The g–t_d correlation of the joint argmax is reported.
+- **Not measurable here:** gyro bias and alignment (dr). Over 50 ms, 0.01 rad/s ≈ 1.4 px of path. Their priors stay unmeasured, stated in every later caveat.
+- **Validation first, on the s32-fast val-monitor synthetic frames with known OIS gain and t_d labels:**
+  - **V1, power:** ≥ 15 frames with ≥ 2 eligible blobs, counted and reported before any fit; fewer → inconclusive → stop.
+  - **Pass per parameter:** |ĝ − g_true| ≤ 0.10 on ≥ 2/3 of frames; |t̂_d − t_d| ≤ 2 ms on ≥ 2/3 of frames (t_d-identified blobs only). Only a parameter that passes is measured on real data. Both fail → STOP, "not measurable from streaks".
+    - g_true = OIS gain × k-scaled extent from the record's perturbation; t_d from its labels.
+  - **V2, bias test (M1):** on g_true = 1 frames (no OIS), |median(ĝ − 1)| ≤ 0.05. If this fails, the real OIS mapping cannot be used even if the ±0.10 test passes.
+  - **V3:** validation reported separately for g_true = 1 and g_true < 1 frames.
+- **Prior mapping (P1, P2; cal-10, fractions of eligible scenes):**
+  - **OIS dropped** iff ≥ 6 eligible scenes AND ≥ 70 % have median ĝ in [0.90, 1.10] AND V2 passed. The OIS term is then removed from the synthetic perturbation prior, recorded as measured on 1 device (S22), 10 scenes.
+  - **Empirical OIS prior** iff ≥ 6 eligible AND ≥ 70 % below 0.90.
+  - Otherwise **inconclusive**; the prior is stated as unmeasured.
+  - **t_d:** if validated, the prior becomes N(median, robust SD) of the per-scene t̂_d, clipped ±20 ms (t₀ only if RS is present).
+  - Any rebuilt synthetic data or re-run is pre-registered separately.
+- **Compute:** Mac CPU only (geometry, masks, no networks). The user is told the runtime.

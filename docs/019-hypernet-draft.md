@@ -6854,3 +6854,11 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - 3629: arm D turns a GyroDeblurNet failure into a saturation blow-up (−18 dB). gdn_full and the oracle without OIS are both broken there (an OIS-type frame). Same failure family as §33's 2235.
   - D1: the field moved away from the truth (E_field +47 % mean, +49 % p99). The exploitation flag, which requires a PSNR rise, did not fire because PSNR fell. ΔV contributes little (0.09 px), so the drift is RecipeNet's, consistent with S2.
   - **§34 GPU spend:** step 1 ≈ 1.4 u; arm C ≈ 1.0 u; arm D (VM 21:14–21:58) ≈ 1.25 u; **total ≈ 3.65 u**, of which ≈ 0.8 u was infrastructure waste.
+- **R20 arm C/D gallery: the user's answers, verbatim, recorded before any key was opened** (keys: arm D 221b3f3c…, arm C 22911df1…; pair map s34-armd/gallery_pair_ids.json):
+  ```
+  R20 arm C/D gallery answers
+  Q01: No real difference
+  Q02: No real difference
+  Q03: Y is better
+  Q04: No real difference
+  ```

@@ -6896,3 +6896,9 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - **t_d:** if validated, the prior becomes N(median, robust SD) of the per-scene t̂_d, clipped ±20 ms (t₀ only if RS is present).
   - Any rebuilt synthetic data or re-run is pre-registered separately.
 - **Compute:** Mac CPU only (geometry, masks, no networks). The user is told the runtime.
+- **§35 result: V1 FAILS, so the method fails closed: "not measurable from streaks" on this data.**
+  - Sign-convention test (auditor) passes: tests/test_s35.py recovers ĝ = 0.5 (= ois) and τ̂ = 4 ms (true 5, identified) from a rendered light.
+  - **V1 count** (examples/s35_streaks.py --count-only; SSD s35-streaks/synthetic/count.jsonl): **0 of 102** synthetic frames have ≥ 2 eligible blobs (max 1 per frame); ≥ 15 were required.
+  - Diagnostic only (every 5th frame, rules unchanged): rejections size 33,338 (mostly specks under 15 px), ring 603, isolation 196, border 93; 1 passed.
+  - **Real cal-10 eligibility (count only, no fit):** 0 or 1 eligible blob per scene (044, 056, 078 one each). The ≥ 2 per scene and ≥ 6 scenes requirements could not have been met either.
+  - Per the pre-registration: **inconclusive; the OIS, t_d, bias and dr priors all stay unmeasured.** No eligibility rule is relaxed post hoc; any change needs a new pre-registration with its own justification.

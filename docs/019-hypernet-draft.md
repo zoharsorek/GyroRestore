@@ -9042,3 +9042,58 @@ mismatched data. No linear or quadratic inverse can fill the null band; only a n
   reading is confirmed.
 - NR metrics are descriptive only. No real training or tuning. sealed69 and CBSD68 stay
   untouched.
+
+### §71 Phase 0 result (8 Nov 2026): mechanism NOT CONFIRMED by the pre-registered rule
+
+- **Run:** `examples/s71_phase0.py` on all 8 crops × {clean, σ0.005}, MPS. Outputs are on the SSD:
+  `benchmarks/s71-phase0/` (summary.json, per-case tensors, sha256 sidecars, the executed script
+  `s71_phase0.executed.py` sha 603c83eb…). The committed file differs from it only in whitespace
+  (lint wrap).
+- **Checks:**
+  - all 80 first solves converged;
+  - z = y reproduces §69's saved tight first stage (max 1.6e-4, RMS 4e-6);
+  - a CPU re-run of 3568 and 3873 (`s71-phase0-cpucheck/`) agrees on every gated number within 6e-5.
+- **Smoke disclosure:** a 3568-only run (`s71-phase0-smoke/`) was seen before the full run. The
+  rule was not changed.
+- **Gyro field:** GyroDeblurNet's field was built from the same 81 poses (9 equally spaced,
+  inverted). It matches the repo's native_field generator at correlation 0.999 (0.21–0.26 px RMS,
+  the record's injected gyro error size). The convention was checked before any GyroDeblurNet
+  output.
+
+**Gate** (clean; 10ρ band):
+
+| Crop | (a) share ≥ 0.5 | (b) ≥ 2× area expectation | (c) null-band oracle ghost cut ≥ 50% |
+|---|---|---|---|
+| 3568 | 0.704 PASS | 0.92× FAIL | 80.4% PASS |
+| 3873 | 0.445 FAIL | 0.60× FAIL | 83.7% PASS |
+
+Not confirmed, so per the pre-registration Phase 2 does not start and the plan goes back to the
+auditor.
+
+**Descriptive (not a re-reading of the gate):**
+- **(c) holds on all 8 clean crops:**
+  - supplying the near-null content cuts the raw first-solve ghost measure by 64–84%;
+  - PSNR rises by +2.2 to +6.5 dB;
+  - after the first DRUNet step it is still +0.3 to +3.2 dB.
+- **Anchors:** y, 0 and smoothed y give identical solves (as the auditor predicted).
+- **Why (b) failed:** it is unreachable whenever the band covers more than half the spectrum.
+  The 10ρ band covers 34–80% of frequencies at these 49–69 px blur lengths (only 3582 is
+  below 0.5).
+- **Why (a) is a weak instrument here:** the 64-px tiles are shorter than the 49–69 px blurs, so
+  the tile spectrum cannot resolve the spectral zeros (spacing ≈ 1/L). Both are measurement-
+  design flaws found after the fact. They are recorded and not used to overturn the result.
+- **Noisy condition:**
+  - the raw first solve is amplification-dominated (flat-Laplacian 0.51–0.71 vs 0.005–0.05
+    clean; PSNR 16–19 dB);
+  - the oracle doesn't help the raw solve (0%);
+  - the share at |H|² < ρ rises with noise (+0.057 on 3568, +0.177 on 3873);
+  - after DRUNet the oracle still helps +0.0 to +2.8 dB.
+- **GyroDeblurNet context** (clean field, the same H-rendered crops) vs the §68 8-stage DPIR
+  final:
+  - DPIR-8 is higher on 7/8 crops in both conditions (by +0.9 to +4.7 dB);
+  - GyroDeblurNet is higher on 3974 (+4.5 / +2.6 dB);
+  - the flat-Laplacian ghost measure is similar.
+  These crops are rendered by our own H, which is DPIR's home ground and not GyroDeblurNet's
+  training render, so this is not a superiority result. It does show the analytic branch is not
+  behind GyroDeblurNet when H is exactly right, which puts the real-image gap on
+  forward-model / observation realism as much as on the inverse.

@@ -9253,3 +9253,30 @@ motion for R1. B2 is judged on the fresh set, against GyroDeblurNet.
 - B1b: about 60 × 5 × 30 s ≈ 2.5 h, plus replay.
 - CPU spot-check on 3568/3873.
 - No GPU, no training, no real data.
+
+**§72 auditor rulings and amendments (8 Nov, committed before any output):**
+- **Rungs:** R2 is split into R2a `colour_without_sat` (colour round trip only) and R2b
+  `deterministic_with_sat` (+ saturation). All six rungs R0, R1, R2a, R2b, R3, R4 are in the ladder
+  and gated.
+- **R1 stays BUNDLED.** The pasted objects already sit inside the publisher's `original_avg_blur`
+  (§67: `object_augmented` is identical), so camera-model mismatch and independent object motion
+  can't be separated in the image. Descriptive substitute: every rung is also scored on the
+  background-candidate (bg) and foreground_review ∪ uncertain_band (fg) regions within the score mask.
+- **σ_alg:** the floor stays at 0.005. Logged per rung and crop: blind_sigma, whether the floor
+  bound, and at R3/R4 the true replay σ (√ mean of the saved MC noise variance). Two descriptive rows
+  at R3/R4:
+  - DPIR with the oracle (true replay) σ;
+  - DPIR with the real pipeline's floor, max(blind, 7.65/255).
+- **GyroDeblurNet** keeps the clean field throughout. At R4 a B6-fair-field row is descriptive,
+  labelled "DPIR has exact H, GDN has the corrupted field: not a fair pair".
+- **A1:** absolute PSNR(DPIR) and PSNR(GDN) are reported per rung. The reading must say whether a
+  shrinking gap means DPIR losing or GyroDeblurNet gaining.
+- **A2 (B1b):** a leave-one-in check for the named step: step k alone applied to R0. Its drop must
+  be ≥ 0.5 of the ladder's Δ_k; otherwise the reading is "interaction, order-dependent".
+- **A3:** DOMINANT also requires D ≥ 1 dB. If D < 1 dB there is no dominant step, by definition.
+- **A4 (B1b):** a CPU spot-check of ≥ 10% of the fresh crops (seeded pick) at every rung, plus all
+  crops at the named step. If any gated number differs by > 0.05 dB, B1b is re-run on CPU.
+- **A5:** the B1b fresh TRAIN crops (contiguous blocks, ≥ 200 guard, seeded rule, disjointness test)
+  are committed before the run. Never the sealed set.
+- **Status:** B1 (8 crops) is a hypothesis only. A finding needs B1b with Δ_k LB ≥ 1 dB, plus A2 and
+  A4.

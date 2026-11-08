@@ -9596,3 +9596,12 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
   user's answers are committed verbatim.
 - **NR scores** (descriptive, §70 settings; the scorer reproduces §70's 002 GyroDeblurNet exactly)
   are in `g2/nr_scores.json`. They are not shown to the user before the answers.
+- **Deviation (auditor):** the user saw TopIQ/NIQE aggregates for 13/20 scenes before judging (at the
+  user's request): TopIQ B2 > GyroDeblurNet 13/13; NIQE 7/13. No key or image information was
+  shown. This can prime toward "B2 is better"; the blind per-scene order still protects each choice.
+  The reading stands, with this caveat beside it.
+- **Reporting fixed now:**
+  - per question (best overall, least ghosting): counts for B2 / current8 / GyroDeblurNet;
+  - B2-vs-GyroDeblurNet pairwise preference with a two-sided sign-test p;
+  - the scenes where IRLS down-weighted > 10% of pixels, with the user's choices there.
+  - Changed-scene count: 20/20, so every scene is decisive.

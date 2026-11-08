@@ -8941,3 +8941,104 @@ evidence from inverse regularization under known H.
 "fixed before measurement" claims therefore have no commit timestamp before their outputs, and
 their readings carry no auditor sign-off. Plan JSONs and bundle hash manifests are the only
 ordering evidence. §71 onward is pre-registered by its own commit before any output.
+
+## §71 First-inversion ringing: mechanism test, then mitigation (pre-registered 8 Nov 2026, before any output; auditor GO with amendments)
+
+User: "put all our effort now on mitigating the ringings and ripples … introduced at the first
+inversion, no matter the method/filter". Branch: analytic gyro H + CG + released colour DRUNet
+(DPIR schedule of §68–§70). RecipeNet, PMA and the refiner stay off.
+
+**Mechanism under test (auditor-corrected).** The first stage solves (HᵀH + ρI)x = Hᵀy + ρz,
+ρ ≈ 1.56e-4, z = y. With exact H and no noise, y has ≈ 0 energy where |H(f)|² ≈ 0, and so do the
+anchors y, 0 and smoothed y. So at the near-null frequencies x̂ ≈ z ≈ 0: clean-case ghosts are
+MISSING null-band content (a truncation at the blur period). They aren't noise amplification
+and aren't copied anchor content. Amplification (up to ~1/(2√ρ)) applies only to noisy or
+mismatched data. No linear or quadratic inverse can fill the null band; only a nonlinear prior can.
+
+### Phase 0: mechanism (local MPS + CPU float64 spot-check; reuses the §68 bundle; no new data)
+
+- **Cases:** the 8 §68 fixed-H crops, clean and σ = 0.005 each. Primary: 3568 and 3873.
+- **Error:** e = x̂₁ − x_true. x̂₁ is the first CG solution, with the §69 tight settings
+  (rtol 1e-6, cap 1500); the first DRUNet output is reported alongside. Scored on central192 ∩
+  3×3-eroded support, as in §68.
+- **Near-null band:**
+  - 64-px tiles, stride 32, Hann window.
+  - The local PSF per tile is from the saved poses and masses at the tile centre.
+  - The band is the set of frequencies with |H_loc(f)|² < 10ρ. Also reported at 1ρ and 100ρ.
+- **Boundary band:** pixels within L_max of the geometric-support edge, where L_max is the tile's
+  maximum blur extent.
+- **Anchor rows:**
+  - descriptive: z ∈ {y, 0, Gaussian-smoothed y with σ = 2 px};
+  - positive control: z = x_true;
+  - null-band oracle: z = y + (x_true restricted to the per-tile near-null band at 10ρ).
+- **Ghost measure:** the §68 flat-region Laplacian residual (reference-only evaluation).
+- **Confirmed iff, on BOTH 3568 and 3873 (clean condition):**
+  - (a) the near-null + boundary error-energy share is ≥ 50%;
+  - (b) that share is ≥ 2× the band's share of spectral area;
+  - (c) the null-band oracle cuts the ghost measure by ≥ 50% versus z = y.
+- **Noisy condition** reported separately. Amplification test: the share of error energy at
+  |H|² < ρ, noisy minus clean.
+- **Context row:** released GyroDeblurNet with the clean field matching the exact H, on all 8
+  crops: PSNR and the ghost measure.
+- **If not confirmed:** report it and re-plan. Phase 2 does not start.
+
+### Phase 1: analytic first-inversion fixes (local, fixed saved inputs)
+
+- **Gates (§69, unchanged):**
+  - all solves converge;
+  - PSNR loss ≤ 0.3 dB on every condition;
+  - ghost measure ≥ 10% lower on both 3568 and 3873;
+  - ≤ 5% worse elsewhere;
+  - then a visual check.
+- **Arms:**
+  - **1A:** a hyper-Laplacian (α = 2/3) or TV first solve, by half-quadratic splitting. The
+    weight and iteration count are fixed in the Phase 1 addendum before Phase 1 output.
+  - **1B:** a padded-domain solve with a masked data term. Dropped if the Phase 0 boundary share
+    is < 15%.
+  - **1C:** robust re-weighting, DEFERRED. Exact-H synthetic can't gate it, and gating it on R20
+    would be R20 tuning.
+- **Confirmation:** Phase 1 winners are confirmed on the Phase 2 fresh set before Phase 2
+  relies on them.
+
+### Phase 2: learned null filling (Colab L4; conditional on Phase 0 confirming)
+
+- **Model:** released DRUNet fine-tuned inside an unrolled 8-stage loop with shared weights.
+  Extra conditioning channels: the noise level and a per-pixel near-null map. Lightning + config.
+- **Data:** GyroBlur-Synth train with EXACT H only, plus signal-dependent noise. First-inversion
+  inputs are precomputed on CPU, and data_wait is logged. A perturbed-H robustness arm is out
+  of scope here: it would be its own pre-registration, labelled "assumed, unmeasured", with no
+  OIS term.
+- **Arms:**
+  - main: L1 + a ringing regulariser (error lag-autocorrelation along the local blur direction,
+    at lags within the blur length);
+  - L1-only, in the same job if the L4 timing smoke shows it costs ≤ 1.5× the main arm;
+    otherwise the regulariser's effect is stated as unablated;
+  - frozen DRUNet control, on the same samples.
+- **Fresh evaluation set:**
+  - ≥ 60 fixed-H crops from held-out S-train scenes;
+  - contiguous index blocks with a guard of ≥ 200 indices between train and eval;
+  - a committed disjointness test (dHash ≤ 10 across the split = 0 pairs);
+  - a seeded crop rule, committed before training.
+  The 8 §68 crops are reported for continuity only.
+- **Gate:**
+  - PRIMARY: the fresh-set median paired PSNR gain over frozen DRUNet is ≥ +0.3 dB, with the
+    grouped-bootstrap LB > 0 (10k), plus a blind visual check;
+  - SECONDARY: the ghost measure is ≥ 20% lower on 3568 and 3873 AND on the fresh-set median.
+- **Gap to GyroDeblurNet:** reported in every table (clean field, fresh set). A pass shows
+  DRUNet can learn to fill first-inversion nulls. The S0(a) gap to GyroDeblurNet was −4 to −6 dB,
+  so a pass is a mechanism result, not a SOTA result.
+- **Compute:** an MPS mechanics smoke, then a short L4 timing smoke (user go with expected and
+  worst-case cost). The run is quoted from the CostGuard pace. Gated launcher, import preflight,
+  priority pull.
+- **Addendum:** the implementation details (loss weights, steps, LR) are committed in a Phase 2
+  addendum and audited before any GPU run.
+
+### Phase 3: real check
+
+- A blind R20 gallery: Phase 2 model vs current 8-stage vs GyroDeblurNet. Answers are committed
+  before the key is opened.
+- Crops 002/053/089/014/027: they're dev and heavily viewed, so this is not a held-out reading.
+- Reported: the changed-scene count at |Δ| > 1/255 mean. Panels are inspected before any
+  reading is confirmed.
+- NR metrics are descriptive only. No real training or tuning. sealed69 and CBSD68 stay
+  untouched.

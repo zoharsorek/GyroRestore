@@ -48,7 +48,7 @@ def grad_mag(x):
 def blur_direction(poses, shape):
     h, w = shape
     p = torch.tensor([w / 2, h / 2, 1.0], dtype=torch.float64)
-    q = poses.double().cpu() @ p
+    q = poses.cpu().double() @ p
     q = q[:, :2] / q[:, 2:]
     d = q[-1] - q[0]
     return d / d.norm().clamp_min(1e-9), float(d.norm())

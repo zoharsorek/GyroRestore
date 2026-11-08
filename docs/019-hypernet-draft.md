@@ -9180,3 +9180,23 @@ auditor.
   condition only. It is reported as such, never as a pass. It counts as design input for Phase 2
   (noisy-gated), never as mechanism mitigation.
 - **λ = 8000** is added as descriptive only (auditor, optional), so the λ sensitivity is bracketed on both sides; committed before output.
+
+### §71 Phase 1 result (8 Nov 2026): STOPPED by the user at 3/16 units; both gated arms FAIL by rule
+
+- **Stopped by the user** ("stop phase 1 and go with option B") after 2515 clean/noisy and 3514
+  clean completed. Outputs are in SSD `benchmarks/s71-phase1/` with sha256 sidecars; there is no
+  summary.json, because the run was stopped before the end.
+- **Verdict:** the PSNR guard (loss ≤ 0.3 dB on every case × condition) is already broken on 2515
+  by both gated arms, so neither can pass, and the noisy-only secondary is also excluded:
+  - 1A λ2000: −0.44 dB clean, −0.57 noisy;
+  - 1D roll-off: −0.97 clean, −1.14 noisy.
+- **Descriptive, 2515** (one case, not gated):
+  - **Stage 1:** both arms do their job. Noisy ghost goes 0.646 → 0.017 (1A) and → 0.20 (1D),
+    with the 1D clean ghost about unchanged (0.0148 → 0.0154), as the 1D prediction said.
+  - **By stage 8 the advantage is gone:** the baseline's later stages already clean up the
+    stage-1 amplification (16.5 → 29.7 dB), and the smoother stage 1 costs detail
+    (final ghost +2 to +5%).
+  - **λ sensitivity:** λ = 8000 about breaks even (+0.05 / −0.10 dB); λ = 500 is worse.
+- **Reading:** first-stage ghosts are not what survives to the final output on exact-H synthetic.
+  Together with the Phase 0 context (DPIR-8 ≥ GyroDeblurNet on 7/8 exact-H crops), effort moves to
+  forward-model fidelity (option B).

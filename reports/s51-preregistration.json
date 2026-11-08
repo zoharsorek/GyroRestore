@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-05",
+  "purpose": "Bounded GPT-6 Astra proposed direct code/weight edits, no gradient training",
+  "native_source": "s50-partial-joint-anchored/joint_last.pt",
+  "chain_source": "s32-fast/run_resume/e2e/checkpoints/last.ckpt",
+  "synthetic_cases": [3582, 2515, 3873, 3699, 3514, 3974, 3568, 3917],
+  "real_calibration": ["003", "009", "037", "044", "056", "060", "062", "078", "096", "099"],
+  "native_candidates": ["baseline", "recipe_output_weights_half", "mass_aware_sab"],
+  "chain_candidates": ["baseline", "recipe_output_weights_half", "refiner_output_weights_half"],
+  "budget": {"maximum_restorer_forwards": 100, "gradient_steps": 0},
+  "acceptance": "Report all candidates against their own baseline on identical masks. A synthetic diagnostic pass requires positive mean and median PSNR change with at least 5/8 improved cases. Real no-reference scores and image differences are descriptive only and cannot establish superiority. No automatic promotion.",
+  "limits": "Reused development data, not a new benchmark. No CBSD68, 102-frame validation, real monitor20 or sealed70. No all-components trained serial checkpoint exists; evaluate existing branches separately. A new PMA-to-CG interface is outside this diagnostic because motion conventions differ. Preserve original checkpoints and default inference behavior."
+}

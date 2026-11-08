@@ -1,0 +1,43 @@
+{
+  "cases": [
+    3582,
+    2515,
+    3873,
+    3699,
+    3514,
+    3974,
+    3568,
+    3917
+  ],
+  "steps": 128,
+  "arms": [
+    "recipe_pixel",
+    "recipe_psd",
+    "wide_pivot_pixel",
+    "recipe_exposure_psd"
+  ],
+  "targets": [
+    "matched",
+    "observed"
+  ],
+  "objective": "linear RGB forward MSE; PSD coefficient = 0.25 initial MSE / initial patch log-PSD error",
+  "bounds": "3 SD except wide-pivot arm has pivot bounds 6 SD; OIS correction always zero",
+  "exposure": "free global temporal weights, same factor-two bounded logits as exposure PMA; no image encoder",
+  "selection": "best training objective within fixed Adam budget; zero correction/nominal exposure initialization",
+  "reference": "label-corrected R1, nominal exposure; matched target exactly representable with 6-SD pivot range",
+  "probes": "24 independent Rademacher channels seeded 63000+case, paired across arms",
+  "box": [
+    96,
+    96,
+    192,
+    192
+  ],
+  "learning_rates": {
+    "correction": 0.05,
+    "exposure": 0.03
+  },
+  "acceptance": "matched forward target MSE and independent operator error must decrease; reference-render metrics cannot select observed fits",
+  "limitations": "paired-image diagnostic using sharp GT, not a deployable real-image calibration method; one local optimization start cannot establish global non-identifiability",
+  "checkpoint_sha256": "9f366a63752a42104b83c0f83d4bf8c77d055ac05f5e02ed53ab109765ce555a",
+  "source_sha256": "5c00141429f024a174fc46274b03e6287b68c5aad41c60ba8b84942fe4b485aa"
+}

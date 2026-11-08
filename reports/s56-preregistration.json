@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-05",
+  "objective": "Implement and ablate descriptive and operator-changing PMA in the original one-stage CG/DRUNet chain, without GDN.",
+  "arms": ["baseline", "describe", "reweight", "both"],
+  "common": "Same RecipeNet, sigma/c predictor, frozen pretrained DRUNet, refiner, initialization, data order, masks and one solve/denoise stage. No GDN. Zero-shot calibration is an unproven transfer objective, not an established property.",
+  "describe": "Mass-biased PMA over patch displacement/time embeddings; zero-initialized projection adds descriptive channels to refiner inputs. Physical integration unchanged by this branch.",
+  "reweight": "Independent PMA summarizes each patch trajectory; context and each time token predict bounded log-weight corrections. Normalize w_j exp(s_j(p)) per observation pixel. Zero scores reproduce trapezoid weights, original zero masses stay zero. Bilinear upsample scores before normalization. Scores fixed during each linear solve; exact scatter transpose and implicit gradients for homographies and weights.",
+  "mechanics": ["Zero-init equivalence to the original chain", "Independent dense operator and transpose reference including spatially varying weights", "Constant-image preservation on valid support", "Normal diagonal including cross-pose terms", "Implicit gradients vs independent dense differentiable solve", "Nonzero image-loss gradients to each enabled PMA branch after activation", "Serialization parity and immutable frozen DRUNet"],
+  "pilot": "First measure local real-asset forward/backward cost and solver convergence. Then fix a bounded matched four-arm fitting/development schedule before reading trained outcomes. No sealed data or cloud spend. Smoke tests are not quality evidence.",
+  "noise": "Preserve original chain gamma wrapper, cached scalar quantiles and spatial-noise-map setting, recomputing the diagonal for the changed operator. Prior colour/noise audit limitations remain disclosed; do not change them between arms.",
+  "acceptance": "Report every arm, component identity ablations and fitting/development outcomes. Better mean alone is insufficient: positive median and at least5/8 development wins against baseline for a candidate. No automatic promotion; real no-reference scores descriptive only.",
+  "held_out": "CBSD68, validation102, R20 and sealed69 remain untouched. Use only existing training pool and development8 for the pilot. Real calibration10 may be used after the fixed endpoint, not for training."
+}

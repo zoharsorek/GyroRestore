@@ -1,0 +1,249 @@
+{
+  "status": {
+    "complete": true,
+    "smoke": false,
+    "seconds": 985.4482016249094
+  },
+  "artifacts": "/Volumes/PortableSSD/Zohar Research/benchmarks/s52-unified-native",
+  "synthetic": {
+    "development/unified_gyro/restored_vs_published": {
+      "mean_delta": -0.0025148391723632812,
+      "median_delta": -0.01896381378173828,
+      "improved": 4,
+      "n": 8,
+      "mean_psnr": 28.001222372055054
+    },
+    "development/unified_gyro/blended_vs_published": {
+      "mean_delta": -0.0005404949188232422,
+      "median_delta": -0.01765155792236328,
+      "improved": 4,
+      "n": 8,
+      "mean_psnr": 28.003196716308594
+    },
+    "development/unified_gyro/final_vs_published": {
+      "mean_delta": 0.0009033679962158203,
+      "median_delta": -0.00954437255859375,
+      "improved": 4,
+      "n": 8,
+      "mean_psnr": 28.004640579223633
+    },
+    "development/matched_zero_field/restored_vs_published": {
+      "mean_delta": -4.652462005615234,
+      "median_delta": -4.1588239669799805,
+      "improved": 0,
+      "n": 8,
+      "mean_psnr": 23.351275205612183
+    },
+    "development/matched_zero_field/blended_vs_published": {
+      "mean_delta": -4.6519293785095215,
+      "median_delta": -4.158246040344238,
+      "improved": 0,
+      "n": 8,
+      "mean_psnr": 23.351807832717896
+    },
+    "development/matched_zero_field/final_vs_published": {
+      "mean_delta": -4.658296823501587,
+      "median_delta": -4.165524482727051,
+      "improved": 0,
+      "n": 8,
+      "mean_psnr": 23.34544038772583
+    },
+    "development/full_vs_matched_zero": {
+      "mean_delta": 4.659200191497803,
+      "median_delta": 4.265201568603516,
+      "improved": 7,
+      "n": 8,
+      "mean_psnr": 28.004640579223633
+    },
+    "development/refiner_contribution": {
+      "mean_delta": 0.0014438629150390625,
+      "median_delta": 0.0022096633911132812,
+      "improved": 5,
+      "n": 8,
+      "mean_psnr": 28.004640579223633
+    },
+    "development/denoiser_contribution": {
+      "mean_delta": 0.001974344253540039,
+      "median_delta": 0.0020542144775390625,
+      "improved": 8,
+      "n": 8,
+      "mean_psnr": 28.003196716308594
+    },
+    "fit/unified_gyro/restored_vs_published": {
+      "mean_delta": 0.23108124732971191,
+      "median_delta": 0.13395404815673828,
+      "improved": 7,
+      "n": 8,
+      "mean_psnr": 26.652019262313843
+    },
+    "fit/unified_gyro/blended_vs_published": {
+      "mean_delta": 0.23226356506347656,
+      "median_delta": 0.1350240707397461,
+      "improved": 7,
+      "n": 8,
+      "mean_psnr": 26.653201580047607
+    },
+    "fit/unified_gyro/final_vs_published": {
+      "mean_delta": 0.24542975425720215,
+      "median_delta": 0.14034271240234375,
+      "improved": 7,
+      "n": 8,
+      "mean_psnr": 26.666367769241333
+    },
+    "fit/matched_zero_field/restored_vs_published": {
+      "mean_delta": -6.421931505203247,
+      "median_delta": -6.522839546203613,
+      "improved": 0,
+      "n": 8,
+      "mean_psnr": 19.999006509780884
+    },
+    "fit/matched_zero_field/blended_vs_published": {
+      "mean_delta": -6.4214396476745605,
+      "median_delta": -6.522579193115234,
+      "improved": 0,
+      "n": 8,
+      "mean_psnr": 19.99949836730957
+    },
+    "fit/matched_zero_field/final_vs_published": {
+      "mean_delta": -6.426493763923645,
+      "median_delta": -6.526744842529297,
+      "improved": 0,
+      "n": 8,
+      "mean_psnr": 19.994444251060486
+    },
+    "fit/full_vs_matched_zero": {
+      "mean_delta": 6.671923518180847,
+      "median_delta": 6.645090103149414,
+      "improved": 8,
+      "n": 8,
+      "mean_psnr": 26.666367769241333
+    },
+    "fit/refiner_contribution": {
+      "mean_delta": 0.013166189193725586,
+      "median_delta": 0.016107559204101562,
+      "improved": 6,
+      "n": 8,
+      "mean_psnr": 26.666367769241333
+    },
+    "fit/denoiser_contribution": {
+      "mean_delta": 0.0011823177337646484,
+      "median_delta": 0.0013189315795898438,
+      "improved": 8,
+      "n": 8,
+      "mean_psnr": 26.653201580047607
+    }
+  },
+  "real_calibration10": {
+    "published": {
+      "niqe": 6.373498882103052,
+      "topiq": 0.3006123214960098,
+      "mean_difference_255": 0.0
+    },
+    "unified_gyro": {
+      "niqe": 6.370476831987679,
+      "topiq": 0.3027965873479843,
+      "mean_difference_255": 0.749006447368421
+    },
+    "matched_zero_field": {
+      "niqe": 7.181740495739278,
+      "topiq": 0.19147963225841522,
+      "mean_difference_255": 9.323600438596491
+    }
+  },
+  "development_gate": false,
+  "integrity": {
+    "unified_gyro": {
+      "frozen_backbone_unchanged": true,
+      "frozen_denoiser_unchanged": true,
+      "allowed_backbone": [
+        "intro_gyro.weight",
+        "intro_gyro.bias",
+        "gyro_refine_blks.1.conv_ca_weight.1.weight",
+        "gyro_refine_blks.1.conv_ca_weight.1.bias",
+        "gyro_refine_blks.1.conv_gyro.weight",
+        "gyro_refine_blks.1.conv_gyro.bias",
+        "gyro_refine_blks.1.conv_down.weight",
+        "gyro_refine_blks.1.conv_down.bias",
+        "gyro_refine_blks.2.conv_ca_weight.1.weight",
+        "gyro_refine_blks.2.conv_ca_weight.1.bias",
+        "gyro_refine_blks.2.conv_gyro.weight",
+        "gyro_refine_blks.2.conv_gyro.bias",
+        "gyro_refine_blks.2.conv_down.weight",
+        "gyro_refine_blks.2.conv_down.bias",
+        "gyro_deblurring_blks.0.gyro_block.conv_deform.offset_conv.weight",
+        "gyro_deblurring_blks.0.gyro_block.conv_deform.offset_conv.bias",
+        "gyro_deblurring_blks.0.gyro_block.conv_deform.modulator_conv.weight",
+        "gyro_deblurring_blks.0.gyro_block.conv_deform.modulator_conv.bias",
+        "gyro_deblurring_blks.1.gyro_block.conv_deform.offset_conv.weight",
+        "gyro_deblurring_blks.1.gyro_block.conv_deform.offset_conv.bias",
+        "gyro_deblurring_blks.1.gyro_block.conv_deform.modulator_conv.weight",
+        "gyro_deblurring_blks.1.gyro_block.conv_deform.modulator_conv.bias",
+        "gyro_deblurring_blks.2.gyro_block.conv_deform.offset_conv.weight",
+        "gyro_deblurring_blks.2.gyro_block.conv_deform.offset_conv.bias",
+        "gyro_deblurring_blks.2.gyro_block.conv_deform.modulator_conv.weight",
+        "gyro_deblurring_blks.2.gyro_block.conv_deform.modulator_conv.bias"
+      ],
+      "denoiser_trust": 0.02109808288514614
+    },
+    "matched_zero_field": {
+      "frozen_backbone_unchanged": true,
+      "frozen_denoiser_unchanged": true,
+      "allowed_backbone": [
+        "intro_gyro.weight",
+        "intro_gyro.bias",
+        "gyro_refine_blks.1.conv_ca_weight.1.weight",
+        "gyro_refine_blks.1.conv_ca_weight.1.bias",
+        "gyro_refine_blks.1.conv_gyro.weight",
+        "gyro_refine_blks.1.conv_gyro.bias",
+        "gyro_refine_blks.1.conv_down.weight",
+        "gyro_refine_blks.1.conv_down.bias",
+        "gyro_refine_blks.2.conv_ca_weight.1.weight",
+        "gyro_refine_blks.2.conv_ca_weight.1.bias",
+        "gyro_refine_blks.2.conv_gyro.weight",
+        "gyro_refine_blks.2.conv_gyro.bias",
+        "gyro_refine_blks.2.conv_down.weight",
+        "gyro_refine_blks.2.conv_down.bias",
+        "gyro_deblurring_blks.0.gyro_block.conv_deform.offset_conv.weight",
+        "gyro_deblurring_blks.0.gyro_block.conv_deform.offset_conv.bias",
+        "gyro_deblurring_blks.0.gyro_block.conv_deform.modulator_conv.weight",
+        "gyro_deblurring_blks.0.gyro_block.conv_deform.modulator_conv.bias",
+        "gyro_deblurring_blks.1.gyro_block.conv_deform.offset_conv.weight",
+        "gyro_deblurring_blks.1.gyro_block.conv_deform.offset_conv.bias",
+        "gyro_deblurring_blks.1.gyro_block.conv_deform.modulator_conv.weight",
+        "gyro_deblurring_blks.1.gyro_block.conv_deform.modulator_conv.bias",
+        "gyro_deblurring_blks.2.gyro_block.conv_deform.offset_conv.weight",
+        "gyro_deblurring_blks.2.gyro_block.conv_deform.offset_conv.bias",
+        "gyro_deblurring_blks.2.gyro_block.conv_deform.modulator_conv.weight",
+        "gyro_deblurring_blks.2.gyro_block.conv_deform.modulator_conv.bias"
+      ],
+      "denoiser_trust": 0.020658401772379875
+    }
+  },
+  "image_gradient_gate": {
+    "recipe": 0.004857163410633802,
+    "pma": 0.02754884399473667
+  },
+  "sha256": {
+    "unified_gyro_last.pt": "e9729decf922effeed41c6cb849b5a84fb9f6f3028d69cf6a1e44c01b5df748f",
+    "matched_zero_field_last.pt": "12eb0a8c899ada14ba21b6e44f068082941f278cefbcba9a4abfc3df97f8f7a7",
+    "synthetic_rows.json": "5038d13b865564fbfbc7b9d374c4d0baffcbe491888cee79b5e77230fa19d4de",
+    "real_rows.json": "6dffa6c5ca7b744917edf62204e75d266f7c0d33d5b51821d7ea9bc269e0d69f"
+  },
+  "limits": "Zero-field GDN is a matched gyro ablation, not a strong independent single-image SOTA baseline. No all-components real-image superiority claim without appropriate benchmark evidence. This is a first unified training pilot, not convergence training.",
+  "standalone_inference_check": [
+    {
+      "arm": "unified_gyro",
+      "max_pixel_error": 0,
+      "mean_pixel_error": 0.0,
+      "parameters": 49699087,
+      "checkpoint_sha256": "e9729decf922effeed41c6cb849b5a84fb9f6f3028d69cf6a1e44c01b5df748f"
+    },
+    {
+      "arm": "matched_zero_field",
+      "max_pixel_error": 0,
+      "mean_pixel_error": 0.0,
+      "parameters": 49699087,
+      "checkpoint_sha256": "12eb0a8c899ada14ba21b6e44f068082941f278cefbcba9a4abfc3df97f8f7a7"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "schema": "gyrorestore.forward-attribution.v1",
+  "cases": [
+    3582,
+    2515,
+    3873,
+    3699,
+    3514,
+    3974,
+    3568,
+    3917
+  ],
+  "units": "linear working RGB [0,1]; CHW, 384x384",
+  "purpose": "forward attribution only; no fitting, inversion, training or benchmark selection",
+  "variants": {
+    "R1_81": [
+      81,
+      0
+    ],
+    "R1_161": [
+      161,
+      0
+    ],
+    "R1_81_minus0.5ms": [
+      81,
+      -0.0005
+    ],
+    "R1_81_plus0.5ms": [
+      81,
+      0.0005
+    ]
+  },
+  "review_boxes_xyxy": {
+    "3873": [
+      [
+        0,
+        100,
+        384,
+        358
+      ]
+    ],
+    "3699": [
+      [
+        130,
+        160,
+        220,
+        374
+      ]
+    ],
+    "3568": [
+      [
+        72,
+        125,
+        384,
+        377
+      ]
+    ],
+    "3514": [
+      [
+        130,
+        330,
+        275,
+        384
+      ]
+    ],
+    "3917": [
+      [
+        325,
+        35,
+        384,
+        132
+      ]
+    ]
+  },
+  "uncertainty_radius_px": 16,
+  "annotations": "Non-blind exploratory coarse review regions, not segmentation or static GT. Regions chosen after prior sharp/residual inspection. Camera support is included. Background candidates are not certified static. Empty masks are retained.",
+  "eligibility": "intersection of all four operator supports and crop interior16",
+  "screen": "Exploratory truncation interval [Y,Y+1/255]; >=512 pixels, >=99% RGB within one extra code and violation RMSE<=0.25/255. Not a renderer proof.",
+  "pipeline_acceptance": "full-frame seeded RSBlur plus fp16 must equal cached Y bitwise",
+  "component_acceptance": "ordered float64 increments telescope to Y_cached-HX within 1e-12",
+  "mc_samples": 8,
+  "mc_seed_rule": "670000 + case*10 + replicate; crop simulation for moments only",
+  "caveats": "Original renderer unavailable. No final held-out data. All eight cases reused dev. Ordered stage errors can cancel; their squared errors are not additive.",
+  "generator_sha256": "c3cfab624743e7c44f40929ee88052b9ab98554452de90c2b66394d7b5c0d931"
+}

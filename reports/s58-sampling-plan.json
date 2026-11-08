@@ -1,0 +1,34 @@
+{
+  "scenes": [
+    "027",
+    "063"
+  ],
+  "crop": "192px existing max_grad_b6, 64px halo",
+  "arms": {
+    "baseline": [
+      1,
+      1
+    ],
+    "spatial2": [
+      1,
+      2
+    ],
+    "temporal4": [
+      4,
+      1
+    ],
+    "both": [
+      4,
+      2
+    ]
+  },
+  "stages": [
+    1,
+    8
+  ],
+  "cg_steps": 300,
+  "rtol": 1e-05,
+  "start_sigma": 0.19215686274509805,
+  "scope": "exploratory monitor crops; no GT, no promotion; sealed data untouched",
+  "caveat": "box pixel response changes model; identity is smoothed; not ideal antialiasing"
+}

@@ -1,0 +1,167 @@
+{
+  "cases": [
+    3582,
+    2515,
+    3873,
+    3699,
+    3514,
+    3974,
+    3568,
+    3917
+  ],
+  "conditions": [
+    "matched_clean",
+    "matched_noise"
+  ],
+  "arms": {
+    "one_terminal": {
+      "stages": 1,
+      "start_sigma": 0.005
+    },
+    "four_continuation": {
+      "stages": 4,
+      "start_sigma": 0.19215686274509805
+    },
+    "eight_continuation": {
+      "stages": 8,
+      "start_sigma": 0.19215686274509805
+    },
+    "one_original_start": {
+      "stages": 1,
+      "start_sigma": 0.19215686274509805
+    }
+  },
+  "operator": "saved clean R1_81; same fixed float32 H for rendering and inversion",
+  "observations": "MPS cached H(X); independent CPU Gaussian sigma0.005 on support only; seed68000+case, no clipping, saturation, original-Y mismatch or extra objects",
+  "algorithm_noise_sigma": 0.005,
+  "clean_noise_note": "Same schedule sigma0.005 on both conditions isolates added noise. This is conservative regularization, not an optimal noiseless inversion.",
+  "schedules": {
+    "one_terminal": {
+      "rhos": [
+        0.23000000417232513
+      ],
+      "linear_sigmas": [
+        0.004999999888241291
+      ]
+    },
+    "four_continuation": {
+      "rhos": [
+        0.00015572417760267854,
+        0.0017734268913045526,
+        0.02019624225795269,
+        0.23000000417232513
+      ],
+      "linear_sigmas": [
+        0.1921568661928177,
+        0.056941285729408264,
+        0.016873246058821678,
+        0.004999999888241291
+      ]
+    },
+    "eight_continuation": {
+      "rhos": [
+        0.00015572417760267854,
+        0.00044169602915644646,
+        0.0012528261868283153,
+        0.0035535155329853296,
+        0.01007919106632471,
+        0.028588609769940376,
+        0.08108872920274734,
+        0.23000000417232513
+      ],
+      "linear_sigmas": [
+        0.1921568661928177,
+        0.11409646272659302,
+        0.06774675846099854,
+        0.040225811302661896,
+        0.023884771391749382,
+        0.014181997627019882,
+        0.008420806378126144,
+        0.004999999888241291
+      ]
+    },
+    "one_original_start": {
+      "rhos": [
+        0.00015572417760267854
+      ],
+      "linear_sigmas": [
+        0.1921568661928177
+      ]
+    }
+  },
+  "schedule_note": "Primary1/4/8 share terminal sigma/rho. Separate legacy1 uses start49/255. Stage count also changes continuation path; do not claim a pure count effect.",
+  "denoiser": "checksum-verified released colour DRUNet; eval, frozen; gamma_denoise linear -> gamma2.2 -> linear; Jacobian sigma mean, cap50/255; sigma_map=False; GAMMA_EPS=0.001; no passthrough, no test-time augmentation",
+  "disabled": [
+    "RecipeNet",
+    "operator PMA",
+    "descriptive PMA",
+    "learned schedule predictor",
+    "refiner",
+    "GDN"
+  ],
+  "solve": {
+    "cg_cap": 1500,
+    "rtol": 1e-05,
+    "cache_entries": 50000000,
+    "gather_adjoint": false
+  },
+  "scoring": "central192 intersect 3x3-eroded fixed support; no photometric error screening; flat evaluation-only reference gradient RMS<=0.01",
+  "metrics": [
+    "unclipped PSNR",
+    "RGB RMSE",
+    "Laplacian residual RMS",
+    "flat-region error",
+    "outside[0,1] fraction",
+    "reblur RMS",
+    "true CG residual/convergence",
+    "runtime"
+  ],
+  "interpretation": "Laplacian/flat errors are artifact proxies, not a proof of absent ringing. Inspect raw CG and denoised stages with fixed display settings.",
+  "development_gate": "All solves must converge; candidate multi-stage median PSNR gain >=0.3dB vs one_terminal in each condition, strong cases2515/3568 not worse by>0.1dB, and median flat Laplacian error must not increase. Visual artifacts still require review; retain failures.",
+  "limitations": "Eight reused synthetic dev crops; original sharp may include pasted objects but all pixels here follow the same H. No real or sealed data/CBSD68, no training. This compares fixed DPIR schedules, not the trained chain's learned one-stage parameters or its refiner.",
+  "bundle_manifest_sha256": "b6e1e4e5d275c929a51667271374fa164c8bd6656655d0023e92b4325aba8389",
+  "bundle_case_records": {
+    "3582": {
+      "path": "cases/3582.pt",
+      "sha256": "f67e7368878942d7e778346a9a25d6f6230e5593fd19cce27fb3e16e9ec1f485"
+    },
+    "2515": {
+      "path": "cases/2515.pt",
+      "sha256": "596940485c3c99d6932156f4f84cf1e5448ef4816d07fb880458daac3eac0fc5"
+    },
+    "3873": {
+      "path": "cases/3873.pt",
+      "sha256": "ed7e9322a84f1fc6a91177d2f460095dad69ac9b582147ad890d7de27510dd37"
+    },
+    "3699": {
+      "path": "cases/3699.pt",
+      "sha256": "d5a7a6724465dac0e24736475c8806ce1adfdde947173ffe1bd21b68e8345a56"
+    },
+    "3514": {
+      "path": "cases/3514.pt",
+      "sha256": "bfdfcaa406e2ece1be9d621cc9297dcfe9c9b35b3b977baba3a4604fc7f06ddc"
+    },
+    "3974": {
+      "path": "cases/3974.pt",
+      "sha256": "f1713fcb5b5afc6a5a075ae788dc4483ecfbe766afb167fdf280a6a1dce83482"
+    },
+    "3568": {
+      "path": "cases/3568.pt",
+      "sha256": "a2aa747add5ea74302da77039c06857ef5634c5a0f49f0a0335217d706ec9c48"
+    },
+    "3917": {
+      "path": "cases/3917.pt",
+      "sha256": "c06f3e7e62de9602b7950e81ad9f42efe5876b0007954b87b9725e31d594ac72"
+    }
+  },
+  "weights_sha256": "479abe3c5327dfd10ff54a80ec7d4098ca80752a5c9492cdff31cee430bec4b4",
+  "source_sha256": {
+    "/Users/zoharsorek/thesis/repo/examples/s68_fixed_h.py": "c6c5386e8a7f4376d760be253c8ca8eded91f90c62cf331d9e72ef6baaaf535c",
+    "examples/s68_controls.py": "459d3684009189391dc385fc8655e21ba28bb176835715dd9cdae7023b0b56a9",
+    "tests/test_s68.py": "d4304cfb94df25918b2d4c015ba60601fb241af204c4515fe639be4ef4b5eb7a",
+    "src/gyrorestore/pnp.py": "163f7893082c83f50f35529bee866c25feebef9ebd017c9fa67e327bdc5e2d49",
+    "src/gyrorestore/operator.py": "ccbcecf155e3cf7c97c741736b517c7d79efe27ef62a3da0010f29061d252c04",
+    "src/gyrorestore/solver.py": "1453506d998475ac66460b600407a9c3632c3113412551217d8a97f1f098759e",
+    "src/gyrorestore/drunet.py": "8b0c4ae863d4adc1e5bd41bf04ace45d3d7c67fde36fbd1f424f000b2655bda3"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-05",
+  "objective": "Diagnose and improve component optimization with frozen published GDN, fixed learning curves and an independently trained post-only control.",
+  "architecture": "RecipeNet -> ordered native field + bounded NativePMA -> GDN -> frozen DRUNet with learned convex trust -> fresh linear RGB Refiner",
+  "initialization": "Exact s52 build, zero corrections and post output, published GDN; do not initialize from development-selected scalar or fine-tuned backbone.",
+  "seed": 54,
+  "training": {
+    "examples": 421,
+    "contents": 229,
+    "order": "Deterministic shuffled complete passes over every cached draw, same post-stage order for both arms.",
+    "recipe": {"epochs": 2, "lr": 0.0001, "loss": "MSE on seven active SD-normalized labels; uncertainty head frozen and excluded"},
+    "pma": {"epochs": 2, "lr": 0.0001, "loss": "Mean absolute native-field error, RecipeNet frozen"},
+    "motion": {"epochs": 1, "recipe_lr": 0.00001, "pma_lr": 0.00003, "field_weight": 0.05, "cal_weight": 0.01, "loss": "masked GDN L1 + 0.05 native-field L1 + 0.01 active-label MSE; post frozen identity"},
+    "post": {"epochs": 2, "refiner_lr": 0.0001, "trust_lr": 0.01, "loss": "masked final linear RGB L1; motion, GDN and DRUNet frozen; project trust to [0,1]"},
+    "clip": 1.0,
+    "frozen": "Published GDN, pretrained DRUNet, unused RecipeNet uncertainty scale throughout. Separate optimizer per stage; optimizer states and exact order saved at probes."
+  },
+  "arms": ["full", "post_only"],
+  "development": [3582, 2515, 3873, 3699, 3514, 3974, 3568, 3917],
+  "fit_probe": "Eight fixed draw indices evenly spaced across the training list; recorded before optimization.",
+  "probes": "Stage start and every complete pass; motion also at step210. Same training/development examples and CPU metric implementation each time. Fixed final endpoints only, no development checkpoint selection.",
+  "real_calibration": ["003", "009", "037", "044", "056", "060", "062", "078", "096", "099"],
+  "acceptance": "Exact initial identity; gradients reach intended groups; finite loss; frozen tensor equality; complete checkpoint reload parity. Development final full chain must have positive mean/median PSNR and at least5/8 wins against BOTH published GDN and separately trained post_only. Report motion-stage gains and RecipeNet/PMA removals separately. NR metrics and visual comparisons on calibration10 are descriptive, not proof of superiority. No automatic promotion or sealed evaluation.",
+  "budget": "Local CPU/MPS only, 90-minute hard cap. Smoke first; fix mechanics within unchanged protocol. No cloud spend or hyperparameter sweep. A completed schedule is not a convergence claim.",
+  "held_out": "No CBSD68, validation102, R20 or sealed69 access. Development8 is repeatedly reused and is not confirmatory. Preserve all failed endpoints."
+}

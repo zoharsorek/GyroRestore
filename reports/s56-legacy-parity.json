@@ -1,0 +1,14 @@
+{
+  "case": 4541,
+  "maximum_error": 9.5367431640625e-07,
+  "old_stats": {
+    "forward_iters": 32,
+    "forward_converged": true
+  },
+  "new_stats": {
+    "forward_iters": 32,
+    "forward_converged": true
+  },
+  "device": "actual MPS pretrained checkpoint",
+  "scope": "original chain vs zero-PMA baseline; not an image-quality result"
+}

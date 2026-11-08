@@ -1,0 +1,797 @@
+{
+  "scope": "Two monitor crops only; no real GT, no training, no sealed benchmark",
+  "rows": [
+    {
+      "scene": "027",
+      "stages": 1,
+      "arm": "baseline",
+      "crop_yx": [
+        504,
+        336
+      ],
+      "center_yx": [
+        568,
+        400
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 85903,
+      "base_poses": 25,
+      "temporal_poses": 25,
+      "samples": 25,
+      "seconds": 1.355049708392471,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0011309784604236484
+        }
+      ],
+      "mae_vs_baseline": 0.0,
+      "encoded_mae_vs_baseline": 0.0,
+      "outside01": 0.0
+    },
+    {
+      "scene": "027",
+      "stages": 1,
+      "arm": "spatial2",
+      "crop_yx": [
+        504,
+        336
+      ],
+      "center_yx": [
+        568,
+        400
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 85903,
+      "base_poses": 25,
+      "temporal_poses": 25,
+      "samples": 100,
+      "seconds": 6.191421166062355,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.001135356491431594
+        }
+      ],
+      "mae_vs_baseline": 0.0010709792841225863,
+      "encoded_mae_vs_baseline": 0.5253634982638888,
+      "outside01": 0.0
+    },
+    {
+      "scene": "027",
+      "stages": 1,
+      "arm": "temporal4",
+      "crop_yx": [
+        504,
+        336
+      ],
+      "center_yx": [
+        568,
+        400
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 85903,
+      "base_poses": 25,
+      "temporal_poses": 97,
+      "samples": 97,
+      "seconds": 6.021398500073701,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0011411329032853246
+        }
+      ],
+      "mae_vs_baseline": 0.0010929240379482508,
+      "encoded_mae_vs_baseline": 0.5312319155092593,
+      "outside01": 0.0
+    },
+    {
+      "scene": "027",
+      "stages": 1,
+      "arm": "both",
+      "crop_yx": [
+        504,
+        336
+      ],
+      "center_yx": [
+        568,
+        400
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 85903,
+      "base_poses": 25,
+      "temporal_poses": 97,
+      "samples": 388,
+      "seconds": 24.86297429120168,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0011271092807874084
+        }
+      ],
+      "mae_vs_baseline": 0.0011859575752168894,
+      "encoded_mae_vs_baseline": 0.5789478443287037,
+      "outside01": 0.0
+    },
+    {
+      "scene": "027",
+      "stages": 8,
+      "arm": "baseline",
+      "crop_yx": [
+        504,
+        336
+      ],
+      "center_yx": [
+        568,
+        400
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 85903,
+      "base_poses": 25,
+      "temporal_poses": 25,
+      "samples": 25,
+      "seconds": 3.2272618329152465,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0011309467954561114
+        },
+        {
+          "converged": true,
+          "iterations": 35,
+          "residual_norm": 0.0012356917141005397
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.0012736015487462282
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.0012929151998832822
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.000990212894976139
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0011083935387432575
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.001243565115146339
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0010669108014553785
+        }
+      ],
+      "mae_vs_baseline": 0.0,
+      "encoded_mae_vs_baseline": 0.0,
+      "outside01": 0.0
+    },
+    {
+      "scene": "027",
+      "stages": 8,
+      "arm": "spatial2",
+      "crop_yx": [
+        504,
+        336
+      ],
+      "center_yx": [
+        568,
+        400
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 85903,
+      "base_poses": 25,
+      "temporal_poses": 25,
+      "samples": 100,
+      "seconds": 25.890677582938224,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0011353386798873544
+        },
+        {
+          "converged": true,
+          "iterations": 35,
+          "residual_norm": 0.0012004715390503407
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.0012320183450356126
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.0012460791040211916
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.0009507088107056916
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0010591171449050307
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0011697006411850452
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0010218378156423569
+        }
+      ],
+      "mae_vs_baseline": 0.0011889614397659898,
+      "encoded_mae_vs_baseline": 0.6038682725694444,
+      "outside01": 0.0
+    },
+    {
+      "scene": "027",
+      "stages": 8,
+      "arm": "temporal4",
+      "crop_yx": [
+        504,
+        336
+      ],
+      "center_yx": [
+        568,
+        400
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 85903,
+      "base_poses": 25,
+      "temporal_poses": 97,
+      "samples": 97,
+      "seconds": 24.42821704177186,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0011411320883780718
+        },
+        {
+          "converged": true,
+          "iterations": 35,
+          "residual_norm": 0.0012141127372160554
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.0012522349134087563
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.0012573535786941648
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.0009614554001018405
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0010787846986204386
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.001205923268571496
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.001027422258630395
+        }
+      ],
+      "mae_vs_baseline": 0.0013648651074618101,
+      "encoded_mae_vs_baseline": 0.6571632667824074,
+      "outside01": 0.0
+    },
+    {
+      "scene": "027",
+      "stages": 8,
+      "arm": "both",
+      "crop_yx": [
+        504,
+        336
+      ],
+      "center_yx": [
+        568,
+        400
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 85903,
+      "base_poses": 25,
+      "temporal_poses": 97,
+      "samples": 388,
+      "seconds": 92.40039316704497,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0011271588737145066
+        },
+        {
+          "converged": true,
+          "iterations": 35,
+          "residual_norm": 0.0011807294795289636
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.001209703623317182
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.001227255561389029
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.0009401263087056577
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0010450553381815553
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0011582891456782818
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0010146648855879903
+        }
+      ],
+      "mae_vs_baseline": 0.0013826224021613598,
+      "encoded_mae_vs_baseline": 0.6723090277777778,
+      "outside01": 0.0
+    },
+    {
+      "scene": "063",
+      "stages": 1,
+      "arm": "baseline",
+      "crop_yx": [
+        88,
+        288
+      ],
+      "center_yx": [
+        152,
+        352
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 89863,
+      "base_poses": 21,
+      "temporal_poses": 21,
+      "samples": 21,
+      "seconds": 0.6388008748181164,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 46,
+          "residual_norm": 0.0009815944358706474
+        }
+      ],
+      "mae_vs_baseline": 0.0,
+      "encoded_mae_vs_baseline": 0.0,
+      "outside01": 0.0009765625
+    },
+    {
+      "scene": "063",
+      "stages": 1,
+      "arm": "spatial2",
+      "crop_yx": [
+        88,
+        288
+      ],
+      "center_yx": [
+        152,
+        352
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 89863,
+      "base_poses": 21,
+      "temporal_poses": 21,
+      "samples": 84,
+      "seconds": 5.0326069998554885,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 46,
+          "residual_norm": 0.0010144207626581192
+        }
+      ],
+      "mae_vs_baseline": 0.0007907564868219197,
+      "encoded_mae_vs_baseline": 0.35762984664351855,
+      "outside01": 0.0009765625
+    },
+    {
+      "scene": "063",
+      "stages": 1,
+      "arm": "temporal4",
+      "crop_yx": [
+        88,
+        288
+      ],
+      "center_yx": [
+        152,
+        352
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 89863,
+      "base_poses": 21,
+      "temporal_poses": 81,
+      "samples": 81,
+      "seconds": 4.893696291837841,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 46,
+          "residual_norm": 0.0009896171977743506
+        }
+      ],
+      "mae_vs_baseline": 0.000702088640537113,
+      "encoded_mae_vs_baseline": 0.3064869068287037,
+      "outside01": 0.0009675202309153974
+    },
+    {
+      "scene": "063",
+      "stages": 1,
+      "arm": "both",
+      "crop_yx": [
+        88,
+        288
+      ],
+      "center_yx": [
+        152,
+        352
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 89863,
+      "base_poses": 21,
+      "temporal_poses": 81,
+      "samples": 324,
+      "seconds": 18.853653750382364,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 46,
+          "residual_norm": 0.0009921067394316196
+        }
+      ],
+      "mae_vs_baseline": 0.0008011154714040458,
+      "encoded_mae_vs_baseline": 0.35756655092592593,
+      "outside01": 0.0009765625
+    },
+    {
+      "scene": "063",
+      "stages": 8,
+      "arm": "baseline",
+      "crop_yx": [
+        88,
+        288
+      ],
+      "center_yx": [
+        152,
+        352
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 89863,
+      "base_poses": 21,
+      "temporal_poses": 21,
+      "samples": 21,
+      "seconds": 2.7467095418833196,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 46,
+          "residual_norm": 0.0009816003730520606
+        },
+        {
+          "converged": true,
+          "iterations": 34,
+          "residual_norm": 0.0010723532177507877
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.0009466116316616535
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.0009738907101564109
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.0007465025410056114
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0008688680827617645
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0009664809913374484
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0008356157341040671
+        }
+      ],
+      "mae_vs_baseline": 0.0,
+      "encoded_mae_vs_baseline": 0.0,
+      "outside01": 0.0010941117070615292
+    },
+    {
+      "scene": "063",
+      "stages": 8,
+      "arm": "spatial2",
+      "crop_yx": [
+        88,
+        288
+      ],
+      "center_yx": [
+        152,
+        352
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 89863,
+      "base_poses": 21,
+      "temporal_poses": 21,
+      "samples": 84,
+      "seconds": 20.0356825417839,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 46,
+          "residual_norm": 0.001014424255117774
+        },
+        {
+          "converged": true,
+          "iterations": 34,
+          "residual_norm": 0.0010580738307908177
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.0009110413957387209
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.0009489062358625233
+        },
+        {
+          "converged": true,
+          "iterations": 16,
+          "residual_norm": 0.0011235971469432116
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.000848549825605005
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0009242560481652617
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0007880668854340911
+        }
+      ],
+      "mae_vs_baseline": 0.0008805595571175218,
+      "encoded_mae_vs_baseline": 0.41087058738425924,
+      "outside01": 0.0011121961288154125
+    },
+    {
+      "scene": "063",
+      "stages": 8,
+      "arm": "temporal4",
+      "crop_yx": [
+        88,
+        288
+      ],
+      "center_yx": [
+        152,
+        352
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 89863,
+      "base_poses": 21,
+      "temporal_poses": 81,
+      "samples": 81,
+      "seconds": 19.63416179222986,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 46,
+          "residual_norm": 0.0009896302362903953
+        },
+        {
+          "converged": true,
+          "iterations": 34,
+          "residual_norm": 0.0010531757725402713
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.0009219342027790844
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.0009525624336674809
+        },
+        {
+          "converged": true,
+          "iterations": 16,
+          "residual_norm": 0.0011160485446453094
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0008531122002750635
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0009458606946282089
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0008131973445415497
+        }
+      ],
+      "mae_vs_baseline": 0.0008842916577123106,
+      "encoded_mae_vs_baseline": 0.4099754050925926,
+      "outside01": 0.0010941117070615292
+    },
+    {
+      "scene": "063",
+      "stages": 8,
+      "arm": "both",
+      "crop_yx": [
+        88,
+        288
+      ],
+      "center_yx": [
+        152,
+        352
+      ],
+      "sigma": 0.030000000000000002,
+      "support_pixels": 89863,
+      "base_poses": 21,
+      "temporal_poses": 81,
+      "samples": 324,
+      "seconds": 76.10255254106596,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 46,
+          "residual_norm": 0.000992099172435701
+        },
+        {
+          "converged": true,
+          "iterations": 34,
+          "residual_norm": 0.0010516757611185312
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.0009051009546965361
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.0009363779099658132
+        },
+        {
+          "converged": true,
+          "iterations": 16,
+          "residual_norm": 0.0011032478651031852
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0008403784595429897
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0009160063927993178
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0007835853612050414
+        }
+      ],
+      "mae_vs_baseline": 0.0009266217239201069,
+      "encoded_mae_vs_baseline": 0.41013816550925924,
+      "outside01": 0.0011121961288154125
+    }
+  ],
+  "baseline_parity": [
+    {
+      "scene": "027",
+      "full_vs_crop_encoded_mae": 3.196876808449074
+    },
+    {
+      "scene": "063",
+      "full_vs_crop_encoded_mae": 0.4586498119212963
+    }
+  ],
+  "converged": 72,
+  "total_solves": 72,
+  "source_hashes": {
+    "data/GyroBlur-Real-prep/027.png": "cf6492af96be167c253a8ce10e4dba109dcc38a522edef8ac831b481a11e2bbf",
+    "data/GyroBlur-Real-prep/027.json": "842ce99a675d1d0554b1d8a4835ef3db02aaab5daf06685bf231f530945bb3bf",
+    "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/027_ours.png": "2ec2021298dd031f0276f564a1c9e2e787f7f7fcce5ace072941d2be0f11b5c6",
+    "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/027_b6.png": "d045aad0f1a8e42f4f99bde1d9c6b1bcd926352612f42a0e3047d1a609aa8a6c",
+    "data/GyroBlur-Real-prep/063.png": "18a6becdcf4c91ae09881dbb7f8f98481ddac3eb701415196229f7151c907987",
+    "data/GyroBlur-Real-prep/063.json": "0899c0e7e54ab51de25c95aa10b6db779a10816086263f8cd0938ea25f424f02",
+    "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/063_ours.png": "633dafbbfff2df08ea9db92f404a7ef48ceb1f7634015d7fa67ffdd4bf97ca7e",
+    "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/063_b6.png": "9f0cfaf197fc2a84bf5e57423ba41ccfc324eac003075dded21a37dbae3b5fba"
+  },
+  "quadrature": {
+    "note": "Forward quadrature convergence on decoded GDN proxy, not ground truth or quality. Central64 of128 crop.",
+    "rows": [
+      {
+        "scene": "027",
+        "linear_rms": {
+          "(1, 1)-(16, 1)": 0.00026151549857614015,
+          "(4, 1)-(16, 1)": 1.694996898818884e-05,
+          "(8, 1)-(16, 1)": 3.4420900415600398e-06,
+          "(4, 2)-(4, 8)": 2.393905830876947e-05,
+          "(4, 4)-(4, 8)": 1.0647417102133646e-05
+        }
+      },
+      {
+        "scene": "063",
+        "linear_rms": {
+          "(1, 1)-(16, 1)": 0.00011515667061341576,
+          "(4, 1)-(16, 1)": 8.72291987533088e-06,
+          "(8, 1)-(16, 1)": 1.9201740691797524e-06,
+          "(4, 2)-(4, 8)": 5.054470987230844e-05,
+          "(4, 4)-(4, 8)": 1.0145525481314944e-05
+        }
+      }
+    ]
+  },
+  "verification": "5 new numerical tests + 23 legacy operator tests + 4 repository tests passed; build and focused lint pass. Operator subset coverage 78%; not a full-suite coverage claim."
+}

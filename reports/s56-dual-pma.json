@@ -1,0 +1,219 @@
+{
+  "date": "2026-11-05",
+  "source": "/Volumes/PortableSSD/Zohar Research/benchmarks/s56-dual-pma-pilot",
+  "plan": {
+    "date": "2026-11-05",
+    "seed": 56,
+    "steps": 64,
+    "basis": "Four successful MPS forward/backward smoke arms, 2.44\u20134.55 seconds each; all CG forward/refine/adjoint solves converged. Fix schedule before trained outcomes.",
+    "training": "64 cached corruption draws from 16 training frames, one seeded shuffle, same for all four arms; batch one, Adam, no selection or early stopping",
+    "development_cases": [
+      3582,
+      2515,
+      3873,
+      3699,
+      3514,
+      3974,
+      3568,
+      3917
+    ],
+    "lr": {
+      "recipe": 1e-05,
+      "predictor": 1e-05,
+      "refiner": 1e-05,
+      "descriptor": 0.001,
+      "description_stem": 0.001,
+      "reweighter": 0.001
+    },
+    "calibration_share": 0.1,
+    "objective": "Unclipped linear RGB L1 plus SD-normalized 10-parameter calibration MSE. Fix one coefficient at 10% of initial mean image L1 on the 16 fit draws, shared by all arms. Preserve existing RecipeNet parameterization for original-chain parity; do not assert real OIS identifiability.",
+    "mask": "Fixed existing valid & tile_ok & central256 mask for both training and evaluation. Fail closed if live geometric support leaves this mask; no adaptive pixel deletion. Light mask still excludes data fidelity as in original chain.",
+    "scoring": "Clipped linear RGB PSNR on identical masks, all fit16/dev8 outcomes; compare every trained arm to trained baseline and initial checkpoint. Endpoint both_as_baseline/describe/reweight identity ablations on dev8.",
+    "limits": "Mechanics/early learning pilot, not convergence or superiority evidence. Fixed endpoint, frozen pretrained DRUNet, one CG+denoise stage. CBSD68/validation102/R20/sealed sets untouched. No cloud spend; 90-minute local budget, partial results retained on solver failure. Real calibration evaluation requires a verified original-chain input cache and is not inferred from synthetic results."
+  },
+  "results": {
+    "baseline": {
+      "mean_psnr": 24.45812463760376,
+      "mean_delta": 0.0,
+      "median_delta": 0.0,
+      "improved": 0,
+      "n": 8,
+      "delta_vs_initial": -0.021227598190307617,
+      "diagnostic_pass": false,
+      "fit": {
+        "mean_psnr": 18.950732707977295,
+        "mean_delta": 0.0,
+        "median_delta": 0.0,
+        "improved": 0,
+        "n": 16
+      },
+      "dev_calibration_mse": 1.5276117380708456
+    },
+    "describe": {
+      "mean_psnr": 24.054975986480713,
+      "mean_delta": -0.4031486511230469,
+      "median_delta": -0.18207645416259766,
+      "improved": 0,
+      "n": 8,
+      "delta_vs_initial": -0.4243762493133545,
+      "diagnostic_pass": false,
+      "fit": {
+        "mean_psnr": 18.873876869678497,
+        "mean_delta": -0.07685583829879761,
+        "median_delta": -0.05720043182373047,
+        "improved": 1,
+        "n": 16
+      },
+      "dev_calibration_mse": 1.527613490819931
+    },
+    "reweight": {
+      "mean_psnr": 24.452876806259155,
+      "mean_delta": -0.005247831344604492,
+      "median_delta": -0.0027179718017578125,
+      "improved": 2,
+      "n": 8,
+      "delta_vs_initial": -0.02647542953491211,
+      "diagnostic_pass": false,
+      "fit": {
+        "mean_psnr": 18.954571425914764,
+        "mean_delta": 0.0038387179374694824,
+        "median_delta": 0.0015211105346679688,
+        "improved": 10,
+        "n": 16
+      },
+      "dev_calibration_mse": 1.5276397503912449
+    },
+    "both": {
+      "mean_psnr": 24.051673412322998,
+      "mean_delta": -0.4064512252807617,
+      "median_delta": -0.1851806640625,
+      "improved": 0,
+      "n": 8,
+      "delta_vs_initial": -0.42767882347106934,
+      "diagnostic_pass": false,
+      "fit": {
+        "mean_psnr": 18.87751132249832,
+        "mean_delta": -0.07322138547897339,
+        "median_delta": -0.0598602294921875,
+        "improved": 2,
+        "n": 16
+      },
+      "dev_calibration_mse": 1.527613576501608
+    }
+  },
+  "within_both": {
+    "both_as_baseline": {
+      "mean_psnr": 24.46396040916443,
+      "mean_delta": 0.005835771560668945,
+      "median_delta": 0.0028104782104492188,
+      "improved": 5,
+      "n": 8
+    },
+    "both_as_describe": {
+      "mean_psnr": 24.054930448532104,
+      "mean_delta": -0.4031941890716553,
+      "median_delta": -0.18206405639648438,
+      "improved": 0,
+      "n": 8
+    },
+    "both_as_reweight": {
+      "mean_psnr": 24.459346055984497,
+      "mean_delta": 0.0012214183807373047,
+      "median_delta": 0.0023174285888671875,
+      "improved": 4,
+      "n": 8
+    }
+  },
+  "initial_dev_psnr": 24.479352235794067,
+  "updates": 256,
+  "all_training_solves_converged": true,
+  "all_evaluation_solves_converged": true,
+  "evaluation_forwards": 144,
+  "frozen_drunet": true,
+  "verification": {
+    "baseline": {
+      "reload_psnr_error": 0.0,
+      "parameter_l1_change": {
+        "chain.recipe.": 15.665611075470224,
+        "chain.predictor.": 2.3442696591373533,
+        "chain.refiner.": 40.13787961873459,
+        "descriptor.pool.": 0.0,
+        "description_stem.": 0.0,
+        "reweighter.encoder.pool.": 0.0,
+        "reweighter.score.": 0.0
+      },
+      "checkpoint_sha256": "729a3aae4230c9cce1560cc2d777d3fdd344758645f7929b97254be7fbe4a294"
+    },
+    "describe": {
+      "reload_psnr_error": 0.0,
+      "parameter_l1_change": {
+        "chain.recipe.": 15.651448642776813,
+        "chain.predictor.": 2.2892317385412753,
+        "chain.refiner.": 40.39851557739894,
+        "descriptor.pool.": 20.30392998456955,
+        "description_stem.": 1.6283620595932007,
+        "reweighter.encoder.pool.": 0.0,
+        "reweighter.score.": 0.0
+      },
+      "checkpoint_sha256": "35bedc7814466d77b199516bba63504997da1555989147df2b39436660ee0e0a"
+    },
+    "reweight": {
+      "reload_psnr_error": 0.0,
+      "parameter_l1_change": {
+        "chain.recipe.": 15.56081252678996,
+        "chain.predictor.": 2.339345435379073,
+        "chain.refiner.": 40.14066549233394,
+        "descriptor.pool.": 0.0,
+        "description_stem.": 0.0,
+        "reweighter.encoder.pool.": 13.540269538760185,
+        "reweighter.score.": 8.215146857895888
+      },
+      "checkpoint_sha256": "ee59fe5dda1ebe5a578e07bbde3d2cdf889ea276e8c99595c360c5275899148d"
+    },
+    "both": {
+      "reload_psnr_error": 0.0,
+      "parameter_l1_change": {
+        "chain.recipe.": 15.628693342790939,
+        "chain.predictor.": 2.292968738707714,
+        "chain.refiner.": 40.37568286611349,
+        "descriptor.pool.": 20.307041510939598,
+        "description_stem.": 1.6281617991626263,
+        "reweighter.encoder.pool.": 11.958819553256035,
+        "reweighter.score.": 7.460183830466121
+      },
+      "checkpoint_sha256": "7a66b31c052812d8921710945d78eae1bb11c4ab091496eb96e9854aa76aa64a"
+    }
+  },
+  "tests": {
+    "focused": "13 passed; 100% statement and branch coverage of new modules",
+    "attention_parameters": "Both pooling modules receive nonzero image gradients",
+    "full_suite": "672 passed, 6 skipped, 20 deselected; code-map failure subsequently fixed and rerun",
+    "repository_coverage": "87.98%; repository-wide 100% gate remains unmet in other modules",
+    "lint": "New files pass; repository-wide 35 existing errors and 3 existing formatting failures",
+    "build": "wheel and sdist built successfully"
+  },
+  "real_evaluation": "Not run for these new endpoints; no real-image superiority or zero-shot calibration claim.",
+  "decision": "No automatic promotion. A 64-update development pilot is not convergence or benchmark evidence.",
+  "artefact_sha256": {
+    "provenance.json": "53474e9dc05d1b06b8e16531d2b760cbaa2f87cc18970a66125ad772fe36c0ed",
+    "s56_dual_pma.py": "2195b373c1957ebf6c3bb6c7559b967d478f620dac3d86f06ad7954cbb72e612",
+    "pma_chain.py": "8d72a5a9b3f98be39521c7d3d619c2d4929aff31de497cec0830e1694765727b",
+    "spatial_blur.py": "5d0cdb09ac68a0c0f1bf20eafcc11e4f6d8627c241103043008e7a029d4bb8bc",
+    "s56-preregistration.json": "b9a7dc08be75e4031a7dd0e3b5bdf266cb3c51601410fae681e4231d5573f060",
+    "pilot_plan.json": "b01aeab26135f8d4c18bf3f62596fbcf4acbb3c9a58cf303d0dbe554a85a9632",
+    "schedule.json": "1afcd69bbe6d0a935604fee31e02c09c8fe7ceaee255d1aec3aab3a91e4bfda2",
+    "calibration_weight.json": "aa4b1ff7a8fac472e91bdb3c3523b4b145e06e16c8d947e8dc2475c802c1acd4",
+    "training.json": "d96fc1eb830a6d2750ae6256bea0483a05f7d41b5bd419220f7db0c9ab5d218f",
+    "baseline.pt": "729a3aae4230c9cce1560cc2d777d3fdd344758645f7929b97254be7fbe4a294",
+    "rows.json": "3489d5503a32d119d4363af9dac9a378e17ab9e53d7a3c986f2cf2a148f2ca09",
+    "describe.pt": "35bedc7814466d77b199516bba63504997da1555989147df2b39436660ee0e0a",
+    "reweight.pt": "ee59fe5dda1ebe5a578e07bbde3d2cdf889ea276e8c99595c360c5275899148d",
+    "both.pt": "7a66b31c052812d8921710945d78eae1bb11c4ab091496eb96e9854aa76aa64a",
+    "summary.json": "227d34f063ff4a04aa7ee4bbeaa96d39df13356c5c36c54d0e0c3c340505c132",
+    "status.json": "fd5f96652b1d5106c7e631b8f63e5bb48f3ed2e57b52af0cb128350e6135436c",
+    "verification.json": "589a796a20eb1fe0a1d5ed28f6ce8c8bf88c2eaa4da3fd13f453128c6ea2b9d9",
+    "s56_verify.py": "e7432e7566105bc136fba6785f1aba4a2e8592b2baa6d450c4c6f5b0eb9c4457",
+    "s56_summarize.py": "48f741563943fc79251dc7959c525c8d9a6d57476b5e2ae6429ef583502061f5",
+    "s56_legacy_parity.py": "7f82fa9ce5233fef67a08e9f188d5ebe1781b56fd583f8875d49e121c53a98b3"
+  }
+}

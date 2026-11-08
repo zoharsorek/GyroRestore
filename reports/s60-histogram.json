@@ -1,0 +1,515 @@
+{
+  "plan": {
+    "scenes": [
+      "027",
+      "063"
+    ],
+    "frame": "full1000x760; display same192px crops as \u00a7\u00a758/59",
+    "kernels": [
+      "legacy_bins",
+      "unit_bins"
+    ],
+    "grid": "50x50 central +/-200px, one kernel per frame",
+    "geometry": "current gyro/intrinsics/reference and trapezoid masses; histogram offsets = minus sampling displacement",
+    "stages": [
+      1,
+      8
+    ],
+    "wiener": [
+      0.0001,
+      0.001,
+      0.01,
+      0.1,
+      1.0
+    ],
+    "fixed": "same mask/noise/schedule for both kernels, no learned operator correction",
+    "refiner": "original frozen refiner applied after one fixed DPIR stage, not a retrained end-to-end model",
+    "boundaries": "zero extension, padded linear FFT convolution, exact transpose",
+    "limits": "two monitor scenes, no real GT or promotion; no held-out use"
+  },
+  "rows": [
+    {
+      "scene": "027",
+      "arm": "legacy_bins_dpir1",
+      "sigma": 0.030000000000000002,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0024779848754405975
+        }
+      ]
+    },
+    {
+      "scene": "027",
+      "arm": "legacy_bins_dpir8",
+      "sigma": 0.030000000000000002,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.0024779848754405975
+        },
+        {
+          "converged": true,
+          "iterations": 36,
+          "residual_norm": 0.002340360078960657
+        },
+        {
+          "converged": true,
+          "iterations": 28,
+          "residual_norm": 0.002323474735021591
+        },
+        {
+          "converged": true,
+          "iterations": 22,
+          "residual_norm": 0.002219428541138768
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.0023720962926745415
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0027245909441262484
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0030044515151530504
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0024859539698809385
+        }
+      ]
+    },
+    {
+      "scene": "027",
+      "arm": "legacy_bins_wiener0.0001",
+      "strength": 0.0001,
+      "converged": true,
+      "iterations": 276,
+      "residual_norm": 0.002646416425704956,
+      "outside01": 0.30593860149383545
+    },
+    {
+      "scene": "027",
+      "arm": "legacy_bins_wiener0.001",
+      "strength": 0.001,
+      "converged": true,
+      "iterations": 106,
+      "residual_norm": 0.002659725956618786,
+      "outside01": 0.16994254291057587
+    },
+    {
+      "scene": "027",
+      "arm": "legacy_bins_wiener0.01",
+      "strength": 0.01,
+      "converged": true,
+      "iterations": 40,
+      "residual_norm": 0.002444406971335411,
+      "outside01": 0.10512544214725494
+    },
+    {
+      "scene": "027",
+      "arm": "legacy_bins_wiener0.1",
+      "strength": 0.1,
+      "converged": true,
+      "iterations": 15,
+      "residual_norm": 0.0023496567737311125,
+      "outside01": 0.08118113875389099
+    },
+    {
+      "scene": "027",
+      "arm": "legacy_bins_wiener1",
+      "strength": 1.0,
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.001972281141206622,
+      "outside01": 0.0767289474606514
+    },
+    {
+      "scene": "027",
+      "arm": "unit_bins_dpir1",
+      "sigma": 0.030000000000000002,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.002466964302584529
+        }
+      ]
+    },
+    {
+      "scene": "027",
+      "arm": "unit_bins_dpir8",
+      "sigma": 0.030000000000000002,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 48,
+          "residual_norm": 0.002466964302584529
+        },
+        {
+          "converged": true,
+          "iterations": 36,
+          "residual_norm": 0.0023180379066616297
+        },
+        {
+          "converged": true,
+          "iterations": 28,
+          "residual_norm": 0.002328455913811922
+        },
+        {
+          "converged": true,
+          "iterations": 22,
+          "residual_norm": 0.0021890723146498203
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.002326043788343668
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0026585820596665144
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0029098084196448326
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0024349719751626253
+        }
+      ]
+    },
+    {
+      "scene": "027",
+      "arm": "unit_bins_wiener0.0001",
+      "strength": 0.0001,
+      "converged": true,
+      "iterations": 275,
+      "residual_norm": 0.0026753582060337067,
+      "outside01": 0.3097315728664398
+    },
+    {
+      "scene": "027",
+      "arm": "unit_bins_wiener0.001",
+      "strength": 0.001,
+      "converged": true,
+      "iterations": 106,
+      "residual_norm": 0.0025919172912836075,
+      "outside01": 0.1710491180419922
+    },
+    {
+      "scene": "027",
+      "arm": "unit_bins_wiener0.01",
+      "strength": 0.01,
+      "converged": true,
+      "iterations": 40,
+      "residual_norm": 0.0024153878912329674,
+      "outside01": 0.1057390347123146
+    },
+    {
+      "scene": "027",
+      "arm": "unit_bins_wiener0.1",
+      "strength": 0.1,
+      "converged": true,
+      "iterations": 15,
+      "residual_norm": 0.0023394308518618345,
+      "outside01": 0.08397763222455978
+    },
+    {
+      "scene": "027",
+      "arm": "unit_bins_wiener1",
+      "strength": 1.0,
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.001959981396794319,
+      "outside01": 0.08448772132396698
+    },
+    {
+      "scene": "063",
+      "arm": "legacy_bins_dpir1",
+      "sigma": 0.030000000000000002,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 47,
+          "residual_norm": 0.0025885370559990406
+        }
+      ]
+    },
+    {
+      "scene": "063",
+      "arm": "legacy_bins_dpir8",
+      "sigma": 0.030000000000000002,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 47,
+          "residual_norm": 0.0025885370559990406
+        },
+        {
+          "converged": true,
+          "iterations": 35,
+          "residual_norm": 0.0024841215927153826
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.002656521275639534
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.0027731771115213633
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.002165472600609064
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0025334099773317575
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.0027855082880705595
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0024771958123892546
+        }
+      ]
+    },
+    {
+      "scene": "063",
+      "arm": "legacy_bins_wiener0.0001",
+      "strength": 0.0001,
+      "converged": true,
+      "iterations": 264,
+      "residual_norm": 0.0028850813396275043,
+      "outside01": 0.18713727593421936
+    },
+    {
+      "scene": "063",
+      "arm": "legacy_bins_wiener0.001",
+      "strength": 0.001,
+      "converged": true,
+      "iterations": 102,
+      "residual_norm": 0.002791979117318988,
+      "outside01": 0.0850425437092781
+    },
+    {
+      "scene": "063",
+      "arm": "legacy_bins_wiener0.01",
+      "strength": 0.01,
+      "converged": true,
+      "iterations": 39,
+      "residual_norm": 0.002674721647053957,
+      "outside01": 0.05602807179093361
+    },
+    {
+      "scene": "063",
+      "arm": "legacy_bins_wiener0.1",
+      "strength": 0.1,
+      "converged": true,
+      "iterations": 15,
+      "residual_norm": 0.0022581189405173063,
+      "outside01": 0.035026755183935165
+    },
+    {
+      "scene": "063",
+      "arm": "legacy_bins_wiener1",
+      "strength": 1.0,
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.001838501775637269,
+      "outside01": 0.02533947303891182
+    },
+    {
+      "scene": "063",
+      "arm": "unit_bins_dpir1",
+      "sigma": 0.030000000000000002,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 47,
+          "residual_norm": 0.002643456682562828
+        }
+      ]
+    },
+    {
+      "scene": "063",
+      "arm": "unit_bins_dpir8",
+      "sigma": 0.030000000000000002,
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 47,
+          "residual_norm": 0.002643456682562828
+        },
+        {
+          "converged": true,
+          "iterations": 35,
+          "residual_norm": 0.002510681515559554
+        },
+        {
+          "converged": true,
+          "iterations": 27,
+          "residual_norm": 0.002627791604027152
+        },
+        {
+          "converged": true,
+          "iterations": 21,
+          "residual_norm": 0.002740576397627592
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.002155425725504756
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0025113560259342194
+        },
+        {
+          "converged": true,
+          "iterations": 10,
+          "residual_norm": 0.002743637887760997
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.002444095676764846
+        }
+      ]
+    },
+    {
+      "scene": "063",
+      "arm": "unit_bins_wiener0.0001",
+      "strength": 0.0001,
+      "converged": true,
+      "iterations": 263,
+      "residual_norm": 0.002883388428017497,
+      "outside01": 0.20936228334903717
+    },
+    {
+      "scene": "063",
+      "arm": "unit_bins_wiener0.001",
+      "strength": 0.001,
+      "converged": true,
+      "iterations": 102,
+      "residual_norm": 0.0027908922638744116,
+      "outside01": 0.101954385638237
+    },
+    {
+      "scene": "063",
+      "arm": "unit_bins_wiener0.01",
+      "strength": 0.01,
+      "converged": true,
+      "iterations": 39,
+      "residual_norm": 0.0026906945277005434,
+      "outside01": 0.07284736633300781
+    },
+    {
+      "scene": "063",
+      "arm": "unit_bins_wiener0.1",
+      "strength": 0.1,
+      "converged": true,
+      "iterations": 15,
+      "residual_norm": 0.002234372776001692,
+      "outside01": 0.05192894861102104
+    },
+    {
+      "scene": "063",
+      "arm": "unit_bins_wiener1",
+      "strength": 1.0,
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.0018221677746623755,
+      "outside01": 0.03967149183154106
+    }
+  ],
+  "verification": {
+    "converged_solves": 56,
+    "images_verified": 100,
+    "source_hashes": {
+      "../version_0/psf_from_gyro_advanced.py": "0d7e4b45f5f1b0adefb17fce3827978f370f3ffa57ac12d7624a6b5b6838067a",
+      "examples/s58_sampling.py": "5abecdd3ec9774566425844dd7c2fc07d5680649f00b3b69ed027bcb7180b71f",
+      "src/gyrorestore/geometry.py": "516896158f54efc8609375286f7c7c185e95cbfc5191416894232588198e701d",
+      "data/GyroBlur-Real-prep/027.png": "cf6492af96be167c253a8ce10e4dba109dcc38a522edef8ac831b481a11e2bbf",
+      "data/GyroBlur-Real-prep/027.json": "842ce99a675d1d0554b1d8a4835ef3db02aaab5daf06685bf231f530945bb3bf",
+      "data/GyroBlur-Real-prep/063.png": "18a6becdcf4c91ae09881dbb7f8f98481ddac3eb701415196229f7151c907987",
+      "data/GyroBlur-Real-prep/063.json": "0899c0e7e54ab51de25c95aa10b6db779a10816086263f8cd0938ea25f424f02"
+    },
+    "kernels": {
+      "027": {
+        "l1_between_bins": 0.1303499999999995,
+        "legacy_bins": {
+          "min_transfer": 1.9208681017165366e-05,
+          "fraction_below_001": 0.1942333414396887,
+          "metadata": {
+            "radius": 32,
+            "grid": 50,
+            "bin_width": 0.9846153846153847,
+            "max_displacement": 15.272366406481353,
+            "clipped_mass": 0.0
+          }
+        },
+        "unit_bins": {
+          "min_transfer": 8.028712219846149e-05,
+          "fraction_below_001": 0.193579766536965,
+          "metadata": {
+            "radius": 32,
+            "grid": 50,
+            "bin_width": 1.0,
+            "max_displacement": 15.272366406481353,
+            "clipped_mass": 0.0
+          }
+        }
+      },
+      "063": {
+        "l1_between_bins": 0.06431999999999925,
+        "legacy_bins": {
+          "min_transfer": 1.2437818017234998e-05,
+          "fraction_below_001": 0.28245075389105057,
+          "metadata": {
+            "radius": 32,
+            "grid": 50,
+            "bin_width": 0.9846153846153847,
+            "max_displacement": 13.542195681499607,
+            "clipped_mass": 0.0
+          }
+        },
+        "unit_bins": {
+          "min_transfer": 4.36660282764899e-05,
+          "fraction_below_001": 0.2458277602140078,
+          "metadata": {
+            "radius": 32,
+            "grid": 50,
+            "bin_width": 1.0,
+            "max_displacement": 13.542195681499607,
+            "clipped_mass": 0.0
+          }
+        }
+      }
+    },
+    "numerical_tests": "4 pass, new module100% statement/branch coverage"
+  },
+  "observations": "Inspected both scenes and both bin conventions: raw/Wiener inversions retain oscillatory noise; DRUNet suppresses fine noise but distorted/repeated structures remain. Frozen refiner does not clearly repair them. No spatial-variation or circular-boundary assumption is required for these artifacts. No real GT or superiority claim."
+}

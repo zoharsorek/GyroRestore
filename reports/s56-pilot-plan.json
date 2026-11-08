@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-05",
+  "seed": 56,
+  "steps": 64,
+  "basis": "Four successful MPS forward/backward smoke arms, 2.44–4.55 seconds each; all CG forward/refine/adjoint solves converged. Fix schedule before trained outcomes.",
+  "training": "64 cached corruption draws from 16 training frames, one seeded shuffle, same for all four arms; batch one, Adam, no selection or early stopping",
+  "development_cases": [3582,2515,3873,3699,3514,3974,3568,3917],
+  "lr": {"recipe": 0.00001, "predictor": 0.00001, "refiner": 0.00001, "descriptor": 0.001, "description_stem": 0.001, "reweighter": 0.001},
+  "calibration_share": 0.1,
+  "objective": "Unclipped linear RGB L1 plus SD-normalized 10-parameter calibration MSE. Fix one coefficient at 10% of initial mean image L1 on the 16 fit draws, shared by all arms. Preserve existing RecipeNet parameterization for original-chain parity; do not assert real OIS identifiability.",
+  "mask": "Fixed existing valid & tile_ok & central256 mask for both training and evaluation. Fail closed if live geometric support leaves this mask; no adaptive pixel deletion. Light mask still excludes data fidelity as in original chain.",
+  "scoring": "Clipped linear RGB PSNR on identical masks, all fit16/dev8 outcomes; compare every trained arm to trained baseline and initial checkpoint. Endpoint both_as_baseline/describe/reweight identity ablations on dev8.",
+  "limits": "Mechanics/early learning pilot, not convergence or superiority evidence. Fixed endpoint, frozen pretrained DRUNet, one CG+denoise stage. CBSD68/validation102/R20/sealed sets untouched. No cloud spend; 90-minute local budget, partial results retained on solver failure. Real calibration evaluation requires a verified original-chain input cache and is not inferred from synthetic results."
+}

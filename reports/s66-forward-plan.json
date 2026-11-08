@@ -1,0 +1,36 @@
+{
+  "cases": [
+    3582,
+    2515,
+    3873,
+    3699,
+    3514,
+    3974,
+    3568,
+    3917
+  ],
+  "targets": [
+    "original_avg_blur",
+    "cached_augmented_y",
+    "self_render_control"
+  ],
+  "operators": [
+    "clean_gyro_R1",
+    "clean_gyro_R1_81",
+    "label_corrected_reference",
+    "fitted_observed_pixel"
+  ],
+  "evaluation": "same per-channel linear working RGB; no fitted gain, registration or gamma; no inversion/training",
+  "scopes": [
+    "common_geometric_support",
+    "interior192",
+    "existing_screened_fit192"
+  ],
+  "tolerances": [
+    1e-06,
+    0.00392156862745098,
+    0.0196078431372549
+  ],
+  "caveat": "Original dataset renderer unreleased; quantization, moving objects and non-camera effects may prevent camera-only HX equality. Cached Y additionally has RSBlur synthesis and fp16 storage.",
+  "source_sha256": "569ec9263b1d0db0cfc87009fb2a839ab0975dff0871cc222a0d08cae533ca99"
+}

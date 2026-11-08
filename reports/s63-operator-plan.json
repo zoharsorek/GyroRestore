@@ -1,0 +1,54 @@
+{
+  "seed": 62,
+  "training_target": "matched",
+  "target_contract": "matched changes supervision target only; all network inputs and evaluation observations stay fixed",
+  "steps": 512,
+  "arms": [
+    "calibration",
+    "forward_pixel",
+    "forward_psd"
+  ],
+  "trainable": [
+    "RecipeNet non-OIS outputs",
+    "operator exposure PMA"
+  ],
+  "frozen": [
+    "predictor",
+    "DRUNet",
+    "refiner",
+    "descriptor PMA"
+  ],
+  "objective": "calibration; + forward linear RGB L1; + directional patch log PSD",
+  "spectral_sizes": [
+    16,
+    32,
+    64
+  ],
+  "scale_policy": "all available fully valid scales; fixed data masks shared across arms",
+  "spectral_floor": 0.0001,
+  "spectral_initial_share": 0.25,
+  "calibration_initial_share": 0.1,
+  "box": [
+    96,
+    96,
+    192,
+    192
+  ],
+  "lr": {
+    "recipe": 1e-05,
+    "reweighter": 0.001
+  },
+  "development_cases": [
+    3582,
+    2515,
+    3873,
+    3699,
+    3514,
+    3974,
+    3568,
+    3917
+  ],
+  "acceptance": "PSD must reduce dev oracle-render MSE and trajectory RMSE vs forward-pixel to support improved operator accuracy; no real claim from synthetic evidence",
+  "oracle": "label-corrected hprime R1 with nominal exposure, retains irreducible gyro noise; not exact dataset renderer",
+  "limits": "development pilot, same initial weights/draws; no sealed or CBSD68 data; no inverse backprop"
+}

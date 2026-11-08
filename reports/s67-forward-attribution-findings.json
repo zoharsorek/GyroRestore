@@ -1,0 +1,76 @@
+{
+  "stage": "post-audit interpretation; original masks, thresholds and failures unchanged",
+  "rows": [
+    {
+      "case": 3582,
+      "eligible_rmse": 0.0023039116150038227,
+      "background_rmse": 0.0023039116150038227,
+      "background_screen": true,
+      "background_pixels": 118915
+    },
+    {
+      "case": 2515,
+      "eligible_rmse": 0.00256092159044969,
+      "background_rmse": 0.00256092159044969,
+      "background_screen": true,
+      "background_pixels": 112959
+    },
+    {
+      "case": 3873,
+      "eligible_rmse": 0.06639788100404415,
+      "background_rmse": 0.002314928707549294,
+      "background_screen": true,
+      "background_pixels": 9626
+    },
+    {
+      "case": 3699,
+      "eligible_rmse": 0.02792335775318383,
+      "background_rmse": 0.004818335351869656,
+      "background_screen": false,
+      "background_pixels": 75732
+    },
+    {
+      "case": 3514,
+      "eligible_rmse": 0.0046371575945496875,
+      "background_rmse": 0.0023116965390251975,
+      "background_screen": true,
+      "background_pixels": 103820
+    },
+    {
+      "case": 3974,
+      "eligible_rmse": 0.011543291181585978,
+      "background_rmse": 0.011543291181585978,
+      "background_screen": false,
+      "background_pixels": 113708
+    },
+    {
+      "case": 3568,
+      "eligible_rmse": 0.06724757704158126,
+      "background_rmse": 0.0024228673705493846,
+      "background_screen": true,
+      "background_pixels": 21839
+    },
+    {
+      "case": 3917,
+      "eligible_rmse": 0.02521565680650804,
+      "background_rmse": 0.008606783516461406,
+      "background_screen": false,
+      "background_pixels": 104763
+    }
+  ],
+  "exact_cache_replays": 8,
+  "background_screens_passed": 5,
+  "total": 8,
+  "observations": [
+    "All eight full-frame seeded RSBlur + fp16 replays equal cached Y bitwise. All eight source metadata records have empty extra object augmentation.",
+    "No camera-only exact stored-image equality is established. Two of eight eligible whole regions and five of eight background-candidate regions pass the loose, exploratory quantization screen. Central192 passes five of eight.",
+    "3873 and3568 put 99.984% and99.878% of camera residual energy in the coarse foreground regions, which occupy86.738% and72.026% of eligible pixels. These broad non-blind regions are not precise motion segmentations.",
+    "3699 puts98.062% of camera residual energy in foreground plus uncertainty band. Background still fails; source context shows the initial woman rectangle misses parts of the cutout. It cannot certify remaining pixels as static.",
+    "3974 has a television mostly outside the crop that blurs into it. 3917 has a gold cutout and a long residual trail beyond the initial review region. These background-candidate failures demonstrate incomplete annotations. Do not relabel them as passes or claim all residuals are foreground motion.",
+    "161 instead of81 samples does not remove structured errors. Fixed +/-0.5ms timing sensitivity is small/mixed and does not solve the source foreground problem.",
+    "Augmentation saturation can be large: its ordered increment RMS is0.148456 on3568. Realized noise RMS0.02135-0.04984 agrees with eight-sample Monte Carlo RMS to within0.6%. fp16 increment RMS is below0.000072 on all eight. Ordered increment energies are not additive and do not establish causality.",
+    "Known augmentation saturation occurs after original avg_blur. Its spatial overlap cannot explain away the original source camera-model discrepancy."
+  ],
+  "next_step": "Keep camera geometry and observation effects separate. Before supervised operator training, obtain independent foreground/occlusion annotations or use exact camera-only renders for learnability and noise-aware supervision. Retain unfiltered paired residuals as a separate mismatch diagnostic. Then test inverse stability on exact-render clean/noisy controls; this audit does not establish a real-image improvement or an anti-ringing fix.",
+  "limitation": "Eight reused synthetic development examples; non-blind coarse review boxes; original renderer unavailable; finite MC samples; no real PSNR, training, deconvolution, sealed real set or CBSD68 use."
+}

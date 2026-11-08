@@ -1,0 +1,968 @@
+{
+  "plan": {
+    "regions_yx": {
+      "002": [
+        150,
+        120
+      ],
+      "053": [
+        120,
+        240
+      ],
+      "089": [
+        180,
+        104
+      ]
+    },
+    "display_size": 256,
+    "solve_size": 512,
+    "selection": "fixed after viewing old outputs, before new restorations; strongest visible waves/bands/halos",
+    "arms": [
+      "spatial",
+      "frozen_local",
+      "histogram_global"
+    ],
+    "stages": [
+      1,
+      8
+    ],
+    "wiener": [
+      0.0001,
+      0.001,
+      0.01,
+      0.1,
+      1.0
+    ],
+    "controls": "common fixed mask/noise, exposure times/weights, solver tolerances and frozen DRUNet; frozen-local changes only spatial variation",
+    "caveat": "matched context crops, not full-frame reruns; verify baseline reproduces visible failure; real GT absent"
+  },
+  "geometry": {
+    "002": {
+      "crop_yx": [
+        22,
+        0
+      ],
+      "roi_yx": [
+        150,
+        120
+      ],
+      "poses": 21,
+      "sigma": 0.030000000000000002,
+      "support_pixels": 189326,
+      "psf": {
+        "radius": 32,
+        "grid": 50,
+        "bin_width": 1.0,
+        "max_displacement": 14.572122345444086,
+        "clipped_mass": 0.0
+      }
+    },
+    "053": {
+      "crop_yx": [
+        0,
+        112
+      ],
+      "roi_yx": [
+        120,
+        240
+      ],
+      "poses": 31,
+      "sigma": 0.030000000000000002,
+      "support_pixels": 199561,
+      "psf": {
+        "radius": 32,
+        "grid": 50,
+        "bin_width": 1.0,
+        "max_displacement": 24.751786140268337,
+        "clipped_mass": 0.0
+      }
+    },
+    "089": {
+      "crop_yx": [
+        52,
+        0
+      ],
+      "roi_yx": [
+        180,
+        104
+      ],
+      "poses": 21,
+      "sigma": 0.030000000000000002,
+      "support_pixels": 160192,
+      "psf": {
+        "radius": 32,
+        "grid": 50,
+        "bin_width": 1.0,
+        "max_displacement": 13.938668555580762,
+        "clipped_mass": 0.0
+      }
+    }
+  },
+  "rows": [
+    {
+      "scene": "002",
+      "arm": "spatial_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 49,
+          "residual_norm": 0.00176801229827106
+        }
+      ]
+    },
+    {
+      "scene": "002",
+      "arm": "spatial_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 49,
+          "residual_norm": 0.0017680167220532894
+        },
+        {
+          "converged": true,
+          "iterations": 36,
+          "residual_norm": 0.0017343821236863732
+        },
+        {
+          "converged": true,
+          "iterations": 28,
+          "residual_norm": 0.0016546932747587562
+        },
+        {
+          "converged": true,
+          "iterations": 22,
+          "residual_norm": 0.0015900739235803485
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.0017609091009944677
+        },
+        {
+          "converged": true,
+          "iterations": 14,
+          "residual_norm": 0.0012209750711917877
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.001190762734040618
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.002007317030802369
+        }
+      ]
+    },
+    {
+      "scene": "002",
+      "arm": "spatial_wiener0.0001",
+      "converged": true,
+      "iterations": 246,
+      "residual_norm": 0.0017885821871459484
+    },
+    {
+      "scene": "002",
+      "arm": "spatial_wiener0.001",
+      "converged": true,
+      "iterations": 103,
+      "residual_norm": 0.0017453704494982958
+    },
+    {
+      "scene": "002",
+      "arm": "spatial_wiener0.01",
+      "converged": true,
+      "iterations": 41,
+      "residual_norm": 0.0016230038600042462
+    },
+    {
+      "scene": "002",
+      "arm": "spatial_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.001218748395331204
+    },
+    {
+      "scene": "002",
+      "arm": "spatial_wiener1",
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.0017467892030254006
+    },
+    {
+      "scene": "002",
+      "arm": "frozen_local_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 50,
+          "residual_norm": 0.0017905463464558125
+        }
+      ]
+    },
+    {
+      "scene": "002",
+      "arm": "frozen_local_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 50,
+          "residual_norm": 0.0017905463464558125
+        },
+        {
+          "converged": true,
+          "iterations": 37,
+          "residual_norm": 0.0016596069326624274
+        },
+        {
+          "converged": true,
+          "iterations": 29,
+          "residual_norm": 0.0015357653610408306
+        },
+        {
+          "converged": true,
+          "iterations": 23,
+          "residual_norm": 0.0013613603077828884
+        },
+        {
+          "converged": true,
+          "iterations": 18,
+          "residual_norm": 0.0013464904623106122
+        },
+        {
+          "converged": true,
+          "iterations": 14,
+          "residual_norm": 0.001419999753125012
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.0014019449008628726
+        },
+        {
+          "converged": true,
+          "iterations": 9,
+          "residual_norm": 0.00098507315851748
+        }
+      ]
+    },
+    {
+      "scene": "002",
+      "arm": "frozen_local_wiener0.0001",
+      "converged": true,
+      "iterations": 233,
+      "residual_norm": 0.0017953240312635899
+    },
+    {
+      "scene": "002",
+      "arm": "frozen_local_wiener0.001",
+      "converged": true,
+      "iterations": 105,
+      "residual_norm": 0.0017406397964805365
+    },
+    {
+      "scene": "002",
+      "arm": "frozen_local_wiener0.01",
+      "converged": true,
+      "iterations": 42,
+      "residual_norm": 0.0015608478570356965
+    },
+    {
+      "scene": "002",
+      "arm": "frozen_local_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.0012982900952920318
+    },
+    {
+      "scene": "002",
+      "arm": "frozen_local_wiener1",
+      "converged": true,
+      "iterations": 7,
+      "residual_norm": 0.0003046470519620925
+    },
+    {
+      "scene": "002",
+      "arm": "histogram_global_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 47,
+          "residual_norm": 0.0018266479019075632
+        }
+      ]
+    },
+    {
+      "scene": "002",
+      "arm": "histogram_global_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 47,
+          "residual_norm": 0.0018266479019075632
+        },
+        {
+          "converged": true,
+          "iterations": 36,
+          "residual_norm": 0.0015538899460807443
+        },
+        {
+          "converged": true,
+          "iterations": 28,
+          "residual_norm": 0.0015248942654579878
+        },
+        {
+          "converged": true,
+          "iterations": 22,
+          "residual_norm": 0.001518531353212893
+        },
+        {
+          "converged": true,
+          "iterations": 17,
+          "residual_norm": 0.0016918911132961512
+        },
+        {
+          "converged": true,
+          "iterations": 13,
+          "residual_norm": 0.0019806416239589453
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.0011067085433751345
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0018508132779970765
+        }
+      ]
+    },
+    {
+      "scene": "002",
+      "arm": "histogram_global_wiener0.0001",
+      "converged": true,
+      "iterations": 210,
+      "residual_norm": 0.0018111070385202765
+    },
+    {
+      "scene": "002",
+      "arm": "histogram_global_wiener0.001",
+      "converged": true,
+      "iterations": 98,
+      "residual_norm": 0.0018234854796901345
+    },
+    {
+      "scene": "002",
+      "arm": "histogram_global_wiener0.01",
+      "converged": true,
+      "iterations": 40,
+      "residual_norm": 0.0017841251101344824
+    },
+    {
+      "scene": "002",
+      "arm": "histogram_global_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.0011602278100326657
+    },
+    {
+      "scene": "002",
+      "arm": "histogram_global_wiener1",
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.001744060660712421
+    },
+    {
+      "scene": "053",
+      "arm": "spatial_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 50,
+          "residual_norm": 0.0013127131387591362
+        }
+      ]
+    },
+    {
+      "scene": "053",
+      "arm": "spatial_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 50,
+          "residual_norm": 0.0013127035927027464
+        },
+        {
+          "converged": true,
+          "iterations": 37,
+          "residual_norm": 0.001381015870720148
+        },
+        {
+          "converged": true,
+          "iterations": 29,
+          "residual_norm": 0.0012978165177628398
+        },
+        {
+          "converged": true,
+          "iterations": 23,
+          "residual_norm": 0.0011561681749299169
+        },
+        {
+          "converged": true,
+          "iterations": 18,
+          "residual_norm": 0.0011307293316349387
+        },
+        {
+          "converged": true,
+          "iterations": 14,
+          "residual_norm": 0.0011465561110526323
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.0011313444701954722
+        },
+        {
+          "converged": true,
+          "iterations": 9,
+          "residual_norm": 0.0008051041513681412
+        }
+      ]
+    },
+    {
+      "scene": "053",
+      "arm": "spatial_wiener0.0001",
+      "converged": true,
+      "iterations": 256,
+      "residual_norm": 0.0013392989058047533
+    },
+    {
+      "scene": "053",
+      "arm": "spatial_wiener0.001",
+      "converged": true,
+      "iterations": 106,
+      "residual_norm": 0.001337527995929122
+    },
+    {
+      "scene": "053",
+      "arm": "spatial_wiener0.01",
+      "converged": true,
+      "iterations": 41,
+      "residual_norm": 0.001332925516180694
+    },
+    {
+      "scene": "053",
+      "arm": "spatial_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.0008192406967282295
+    },
+    {
+      "scene": "053",
+      "arm": "spatial_wiener1",
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.0011399394134059548
+    },
+    {
+      "scene": "053",
+      "arm": "frozen_local_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 51,
+          "residual_norm": 0.001198035548441112
+        }
+      ]
+    },
+    {
+      "scene": "053",
+      "arm": "frozen_local_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 51,
+          "residual_norm": 0.001198035548441112
+        },
+        {
+          "converged": true,
+          "iterations": 38,
+          "residual_norm": 0.0012816578382626176
+        },
+        {
+          "converged": true,
+          "iterations": 29,
+          "residual_norm": 0.0013693536166101694
+        },
+        {
+          "converged": true,
+          "iterations": 23,
+          "residual_norm": 0.001252917107194662
+        },
+        {
+          "converged": true,
+          "iterations": 18,
+          "residual_norm": 0.0013257208047434688
+        },
+        {
+          "converged": true,
+          "iterations": 14,
+          "residual_norm": 0.001343505922704935
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.0013430624967440963
+        },
+        {
+          "converged": true,
+          "iterations": 9,
+          "residual_norm": 0.0009330707835033536
+        }
+      ]
+    },
+    {
+      "scene": "053",
+      "arm": "frozen_local_wiener0.0001",
+      "converged": true,
+      "iterations": 254,
+      "residual_norm": 0.0013557475758716464
+    },
+    {
+      "scene": "053",
+      "arm": "frozen_local_wiener0.001",
+      "converged": true,
+      "iterations": 107,
+      "residual_norm": 0.0013280493440106511
+    },
+    {
+      "scene": "053",
+      "arm": "frozen_local_wiener0.01",
+      "converged": true,
+      "iterations": 42,
+      "residual_norm": 0.001150268130004406
+    },
+    {
+      "scene": "053",
+      "arm": "frozen_local_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.0008444031700491905
+    },
+    {
+      "scene": "053",
+      "arm": "frozen_local_wiener1",
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.0011660185409709811
+    },
+    {
+      "scene": "053",
+      "arm": "histogram_global_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 50,
+          "residual_norm": 0.001294629997573793
+        }
+      ]
+    },
+    {
+      "scene": "053",
+      "arm": "histogram_global_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 50,
+          "residual_norm": 0.001294629997573793
+        },
+        {
+          "converged": true,
+          "iterations": 37,
+          "residual_norm": 0.001346240984275937
+        },
+        {
+          "converged": true,
+          "iterations": 29,
+          "residual_norm": 0.001305844634771347
+        },
+        {
+          "converged": true,
+          "iterations": 23,
+          "residual_norm": 0.0012176904128864408
+        },
+        {
+          "converged": true,
+          "iterations": 18,
+          "residual_norm": 0.0011571190552785993
+        },
+        {
+          "converged": true,
+          "iterations": 14,
+          "residual_norm": 0.0011892562033608556
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.0011400064686313272
+        },
+        {
+          "converged": true,
+          "iterations": 9,
+          "residual_norm": 0.0008138800039887428
+        }
+      ]
+    },
+    {
+      "scene": "053",
+      "arm": "histogram_global_wiener0.0001",
+      "converged": true,
+      "iterations": 233,
+      "residual_norm": 0.0013708348851650953
+    },
+    {
+      "scene": "053",
+      "arm": "histogram_global_wiener0.001",
+      "converged": true,
+      "iterations": 103,
+      "residual_norm": 0.001366751384921372
+    },
+    {
+      "scene": "053",
+      "arm": "histogram_global_wiener0.01",
+      "converged": true,
+      "iterations": 41,
+      "residual_norm": 0.0012643944937735796
+    },
+    {
+      "scene": "053",
+      "arm": "histogram_global_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.0007920648786239326
+    },
+    {
+      "scene": "053",
+      "arm": "histogram_global_wiener1",
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.0011351816356182098
+    },
+    {
+      "scene": "089",
+      "arm": "spatial_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 52,
+          "residual_norm": 0.001572541892528534
+        }
+      ]
+    },
+    {
+      "scene": "089",
+      "arm": "spatial_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 52,
+          "residual_norm": 0.0015725200064480305
+        },
+        {
+          "converged": true,
+          "iterations": 38,
+          "residual_norm": 0.0016054344596341252
+        },
+        {
+          "converged": true,
+          "iterations": 29,
+          "residual_norm": 0.0016525340033695102
+        },
+        {
+          "converged": true,
+          "iterations": 23,
+          "residual_norm": 0.0014761704951524734
+        },
+        {
+          "converged": true,
+          "iterations": 18,
+          "residual_norm": 0.0013020733604207635
+        },
+        {
+          "converged": true,
+          "iterations": 14,
+          "residual_norm": 0.001256160088814795
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.0011622351594269276
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0019643460400402546
+        }
+      ]
+    },
+    {
+      "scene": "089",
+      "arm": "spatial_wiener0.0001",
+      "converged": true,
+      "iterations": 262,
+      "residual_norm": 0.0016155181219801307
+    },
+    {
+      "scene": "089",
+      "arm": "spatial_wiener0.001",
+      "converged": true,
+      "iterations": 107,
+      "residual_norm": 0.0015977587318047881
+    },
+    {
+      "scene": "089",
+      "arm": "spatial_wiener0.01",
+      "converged": true,
+      "iterations": 42,
+      "residual_norm": 0.0015404628356918693
+    },
+    {
+      "scene": "089",
+      "arm": "spatial_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.0011746373493224382
+    },
+    {
+      "scene": "089",
+      "arm": "spatial_wiener1",
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.001611249172128737
+    },
+    {
+      "scene": "089",
+      "arm": "frozen_local_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 53,
+          "residual_norm": 0.001504371641203761
+        }
+      ]
+    },
+    {
+      "scene": "089",
+      "arm": "frozen_local_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 53,
+          "residual_norm": 0.001504371641203761
+        },
+        {
+          "converged": true,
+          "iterations": 39,
+          "residual_norm": 0.0015179039910435677
+        },
+        {
+          "converged": true,
+          "iterations": 30,
+          "residual_norm": 0.0015928825596347451
+        },
+        {
+          "converged": true,
+          "iterations": 24,
+          "residual_norm": 0.0012555478606373072
+        },
+        {
+          "converged": true,
+          "iterations": 18,
+          "residual_norm": 0.0017037885263562202
+        },
+        {
+          "converged": true,
+          "iterations": 14,
+          "residual_norm": 0.001672938116826117
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.0015490406658500433
+        },
+        {
+          "converged": true,
+          "iterations": 9,
+          "residual_norm": 0.0010747035266831517
+        }
+      ]
+    },
+    {
+      "scene": "089",
+      "arm": "frozen_local_wiener0.0001",
+      "converged": true,
+      "iterations": 239,
+      "residual_norm": 0.0016206325963139534
+    },
+    {
+      "scene": "089",
+      "arm": "frozen_local_wiener0.001",
+      "converged": true,
+      "iterations": 108,
+      "residual_norm": 0.0016007175436243415
+    },
+    {
+      "scene": "089",
+      "arm": "frozen_local_wiener0.01",
+      "converged": true,
+      "iterations": 42,
+      "residual_norm": 0.0016275731613859534
+    },
+    {
+      "scene": "089",
+      "arm": "frozen_local_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.0012168146204203367
+    },
+    {
+      "scene": "089",
+      "arm": "frozen_local_wiener1",
+      "converged": true,
+      "iterations": 7,
+      "residual_norm": 0.0002787647536024451
+    },
+    {
+      "scene": "089",
+      "arm": "histogram_global_dpir1",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 52,
+          "residual_norm": 0.0014974453952163458
+        }
+      ]
+    },
+    {
+      "scene": "089",
+      "arm": "histogram_global_dpir8",
+      "solves": [
+        {
+          "converged": true,
+          "iterations": 52,
+          "residual_norm": 0.0014974453952163458
+        },
+        {
+          "converged": true,
+          "iterations": 38,
+          "residual_norm": 0.0014735653530806303
+        },
+        {
+          "converged": true,
+          "iterations": 29,
+          "residual_norm": 0.001549678621813655
+        },
+        {
+          "converged": true,
+          "iterations": 23,
+          "residual_norm": 0.0012643614318221807
+        },
+        {
+          "converged": true,
+          "iterations": 18,
+          "residual_norm": 0.0012044140603393316
+        },
+        {
+          "converged": true,
+          "iterations": 14,
+          "residual_norm": 0.001150703290477395
+        },
+        {
+          "converged": true,
+          "iterations": 11,
+          "residual_norm": 0.001061486778780818
+        },
+        {
+          "converged": true,
+          "iterations": 8,
+          "residual_norm": 0.0017847754061222076
+        }
+      ]
+    },
+    {
+      "scene": "089",
+      "arm": "histogram_global_wiener0.0001",
+      "converged": true,
+      "iterations": 232,
+      "residual_norm": 0.0016292923828586936
+    },
+    {
+      "scene": "089",
+      "arm": "histogram_global_wiener0.001",
+      "converged": true,
+      "iterations": 105,
+      "residual_norm": 0.0015775786014273763
+    },
+    {
+      "scene": "089",
+      "arm": "histogram_global_wiener0.01",
+      "converged": true,
+      "iterations": 42,
+      "residual_norm": 0.0014149213675409555
+    },
+    {
+      "scene": "089",
+      "arm": "histogram_global_wiener0.1",
+      "converged": true,
+      "iterations": 16,
+      "residual_norm": 0.0011588134802877903
+    },
+    {
+      "scene": "089",
+      "arm": "histogram_global_wiener1",
+      "converged": true,
+      "iterations": 6,
+      "residual_norm": 0.0016287070466205478
+    }
+  ],
+  "verification": {
+    "converged_solves": 126,
+    "images_verified": 129,
+    "source_hashes": {
+      "examples/s61_ringing.py": "7e49535b35bfc8c6d086ce28685c18815fdc766f5836522376048d1239d05d00",
+      "examples/s61_verify.py": "b384a6dd1a2bd6ace5f02acc80a027bb87d8caca66f83773600e71b89a491ce6",
+      "examples/s58_sampling.py": "5abecdd3ec9774566425844dd7c2fc07d5680649f00b3b69ed027bcb7180b71f",
+      "src/gyrorestore/operator.py": "ccbcecf155e3cf7c97c741736b517c7d79efe27ef62a3da0010f29061d252c04",
+      "src/gyrorestore/histogram_psf.py": "19627dc41e7e88ecf79a18585d6f3ff3b45ddbd1d8f89ccb1196c39a26ef26a9",
+      "src/gyrorestore/wiener.py": "1756ffaf052252e65d1dc35551778ff222e34782dd0f949d81813c0285d69970",
+      "tests/test_s61.py": "4618332da1fc0ae21e4da1a37de17274c81b71be6a3a823f5477642e26501fed",
+      "data/GyroBlur-Real-prep/002.png": "4ab683e4d843656308b6e35de9fc9dcee101fff318b5d7bad80a02a46e11fea5",
+      "data/GyroBlur-Real-prep/002.json": "dd32cdba205ec5076e14b6890db66d66a05c7c6f9af6e80aa444682b2263494f",
+      "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/002_ours.png": "a853af6e57a9a47bb53280b92fee5caf3c312efa1c1a4a4588beb5dfa7f05d59",
+      "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/002_b6.png": "09f80a69a1a6ace3363aeb2f734e717c098e40656c7c9094d1a0ce29072952a4",
+      "data/GyroBlur-Real-prep/053.png": "40804adf57e9b9c968a622a560b09c04aa532945d5e55070d26c7076e36df0aa",
+      "data/GyroBlur-Real-prep/053.json": "5cef0d2d8cb5308387dc84f85448f1786a862d2d4ed939e5b35bd3b3bd9d8165",
+      "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/053_ours.png": "ce7c8aa70fbe73c0b60e5b4a06c4278d1dd4eb739dd38eaa631b6b55f8b17d7e",
+      "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/053_b6.png": "cad459fc419d4d0f467218af355a09af71f135dba507047d5bc599813a52be3a",
+      "data/GyroBlur-Real-prep/089.png": "cde0533f7cc387fb442578ba843b38eb5ce4319db6d3eb3d36b7be4138915687",
+      "data/GyroBlur-Real-prep/089.json": "e7429d0be7dd58ed9069b55a54f4caeb19d4958c65b7fa3db6ab0c0fd25bfb45",
+      "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/089_ours.png": "34a3eff99ddb4dff33c50c759465bb376e7a64f82fec429d7715adb10a93f47b",
+      "/Volumes/PortableSSD/Zohar Research/benchmarks/r20-gallery/089_b6.png": "89af9bdbd3eee471c3635ff672397c0fc0d5648c57f183e6d5a9ffdef33f55cc"
+    },
+    "original_vs_crop_encoded_mae": {
+      "002": 0.90594482421875,
+      "053": 3.416264851888021,
+      "089": 1.3299509684244792
+    },
+    "mae_note": "Context/reproduction diagnostic only; not a quality metric."
+  },
+  "observations": {
+    "002": "Repeated curved bands persist under all three operators.",
+    "053": "Strong horizontal bands persist under all three operators, including raw solves.",
+    "089": "Strong oscillating halos around lettering persist under all three operators.",
+    "interpretation": "Spatial variation is not necessary for these failures. Artifacts also occur before DRUNet/refiner. This does not rule out shared gyro-model mismatch or ill-conditioned inversion; no real sharp ground truth."
+  }
+}

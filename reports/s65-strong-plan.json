@@ -1,0 +1,24 @@
+{
+  "cases": [
+    2515,
+    3568
+  ],
+  "selection": "visible persistent ringing in \u00a764 car/truck examples, selected before new controls",
+  "observations": [
+    "dataset",
+    "matched_clean",
+    "matched_noise"
+  ],
+  "noise_sigma": 0.005,
+  "strengths": [
+    0.0001,
+    0.001,
+    0.1
+  ],
+  "wiener_steps": 1500,
+  "rtol": 1e-05,
+  "chain": "original frozen one-stage; corrected-reference recipe and nominal exposure; predictor outputs fixed at uncorrected dataset values",
+  "controls": "same geometry, masks, chain noise features and frozen weights across observations; exact operator for matched generation and inversion; no clipping of synthetic observations",
+  "limits": "paired synthetic diagnostic, no real-image or benchmark gain; clean input does not retune the frozen learned chain",
+  "source_sha256": "f6a8aea1e3fb8868e5cac3bcb16e4d474dc164f734f8c523b58e4be288acf5b8"
+}

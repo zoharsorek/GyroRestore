@@ -1,0 +1,37 @@
+{
+  "seed": 59,
+  "steps": 32,
+  "arms": {
+    "control": 0.0,
+    "pixel_penalty": 0.001
+  },
+  "grid": 17,
+  "trainable": [
+    "RecipeNet",
+    "operator PMA"
+  ],
+  "frozen": [
+    "predictor",
+    "DRUNet",
+    "refiner"
+  ],
+  "descriptor": "disabled because \u00a756 regressed; this isolates operator changes",
+  "anchor": "detached uncorrected gyro operator, not true synthetic geometry",
+  "penalty": "mean nominal-mass-weighted squared position correction + mean squared arc-length exposure transport, units px\u00b2",
+  "schedule": "same 32 shuffled draws from existing64 draws/16 training frames",
+  "lr": {
+    "recipe": 1e-05,
+    "reweighter": 0.001
+  },
+  "development_cases": [
+    3582,
+    2515,
+    3873,
+    3699,
+    3514,
+    3974,
+    3568,
+    3917
+  ],
+  "limits": "short synthetic development pilot; no real-performance or superiority claim, no held-out use"
+}

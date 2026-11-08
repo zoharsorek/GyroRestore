@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-05",
+  "purpose": "Audit existing evidence and component readiness; do not claim independently best modules from incompatible experiments",
+  "checkpoint": "s52-unified-native/unified_gyro_last.pt",
+  "cases": [3582, 2515, 3873, 3699, 3514, 3974, 3568, 3917],
+  "fixed_ablations": ["full", "recipe_off", "pma_off", "both_off", "published_backbone"],
+  "denoiser_trust_profile": [0.0, 0.25, 1.0],
+  "measurements": "Same-mask PSNR and L1, field error, PMA residual magnitude, component tensor changes, logged gradient norms and clipping, data coverage. Trust profile reuses the full model restoration and denoiser outputs.",
+  "interpretation": "Inference removals and swaps are diagnostics of this checkpoint, not separately trained arms or a model-selection sweep. Historical DPIR/CG results do not automatically transfer to the native GDN chain. No training, no checkpoint replacement, no held-out access.",
+  "budget": "40 GDN forwards on reused development crops; denoiser/refiner profile reuses stages. Local CPU/MPS only."
+}

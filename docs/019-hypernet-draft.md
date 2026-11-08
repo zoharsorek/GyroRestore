@@ -9746,3 +9746,14 @@ G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compare
 - **§74a republish (8 Nov):** gallery version 2 changed only the page script (a literal newline inside a JS string had blanked the page). Strips, item order and the key are unchanged; the key sha256 is still 24a95a21…207eb8.
 
 §74a deviation (8 Nov, before any answers or key access): at the user's request ("too many examples") the page was cut to items P01–P12, the first 12 of the already-shuffled order. The rule is key-blind (the key was not opened). The catch count among the 12 is unknown until unblinding. Power is lower: with about 10 decisive items, ≥ 2/3 and p < 0.05 needs about 9/10. The same pass rule applies; the result is reported as a 12-item subset.
+
+§74a subset rules (auditor, 8 Nov, before answers):
+(a) Catch check = the user names a winner on ≤ 1/6 of the catch pairs present in P01–P12. If 0 or 1 catch pairs land in the subset, the check is void or weak. The result says so and does not count it as a pass.
+(b) Decisive pairs: B2 needs ≥ 2/3 of them AND a two-sided sign test p < 0.05. With about 10 decisive pairs that means ≥ 9/10; 8/10 FAILS even though it is ≥ 2/3. No reinterpretation of a near-miss.
+(c) The per-scene majority is descriptive only.
+
+§75 candidate (null-band filler), auditor conditions before any plan:
+(4) The plan must say what it adds over the DPIR prior and over GyroDeblurNet, e.g. mask conditioning or a null-band-only target.
+(5) H-error trap: decide up front whether training uses exact or perturbed H, and state the prior that brings in.
+(6) The precondition test (ghosts at the H nulls?) is validated on synthetic data with known causes, with a radial-matched random-band control and an attainability check, before it is read on R20.
+(7) Success is judged blind on R20 vs GyroDeblurNet. No NR gate.

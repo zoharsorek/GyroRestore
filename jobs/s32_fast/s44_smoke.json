@@ -1,0 +1,15 @@
+{
+  "job": "job_s44_smoke.sh",
+  "arm": "s44-timing-parity-only",
+  "cap_units": 2.0,
+  "setup_h": 0.1,
+  "pull_h": 0.15,
+  "backstop_h": 0.75,
+  "timeouts_min": {"setup": 12, "smoke": 10},
+  "drive_out": "/content/drive/MyDrive/s32fast/s44_smoke_out",
+  "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s44-cuda-smoke",
+  "mid": "launch.json",
+  "files": {
+    "s44_payload.pt": "/Volumes/PortableSSD/Zohar Research/benchmarks/s44-smoke-input/s44_payload.pt"
+  }
+}

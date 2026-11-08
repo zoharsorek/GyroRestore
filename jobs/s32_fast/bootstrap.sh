@@ -11,5 +11,7 @@ VIRTUAL_ENV=/content/repo/.venv uv pip install -q -r /tmp/req.txt
 VIRTUAL_ENV=/content/repo/.venv uv pip install -q torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu128
 VIRTUAL_ENV=/content/repo/.venv uv pip install -q -e . --no-deps
 mkdir -p /root/thesis/weights
-[ -f /root/thesis/weights/drunet_color.pth ] || wget -q -P /root/thesis/weights https://github.com/cszn/KAIR/releases/download/v1.0/drunet_color.pth
+if [ "${SKIP_DRUNET_DOWNLOAD:-0}" != 1 ]; then
+  [ -f /root/thesis/weights/drunet_color.pth ] || wget -q -P /root/thesis/weights https://github.com/cszn/KAIR/releases/download/v1.0/drunet_color.pth
+fi
 .venv/bin/python -c "import torch, gyrorestore; print('torch', torch.__version__, torch.cuda.get_device_name(0))"

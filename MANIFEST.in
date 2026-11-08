@@ -16,3 +16,51 @@ include CITATION.cff
 
 recursive-include examples *.md
 recursive-include reports *.md
+include examples/s57_output_filters.py
+include examples/s57_filter_gallery.py
+include examples/s57_filter_gallery.html
+
+include examples/s58_sampling.py
+include examples/s58_report.py
+include examples/s59_wiener.py
+include examples/s59_displacement.py
+include examples/s59_verify.py
+include examples/s60_histogram.py
+include examples/s60_verify.py
+
+include examples/s61_ringing.py
+include examples/s61_verify.py
+
+include examples/s62_operator_spectrum.py
+include examples/s62_verify.py
+include examples/s63_operator_probe.py
+
+include examples/s64_direct_operator.py
+include examples/s64_restore.py
+include examples/s64_report.py
+
+include examples/s65_strong_blur.py
+
+include examples/s66_forward_check.py
+include examples/s66_verify.py
+
+include examples/s67_bundle.py
+include examples/s67_residual_attribution.py
+include examples/s67_summarize.py
+include examples/s67_verify.py
+
+include examples/s68_controls.py
+include examples/s68_fixed_h.py
+include examples/s68_report.py
+include examples/s68_cpu_check.py
+include examples/s68_verify.py
+
+include examples/s69_controls.py
+include examples/s69_fixed_h.py
+include examples/s69_report.py
+include examples/s69_s70_verify.py
+include examples/s70_controls.py
+include examples/s70_real.py
+include examples/s70_score.py
+include examples/s70_report.py
+include examples/s70_metric_correction.py

@@ -9804,3 +9804,12 @@ Run at 066d6f0; outputs in SSD benchmarks/s75a.
 - **Attainability failure is shared.** The auditor's ring exclusion (fix 4) removed up to 82% of the null-band energy from S. Each crop gave only 1 interior tile, so n = 7 single tiles.
 - **Consequence.** A filler for 50–80% of the spectrum is a full learned restorer, i.e. GyroDeblurNet's role; the §33 learned restorer came out ≈ GyroDeblurNet. A "band filler" is not a direction distinct from learned restoration.
 - **Q_B > Q_A on 7/7** is descriptive only. It does not show that H error is detectable.
+
+### §74a result (unblinded 8 Nov; answers 3dc070c; key sha 24a95a21… verified)
+P01–P12 contain 3 catch pairs and 9 decisive B2-vs-current8 pairs.
+- **Catch check: clean.** "same" on 3/3 catch pairs, no winner named, so the check is valid (3 catch pairs present).
+- **Fewer ghosts: current8 8, B2 1, "same" 0.** Two-sided sign test p = 0.039. B2 does NOT de-ghost on real; the significant direction is the opposite.
+- **Better overall:** identical counts, 8:1, p = 0.039.
+- **Per scene (descriptive):** current8 wins 7 scenes, 1 scene is split (074), B2 wins none.
+- **Caveats:** dev data; 12-item subset; crops chosen at the largest B2-vs-current8 difference; the user had seen the full frames in G2.
+- **Ruling:** the user's G2 impression ("improved ghosting vs baseline") is not borne out under blind pairwise comparison. B2's data-term changes add ghosts where they change the image.

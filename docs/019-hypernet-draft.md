@@ -9583,3 +9583,16 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
   c19f607, not post hoc.
 - **Auditor's error (stated by the auditor):** the edge guard's ratio-to-baseline form was the
   auditor's specification. |edge_rel − 1| is the right form. Recorded post hoc and not applied.
+
+### §73 G2 gallery sealed (8 Nov 2026, before showing)
+
+- **Restore:** B2 on all 20 R20 scenes from the §70 inputs. All CG solves converged. All 20 change
+  vs current8 by more than 1/255 mean (7–17/255).
+- **Blind three-way gallery:** B2 / current8 / cached GyroDeblurNet, with the per-scene order seeded
+  f"s73-g2-key-{scene}". It shows the full frame plus fixed zooms (§70 max_grad_b6; ringing_regions
+  002/053/089; highlight_y 014/027).
+- **Key:** SSD `benchmarks/s73-b2/g2/blind_key.json`, **sha256
+  ebc8df7cf7507dcd56bdf8c594011c7930b3e4d257821679fd9f9bc63b445d6b**. It is opened only after the
+  user's answers are committed verbatim.
+- **NR scores** (descriptive, §70 settings; the scorer reproduces §70's 002 GyroDeblurNet exactly)
+  are in `g2/nr_scores.json`. They are not shown to the user before the answers.

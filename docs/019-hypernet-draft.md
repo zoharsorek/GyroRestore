@@ -9668,3 +9668,30 @@ G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compare
   - mostly noise / saturation → retrain the chain's refiner on realistic RSBlur synthesis behind B2.
 - **Panels** of r and weight maps are inspected by the user and the auditor before the tally is
   final.
+
+**§74 auditor rulings and amendments (8 Nov, committed before any output):**
+- **§74a, fresh crops only, no full frames:**
+  - per scene, 2 crops of 256 × 256;
+  - Δ = channel-mean |enc(B2) − enc(current8)| in the encoded uint8 domain, smoothed by a 15 × 15
+    box. The G2 zoom ROIs are excluded (± 64 px);
+  - crop 1 is centred on the argmax of Δ. Crop 2 is centred on the argmax after excluding a 256-px
+    window around crop 1;
+  - crops are clipped to image bounds and shown at 2× (input | X | Y);
+  - the per-item X/Y order and the item order are seeded by rng "s74-crops".
+- **§74a, 6 catch trials:** IDENTICAL pairs (current8 vs current8 or B2 vs B2), at seeded scenes,
+  crops and positions under neutral IDs. If the user names a winner on > 1 of the 6, the gallery is
+  flagged "response bias present" and the primary is reported as unreliable.
+- **§74a primary:** B2 ghost wins vs current8 ghost wins over decisive crops, two-sided sign test,
+  plus a per-scene sign test (majority per scene). "B2 de-ghosts on real" iff ≥ 2/3 of decisive
+  crops AND p < 0.05 AND a clean catch check. Caveats: dev, n = 20 scenes; the user saw the full
+  frames in G2.
+- **§74b:** the classifier is validated on synthetic cases with a known cause BEFORE any real
+  scene is read:
+  - labelled cases from the §72 rungs on the never-restored B1b crops: R1 mismatch regions = model
+    error; R2b highlight crops = saturation; R3 vs R2b at fixed σ = noise;
+  - thresholds 0.6 / 0.3 / 0.5 fixed now, no re-tuning;
+  - per-class accuracy must be ≥ 70%, or the real classification is not read ("classifier not
+    validated").
+- **Note for §75:** per-image H refinement has a poor record here (§23 echo/ripple, §34/§37
+  RecipeNet). Any version must be validated on synthetic data with a known H error and say why it
+  differs. Refiner retraining on realistic RSBlur synthesis is synthetic-only and within the rules.

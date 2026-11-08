@@ -9785,3 +9785,16 @@ Requested by the user. Plan reviewed by the auditor: blockers 1–2 and fixes 3�
   - Otherwise: mixed, and it goes back to the user.
 - **No-distillation note.** GyroDeblurNet is used only as a diagnostic reference.
 - **Cost.** Local only (MPS restores, CPU statistics, CPU spot check in parallel). Expected about 1.5 h, worst case 3 h. Outputs go to SSD benchmarks/s75a with sha sidecars.
+
+### §75a result: STOP at gate 2 (resolvability). R20 not read.
+Run at 066d6f0; outputs in SSD benchmarks/s75a.
+- **Gate 1 (MPS spot check): PASS.** max|Δ| = 8.8e-6.
+- **Gate 2 (resolvability): FAIL.** Median null-band mismatch 0.09 (per crop 0.06–0.28; threshold 0.3).
+- **Gate 3 (attainability), computed by the script and reported descriptively only, since gate 2 already stopped the run: FAIL.** S(A, x_true) ≥ 2 on 0/7 crops (0.67–1.95).
+- **Gate 4 (separation):** A labelled null-band 0/7; B labelled not null-band 7/7 (τ_Q = 0.055).
+
+**Cause.** These are long blurs (48–78 px). The null band |H|² < 1.56e-3 covers 35–82% of each tile's spectrum. Most rings are more than half null, so up to 82% of the null-band energy is excluded. There is no narrow notch to test: ×1.15 barely moves a band that covers most of the spectrum, and S cannot reach 2. This is the §71(b) attainability trap again; it should have been checked on the band area before the run.
+
+**Reading for the user's "restore the zeros" idea.** At these blur lengths the "missing frequencies" are not a few zeros. They are most of the spectrum above low frequencies, so filling them is the whole prior/deblurring problem, not a separate step.
+
+**Descriptive only.** With the GyroDeblurNet reference, Q_B > Q_A on 7/7 crops: the out-of-band excess rises under H error. But Q varies by crop more than by class (0.003–0.31), so no single threshold transfers to unpaired real scenes.

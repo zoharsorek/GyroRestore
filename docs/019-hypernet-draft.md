@@ -9720,3 +9720,26 @@ G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compare
   - **noise** = H·X + the replayed RSBlur noise (R3 − R2b) only.
   - Required: model error → "model (H) error"; saturation and noise → "noise/saturation".
     Per-class accuracy ≥ 70% each, else "classifier not validated" and the real tally is not read.
+
+### §74b result (8 Nov 2026): classifier NOT VALIDATED → the real tally is not read
+
+- **Run:** SSD `benchmarks/s74-diag/validation.json` (+ sha256); executed script = 5e72dd7. The first
+  attempt crashed before any output (MPS float64 cast); its log is kept as `validate_crash1.log`.
+- **Per-class accuracy** (10 single-cause cases each, rule ≥ 70%):
+  - model error 3/10 (mixed 4, noise_sat 3);
+  - saturation 2/10 (mixed 4, model 4);
+  - noise 6/10 (mixed 4).
+- **Descriptive (median features):**
+
+| Class | edge | flat | sat | echo |
+|---|---|---|---|---|
+| model error | 0.52 | 0.47 | 0.00 | 0.57 |
+| saturation | 0.73 | 0.27 | 0.17 | 0.57 |
+| noise | 0.37 | 0.51 | 0.00 | 0.07 |
+
+- **What it shows:** the echo measure separates noise from structured error. Saturation and model
+  error leave the same edge-concentrated, echoing residual: brightened halos below the 0.98
+  threshold ghost like a wrong H, and the sat-adjacent share misses them. So the residual alone
+  can't attribute real ghosts between H error and saturation.
+- **Consequence:** the §75 choice cannot be made by this tally. Per the pre-registration the real
+  classification is reported as "classifier not validated" and not read.

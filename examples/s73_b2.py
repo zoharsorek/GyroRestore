@@ -88,6 +88,27 @@ def g0(args, stream, mats):
     print("G0", args.highpass, f"{n}/{len(rows)}", "PASS" if out["g0_pass"] else "FAIL", flush=True)
 
 
+def edge_mask(x, score):
+    """Auditor guard: top-10 % |∇x_sharp| inside the score region, dilated 2 px."""
+    g = _grad_energy(x)
+    thr = torch.quantile(g[score], 0.9)
+    m = (g >= thr) & score
+    return torch.nn.functional.max_pool2d(m.float()[None, None], 5, 1, 2)[0, 0].bool() & score
+
+
+def _grad_energy(img):
+    dx = torch.zeros_like(img)
+    dy = torch.zeros_like(img)
+    dx[:, :, :-1] = img[:, :, 1:] - img[:, :, :-1]
+    dy[:, :-1, :] = img[:, 1:, :] - img[:, :-1, :]
+    return (dx.square() + dy.square()).mean(0)
+
+
+def edge_relative(out, x, edges):
+    """Edge gradient energy of the output relative to the sharp reference."""
+    return float(_grad_energy(out.double())[edges].mean() / _grad_energy(x.double())[edges].mean())
+
+
 def restore(y, op, dru, support, mode, highpass):
     """mode: baseline | a | ab | abc. Returns (image, info)."""
     den = lambda z, s: gamma_denoise(dru, z, s, sigma_map=False)  # noqa: E731
@@ -151,11 +172,16 @@ def run(args, stream, mats):
             support = op.mask.cpu()
             scopes = masks(x, support)
             rec = dict(case=case, group=it.get("group"), arms={})
+            edges = edge_mask(x, scopes["score"])
+            tensors = {}
             yd = y.to(dev)
             for mode in modes:
                 res, info = restore(yd, op, dru, support, mode, args.highpass)
+                img = res.image.cpu()
                 rec["arms"][mode] = dict(info, converged=all(s.converged for s in res.solves),
-                                         **measures(res.image.cpu(), x, scopes))  # fmt: skip
+                                         edge_rel=edge_relative(img, x, edges),
+                                         **measures(img, x, scopes))  # fmt: skip
+                tensors[mode] = img.half()
             if args.mode == "g1":  # T1: baseline at R0 = H·X
                 hx = op.forward(x.to(dev))
                 res, info = restore(hx, op, dru, support, "baseline", args.highpass)
@@ -163,7 +189,10 @@ def run(args, stream, mats):
                 sat = _held_out(it, stream, mats, sat_only=True)
                 rec["highlight"] = float((sat.amax(0) > 0)[scopes["score"]].float().mean()) >= 0.001
             g = gyrodeblur.predict(gdn, yd, gdn_field(op, (384, 384)).to(dev)).cpu()
-            rec["arms"]["gdn"] = measures(g, x, scopes)
+            rec["arms"]["gdn"] = dict(edge_rel=edge_relative(g, x, edges), **measures(g, x, scopes))
+            tensors["gdn"] = g.half()
+            torch.save(tensors, out / f"{case}.pt")
+            Path(f"{out / f'{case}.pt'}.sha256").write_text(sha256(out / f"{case}.pt") + "\n")
             fh.write(json.dumps(rec) + "\n")
             fh.flush()
             print(f"{args.mode.upper()} {case} " + " ".join(

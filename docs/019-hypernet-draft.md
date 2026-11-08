@@ -9525,3 +9525,30 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
     CPU;
   - GyroDeblurNet is descriptive ("trained on this content").
 - **Cost:** G1 is about 51 × 3 × 35 s ≈ 1.5 h; G2 about 1.3 h. Local.
+
+**§73 amendment (8 Nov, the user's decision, auditor ACCEPTED; committed before any further reading):**
+- **Disclosure:** G1 had started on 7131158. Four crops completed before it was stopped for this
+  amendment: 4923, 1471 (viewed), 2698, 2763 (not viewed).
+  - The two viewed crops both favoured B2 on the ghost measure, with PSNR about level:
+    - 4923: PSNR 22.15 → 22.16, flat-Laplacian 0.0391 → 0.0212;
+    - 1471: PSNR 29.27 → 29.56, flat-Laplacian 0.0349 → 0.0214.
+  - Those rows are kept as `g1/rows_stopped_v1.jsonl` (+ sha256) and the log as
+    `g1_stopped_v1.log`.
+  - G1 restarts on all 51 with the amended script (saves output tensors and adds the edge measure).
+    The 4 crops are recomputed.
+- **The user:** "PSNR can be measured only when reference exists, the target is real image
+  deblurring, so fixing the ghosts is significant."
+- **(1) G2 is decoupled from G1.** It runs whatever G1 shows, and G1's PSNR gate is unchanged
+  (PASS/FAIL in its own right). G2 details:
+  - B2 vs §70 current8 vs cached GyroDeblurNet on the full R20;
+  - the known-ringing ROI crops (002/053/089/014/027) as zoomed strips in the same blind order;
+  - answers committed before the key; changed-scene count at |Δ| > 1/255 mean; NR descriptive;
+  - a G2 preference for B2 is a dev reading on R20 (n = 20), not a claim. Claims stay on the
+    sealed 69.
+- **(2) Named secondary: the ghost measure.** On all 51, the median paired ratio B2/baseline of the
+  flat-region Laplacian, with grouped LB/UB. Paired with an edge-sharpness guard: edge = top-10%
+  |∇x_sharp| in the score region, dilated 2 px; edge_rel = mean |∇out|² / mean |∇x|² over the edge.
+  - It counts as "de-ghosting" only if the median edge_rel(B2)/edge_rel(baseline) is ≥ 0.95 (grouped
+    LB reported) AND T1 holds.
+  - Otherwise it reads "ghost measure fell with edge loss: smoothing, not de-ghosting".
+  - Never relabelled as a pass. PSNR verdict, ghost outcome and edge guard go in one table.

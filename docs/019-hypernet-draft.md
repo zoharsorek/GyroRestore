@@ -9743,3 +9743,4 @@ G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compare
   can't attribute real ghosts between H error and saturation.
 - **Consequence:** the §75 choice cannot be made by this tally. Per the pre-registration the real
   classification is reported as "classifier not validated" and not read.
+- **§74a republish (8 Nov):** gallery version 2 changed only the page script (a literal newline inside a JS string had blanked the page). Strips, item order and the key are unchanged; the key sha256 is still 24a95a21…207eb8.

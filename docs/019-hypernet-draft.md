@@ -9444,3 +9444,56 @@ to be smaller than the dev gaps.
 - **Reading:** DPIR collapses when the data contradict its linear, homoscedastic Gaussian likelihood
   (signal-dependent noise, clipped/HDR highlights, motion H can't explain). GyroDeblurNet is robust
   to all three. User: "stop both and go with B2".
+
+## §73 B2: a robust, heteroscedastic data term for DPIR (pre-registered 8 Nov 2026, before any output; user: "stop both and go with B2")
+
+**Motivation (§72 B1/B1b, descriptive):** DPIR collapses where the data contradict its linear
+homoscedastic Gaussian likelihood:
+- signal-dependent noise (oracle scalar σ doesn't help);
+- clipped / HDR highlights;
+- regions H cannot explain.
+GyroDeblurNet is robust to all three. B2 changes ONLY DPIR's data term. Prior, schedule, DRUNet,
+operator and masks are unchanged. Everything is input-derived; no training.
+
+**Data term per pixel i** (inside each CG solve; the weights are refreshed each stage, as
+`restore_pnp`'s IRLS does):
+
+w_i = (σ_ref / σ_i)² · c_i · s_i
+
+- **(a) Heteroscedastic noise:**
+  - σ_i² = a·μ_i + b per channel. μ_i is a 5×5 box mean of y; (a, b) are a noise-level function
+    fitted from y only:
+    - high-pass residual y − box5(y);
+    - 16 intensity bins over the unclipped support;
+    - per-bin MAD² (variance corrected for the 5×5 high-pass);
+    - non-negative least squares, using bins with ≥ 500 px.
+  - σ_ref = the 5th percentile of σ_i. It drives the existing ρ / DRUNet schedule (terminal level).
+- **(b) Robust (Cauchy) weight** from stage 2 on: c_i = 1 / (1 + r_i² / (3σ_i)²), with r_i the
+  channel-mean residual of the current iterate. This is the §25 c = 3σ rule, now per pixel.
+- **(c) One-sided saturation:** pixels with y ≥ 0.98 in any channel enter only while (H x̂) < 0.98
+  (Whyte), via the existing `saturated` path. They replace the light_y exclusion.
+
+**Gates:**
+- **G0, noise-function validation** (before any restoration output). On the 17 dev crops (B1's 8 at
+  R4, and B1b's 9 at R3), the estimated σ(μ) must be within ±30% of the realised noise RMS in the
+  same intensity bin, at the 25/50/75% intensity quantiles, on ≥ 80% of crops. Fail → stop and report.
+- **G1, held out:** the 51 not-yet-run B1b fresh crops (`reports/s72-b1b-crops.json`, never restored),
+  each at R4 (the dataset observation equivalent). Arms: DPIR baseline (light_y mask, blind σ, §69
+  tight) vs B2. PASS iff:
+  - the median paired gain is ≥ +1 dB with grouped-bootstrap LB > 0 (10k, rng 0; the group count is
+    reported);
+  - no more than 10% of crops are worse by > 1 dB (harm guard).
+  - GyroDeblurNet is descriptive only, as "trained on this split".
+- **Ablations, descriptive, on the 17 dev crops only:** (a) only; (a)+(b); (a)+(b)+(c).
+- **G2, real** (only after G1 passes): an R20 blind gallery of B2 vs the §70 8-stage output and vs
+  cached GyroDeblurNet. Answers are committed before the key is opened. Reported: preference counts
+  and the changed-scene count; NR metrics are descriptive.
+- **Untouched:** the sealed 69, the S-test and CBSD68.
+
+**Checks:**
+- unit tests: (a) with a constant NLF reduces exactly to the homoscedastic path; c → ∞ reduces to
+  no IRLS; the weighted normal operator is symmetric;
+- CPU spot-check of 5 seeded G1 crops (> 0.05 dB difference → re-run on CPU).
+
+**Cost:** local MPS. G1 is about 51 × 2 × 35 s ≈ 1 h. G2 is about 20 scenes × 4 min ≈ 1.3 h
+(separate, later).

@@ -9200,3 +9200,56 @@ auditor.
 - **Reading:** first-stage ghosts are not what survives to the final output on exact-H synthetic.
   Together with the Phase 0 context (DPIR-8 ≥ GyroDeblurNet on 7/8 exact-H crops), effort moves to
   forward-model fidelity (option B).
+
+## §72 Option B: forward-model ladder (pre-registered 8 Nov 2026, before any output; user: "stop phase 1 and go with option B")
+
+**Question:** our 8-stage DPIR beats GyroDeblurNet on 7/8 crops when the blur is rendered by our own
+H (§71 Phase 0 context), but trails by 4–6 dB on GyroBlur-Synth's own observations (S0(a); s32 val).
+Which step of the dataset's rendering chain flips the ranking?
+
+**Ladder** (B1 pilot: the 8 §67 dev crops, rungs replayed bitwise by §67 and saved in
+`forward-attribution-v1`; no new data):
+
+| Rung | Content | What it adds |
+|---|---|---|
+| R0 | H·X (R1_81 prediction) | exact camera model |
+| R1 | `original_avg_blur` | the dataset's frame-averaged blur: camera-model mismatch + pasted foreground objects |
+| R2 | `deterministic_with_sat` | + saturation (α·sat_mask, clip) and the RSBlur colour round trip, no noise |
+| R3 | `noisy_seeded` | + RSBlur Poisson–Gaussian noise in RAW space |
+| R4 | `actual_cached_y` | + fp16 storage = the real dataset observation |
+
+**Arms at every rung:**
+- **DPIR-8,** §69 tight settings. Data mask = support ∩ ¬light_y(y): input-derived, the same rule as
+  the real pipeline, never the dataset sat_mask. Algorithm noise σ = max(blind_sigma(y on that
+  mask), 0.005); blind_sigma is the real pipeline's estimator, and 0.005 is the §68 level, used as
+  the floor so R0–R2 match §68.
+- **GyroDeblurNet** with the clean field from the same poses (built and checked as in §71 Phase 0).
+
+**Scoring:** central192 ∩ 3×3-eroded support, as §68. Unclipped PSNR, plus the flat-Laplacian ghost
+measure.
+
+**Readings:**
+- per rung: mean and median of the paired gap g = PSNR(DPIR) − PSNR(GDN), and wins;
+- the step drops Δ_k = median g(R_{k−1}) − median g(R_k) for k = 1…4;
+- the total drop D = median g(R0) − median g(R4).
+
+**Rule:** a step is named DOMINANT iff Δ_k ≥ 1 dB AND Δ_k ≥ 0.5·D. Otherwise the drop is "spread".
+B1 is a pilot on 8 seen dev crops, so its dominant step is a hypothesis, not a finding.
+
+**B1b, confirmation:**
+- ≥ 60 fresh GyroBlur-Synth TRAIN crops, from contiguous index blocks with a ≥ 200-index guard
+  from every §45–§71 dev case, chosen by a seeded rule committed before the run;
+- replay via the §67 pipeline (bitwise against cached Y where a cache exists);
+- the same ladder and rule, with grouped-bootstrap 95% intervals on each Δ_k;
+- the dominant step is a finding only if B1b names the same step with its Δ_k lower bound ≥ 1 dB.
+- The sealed S-test is untouched.
+
+**Then B2** (a separate pre-registration): model the dominant step in DPIR's likelihood, for example
+Poisson–Gaussian weighting for R3, a saturation-aware data term for R2, or robust handling of object
+motion for R1. B2 is judged on the fresh set, against GyroDeblurNet.
+
+**Cost:** local MPS.
+- B1: 8 crops × 5 rungs (R0 is reused from §68/§71 where identical), about 20–30 min.
+- B1b: about 60 × 5 × 30 s ≈ 2.5 h, plus replay.
+- CPU spot-check on 3568/3873.
+- No GPU, no training, no real data.

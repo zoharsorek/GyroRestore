@@ -9757,3 +9757,31 @@ G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compare
 (5) H-error trap: decide up front whether training uses exact or perturbed H, and state the prior that brings in.
 (6) The precondition test (ghosts at the H nulls?) is validated on synthetic data with known causes, with a radial-matched random-band control and an attainability check, before it is read on R20.
 (7) Success is judged blind on R20 vs GyroDeblurNet. No NR gate.
+
+## §75a: is the difference energy in the assumed H's null band? (pre-registered before any output)
+
+Requested by the user. Plan reviewed by the auditor: blockers 1–2 and fixes 3–6 are included below. Script: `examples/s75a_nullband.py`.
+- **Question.** Does the difference energy D = enc(B2) − enc(reference) sit in the null band N (|H_loc|² < 10·1.56e-4, as in §71) of the H the restorer used? This is "difference energy", not "ghost energy": on real data D also contains GyroDeblurNet's own errors and its sharpness and noise differences.
+- **Tiles.** Non-overlapping 128-px Hann tiles fully inside the support. |H_loc|² is the DTFT of the operator's impulse response at the tile centre. Bin = 1/128 cycles/px. DC is excluded.
+- **S = E_D(N) / E_D(C).** C is drawn per integer-radius ring: a random subset of the ring's complement of N with the same count as N in that ring, seed "s75a-<item>". Rings where N covers more than 0.5 of the ring are excluded from both, and their share of the null-band energy is reported. Energies are pooled over tiles.
+- **Q = E_D(¬N) / E_ref(¬N).** This is the out-of-band excess (blocker 1). Prediction, registered now: under H error, B2 still zeroes the assumed nulls, so class B may also score S ≥ 2. Q is expected to separate the classes.
+- **Label.** "null-band" iff S ≥ 2 AND Q < τ_Q. τ_Q = √(median Q_A · median Q_B), with GyroDeblurNet as the reference, set once from the synthetic run. τ_Q is calibrated in-sample, so the separation counts are optimistic.
+- **Synthetic crops.** 7 never-restored B1b crops: not B1B_SEEN, not G1, not §74b validation. Drawn with rng "s75a": 1968, 2476, 2691, 2710, 2717, 4194, 4487.
+- **Synthetic input.** y = H·X + replayed noise (R3 − R2b), with no saturation and no foreground motion.
+- **Classes (blocker 2: same restorer, only H differs).**
+  - A = B2 (abc, box5) with the exact H.
+  - B = B2 with H_i' = H_mid·(H_mid⁻¹H_i)^1.15.
+  - GyroDeblurNet gets the same H as B2 in each class, mirroring real use.
+  - Saturation is not tested. A "no" cannot separate saturation from H error (fix 3).
+- **Gates, in order, all before any R20 read:**
+  1. MPS spot check (fix 6): class A of the first crop is re-run on CPU; max|Δ| < 1e-3, else STOP.
+  2. Resolvability (fix 5): the median over crops of the null-band mismatch 1 − |N_A ∩ N_B| / |N_A ∪ N_B| must be ≥ 0.3, else STOP (class B is indistinguishable by construction). Blur lengths are logged.
+  3. Attainability: S(class A, x_true reference) ≥ 2 on ≥ 5/7 crops, else STOP.
+  4. Separation: with the GyroDeblurNet reference, A is labelled null-band on ≥ 5/7 AND B is labelled not null-band on ≥ 5/7, else NOT VALIDATED, and R20 is not read.
+- **R20 (only if validated).**
+  - D = B2 png − gdn_cached png. The B2 row decides; the current8 row is descriptive (fix 6).
+  - ≥ 14/20 null-band → plan the null-band filler (§75b, with auditor points 4–5).
+  - ≤ 6/20 → "not null band". That means H error OR saturation; no branch is chosen, and the next step needs its own discriminating test or the user's call (fix 3).
+  - Otherwise: mixed, and it goes back to the user.
+- **No-distillation note.** GyroDeblurNet is used only as a diagnostic reference.
+- **Cost.** Local only (MPS restores, CPU statistics, CPU spot check in parallel). Expected about 1.5 h, worst case 3 h. Outputs go to SSD benchmarks/s75a with sha sidecars.

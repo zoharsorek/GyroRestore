@@ -9798,3 +9798,9 @@ Run at 066d6f0; outputs in SSD benchmarks/s75a.
 **Reading for the user's "restore the zeros" idea.** At these blur lengths the "missing frequencies" are not a few zeros. They are most of the spectrum above low frequencies, so filling them is the whole prior/deblurring problem, not a separate step.
 
 **Descriptive only.** With the GyroDeblurNet reference, Q_B > Q_A on 7/7 crops: the out-of-band excess rises under H error. But Q varies by crop more than by class (0.003–0.31), so no single threshold transfers to unpaired real scenes.
+
+**§75a auditor verification (8 Nov).** Pre-registration came before output; the script sha is unchanged; all 10 sidecars match. Gate 2 FAIL stands. Corrections:
+- **Wording.** The long blurs (48–78 px) attenuate the spectrum broadly rather than notch it. The "35–82%" figure holds only at the chosen |H|² < 10ρ₁ threshold.
+- **Attainability failure is shared.** The auditor's ring exclusion (fix 4) removed up to 82% of the null-band energy from S. Each crop gave only 1 interior tile, so n = 7 single tiles.
+- **Consequence.** A filler for 50–80% of the spectrum is a full learned restorer, i.e. GyroDeblurNet's role; the §33 learned restorer came out ≈ GyroDeblurNet. A "band filler" is not a direction distinct from learned restoration.
+- **Q_B > Q_A on 7/7** is descriptive only. It does not show that H error is detectable.

@@ -9552,3 +9552,25 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
     LB reported) AND T1 holds.
   - Otherwise it reads "ghost measure fell with edge loss: smoothing, not de-ghosting".
   - Never relabelled as a pass. PSNR verdict, ghost outcome and edge guard go in one table.
+
+### §73 G1 result (8 Nov 2026): STOPPED by the user at 6/51 held-out crops (4 groups). The gate was not evaluated (incomplete); descriptive only
+
+- **Stopped by the user:** "if you think we have significant conclusions from G1, then we can stop it
+  and go straight to G2". Rows are in SSD `benchmarks/s73-b2/g1/rows.jsonl` (+ sha256, tensors).
+  Executed script = c19f607.
+- **PSNR (B2 − baseline, R4):** median +0.18 dB, range −0.08…+0.72; no crop worse by > 1 dB.
+- **On the 4 crops where the baseline collapsed** (R0 − R4 > 3 dB; median collapse 6.5 dB):
+  - B2 gains +0.02, +0.12, +0.24, +0.72 dB;
+  - GyroDeblurNet stays +2.8…+7.3 dB ahead of B2 (GyroDeblurNet was trained on this split).
+  - All six gains are below the gate's +1 dB median. **B2 does not rescue the collapses.**
+- **Ghost measure** (flat-region Laplacian, B2/baseline): median 0.62 (0.37–1.00).
+- **Edge guard:**
+  - edge_rel per crop (baseline → B2): 1.48 → 0.56 (4923), 0.47 → 0.24 (1471), 0.19 → 0.17,
+    0.40 → 0.36.
+  - On 1471, B2 is genuinely softer.
+  - **Flaw in the guard, found after the fact and recorded, not used:** comparing to the baseline
+    counts the removal of ringing overshoot (baseline edge_rel > 1, as on 4923) as "edge loss". A
+    distance-to-sharp measure, |edge_rel − 1|, would separate the two.
+- **Reading:** B2 is a de-ghosting change with small PSNR effect, not a fix for the
+  observation-model collapse. G2 (real R20, blind, decoupled by the user's decision) tests whether
+  the de-ghosting is visible on real images.

@@ -9281,7 +9281,7 @@ motion for R1. B2 is judged on the fresh set, against GyroDeblurNet.
 - **Status:** B1 (8 crops) is a hypothesis only. A finding needs B1b with Δ_k LB ≥ 1 dB, plus A2 and
   A4.
 
-### §72 B1 result (8 Nov 2026; 8 dev crops, MPS; a HYPOTHESIS, not a finding)
+### §72 B1 result (8 Nov 2026; 8 dev crops; MPS, NO CPU spot-check; a HYPOTHESIS, not a finding)
 
 - **Run:** SSD `benchmarks/s72-b1/` (summary.json, per-crop tensors, sha256 sidecars, executed script =
   commit 93e70bb, sha eb24d8a9…). All 8 crops × 6 rungs converged.

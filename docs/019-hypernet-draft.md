@@ -9419,3 +9419,28 @@ All our synthetic dev sets are carved from that same split:
 The size of the inflation can't be measured without opening the sealed set. No B1b rule changes:
 its primary measure is DPIR's own drop. Gaps to GyroDeblurNet on the sealed test should be expected
 to be smaller than the dev gaps.
+
+### §72 B1b result (8 Nov 2026): STOPPED by the user at 7/60 crops (MPS) + 3/6 (CPU subset); descriptive only, NOT a finding
+
+- **Stopped by the user** for capacity (the run paced at ~6 h with CPU contention). There were
+  9 distinct crops: 4288, 2991, 4888, 2995, 1512, 2171, 1481 on MPS; 4897, 1954 on the CPU subset
+  only. 1512 was on both, and MPS and CPU agree within 0.1 dB.
+- Rows are in SSD `benchmarks/s72-b1b*/rows.jsonl` (+ sha256). The run is resumable: finished crops
+  are skipped. Below the pre-registered 60 crops, so no rule is applied.
+
+**Descriptive, consistent with B1, DPIR's own drops:**
+- **Noise (R2b→R3, blind σ):** DPIR loses 3.5–14.5 dB on 6 of the 8 crops that had not already
+  diverged; GyroDeblurNet changes ≤ 2.5 dB.
+  - At fixed σ 0.005, DPIR collapses to −0.3…10 dB.
+  - Oracle σ (realised RMS, 3 CPU crops) ≈ blind σ (12.8 vs 12.5; 20.3 vs 20.3; 19.9 vs 19.9).
+  - So the cause is the homoscedastic Gaussian likelihood, not the σ estimate. One exception:
+    dark crop 4288 (mean 0.037), where blind σ is 0.0025 against a realised 0.0143, because the
+    median underestimates signal-dependent noise.
+- **Saturation (R1→R2b):** −1.3 to −12.1 dB on all 5 highlight crops, 0 on the 4 without.
+  Leave-one-in Rsat ≈ R2b on every highlight crop, so saturation alone reproduces the drop.
+- **Model-mismatch regions (R0→R1):** fg drops of 7.8 dB (4888) and 10.6 dB (1512). On the 6 crops
+  without fg regions, R1 is the same as or better than R0 (+0.1 to +5 dB), so the camera model holds
+  on static content.
+- **Reading:** DPIR collapses when the data contradict its linear, homoscedastic Gaussian likelihood
+  (signal-dependent noise, clipped/HDR highlights, motion H can't explain). GyroDeblurNet is robust
+  to all three. User: "stop both and go with B2".

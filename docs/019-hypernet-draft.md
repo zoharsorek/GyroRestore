@@ -9280,3 +9280,62 @@ motion for R1. B2 is judged on the fresh set, against GyroDeblurNet.
   are committed before the run. Never the sealed set.
 - **Status:** B1 (8 crops) is a hypothesis only. A finding needs B1b with Δ_k LB ≥ 1 dB, plus A2 and
   A4.
+
+### §72 B1 result (8 Nov 2026; 8 dev crops, MPS; a HYPOTHESIS, not a finding)
+
+- **Run:** SSD `benchmarks/s72-b1/` (summary.json, per-crop tensors, sha256 sidecars, executed script =
+  commit 93e70bb, sha eb24d8a9…). All 8 crops × 6 rungs converged.
+
+**Median PSNR, DPIR / GyroDeblurNet (dB), and median paired gap g:**
+
+| Rung | DPIR | GDN | g | DPIR wins |
+|---|---|---|---|---|
+| R0 H·X | 30.53 | 27.94 | +1.83 | 7/8 |
+| R1 dataset avg_blur | 28.93 | 29.35 | −1.95 | 3/8 |
+| R2a + colour round trip | 28.93 | 29.35 | −1.95 | 3/8 |
+| R2b + saturation | 22.40 | 29.55 | −7.82 | 2/8 |
+| R3 + Poisson–Gaussian noise | 23.68 | 28.84 | −5.70 | 1/8 |
+| R4 + fp16 = dataset Y | 23.68 | 28.83 | −5.70 | 1/8 |
+
+**Per crop, DPIR/GDN (dB):**
+
+| Crop | R0 | R1 | R2b | R4 |
+|---|---|---|---|---|
+| 2515 | 28.8/26.6 | 28.7/28.4 | 14.7/28.8 | 17.8/27.6 |
+| 3514 | 34.1/33.0 | 34.0/33.2 | 33.3/33.3 | 31.6/32.5 |
+| 3568 | 22.7/21.3 | 12.2/20.2 | 6.7/19.5 | 9.5/19.5 |
+| 3582 | 36.2/31.9 | 36.6/32.4 | 36.6/32.4 | 32.1/31.7 |
+| 3699 | 25.3/24.4 | 16.9/22.8 | 8.8/23.8 | 13.1/23.3 |
+| 3873 | 25.3/22.8 | 12.8/21.9 | 9.1/21.9 | 12.9/21.7 |
+| 3917 | 32.2/29.3 | 29.1/30.3 | 30.0/30.3 | 29.5/30.1 |
+| 3974 | 39.0/43.6 | 41.7/44.4 | 41.6/44.4 | 40.9/43.6 |
+
+**Rule reading:**
+- Step drops: R0→R1 3.78, R1→R2a 0.00, R2a→R2b 5.87, R2b→R3 −2.12, R3→R4 0.00. Total drop D = 7.53.
+- By the rule, BOTH R0→R1 and R2a→R2b are DOMINANT. R0→R1 passes 0.5·D (3.765) by only 0.016 dB,
+  which is fragile.
+- **A1:** the gap shrinks because DPIR loses. GyroDeblurNet gains a little at R1 (+1.4 dB median;
+  it was trained on the dataset's blur).
+
+**Descriptive:**
+- **R1 is concentrated on independently moving objects.** The DPIR R0→R1 drop by region is:
+  - fg 10.5 (3568), 12.5 (3873), 9.3 (3699, with bg 4.4), 15.7 (3917 fg, 294 px; bg 2.7);
+  - bg ≤ 0.12 or negative on 2515/3514/3582/3974.
+  GyroDeblurNet's drop is ≤ 1.7 dB anywhere. This supports the object hypothesis: a global camera
+  H can't represent them, the least-squares data term turns them into divergence (scores of 6–13 dB),
+  and GyroDeblurNet tolerates them.
+- **R2b saturation is catastrophic where highlights exist** (2515 −14.0, 3568 −5.5, 3699 −8.1, 3873
+  −3.7 dB). The input-derived light_y mask (≥ 0.98) misses partially brightened halos: 3873 has
+  light_y 0% but still drops.
+- **The R2b→R3 "gain" is a σ confound, not noise helping.** σ_alg rises from 0.005 to 0.019–0.045
+  (blind) and the stronger regularisation partly rescues the diverging crops. On the crops that
+  don't diverge, noise costs DPIR 1.7–4.5 dB (3514, 3582) against ≤ 0.7 dB for GyroDeblurNet.
+- **Oracle σ** changes DPIR by ≤ +1.2 dB, and the 0.030-floor row by ≤ +0.7 dB. σ misestimation is
+  not the cause.
+- **The colour round trip and fp16 contribute nothing.**
+- **The B6-fair field** changes GyroDeblurNet by ≤ 0.8 dB.
+
+**Hypothesis for B1b:** the observation-model violations a global camera H can't represent
+(independent object motion; saturation beyond the clip) cause DPIR to diverge. Noise is a smaller
+steady cost. Prior evidence: §25 tested a saturation-aware likelihood and IRLS on R20 (a different
+target, real); the "edge ringing, not saturation-specific" association result is recorded there.

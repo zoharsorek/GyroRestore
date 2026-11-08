@@ -9097,3 +9097,27 @@ auditor.
   training render, so this is not a superiority result. It does show the analytic branch is not
   behind GyroDeblurNet when H is exactly right, which puts the real-image gap on
   forward-model / observation realism as much as on the inverse.
+
+**Auditor ruling on Phase 0 (8 Nov):**
+- **The reading stands:** the mechanism is NOT CONFIRMED by the pre-registered rule.
+- **(c), the causal oracle test,** passed 8/8 by large margins.
+- **(a) and (b) were invalid instruments.**
+- **Auditor's error, stated by the auditor:** criterion (b) was the auditor's amendment. With a band
+  covering 34–80% of frequencies, the maximum enrichment is 1/area < 2, so (b) was unattainable by
+  construction.
+- **Phase 1A** may start (local, the 8 crops as dev, confirmation on the fresh set).
+- **Phase 2 stays blocked** until a §71b re-test passes. §71b, approved before any output:
+  - tiles ≥ 2·L_max (160 px, Hann, stride 80);
+  - (a) share ≥ 0.5 with these tiles;
+  - (c) kept;
+  - (b) replaced by a random-band control matched in area AND radial-frequency histogram, with
+    20 draws per crop. Pass iff the null-band oracle's ghost cut is ≥ 2× the random median AND
+    above the random 95th percentile;
+  - run on the FRESH ≥ 60-crop fixed-H set, clean and noisy reported;
+  - pre-registered and committed before output.
+- **Phase 2 amendment:** train on the evaluation target's noise distribution (mostly noisy). The
+  gate is on the noisy condition, with clean as secondary, and every table reports both.
+- **Prior forward-fidelity evidence (for the user's decision):** §66/§67 measured
+  ‖H x_sharp − y_dataset‖ on the 8 dev pairs only. Five are at uint8-truncation level (RMSE ≈ 0.0023);
+  three have structured foreground residuals (pasted objects, not camera motion). No per-frame
+  train-set survey or rendering-pipeline decomposition exists.

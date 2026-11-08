@@ -9698,3 +9698,25 @@ G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compare
 - **§74a gallery sealed (before showing):** 46 items (40 crop pairs from 20 scenes plus 6 catch
   trials), executed script = 70431a0. Key: SSD `benchmarks/s73-b2/g2/s74_pair_key.json`, **sha256
   24a95a2185e3f00f4417bf4c4374a15b9cae564ed5ecb94f7f4fa79d3f207eb8**.
+
+**§74b classifier definitions (fixed 8 Nov, before any §74b output):**
+- **Residual:** r = H·x̂_B2 − y on the geometric support, channel mean.
+- **Features:**
+  - **edge share:** |r|² energy within 3 px of strong x̂ edges (top 10% |∇x̂| on the support) ÷
+    total |r|² energy;
+  - **flat share:** |r|² energy where |∇x̂| ≤ 0.01 ÷ total;
+  - **sat-adjacent share:** |r|² energy within 5 px of pixels with y ≥ 0.98 in any channel ÷ total;
+  - **echo peak:** the max over lags 3…L px of the normalised autocorrelation of r along the blur
+    direction (the end-to-end pose displacement at the crop/frame centre; L = its length);
+  - **column-band trend:** reported only, not used.
+- **Rule:**
+  - "model (H) error" iff edge ≥ 0.6 AND echo ≥ 0.3;
+  - "noise/saturation" iff flat ≥ 0.5 OR sat-adjacent ≥ 0.5;
+  - if both fire, or neither, "mixed".
+- **Validation cases** (single-cause by construction, never-restored B1b crops, B2 restores each;
+  up to 10 seeded crops per class, rng "s74-validate"):
+  - **model error** = R1 (avg_blur, no noise or saturation) on crops with fg ≥ 1%;
+  - **saturation** = Rsat (H·X + saturation only) on highlight crops;
+  - **noise** = H·X + the replayed RSBlur noise (R3 − R2b) only.
+  - Required: model error → "model (H) error"; saturation and noise → "noise/saturation".
+    Per-class accuracy ≥ 70% each, else "classifier not validated" and the real tally is not read.

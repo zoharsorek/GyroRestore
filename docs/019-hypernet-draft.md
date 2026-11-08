@@ -9391,3 +9391,31 @@ target, real); the "edge ringing, not saturation-specific" association result is
   - any gated number differing by > 0.05 dB → B1b is re-run on CPU.
   - The CPU checks run in parallel with the MPS run, so runtimes are not quoted from it.
 - **Compute:** about 3 h MPS plus about 4–6 h CPU, local. No sealed data, no training.
+
+### Caveat: every synthetic dev comparison with GyroDeblurNet used content it was trained on (found 8 Nov 2026)
+
+The released GyroDeblurNet checkpoint (`gdn_synth_epoch300.pt`) was trained on GyroBlur-Synth TRAIN.
+All our synthetic dev sets are carved from that same split:
+- **The dev split** (`reports/s-dev-split.json`): 583 of the 5,500 train frames, labelled
+  "motion-disjoint, scene-overlapping".
+- **dev150** (`reports/dev150-pack.json`): 150 `train/` frames and no test frames. This is by design,
+  not the SSD naming trap: "monitor on dev150" always meant train-split frames.
+- **S50, s32's 102 val frames, S0(a)'s dev cases, and the §45–§72 dev cases:** all from train.
+
+**Consequence:** every dev reading of "GyroDeblurNet ahead by X dB" is inflated by an unknown amount
+(memorised content). This includes:
+- S0(a) / §10c;
+- the s32 baselines (gdn_full 25.44 vs chain 21.55, §32);
+- §33–§34;
+- §45–§54 "vs published GDN";
+- §68–§72.
+
+**Unaffected:**
+- V1 (GyroVD-Syn, a different dataset);
+- GyroBlur-Real R20 and the sealed 69;
+- the sealed GyroBlur-Synth S-test (640 test-split frames), which is the only GyroDeblurNet-unseen
+  synthetic data.
+
+The size of the inflation can't be measured without opening the sealed set. No B1b rule changes:
+its primary measure is DPIR's own drop. Gaps to GyroDeblurNet on the sealed test should be expected
+to be smaller than the dev gaps.

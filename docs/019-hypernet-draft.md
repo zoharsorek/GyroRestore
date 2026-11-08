@@ -9605,3 +9605,21 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
   - B2-vs-GyroDeblurNet pairwise preference with a two-sided sign-test p;
   - the scenes where IRLS down-weighted > 10% of pixels, with the user's choices there.
   - Changed-scene count: 20/20, so every scene is decisive.
+
+### §73 G2 result (8 Nov 2026): GyroDeblurNet decisively preferred on real R20; B2 does not fix real ghosting
+
+- **Procedure:** answers committed verbatim before unblinding (c9d2be5,
+  `reports/s73-g2-answers.txt`). The key's sha256 equals the sealed ebc8df7c…445d6b.
+- **Best overall** (19 answered; 053 blank): GyroDeblurNet 17, current8 2 (028, 035), B2 0.
+- **Least ghosting** (20): GyroDeblurNet 18, B2 1 (028), current8 1 (035).
+- **B2 vs GyroDeblurNet:** 0:17 (two-sided sign test p ≈ 1.5e-5) and 1:18 (p ≈ 7.6e-5).
+- **IRLS > 10% down-weighted:** only 005 (17%). The user chose GyroDeblurNet there on both
+  questions.
+- **NR metrics disagreed with the user:** TopIQ ranked B2 above GyroDeblurNet on 13/13 of the
+  scenes shown, and the user chose GyroDeblurNet on 17 of 19. NR metrics stay out of decisions.
+- **Caveats:** the NR preview deviation is above; R20 is dev, n = 20. GyroDeblurNet was not
+  trained on R20, so this is not confounded.
+- **Reading:** on real images the analytic gyro-H + DRUNet line (§70 current8, §73 B2) loses clearly
+  to GyroDeblurNet. A robust, heteroscedastic, saturation-aware data term does not close the gap.
+  The analytic restorer looked competitive only on crops rendered by its own exact H (§71) and on
+  GyroDeblurNet-trained dev content.

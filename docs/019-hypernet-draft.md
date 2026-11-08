@@ -9339,3 +9339,55 @@ motion for R1. B2 is judged on the fresh set, against GyroDeblurNet.
 (independent object motion; saturation beyond the clip) cause DPIR to diverge. Noise is a smaller
 steady cost. Prior evidence: §25 tested a saturation-aware likelihood and IRLS on R20 (a different
 target, real); the "edge ringing, not saturation-specific" association result is recorded there.
+
+### §72 B1b pre-registration (8 Nov 2026, before any B1b output; auditor rulings applied)
+
+- **Fresh crops** (`examples/s72_select.py` → `reports/s72-b1b-crops.json`, committed before the
+  ladder):
+  - TRAIN frames from repo-data/…/train, never the dev150 pack (path asserted);
+  - ±30 indices away from the used set U: 168 cases from the s45 manifest, s32 val monitor and the
+    s45–s72 report case lists;
+  - accepted only if the full sharp frame's 64-bit dHash is > 10 bits from every U frame (the real
+    guard). The minimum distance found is reported;
+  - seeded permutation (rng 72001), one seeded even 384² crop per frame, 60 crops;
+  - bootstrap groups: dHash ≤ 10 or |Δindex| ≤ 184 (§33's same-scene gap).
+  - The original ≥ 200 guard was infeasible: U's ±200 windows cover all 5,500 frames.
+- **Rungs per crop** (`examples/s72_b1b.py`):
+  - **R0** H·X (clean geometry, 81 poses);
+  - **R1** avg_blur;
+  - **R2b** avg_blur + RSBlur colour round trip + saturation. R2a is folded in because B1's R1→R2a
+    was exactly 0.00; the round trip cancels except for clipping;
+  - **Rsat** = H·X + saturation only (A2 leave-one-in);
+  - **R3** + noise, at σ_alg = 0.005 (**PRIMARY** noise step, constant σ) and at blind σ;
+  - **R2b at R3's blind σ** (descriptive).
+  - Replay is full-frame as in §67: draw rng(case), noise Generator(case).
+- **Primary measurement: DPIR's own absolute PSNR drops** (median over crops):
+  - Δ_obj = R0→R1, Δ_sat = R1→R2b, Δ_noise = R2b→R3(σ 0.005), D = R0→R3(σ 0.005);
+  - grouped-bootstrap 95% LB (10k, rng 0, resampling groups);
+  - DOMINANT iff median Δ ≥ 1 dB, ≥ 0.5·D and D ≥ 1 dB; a FINDING iff also LB(Δ) ≥ 1 dB, with the
+    leave-one-in and A4 conditions below.
+- **Descriptive:** GyroDeblurNet and the gap g, with "GyroDeblurNet was trained on this split" stated
+  in every table.
+  - The dev150 R4 check is DROPPED as infeasible: `reports/dev150-pack.json` shows dev150 is 64 TRAIN
+    frames, so GyroDeblurNet has seen it too. The only GyroDeblurNet-unseen synthetic data is the
+    sealed test split. The confound is therefore unsizable here.
+- **Objects:**
+  - Leave-one-in is satisfied by construction (R1 is "step applied to R0").
+  - Gate: R1's drop is attributed iff the median (fg drop − bg drop) is ≥ 3 dB with LB > 0, on crops
+    with fg ≥ 1% of the score area.
+  - fg = `examples/s72_fgmask.py` (residual components ≥ 0.5% of the crop, 7×7 closing, 16-px
+    dilation, threshold 3/255), VALIDATED FIRST against B1's hand foreground: IoU ≥ 0.5 on every B1
+    crop with hand fg. If that fails, the gate is worded "model-mismatch regions", not "objects".
+  - Reported: the fg fraction per crop, the count of crops with fg, and the R1 drop on fg-free crops
+    (the camera-model part alone).
+- **Saturation:**
+  - Leave-one-in: the median R0→Rsat drop must be ≥ 0.5 of median Δ_sat (over highlight crops).
+  - Highlight present = sat_mask nonzero on ≥ 0.1% of the score area. Per-crop drops are split by
+    highlight present / absent, with the count reported.
+- **A4 (CPU):**
+  - CPU re-run of a seeded 10% (6 crops, rng 72002) at every rung, plus R4 = fp16(R3) (must be within
+    0.01 dB of R3, else "fp16 unmeasured on B1b") and an oracle-σ row at R3 (realised noise RMS);
+  - CPU re-run of ALL crops at R0, R1 and R2b;
+  - any gated number differing by > 0.05 dB → B1b is re-run on CPU.
+  - The CPU checks run in parallel with the MPS run, so runtimes are not quoted from it.
+- **Compute:** about 3 h MPS plus about 4–6 h CPU, local. No sealed data, no training.

@@ -6902,3 +6902,2042 @@ adopted valley parameterisation drifts along constant c·σ², which keeps the c
   - Diagnostic only (every 5th frame, rules unchanged): rejections size 33,338 (mostly specks under 15 px), ring 603, isolation 196, border 93; 1 passed.
   - **Real cal-10 eligibility (count only, no fit):** 0 or 1 eligible blob per scene (044, 056, 078 one each). The ≥ 2 per scene and ≥ 6 scenes requirements could not have been met either.
   - Per the pre-registration: **inconclusive; the OIS, t_d, bias and dr priors all stay unmeasured.** No eligibility rule is relaxed post hoc; any change needs a new pre-registration with its own justification.
+
+## §36 RecipeNet isolation: local MPS feasibility (4 Nov 2026, before output)
+
+User go: "go ahead ... we want to beat the single-image deblurring using gyro ... on real
+images". Objective remains a frozen published GyroDeblurNet with RecipeNet and PMA in its native
+input path. This stage checks mechanics and cost only, not real-image improvement or learnability.
+
+- No PMA, no backbone edits, no real data, CBSD68, val monitor or sealed data. No Colab spending.
+- Select the first two sorted s32-fast TRAIN records with stored OIS gain exactly 1; retain their
+  stored inputs and remaining corruptions unchanged. Centre 384² windows, batch 1. This selection
+  avoids inconsistent removal of OIS from geometry alone; it is not a new non-OIS dataset.
+- Warm start RecipeNet from §32 run_resume last.ckpt; fresh zero timing-scale head. Active outputs:
+  t_d, three bias terms, three alignment terms. OIS/pivot excluded from loss and native field.
+- Calibration = (sum of six standardized bias/alignment squared errors + timing Gaussian NLL)/7.
+  Report timing-inclusive parameter MSE separately. Joint = image L1 + w * calibration; w is fixed
+  once at initialization on the first training record so w * parameter MSE = 10% of image L1.
+  This smoke weight is not automatically adopted for the later learnability experiment.
+- CPU and MPS same-weight forward/backward comparison for both arms, then three Adam steps per
+  arm at LR 5e-4, clip 1, no decay, alternating the two records, fresh identical initialization.
+  Compare recipe predictions, loss, restored pixels and full RecipeNet gradient vectors. Record
+  image-only gradient norm and verify frozen backbone tensors unchanged, with no backbone grads.
+- Proposed mechanics parity: prediction max error <=1e-4; restored pixels max error <=2e-3;
+  total loss relative error <=1e-3; gradient relative L2 <=0.05 and cosine >=0.99. Failures are
+  reported, never used to relax tolerances or claim accelerated training is validated.
+- Explicit native MPS trial without implicit operator fallback. If unsupported, record the error
+  and try RecipeNet on MPS / frozen backbone on CPU, preserving differentiable device transfers.
+  CPU reference always runs; a fallback is labelled hybrid, not native MPS.
+- Synchronize device before/after timed steps; report load time separately, first and subsequent
+  step times, peak available MPS allocator reading, and measured compute-only projections for
+  500 batch-1 steps. Do not extrapolate to unmeasured batch 8.
+- Hard process budget 20 minutes. Save partial errors and timings; no automatic larger run.
+  Outputs under SSD benchmarks/s36-mps-feasibility, provenance/hashes and SHA sidecars.
+  MPS stays mechanics-only. Real-image benefit requires later blind galleries and sealed evaluation.
+
+### §36 initial mechanics result and timing repeat rule (before repeat)
+
+- First run: SSD `s36-mps-feasibility`; training cases 4577 and 5236 (first two matching
+  records), original checkpoint SHA prefixes verified (GDN 2583f2069cd0, recipe 9f366a63752a).
+- Native MPS calibration passed the CPU parity criteria. Native MPS joint backward failed:
+  `torchvision::_deform_conv2d_backward` is not implemented on MPS in this installed environment.
+- Explicit hybrid (RecipeNet MPS, backbone CPU) passed: output max error 1.43e-6,
+  RecipeNet gradient relative L2 4.02e-5, cosine 0.999999999989. Image gradients reach RecipeNet;
+  backbone tensors are unchanged in all paths. Three optimizer steps completed per supported arm.
+- These are mechanics findings only. They do not test fitting, generalization, or real benefit.
+- Timing contamination: repository tests/build were started during the first smoke. Repeat the
+  identical script once after those processes finish, into `s36-mps-feasibility-idle`; use that
+  run's timings for the local quote, keep both records. No parameter/data/threshold changes.
+- Timing includes an additional image-only gradient diagnostic each joint step, and is not a
+  minimal training-step benchmark. Allocator readings are at mode end, NOT peak memory; the
+  implementation does not measure peak MPS memory. No peak-memory claim is made.
+
+### §36 uncontended repeat: result
+
+- SSD `s36-mps-feasibility-idle/result.json`, complete, same script, weights and two records.
+  Both supported accelerated paths again pass the pre-registered parity criteria; native MPS
+  joint backward fails with the same unsupported deformable-convolution backward operator.
+- Last two timed steps, batch 1, 384² restoration window, four CPU threads:
+
+  | Arm | CPU | MPS RecipeNet / CPU backbone | Native MPS |
+  |---|---|---|---|
+  | Calibration only | 0.00656 s/step | not applicable | 0.01641 s/step |
+  | Joint | 1.6793 s/step | 1.7090 s/step | unsupported backward |
+
+- Compute-only projection for 500 batch-1 joint steps: CPU 14.0 min, hybrid 14.2 min.
+  Tiny sample, two records; includes the extra image-gradient diagnostic, excludes future data
+  generation and evaluation. Not a quote for batch 8 or for the full 16-frame/four-draw protocol.
+  CPU is the practical default for the next small diagnostic; MPS gave no speed benefit here.
+- Backbone tensors unchanged; image gradients reach RecipeNet; no frozen-backbone gradients.
+  No learnability, architecture-adoption or real-quality conclusion is drawn from three steps.
+- Validation: new tests 2 passed; changed Python files pass ruff lint/format; package sdist/wheel
+  build passed. Full suite interrupted after stalling: 582 passed, 9 skipped, 20 deselected,
+  no reported failures at interruption (239.99 s); coverage/full-suite completion NOT established.
+  Repository-wide lint reports 35 existing errors and format reports three existing files,
+  all outside this change. No unrelated cleanup performed.
+- Work remains: register and implement the actual RecipeNet fitting/fresh-corruption diagnostic
+  with consistent regenerated inputs and feasible label targets; then isolate PMA. Real-image
+  improvement over single-image gyro deblurring remains the objective, not a result of this smoke.
+
+## §37 RecipeNet fitting and fresh-corruption diagnostic (pre-registered 4 Nov 2026)
+
+User "go ahead" after §36 local feasibility. Motivation: improve real single-image deblurring
+using gyro, with published GyroDeblurNet frozen and RecipeNet/PMA as the contribution. This is
+Step 1 only (no PMA). No real data, CBSD68, 102-val monitor or sealed sets are evaluated here.
+
+- Selection before any predictions: seeded permutation (3701) of existing s32-fast TRAIN record
+  paths. First 16 with ois exactly 1 and all seven active standardized labels within ±2.5.
+  Save case IDs, record hashes and labels in a manifest before training. Restriction avoids
+  impossible fitting against RecipeNet's ±3 output bound; conclusions are limited to this subset.
+- Amendment to the earlier chat proposal: ONE existing corruption draw per training image,
+  not four. This is a fixed-sample fitting test. One fresh error draw per same image is reserved
+  for final evaluation only; neither checkpoint nor hyperparameters are selected from it.
+- Fresh draw: independently replace timing, bias and alignment with seeded N(0, SD²) draws
+  rejected outside ±2.5 SD (seed string s37-fresh-{case}); hold OIS=1 and all other nuisances,
+  including white-noise seed, pivot, focal and moving object, fixed. Same observed image and GT.
+  Rebuild the full R1 operator, sigma estimate, stage-1 CG image, all nine input maps and gyro
+  summary for that draw. Never change only geometry/labels with stale inputs. Use stored fp16 y
+  promoted to float32; this differs slightly from original pre-quantization preprocessing and
+  is disclosed as a fresh-input preprocessing limitation. No DRUNet needed: maps use the CG
+  iterate before its denoiser. CG must converge (300 steps, rtol 1e-5), otherwise stop.
+- Loss region: existing centred 384² window, valid under true poses AND existing tile mask;
+  same fixed pixels for every field/correction and for both draws (hold nuisance/white fixed).
+  Assert original/fresh true pose agreement <=1e-3 px on a grid; otherwise stop. All image results
+  are windowed diagnostic PSNR/L1, NOT comparable numerically with §34 full-frame readings.
+- Active outputs: timing, bias xyz, alignment xyz. OIS/pivot masked out of loss/field. RecipeNet
+  starts at §32 last.ckpt, timing-scale head fresh, identical initialization in both arms.
+- 1a: calibration loss (six MSE fields + timing NLL)/7. 1b: image L1 + w*calibration, w fixed
+  from initial means over the 16 FIT records: w*parameter_MSE = 10% of image L1. NLL never sets w.
+  Report parameter MSE independently of uncertainty/NLL. No target from GyroDeblurNet outputs.
+- Both: Adam LR 5e-4, no weight decay, clip global norm 1, batch 1, 500 steps, fixed shuffled
+  cycling order seed 3702, no early stopping or LR tuning. Final checkpoint only, both arms.
+  GyroDeblurNet eval/frozen; tensor identity checked after each arm. CPU four threads.
+- Fitting gate: final mean standardized parameter MSE <=0.10*initial mean, on the 16 FIT records.
+  Report each field's MSE/MAE and native-field error, not merely the aggregate. Passing establishes
+  fitting only. Fresh-draw gate, separately labelled: same 90% reduction relative to its own
+  initial mean; failure after a fit pass is evidence consistent with fixed-draw memorization.
+- Joint interference flag: final joint parameter MSE exceeds calibration-only by >10% AND
+  native-field mean absolute error exceeds it by >10%, reported separately for fit/fresh.
+  Improvement to image L1 with this flag = loss tradeoff, not proof of incorrect physics/causality.
+- Evaluate zero correction, exact active-label correction, initial head, final 1a and final 1b
+  on these same records. Report PSNR, unclamped L1, native-field absolute error and correction
+  error. These new oracle references apply here; +0.51 dB from §34 is not reused as a ceiling.
+- At steps 0,100,200,300,400 in 1b, record calibration/image gradient norms and their cosine
+  on that step's training record. Negative cosine documents local conflict, not a universal cause.
+- Save both final heads, step logs, immutable script/config/protocol snapshots, manifest and SHA
+  sidecars to SSD benchmarks/s37-recipe-isolation. No overwriting original checkpoints.
+- Cost: 0 Colab units. Expected about 15–30 minutes training/evaluation plus fresh-map generation
+  (untimed on these records). Hard process cap 60 minutes; partial outputs retained on failure.
+  Do not automatically extend a failure or train PMA. Decide the next step from this diagnosis.
+
+### §37 completed registered readings; exploratory analysis rule before its computation
+
+- Both arms completed 500 steps, backbone unchanged, total wall time 865 s including 241 s
+  preparation. Fitting parameter-MSE ratios to initial: calibration 0.8123, joint 0.8172;
+  both FAIL the <=0.10 criterion. Fresh ratios: 1.0856 and 1.0785, both FAIL.
+- Joint interference flag false for fit and fresh. Local gradient cosines at the five registered
+  steps: +0.120, +0.137, -0.961, +0.586, +0.385. Local conflict exists, but not at every probe.
+- Next computation is explicitly EXPLORATORY, after these outcomes, not a new adoption gate:
+  compare parameter MSE against a constant predictor equal to the FIT labels' per-field mean.
+  That constant is derived only from fitting labels and evaluated on fit/fresh saved rows.
+  Reconstruct saved predictions as labels + saved signed errors; report per-field prediction SD
+  across cases and RMS change in predictions between paired original/fresh inputs. No model
+  inference, training, changed thresholds or validation/real data. Purpose: distinguish learning
+  average labels from learning substantial input-dependent corrections. Results cannot prove
+  impossibility or establish the cause of failure.
+
+### §37 results and interpretation
+
+All values below are diagnostics on 16 selected training images, centred 384² windows, one seed;
+fresh = new errors on the SAME images, not unseen-content or real-image generalization.
+
+| Arm | Fit parameter MSE (SD²) | Fresh parameter MSE (SD²) | Fit field MAE px | Fresh field MAE px | Fit PSNR dB | Fresh PSNR dB |
+|---|---|---|---|---|---|---|
+| Zero correction | 0.61958 | 0.94667 | 0.33552 | 0.47844 | 25.23587 | 24.40243 |
+| Oracle active correction | 0 | 0 | 0 | 0 | 25.55315 | 25.55315 |
+| Initial RecipeNet | 0.62179 | 0.94480 | 0.33260 | 0.47690 | 25.24931 | 24.40511 |
+| Calibration only | 0.50508 | 1.02570 | 0.18911 | 0.43673 | 25.43153 | 24.41151 |
+| Joint | 0.50810 | 1.01895 | 0.21099 | 0.43570 | 25.58789 | 24.58664 |
+
+- Registered gate: neither arm fits (parameter MSE falls only 18.8% / 18.3%, needs 90%). Fresh
+  parameter MSE rises 8.6% / 7.8%. Do not proceed automatically to PMA or infer non-identifiability.
+- Joint improves image L1/PSNR more than calibration alone, including fresh errors (+0.184 dB
+  vs zero; calibration +0.009 dB), while fresh field MAE is almost equal. No real-image evidence.
+  The joint interference flag does not fire. These results do NOT justify a blanket rule to
+  detach image gradients. One of five probes shows strong opposition; four are positive.
+- Fit oracle PSNR is slightly below joint. Physical truth is a reference, not a mathematical
+  ceiling on a frozen learned restorer's image quality. No calibration/architecture tuning
+  follows from individual frames in this run.
+- Exploratory constant-predictor check: fit label mean gives MSE 0.58701 (fresh 0.95734).
+  Both trained heads beat it on FIT and lose to it on fresh. They are NOT simply constant:
+  across-case prediction SD spans 0.089–0.471 SD (calibration) and 0.060–0.442 SD (joint).
+  Paired prediction RMS change after changing the true errors is only 0.05575 SD / 0.12547 SD,
+  versus 1.17181 SD RMS change in the underlying true parameters.
+  This is consistent with weak error sensitivity and partial content/draw fitting, not proof
+  of their cause. The fresh-draw error distribution and fp16 re-preprocessing are limitations.
+- Next recommended diagnosis: a one-frame fitting/gradient audit to establish an optimization
+  positive control, then determine whether the multi-parameter objective/input representation
+  is appropriate. Do not enlarge the training run or add PMA until the fitting failure is understood.
+- Artifacts: SSD `s37-recipe-isolation`, both final RecipeNet checkpoints, exact config, source
+  snapshots, source/checkpoint/data hashes, fit/fresh rows and summaries, all with SHA sidecars.
+  Original published backbone unchanged. Total local time 14.4 min; Colab spend 0.
+- Verification: 34 targeted tests passed (s36, s37, s34 and pnp), changed files lint/format clean,
+  sdist/wheel build passed. No claim that the previously interrupted repository-wide suite passed.
+## §38 — One-frame calibration positive control and gradient audit (2026-11-04)
+
+Registered before §38 execution. Use only the first §37 fit sample (case 4541),
+checking the cached samples SHA256 sidecar. No selection among cases or steps;
+no validation, CBSD68, real captures, sealed sets or PMA. Frozen GDN stays unchanged.
+This tests optimization/connectivity, not identifiability or real-image performance.
+
+Two independent arms start at the identical §37 initialization: (A) existing
+calibration loss with timing NLL; (B) seven-active-parameter MSE. Each uses 500
+repeated updates of this single frame, Adam lr 5e-4, clip 1, no weight decay,
+CPU four threads. Report initial/final MSE, per-parameter errors, and loss traces.
+Pass means final/initial MSE <= 0.10; no best-step selection. An analytical
+output-bias assignment (zero output weights; bias = 3 atanh(target/3)) checks
+representability separately and is not a learned estimator.
+
+At initialization report calibration and image-loss gradient norms by head branch.
+Check each of the seven active output-bias derivatives with central differences
+at steps 0.01 and 0.005 SD-logit units, for calibration and masked image L1 through
+the native field and frozen published GDN. Record both resolutions; agreement
+criterion at each resolution is abs(AD-FD) <= 1e-5 + 0.05*max(abs(AD),abs(FD)).
+Image L1/interpolation may cross kinks: a failure is a flag for inspection, not
+automatically proof of an incorrect derivative. Record zero/disconnected branches;
+zero gradients can legitimately arise from zero output weights. Require finite
+losses/gradients and unchanged backbone tensors. Preserve final heads, all traces,
+protocol/code snapshots and hashes. No joint training arm or quality claim here.
+
+### §38 results (2026-11-04)
+
+Completed in 19.6 seconds on CPU; no accelerator/cloud spend. First fixed frame 4541.
+Initial seven-parameter MSE 0.09210280. Final calibration/NLL MSE 0.00020535
+(ratio 0.00222954, 99.777% reduction); plain-MSE final 3.17e-17. Both pass the
+registered 90% reduction. Analytical bias assignment also reaches 3.17e-17.
+All 28 central-difference comparisons passed (7 active output biases × 2 steps ×
+2 losses). Image, gyro, shared head and output branches have nonzero gradients
+for both objectives. Scale has calibration gradients and no image gradient, as
+expected: the deterministic native field does not consume timing uncertainty.
+Published backbone tensors unchanged and no backbone parameter gradients.
+
+This establishes single-frame output reachability and a working local gradient
+path at this initialization. It does not establish multi-frame identifiability,
+fresh-corruption responsiveness, or real-image quality. The timing NLL leaves
+more residual error than plain MSE here, but is not a barrier to single-frame fit.
+Crucial exposure confound: §38 gives one frame 500 updates; §37 gave each of 16
+frames only about 31 updates. Do not attribute the difference solely to content
+interference or insufficient input information. Next useful diagnostic is a
+registered matched-exposure 16-frame calibration/MSE comparison, retaining the
+fresh-draw evaluation only at its fixed endpoint; still no reason to add PMA yet.
+
+Artifacts: SSD `benchmarks/s38-one-frame`, final heads, full 500-step traces,
+summary, config and protocol/source snapshots with SHA256 sidecars. Seven targeted
+tests passed; the targeted invocation's repository-wide coverage gate failed
+(10.52% versus required 100%), so this is not a full-suite/coverage pass.
+Changed-file lint/format pass. Wheel and sdist build pass with `--no-isolation`;
+the isolated build could not resolve PyPI. All 10 experiment artifact sidecars verified.
+
+## §39 — Matched-exposure 16-frame calibration comparison (2026-11-04)
+
+Registered before execution, following user authorization. Reuse exactly the SHA-verified
+§37 samples, 16 fit records and their cached fresh-corruption counterparts. These fresh
+draws were already inspected in §37, so they are reused development diagnostics, not a
+new held-out confirmation. No CBSD68, validation-102, sealed sets or real captures.
+
+Two arms, existing calibration/timing-NLL and plain seven-active-parameter MSE, start
+from identical §37 initialization. CPU four threads; Adam lr 5e-4, no decay, clip 1,
+batch one; shuffled cycles with §37 seed 3702. Fixed 8000 updates = 500 visits per
+frame per arm, matching §38 per-frame exposure. No image-loss training, PMA, early
+stopping or best-checkpoint selection. Save every training step and final heads.
+Evaluate only fixed final heads plus initial/zero/oracle controls on fit and fresh
+draws using §37 native-field, masks and PSNR implementation. Require unchanged frozen
+GDN tensors. Report parameter MSE, per-field errors, field MAE and PSNR. Fit acceptance
+is final/initial parameter MSE <= 0.10; apply the same criterion separately to fresh
+draws. Report paired prediction RMS changes versus label changes on fit/fresh pairs.
+No confidence interval or real-image claim from this small, reused development set.
+Preserve config, source/protocol snapshots and hashes; 30-minute wall-clock cap.
+
+### §39 results (2026-11-04)
+
+Completed in 140.95 seconds CPU. Both final checkpoints received exactly 500 visits
+per frame; frozen published GDN unchanged. All 14 artifact sidecars verified in SSD
+`benchmarks/s39-matched-exposure`. No real/CBSD68/sealed-set access or cloud spend.
+
+| Arm | Fit parameter MSE | Fresh parameter MSE | Fit field MAE px | Fresh field MAE px | Fit PSNR | Fresh PSNR |
+|---|---:|---:|---:|---:|---:|---:|
+| Zero correction | 0.619584 | 0.946666 | 0.335517 | 0.478440 | 25.235869 | 24.402435 |
+| Initial head | 0.621786 | 0.944804 | 0.332602 | 0.476900 | 25.249310 | 24.405112 |
+| Calibration/NLL | 0.019015 | 1.204450 | 0.023288 | 0.465318 | 25.549473 | 24.408695 |
+| Plain MSE | 0.002254 | 1.239075 | 0.024282 | 0.454016 | 25.532052 | 24.405060 |
+| Physical oracle | 0 | 0 | 0 | 0 | 25.553154 | 25.553153 |
+
+Both fitting criteria pass: 96.942% and 99.637% MSE reduction. Both fresh-draw
+criteria fail: MSE is 27.481% and 31.146% above initial. Fresh PSNR changes relative
+to initial are +0.003583 and -0.000052 dB (descriptive, no significance claim).
+Prediction RMS change across paired draws is 0.295179/0.286935 SD versus true-label
+change 1.171811 SD (initial prediction change 0.004027). Parameter-space accuracy
+does not rank the arms identically to field or image accuracy; plain MSE's much
+lower fit parameter error did not give better fit PSNR.
+
+The §37 fit failure is overcome by the longer fixed schedule, without changing
+architecture or adding PMA. The remaining obstacle is fresh-corruption transfer
+on the same content. This is consistent with memorizing recorded pairs; it does
+not isolate the cause from input information limits or the previously disclosed
+fresh preprocessing/distribution differences. Neither NLL removal nor longer
+training alone establishes robust calibration. No real-image superiority claim.
+
+Recommended next experiment: multiple independently drawn, fully re-preprocessed
+training corruptions per content image, with independently drawn final diagnostics
+and a controlled preprocessing pipeline; pre-register before generating them.
+Retain the frozen backbone/native path and defer PMA until correction sensitivity
+is demonstrated. This is a recommendation, not an already run experiment.
+
+Verification: nine targeted tests passed; changed-file lint/format and diff checks
+passed. Wheel/sdist build passed without isolation. No full-suite or repository-wide
+coverage pass claimed; the earlier incomplete full-suite/coverage status remains.
+
+## §40 — Multiple corruptions with matched preprocessing (2026-11-04)
+
+Registered before generating §40 data. User authorizes continued local research until
+a decision/permission boundary or dead end. Use the same 16 §37 training contents,
+never CBSD68/validation/real/sealed sets. For each content generate four training
+corruption draws and one independent development-evaluation draw, seeded by
+`s40-{case}-{split}-{index}`. Active normalized errors are independent standard
+normals rejected outside ±2.5; preserve OIS=1, all nuisance parameters, observations,
+white-noise seeds, masks and crops. Rebuild full-frame maps for EVERY draw using
+the same stored fp16 observation promoted to float32, §37 CG300/rtol1e-5 path,
+including training. Assert corrected true geometry agrees within 1e-3 px. This
+removes the unequal training/evaluation preprocessing in §§37–39.
+
+Two heads share §37 initialization and plain seven-parameter MSE: single-draw
+control (draw 0 per content) versus four-draw augmentation. Each receives 32000
+batch-one Adam updates, lr5e-4, clip1, no decay, seed3702 shuffled complete cycles;
+2000 visits/control pair versus 500 visits/augmented pair. Total updates are equal.
+No image loss, PMA, early stopping or final-draw selection. Plain MSE chosen for
+its §39 fitting behavior, not for superior restoration (which it did not show).
+
+Evaluate both final heads, initial, zero and physical oracle on training draw0 and
+the new final draw, with §37 native-path metrics. Also report parameter MSE across
+all 64 training pairs and per-field errors. Fit pass <=10% initial mean MSE on the
+arm's own training pairs. A useful development signal requires multi-draw fresh
+parameter MSE at least 10% below both initial and single-draw, lower field MAE than
+both, and higher mean PSNR than both. These descriptive gates do not establish
+new-content or real-image performance. If absent, inspect per-field sensitivity
+and identifiability before spending on a larger training run. Keep final checkpoints,
+traces, data manifests, all rebuilt samples, code/protocol snapshots and SHA256s.
+CPU four threads; local run cap 90 minutes. No cloud launch authorized by this rule.
+
+### §40 results (2026-11-04)
+
+Completed in 27.34 minutes CPU, including 18.88 minutes rebuilding 80 inputs.
+All CG solves converged within 59 iterations. Maximum corrected-geometry discrepancy
+8.90e-7 px. Frozen GDN unchanged. SSD `benchmarks/s40-multi-corruption` preserves
+16 data shards, source/protocol snapshots, heads, traces and final metrics.
+
+Single-draw training MSE is 3.08e-6 (pass). Four-draw training MSE across all 64
+pairs is 0.107830 versus initial 0.911182: ratio 0.118341, narrowly FAILS the fixed
+90% reduction criterion. No threshold change. On the 16 new corruption draws:
+
+| Arm | Parameter MSE | Field MAE px | PSNR |
+|---|---:|---:|---:|
+| Initial | 0.625072 | 0.396919 | 24.834259 |
+| Single-draw | 1.186681 | 0.414836 | 24.456875 |
+| Four-draw | 1.313627 | 0.178243 | 25.398894 |
+| Zero | 0.624390 | 0.399845 | 24.837016 |
+| Physical oracle | 0 | 0 | 25.553154 |
+
+Registered development gate FAILS: augmented parameter MSE is 2.102× initial,
+despite +0.564635 dB and 55.09% lower field MAE. Timing MSE improves from 0.636055
+to 0.086638; all six other active fields worsen. Paired prediction RMS change is
+0.949627 SD versus true 1.191916 (single 0.457030, initial 0.004675). Thus the
+augmentation changes behavior meaningfully, but aggregate parameter accuracy is
+not equivalent to field/restoration accuracy. Do not declare calibration solved.
+No new-content or real-image result. Next: component ablation to attribute the gain.
+
+## §41 — Attribution of the §40 gain (2026-11-04)
+
+Registered after §40 results, before ablation computation. This is explicitly
+adaptive development analysis on the same 16 fresh draws, not confirmation.
+Use the frozen §40 four-draw checkpoint without optimization. Compare its full
+seven corrections, timing only (six others exactly zero), and bias/alignment only
+(timing exactly zero), plus initial/zero/physical-oracle references. Evaluate fixed
+draw0 and fresh draws with unchanged native field, crop and masks. Preserve all
+rows, checkpoint/data/source hashes. The purpose is attribution; do not select a
+real-image winner from these development outcomes.
+
+### §41 results (2026-11-04)
+
+Fresh-draw mean PSNR: zero 24.837016, initial 24.834259, full 25.398894,
+timing-only 25.380010, bias/alignment-only 24.874407, oracle 25.553154.
+Timing-only carries almost all the full gain (+0.545751 versus initial), with
+lower field MAE (0.155448 versus full 0.178243) and lower parameter MSE (0.545339
+versus full 1.313627). Full retains +0.018884 dB over timing-only, so the ablation
+does not prove the other corrections always harm restoration. Adaptive same-content
+development result, not transfer evidence. SSD `s41-component-ablation`.
+
+## §42 — Fixed-head transfer to additional training records (2026-11-04)
+
+Registered after §41, before selection/preprocessing/evaluation. No training or
+checkpoint changes. Select eight existing fast-subset TRAIN records with OIS=1,
+in seeded permutation 4201, excluding the 16 §40 cases, their exact gyro-start
+positions, and their heuristic §33 scene components. Select distinct components
+and starts within the eight as well; fail if fewer than eight exist. No validation,
+CBSD68, real or sealed samples. The §33 components are known imperfect; these are
+additional records, NOT proven source-scene disjoint. The §32 warm start may have
+seen their original draws; they are unseen by §40 adaptation, not necessarily by
+all earlier training. This limitation prevents an independent generalization claim.
+
+For each selected record, use one active corruption drawn by §40 generator with
+split string `s42fresh`, index 0; rebuild all maps identically to §40. Keep fixed
+center crop/masks and true-geometry check. Evaluate initial, §40 full, timing-only,
+bias/alignment-only, zero and physical oracle. Report all paired outcomes and
+per-field errors, no confidence interval or best-case selection. Useful signal:
+full or timing-only lowers field MAE and increases mean PSNR versus zero and initial;
+otherwise diagnose failure before scaling. Eight cases are a development probe,
+not a reliable estimate of population performance. Preserve hashes and data shards.
+
+### §42 results (2026-11-04)
+
+Selected records: 5069, 660, 3676, 5039, 232, 3271, 695, 4302. Selection did not
+relax exclusions. All preparation checks pass. Fixed-head additional-record means:
+
+| Arm | Timing MSE | Field MAE px | PSNR |
+|---|---:|---:|---:|
+| Zero | 1.036853 | 0.568225 | 26.377396 |
+| Initial | 1.068376 | 0.576775 | 26.362934 |
+| Full | 1.793402 | 0.612153 | 27.280737 |
+| Timing only | 1.793402 | 0.600720 | 27.214092 |
+| Bias/alignment only | 1.036853 | 0.597686 | 26.374621 |
+| Oracle | 0 | 0 | 28.178089 |
+
+Both gates FAIL: PSNR gains (+0.903341/+0.836696 dB versus zero) coexist with
+worse mean field/timing accuracy. These metrics weight cases and errors differently;
+positive PSNR is not proof of physical calibration. No independent/general real
+claim. SSD `s42-record-transfer`. Next isolate timing training from the other losses.
+
+Per-record inspection: only 4/8 full-head PSNR changes versus zero are positive.
+Case 5069 contributes +8.514 dB; three cases lose 1.06–1.47 dB. Thus the positive
+mean is dominated by one large recovery, not a consistent cross-record improvement.
+
+## §43 — Timing-only training control (2026-11-04)
+
+Registered after §42 before training. Train one head from the original §37 warm
+initialization on exactly the 64 §40 training pairs, optimizing only normalized
+timing MSE. Other output corrections are identically zero at evaluation. Same
+32000 batch-one updates, Adam5e-4, clip1, no decay, shuffled seed3702, CPU4 threads.
+No new draws, no image loss, no PMA, no best-step selection. Save full trace/final
+head and original protocol/source/data hashes. Compare initial timing-only, the
+§40 full/timing-masked heads, and this timing-trained head on §40 draw0/fresh and
+§42 additional records, plus zero/oracle. Report full training timing MSE and
+per-case/mean timing, field and image outcomes. Training pass <=0.1 initial timing
+MSE. Development signal requires lower timing MSE and field MAE and higher PSNR
+than zero and the §40 timing-masked head on both fresh and additional records.
+These reused outcomes are adaptive diagnostics, never independent confirmation.
+
+### §43 results (2026-11-04)
+
+Training timing MSE falls 0.793874 → 0.020119 (97.47% reduction, pass).
+Fresh timing MSE 0.102748 / field MAE 0.187987 / PSNR 25.251998: worse than
+the §40 timing-masked head on all three (0.086638 / 0.155448 / 25.380010).
+Additional-record timing MSE 2.301154 (zero 1.036853), field MAE 0.560011
+(zero 0.568225), PSNR 27.263146 (zero 26.377396). Registered joint development
+gate FAILS. Removing the other parameter losses does not fix the transfer problem
+under this schedule. SSD `s43-timing-control`; frozen backbone unchanged.
+
+### Next compute boundary: §44 timing/parity smoke, NOT launched
+
+The next informative scale is broader content diversity (e.g. 128 contents × four
+training draws), not more architecture variants fitted to these 16 contents. At
+§40's 14.16 seconds/draw, 512 preprocessing solves alone project about two hours
+on this CPU, before evaluation or training. A final broader pilot protocol is not
+selected from the eight-record probe. First prepare a one-L4 timing/parity smoke
+to measure CUDA preprocessing and batch-16 calibration throughput, preserving the
+frozen-backbone design and spending no sealed/real/CBSD68 evaluations.
+
+Smoke payload: the first §40 draw and its stored CPU maps/geometry, original frame
+record/gyro stream and perturbation, 16 draw0 RecipeNet input tensors, and original
+head weights. Rebuild that draw on the requested device. Require identical image
+and mask input channels, residual-map relative L2 <=1e-3 (denominator floor1e-8),
+PSF-length relative L2 <=1e-5, sigma relative error <=1e-3, and the existing geometry
+check. Compare batch-16 CPU/device timing-MSE predictions maxabs<=1e-4 and parameter
+gradient relative L2<=1e-3. Benchmark 20 updates after three warmups (same tensors,
+timing MSE, Adam5e-4), report throughput/memory and failures. Do not loosen tolerances
+to hide mismatch. This is a mechanics smoke, not scientific training or real quality.
+
+Prepared job has a 10-minute smoke timeout, VM backstop, and a separate local
+35-minute wall-clock watchdog from launch-wrapper invocation. Historical L4 rate
+recorded in §33 is 1.7 units/hour; 35 minutes is about 0.99 units at that rate,
+excluding possible shutdown delay/rate changes. Proposed approval envelope: up to
+2 compute units, for this smoke only; verify current rate before launch. No claim
+that the existing launcher directly enforces a monetary-unit cap. GPU launch still
+requires the user's explicit go on the quote. No cloud upload/session has occurred.
+
+CPU smoke passed: case4541 preprocessing 13.289 s; all input maps/masks/sigma,
+predictions and gradient vectors exactly match their CPU references. Batch16
+0.158905 s/update (100.689 samples/s), 20 measured updates after three warmups.
+Payload SHA256 `9f83f20b4d408d5d7f0d7c4cae48c7bebd72368bd2ba318ae701e02b97d6d5ef`.
+SSD `s44-smoke-input` and `s44-cpu-smoke`. CUDA not yet run; CPU success is not CUDA
+validation. All scientific experiment artifacts verified: §40 33 sidecars, §41 9,
+§42 19, §43 14. Fifteen targeted tests pass; changed-file lint/format and shell syntax
+pass. Full-suite/coverage status remains incomplete as previously recorded.
+
+Before asking for paid compute, also run this exact smoke on native MPS with the
+same parity tolerances and a five-minute external timeout. This checks preprocessing
+and batch16, which §36's batch1/backbone-backward probe did not cover. No CPU fallback
+is enabled. A passing, faster MPS path would remove the immediate need for a CUDA
+timing job. A failure is preserved and does not justify relaxed parity thresholds.
+
+Native MPS PASSES the same smoke: preparation 7.705 s versus CPU13.289 s;
+batch16 0.010777 s/update (1484.63 samples/s), about 14.7× CPU throughput.
+Residual-map relative L2 3.71e-5, image/mask/length/sigma exact, predictions maxabs
+1.19e-7 and gradient relative L2 3.76e-7. Geometry unchanged. No CPU fallback.
+SSD `s44-mps-smoke`. This validates only this representative case/batch, not all
+future numerical behavior. The CUDA job remains prepared but is now deferred;
+proceed locally with MPS and verify representative additional preprocessing cases.
+
+## §45 — Broader-content local MPS pilot (2026-11-04)
+
+Registered before selection/generation/training. Reuse the 16 §40 contents and
+four draws each; add 32 eligible fast-subset TRAIN contents (OIS=1), four new draws
+each, with §40 draw generator split `s45train`, indices0–3. Reserve the eight §42
+records; exclude their heuristic scene components and exact gyro starts from added
+training. Select added contents in permutation4501, with distinct components/starts
+also excluding those of the existing 16. Select eight further development records
+in permutation4502 excluding all training and previous development components/starts,
+one draw with split `s45dev`, index0. Fail if insufficient eligible records; no relaxed
+fallback. All use existing train records, never validation/real/CBSD68/sealed sets.
+Components remain imperfect; warm-start exposure remains a caveat.
+
+Rebuild 136 new inputs on MPS using §44-validated code. First draw of the first three
+added training contents also rebuilds on CPU and must meet the SAME §44 map/sigma
+tolerances before proceeding. Every draw must converge and preserve true geometry.
+Reuse CPU §40 cached inputs only because the matched pipeline passed MPS parity.
+Report device variation explicitly; no conversion of these diagnostics into a
+claim of independent scene generalization.
+
+Three new heads share §37 initialization: (A) 16-content/64-pair seven-parameter
+control, (B) 48-content/192-pair seven-parameter model, (C) same192 pairs timing-only.
+Each gets exactly 20000 Adam updates, batch16, lr5e-4, clip1, no decay, shuffled
+seed3702; 320000 example presentations per arm. Fixed final head, no early stopping.
+MPS calibration training, CPU frozen GDN evaluation. No image training loss or PMA.
+ArmC zeros non-timing corrections at evaluation. Report training error on each
+arm's own pairs, including a 90% reduction fit criterion (timing MSE for C).
+
+Evaluate initial, all three heads, zero and physical oracle on the §40 fresh16,
+§42 additional8, and the eight newly reserved records separately. Per-case rows,
+mean PSNR/field/timing/parameter error; PSNR median change and improved fraction.
+Broader-content transfer signal for B or C requires on NEW eight: mean PSNR gain
+>=0.1 dB, median gain >0, at least6/8 improved versus zero, and lower mean field
+MAE than zero. Also report comparisons with A, without selecting a different
+checkpoint. Eight is a screening probe, not robust efficacy evidence; all previous
+sets are reused adaptive diagnostics. No real-image claim even if gates pass.
+Preserve manifests/shards/checkpoints/traces/protocol/code hashes. Local MPS/CPU only,
+90-minute cap. The unlaunched paid GPU job remains deferred.
+
+### §45 stopped preparation; §46 support-mask audit (2026-11-04)
+
+First attempt stopped before any training: case4807 passes, case451 fails exact
+CPU/MPS input-mask equality. For451, residual-map relative L2 7.14e-5 and sigma
+relative2.09e-5 pass; image/length channels match. Preserve failed run in SSD
+`s45-broader-pilot`; do not loosen the exact mask rule. Selection is already fixed.
+
+Registered repair/audit before computation: construct the float32 support mask
+on CPU, then pass that exact mask explicitly to the MPS MotionBlur operator. This
+defines one support convention for CPU/MPS while retaining accelerated gathers/
+scatters. It is a preprocessing implementation change, not a tolerance relaxation.
+On the first three selected contents/draw0 (4807,451,5015), compare canonical-mask
+MPS against CPU with all original §44 tolerances. For451 also preserve unmodified
+MPS comparisons and number of differing input-mask cells to characterize the failure.
+If all three canonical checks pass, repeat §45 in a NEW directory with exactly the
+same selection/seeds/training/gates, canonical support for every new draw. Discard
+no failed artifacts. Otherwise stop this MPS preprocessing path for diagnosis.
+
+§46 passes all three canonical cases: residual relative L2 4.85e-5/5.51e-5/5.33e-5;
+image/mask/length/sigma inputs exact. Native case451 differs in one downsampled
+validity-mask cell; its residual-map difference varies slightly between device runs
+(7.14e-5 initially, 2.09e-4 on audit), still inside the registered continuous-channel
+tolerance. No claim of bitwise deterministic MPS scatter arithmetic. SSD
+`s46-support-parity` preserves results. Proceed with a new §45 canonical directory,
+reusing the original SHA-verified selection file and retaining every failed artifact.
+
+### §45 canonical-run results and stop decision (2026-11-05)
+
+Completed in 36.84 minutes locally, including 23.11 minutes preparation. All 136
+new draws converge and preserve true geometry; the three repeated CPU/MPS checks
+pass. Selection is identical to the stopped attempt. Frozen GDN unchanged. All
+three models receive exactly 20000 batch16 updates (320000 examples per arm).
+
+Training loss reductions pass: control seven-parameter MSE 0.911182 → 0.008848
+(99.03%); broader seven-parameter MSE 0.904069 → 0.028035 (96.90%); broader timing
+MSE 0.809815 → 0.001479 (99.82%). Fitting does not establish useful transfer.
+
+New eight-record screen (records3582,2515,3873,3699,3514,3974,3568,3917):
+
+| Arm | PSNR | Mean gain vs zero | Median gain | Improved | Field MAE px |
+|---|---:|---:|---:|---:|---:|
+| Zero | 28.003738 | 0 | 0 | — | 0.531842 |
+| Initial | 27.996746 | -0.006991 | -0.002949 | 3/8 | 0.537286 |
+| 16-content control | 27.419918 | -0.583820 | -0.034324 | 2/8 | 0.720760 |
+| 48-content full | 27.485203 | -0.518534 | -0.091271 | 2/8 | 0.714670 |
+| 48-content timing | 27.066132 | -0.937606 | -0.444798 | 2/8 | 0.775427 |
+| Physical oracle | 28.838928 | +0.835190 | +0.337768 | 7/8 | 0 |
+
+Both broader-head screens FAIL. Broader full is modestly better in mean than the
+matched 16-content control, but worse than zero correction. On reused §40 fresh16,
+full still gains +0.547269 dB (10/16 improved), confirming a same-content benefit
+that did not transfer reliably. On reused §42 additional8, full mean +0.867135 dB
+but median -0.291567 and only2/8 improved: again a misleading positive mean alone.
+All these are small synthetic development probes with the stated warm-start and
+imperfect-scene-group limitations, not independent real-image efficacy evidence.
+
+**Stop under the user's explicit dead-end condition.** The tested remedies—more
+updates, fresh-corruption diversity, broader content and isolated timing loss—do
+not yield a reliable calibration head. This is a dead end for this sequence of
+local remedies, not proof that every RecipeNet/PMA design is impossible. The data
+do not identify whether the key limitation is image/gyro feature coupling, parameter
+identifiability, supervision that should target fields/images, or synthetic-to-real
+model mismatch. No specific architectural replacement is justified by these tests.
+Do not add PMA on this unstable calibration path or claim real-image superiority.
+The candidate heads remain diagnostic artifacts, not a promoted model.
+
+Artifacts: SSD `s45-broader-pilot-canonical`, with all shards, traces, final heads,
+row metrics, summaries and protocol/source snapshots. Stopped attempt and §46
+repair audit retained. No paid compute or cloud upload, and no CBSD68, real,
+validation102 or sealed-set access during this diagnostic sequence. Prepared CUDA
+smoke remains unlaunched/deferred; there is no pending request to launch it.
+
+Final verification: all65 canonical-run sidecars, all13 stopped-run sidecars and
+all6 §46 audit sidecars verify; original and resumed selections are identical.
+The original warm-start checkpoint hash is unchanged. Eighteen targeted tests,
+changed-file lint/format, diff checks, shell syntax, and wheel/sdist build pass.
+Repository-wide suite/coverage remains unverified; these targeted checks are not
+reported as a full-suite pass. Changes remain local and uncommitted.
+
+## §47 — Joint native-field RecipeNet + image-conditioned PMA (2026-11-05)
+
+User reopened architectural work on both contributions and authorized broad training-data use.
+The §45 parameter-regression failure is not a reason to abandon task-space learning. This local
+pilot uses all 192 already rebuilt training examples (48 contents × 4 corruptions); §45's eight
+reserved development records remain evaluation-only, as do CBSD68, the 102 validation records,
+sealed tests and R20. These eight records have now been inspected in earlier experiments and are
+**development**, not an unbiased final benchmark. No claim of real-image superiority follows.
+
+Before running: initialize RecipeNet from the §32 feature weights but zero its final output layer
+so native correction starts at zero. Mask OIS/pivot; hold timing uncertainty fixed at 1 SD for PMA.
+NativePMA uses the existing weighted SAB/PMA trajectory encoder, at a subsampled 12×12 spatial
+grid for 384 crops, concatenated with pooled RGB features and the current native field. Its
+zero-initialized final convolution emits 16 residual channels bounded by tanh to ±1 full-image
+pixel/component. These are corrections to eight ordered segments, not pooled endpoints.
+Backbone remains frozen, with no feature hooks or weight edits.
+
+Fixed schedule: 384 single-example Adam steps minimizing native-field L1 (RecipeNet and PMA,
+learning rates 1e-4 and 3e-4, gradient clip 1); then 192 steps minimizing masked image L1 plus
+0.05 × native-field L1 at learning rates 2e-5 and 6e-5. Label-derived oracle fields are supervision
+only. Deterministic complete shuffled passes, no checkpoint selection. Field supervision is an
+identifiable task-space target; it does not demand unique recovery of weakly identifiable sensor
+parameters. CPU double geometry, MPS neural adapters, CPU frozen GDN backward (MPS deformable
+convolution backward unsupported). Maximum 60 minutes; nonfinite loss/gradient is a hard failure.
+
+Report zero-field single-image ablation, uncorrected gyro, label-corrected gyro, RecipeNet alone,
+and combined RecipeNet/PMA. Component removal is an inference ablation, not separately trained
+arms. Evaluate final field and image stages on eight fixed training examples and eight reserved
+development records. Record per-frame PSNR, field MAE, residual magnitudes and frozen-backbone
+identity; report average/median gains and counts, not only a favorable mean. This is a feasibility
+pilot; any subsequent broader training must preserve the benchmarking partition.
+
+### §47 measured outcome
+
+`s47-joint-native` completes locally in 292.4 seconds, frozen backbone verified unchanged.
+Development combined PSNR gain versus uncorrected gyro: field stage −0.01259 dB (4/8 improve),
+image stage −0.03290 dB (2/8); RecipeNet alone after image stage −0.02263 dB. Field MAE increases
+from 0.53184 to 0.54723 px. Zero-field GDN is 5.112 dB below gyro, an ablation only. The short
+run establishes mechanics, not effective adaptation. 27 focused tests pass (1 deselected).
+Metadata clarification: `initialized_head()` resets torch RNG to zero; PMA initialization seed
+was therefore **0**, despite the original CONFIG's ineffective pre-load seed=47. Corrected in
+runner metadata for subsequent runs; original snapshot and artifacts preserved.
+
+## §48 — Broader task-space training (2026-11-05)
+
+Before run: extend §47's 192 cached pairs with every eligible existing original training record
+(no-OIS corruption), excluding §42/§45 reserved development cases AND their known scene
+components and gyro-start matches. Preliminary census finds 229 original records across 229
+contents before the gyro-start exclusion (181 contents beyond the initial 48). This uses
+already matched preprocessing, avoiding unnecessary reconstruction. Record exact paths/hashes
+and final counts; do not assume scene-component labels guarantee true source separation.
+Original frame split checks remain enforced. No CBSD68, validation, sealed test or R20 training.
+
+Same architecture and seed-zero initialization as §47; sample contents in shuffled complete
+passes, choosing one of each content's available cached draws uniformly. Train 10,000 field-L1
+steps (1e-4 RecipeNet, 3e-4 PMA), then 458 image-L1 + 0.05 field-L1 steps (2e-5, 6e-5), clip 1.
+No best-checkpoint selection or changes using intermediate development scores. Evaluate the
+same fixed eight training and eight development records at the fixed stage endpoints, with
+all baselines. This is adaptive development, not a final benchmark claim. Keep the 1 px PMA
+component bound and frozen backbone, use local MPS/CPU, 60-minute timeout, no cloud spend.
+This longer broader run addresses §47's two-pass underfitting before judging generalization.
+
+§48 fixed-endpoint attribution (registered while training, before seeing endpoint results):
+recompute the trained PMA with RecipeNet forced to zero on the eight development records,
+for both saved stage endpoints. Report this PMA-only removal ablation alongside RecipeNet-only
+and joint outputs; it is not an independently trained PMA arm. Also record recipe-induced field
+change, PMA residual magnitude and fraction within 1% of the residual cap. No tuning follows
+from this diagnostic within the registered run.
+
+§48 descriptive follow-up (after field endpoint, before image endpoint): probe 16 original
+training records at evenly spaced indices in the saved eligible-record manifest. Compare
+uncorrected, RecipeNet and joint field MAE, and RecipeNet output saturation, for both fixed
+checkpoints. The old eight fit examples are not representative of the expanded training mix;
+this probe diagnoses fitting on added original records without selecting examples by results.
+This is an adaptive descriptive analysis, not a preregistered generalization test.
+
+## §49 — Preserve image detail before PMA residual prediction (2026-11-05)
+
+Implementation audit during §48 identifies a concrete information loss: its image branch
+averages each 32×32 region before applying any learned filters. A unit test confirms that
+orthogonal stripe images with equal cell means become identical features in that branch.
+Replace this branch, behind `NativePMA(detail=True)`, by three stride-2 3×3 convolutions
+(3→8→16→16, GELU), followed by adaptive pooling to the 12×12 set grid. The same test confirms
+edge-orientation information survives and carries gradients. The existing default branch
+remains available for exact old-checkpoint compatibility. The PMA pooling itself remains
+trajectory-conditioned; image features condition its residual readout, not its attention.
+
+Before training: repeat §48's exact dataset, content-balanced schedule, learning rates,
+field/image objectives, zero-output initialization, frozen backbone and fixed endpoints;
+change only the image-feature branch. Save to a separate directory. Include the same
+inference removal ablation and fixed-stride original-training probe. No protected benchmark
+access, no checkpoint selection, and no claims of real-image superiority. This tests a
+specific representation defect rather than interpreting the coarse branch's failure as
+failure of all image-conditioned PMA designs. One seed is exploratory evidence only.
+
+### §§48–49 measured outcomes and decision
+
+Both expanded runs complete: §48 in 1001.0 s; §49 in 975.5 s. Exact original-record manifests
+match: 229 contents, 229 original examples plus 192 rebuilt examples = 421 training examples.
+GDN tensors and checkpoint hash remain unchanged. Final-stage results on the same eight
+reserved adaptation-development records (baseline PSNR 28.00374 dB):
+
+| Variant / inference arm | Mean gain vs uncorrected gyro (dB) | Joint median gain | Joint improved |
+|---|---:|---:|---:|
+| §48 RecipeNet only | −0.27517 | — | — |
+| §48 PMA only, RecipeNet disabled | −0.05855 | — | — |
+| §48 jointly trained RecipeNet + PMA | −0.32248 | −0.04781 | 2/8 |
+| §49 RecipeNet only | −0.42957 | — | — |
+| §49 PMA only, RecipeNet disabled | −0.08424 | — | — |
+| §49 jointly trained RecipeNet + detail-preserving PMA | −0.47706 | −0.09390 | 3/8 |
+
+These are **inference removal ablations**, not separately trained component arms. Joint field
+MAE worsens from 0.53184 px to 0.66053 (§48) / 0.66391 (§49). Neither variant reaches the PMA
+residual cap on the eight development records. RecipeNet remains the larger source of the
+observed regression; PMA does not rescue it. The physical-label oracle gives +0.83519 dB on
+these records; this is not the different §34 102-record +0.51 dB experiment.
+
+The fixed-stride 16-original-training-record probe distinguishes fitting from transfer: field
+MAE improves from 0.62111 to 0.28032 (§48) and 0.36245 (§49). The eight old cached fit probes,
+however, worsen in image PSNR by 0.89427 and 0.91442 dB. The expanded mixture is not uniformly
+fit, and one seed/small development set cannot establish an architecture ranking. §47 versus
+§48 changes both data and training budget; it does not show that more data itself causes harm.
+The stripe test establishes retained information, not improved restoration performance.
+
+Decision: stop these tested candidates at the failed transfer check; do not promote either
+checkpoint, tune on CBSD68/sealed tests, or claim a real-image or dedicated blind-baseline win.
+No paid compute was used. The result does not prove native gyro adaptation impossible. More
+synthetic fitting alone is not evidence that the modules will transfer, and these results do
+not establish a defensible next architecture change. The benchmarking partitions remain
+reserved. The zero-field GDN control is only a removal ablation, not a competitive trained
+single-image deblurring model.
+
+Code: `native_adapter.py`, `s47_joint_native.py`, `s48_native_attribution.py`,
+`s48_training_probe.py`. Consolidated provenance and full fixed-endpoint summaries:
+[`reports/s47-s49-native-adaptation.json`](../reports/s47-s49-native-adaptation.json).
+SSD artifacts: `benchmarks/s47-joint-native`, `s48-broad-joint-native`,
+`s49-detail-joint-native`; all saved SHA sidecars verified. Thirty focused tests pass
+(one deselected), Ruff/format checks and `build --no-isolation` pass. This is not a full-suite
+coverage claim. All checkpoints and failed outcomes are retained for review.
+
+## §50 — Matched partial-backbone fine-tuning and real development (2026-11-05)
+
+User explicitly authorizes the proposed fine-tuning comparison. This supersedes the earlier
+backbone-freeze restriction **for this experiment only**; the published checkpoint stays intact.
+Real development uses the ten existing `calibration` scenes in `reports/gbr-splits.json`,
+previously used for registration, not R20/monitor or sealed scenes. No real ground truth exists:
+report NIQE-MATLAB, TopIQ-NR and paired images descriptively, never real PSNR or proof of a win.
+Evaluate the existing §49 final modules with the published frozen backbone before any new
+training. Use full 1000×760 frames, native fields at half resolution, and a roughly 32-pixel PMA
+cell spacing (ceil(H/32) × ceil(W/32)); preserve full-image displacement units. Check zero native
+field correction against the published real-data field port. Recipe maps use the established
+one-stage CG preprocessing with CPU-canonical support, MPS arithmetic, fixed CG300/rtol1e-5.
+
+Three matched arms, same 421 examples/229 contents as §49, same case-balanced order, 458 steps,
+batch 1, same published GDN initialization:
+- `backbone`: train gyro layers on uncorrected native fields, masked image L1.
+- `joint`: train those same layers + identity-initialized RecipeNet/PMA, image L1 + 0.05 field L1.
+- `frozen`: same identity-initialized modules and loss as joint, GDN entirely frozen.
+Recipe feature initialization remains §32, with final recipe output zeroed; PMA uses §49's
+pre-pooling detail branch and zero residual output. No regressing §49 module weights initialize
+new training. Backbone Adam lr 1e-5, module Adam lr 1e-4 (10× ratio), clip each parameter group
+at norm 1; optimizer states independent per arm. No endpoint selection or intermediate tuning.
+Trainable backbone allowlist: `intro_gyro`, `gyro_refine_blks`, and the deformable-convolution
+`offset_conv` / `modulator_conv` inside the gyro-deblurring blocks. Image encoders, decoders,
+regular deformable kernels, NAF blocks and all buffers remain frozen. Keep backbone eval mode
+throughout, including BatchNorm buffers. Save the explicit parameter list and assert every
+other state tensor unchanged. CPU backbone backward (MPS deformable backward unsupported), MPS
+modules; no cloud spending. A two-hour process cap includes preparation and three arms.
+
+Evaluate fixed synthetic eight development records and eight original cached fit examples,
+plus the same ten real calibration scenes for each final arm. Joint vs backbone-only is the
+primary contribution comparison; matched frozen vs joint isolates partial unfreezing. Include
+prior §49 as historical context only, since its budget differs. Save blind pair strips and keys
+for human review; automatic NR metrics alone cannot establish restoration fidelity. Promotion
+requires at least positive mean/median synthetic gain over the fine-tuned control and 6/8
+improved, followed by consistent real-development evidence; full-backbone unfreezing is not
+automatic. Final benchmarks (CBSD68, 102 validation frames, R20, sealed data) stay reserved.
+
+§50 pre-training implementation amendment: the real published generator inverts
+homographies in float32 at original camera resolution; the differentiable path
+uses float64 at image resolution. Scene 003 has identical sampled rates, but the
+negative-time segments differ by up to 0.01875 px (positive segments <0.0003 px).
+To preserve the exact released baseline without changing the differentiable
+correction, real fields are anchored as `V_published + (V(theta)-V(0))`.
+Zero correction must match the published field bit-for-bit. The raw discrepancy
+is recorded for every scene. Synthetic training is unchanged.
+
+§50 device amendment before training: MPS rejects non-divisible adaptive pooling
+for the full real frames. Full-frame PMA inference therefore runs on CPU, with
+identical weights/operations; RecipeNet stays on MPS. The 384-pixel training path
+remains MPS. The initial real preparation is reused with verified SHA sidecars.
+
+### §50 outcome (2026-11-05): complete, no promotion
+
+Artifact root: `/Volumes/PortableSSD/Zohar Research/benchmarks/s50-partial-joint-anchored`.
+Consolidated paired results: `reports/s50-partial-joint.json`. All three arms ran
+458 steps over the same order of 421 examples/229 contents. Training plus evaluation
+completed in 2122.3 seconds after the preparation restart. Each tunable arm changed
+only its 26 allowlisted tensors (1,304,977 parameters). All remaining parameters
+and buffers were identical; the frozen arm and published checkpoint were unchanged.
+
+| Arm | Fit8 ΔPSNR | Dev8 ΔPSNR | Dev median | Dev improved |
+|---|---:|---:|---:|---:|
+| Backbone-only | +0.157780 | −0.069855 | −0.073825 | 3/8 |
+| Joint RecipeNet/PMA + partial backbone | +0.151346 | −0.078296 | −0.078170 | 3/8 |
+| RecipeNet/PMA, frozen backbone | +0.045077 | −0.001222 | −0.006173 | 2/8 |
+
+Deltas above are against published GDN. Primary joint-versus-backbone comparison:
+**−0.008441 dB mean, −0.010241 median, only 2/8 improved**. The promotion gate fails.
+Development field MAE: base/control .531842, joint .543227, frozen .544799.
+This experiment improved fitting performance but did not transfer to development.
+It does not justify full-backbone unfreezing or replacement of the published model.
+This is a one-seed small-development result, not proof that adaptation cannot work.
+
+All endpoints and the previous §49 model were evaluated on the ten real calibration
+scenes (003,009,037,044,056,060,062,078,096,099), at full 1000×760 resolution.
+
+| Arm | NIQE ↓ | TOPIQ ↑ |
+|---|---:|---:|
+| Published | 6.373499 | .300612 |
+| Prior §49 | 6.340210 | .299217 |
+| Backbone-only | 6.323445 | .302237 |
+| Joint | 6.321558 | .302331 |
+| Frozen modules | 6.362446 | .301178 |
+
+These are descriptive no-reference scores, not ground-truth restoration measures.
+Joint vs backbone-only changes the mean encoded image by just .18836/255;
+NIQE differs by −.001888 and TOPIQ by +.0000937. Inspection of blinded scene 062
+shows no decisive advantage; prior §49 scenes 003/062 also show no decisive win.
+Full-resolution PNGs and blinded strips with separate keys are saved under the
+artifact root. No real superiority over a dedicated single-image model is established:
+that baseline was not part of this diagnostic. CBSD68, synthetic val102, R20 and the
+sealed real scenes were not evaluated in §50.
+
+Implementation checks: nine focused tests passed. Full-frame PMA CPU inference
+is deliberate because MPS lacks non-divisible adaptive pooling; synthetic training
+remains on MPS for modules and CPU for GDN backward. The real native-field precision
+explanation was checked by re-running the released field in float64: maximum
+scene-003 discrepancy fell to 2.3842e−7 px. Exact released-field anchoring preserves
+the baseline and differentiation without editing vendor code.
+
+Post-run integrity: all 91 artifact SHA-256 sidecars verified (excluding macOS
+AppleDouble metadata files). Ruff lint/format and `git diff --check` passed.
+Checkpoint and evaluation-file hashes are included in the consolidated report.
+
+## 51 — Astra direct code/weight edits without training (2026-11-05)
+
+User authorized an Astra-led experiment after discussing weight-space programming.
+An actual `gpt-6-astra` collaborator inspected the repository/checkpoints, proposed
+three interventions, implemented the mass-aware SAB helper, and reviewed evaluation
+semantics. This is distinct from the Adam-based §§47–50 runs. Pre-registration:
+`reports/s51-preregistration.json`; results: `reports/s51-astra-direct-edits.json`.
+
+The audit found two existing trained branches, not one all-components checkpoint:
+§32 RecipeNet → corrected operator → parameter predictor → CG → DRUNet → refiner;
+§50 RecipeNet → native-field PMA → partially adapted GDN. Native eight-segment
+CMF increments and the R1 exposure operator have different integration conventions.
+A direct splice would require a tested geometric adapter and new validation, so this
+experiment evaluates the branches independently and makes no serial-chain claim.
+
+Fixed edits: halve RecipeNet's final weight and bias (both branches); halve §32
+refiner's final weight and bias; add log knot mass to SAB attention logits before
+PMA (native branch). The last edit preserves confidence through self-attention,
+including invariance to splitting an identical knot while preserving total mass.
+Defaults and original checkpoint files remain unchanged. Candidate helpers and
+edited head tensors are retained under the SSD `benchmarks/s51-astra-direct-edits`.
+
+Eight reused synthetic development crops, ten full real calibration images; no
+CBSD68, validation102, monitor20, or sealed70. No optimizer or backward calls.
+86/100 registered restorer forwards: 54 GDN and 32 CG/DRUNet (16 initial plus 16
+verification repeats). Initial refiner algebraic results retained in
+`algebraic_precheck`; final rows execute the actual half-weight refiner and agree
+with the algebraic prediction within 1.1921e−7. All 32 CG solves converged.
+The original predictor valley/cap and spatial denoiser noise map were preserved.
+Chain candidates share the same intersection mask and central 256² scoring region;
+native uses the existing §50 mask. Absolute PSNR across branches is not comparable.
+
+| Branch/edit | Mean ΔPSNR | Median ΔPSNR | Improved |
+|---|---:|---:|---:|
+| Native: half RecipeNet output weights | +0.001471 | +0.001215 | 5/8 |
+| Native: mass-aware SAB | −0.0000026 | −0.0000019 | 2/8 |
+| Chain: half RecipeNet output weights | −0.028522 | −0.014729 | 3/8 |
+| Chain: half refiner output weights | −0.059456 | −0.025125 | 0/8 |
+
+Native half-recipe passes the registered sign screen, but the tiny magnitude is
+not evidence of a useful advance. Real calibration means, baseline/half-recipe/
+mass-aware SAB: NIQE 6.321485/6.322636/6.321929 (lower better), TOPIQ
+0.302331/0.302169/0.302327 (higher better). Mean encoded image differences from
+baseline: 0.09089/255 and 0.0000928/255, respectively. These no-reference metrics
+cannot establish real superiority; both aggregates move slightly in the wrong
+direction. Twenty blinded candidate/baseline strips and a separate key are saved.
+
+Decision: no promotion and no further blind weight-scaling search from this batch.
+This is negative evidence for these fixed edits on these checkpoints, not a general
+refutation of Astra-assisted optimization. A full serial chain remains future work.
+
+Validation: 13 focused tests pass with 100% statement/branch coverage on the SAB
+helper and native adapter. Tests include uniform parity, split-mass invariance,
+invalid inputs, nested and exceptional context restoration, and native interfaces.
+Ruff and whitespace checks pass. Wheel/sdist build succeeds with the existing local
+environment (`--no-isolation`); isolated dependency installation could not complete.
+
+## 52 — Unified RecipeNet/PMA/restorer/denoiser/refiner (2026-11-05)
+
+User explicitly requested building, training, and testing the unified chain after
+§51 exposed the separate branches. Implemented `gyrorestore.unified`:
+RecipeNet → eight ordered native displacements + bounded NativePMA → GDN →
+frozen gamma-domain DRUNet with a learned convex trust coefficient → fresh
+linear-RGB Refiner. One state dict contains all 49,699,087 parameters, including
+the frozen pretrained components. The refiner is the existing non-FFT architecture
+(width16, encoder1/1/2, decoder1/1/1, middle2), freshly initialized for this new
+input distribution. Its input is only the denoised/restored image, without an
+observation shortcut. The old CG-specific refiner weights are not reused. The
+native path avoids an unverified native-field-to-R1 operator conversion.
+
+DRUNet converts linear RGB to gamma2.2 and back; its noise level uses a capped
+observation-derived delta-method estimate, never the sharp target. Denoiser trust
+and the refiner output initialize to zero, preserving published GDN exactly.
+Gradients pass through all stages, including the frozen DRUNet. CPU deformable
+convolution and MPS learned modules are connected without detaching the graph.
+Full-frame PMA uses CPU because of MPS adaptive-pooling restrictions.
+
+The pre-registered pilot (`reports/s52-preregistration.json`) has two arms:
+full unified gyro and matched zero-field. Both start identically and receive
+229 updates in the same order, one sampled draw for each of 229 contents from the
+421-example training pool. Thus not every corruption draw is visited in this first
+pass. Each arm trains the refiner and denoiser trust at LR1e−4 and the same 26 GDN
+parameters as §50 at LR1e−5; the gyro arm additionally trains RecipeNet and PMA
+at LR1e−4. Frozen GDN parameters and all DRUNet weights remain exactly unchanged.
+Loss: final masked linear L1 + 0.1 intermediate GDN L1 + 0.05 oracle-field L1
+for the gyro arm. No OIS-scale correction is learned. The zero-field control
+is a gyro ablation of a gyro-pretrained network, not an independent strong
+single-image deblurring model.
+
+Hardware smoke: two updates per arm, then complete artifact reload. Actual full
+run: 985.45 seconds, 458 total updates. Image-only gradient norms at step1 were
+0.004857 for RecipeNet and 0.027549 for PMA, confirming that the end loss reaches
+both contributions. All reported endpoints are complete-checkpoint reloads.
+
+| Development comparison (8 reused crops) | Mean ΔPSNR | Median ΔPSNR | Improved |
+|---|---:|---:|---:|
+| Unified final vs published GDN | +0.000903 | −0.009544 | 4/8 |
+| Unified GDN stage vs published GDN | −0.002515 | −0.018964 | 4/8 |
+| Added denoiser blend vs unified GDN stage | +0.001974 | +0.002054 | 8/8 |
+| Added refiner vs denoiser blend | +0.001444 | +0.002210 | 5/8 |
+| Unified final vs matched zero-field final | +4.659200 | +4.265202 | 7/8 |
+
+Final fitting-subset gain: +0.245430 dB (median +0.140343, 7/8). Final development
+PSNR: 28.00464 dB. The registered gate requires positive mean and median and at
+least 5/8 improvements against published GDN and against the control. It fails
+against published GDN. The large zero-field gap primarily reflects the existing
+gyro-conditioned backbone; it is not evidence of our incremental contribution.
+
+Real calibration10 full-frame means, published/unified/zero-field:
+NIQE 6.373499/6.370477/7.181740 (lower better); TOPIQ
+0.300612/0.302797/0.191480 (higher better). Unified mean encoded change from
+published GDN is 0.7490/255. Tiny favorable no-reference changes do not establish
+real-image superiority. Twenty blinded comparison strips, separate keys, and
+all restored/blended/final images are saved on SSD. The scene003 comparison was
+visually inspected; no strong improvement claim is made.
+
+Learned denoiser trust: 0.021098 (gyro), 0.020658 (control). These small values are
+also constrained by zero initialization, LR1e−4, and only 229 updates; they are
+not evidence that an optimally trained chain should use only 2% denoising.
+
+Decision: the requested unified chain now exists and has been jointly trained
+and evaluated. This is a completed first pilot, not convergence training and not
+a promoted model. CBSD68, validation102, monitor20, and sealed70 remain reserved
+because the development gate failed. Generalization remains unresolved.
+
+Validation: 17 focused tests, 100% statement/branch coverage on the unified module,
+native adapter, and prior SAB helper; lint/format/whitespace checks and local
+wheel/sdist build pass. The standalone loader validates the artifact hash and
+reconstructs the architecture without the old initialization checkpoints. Both
+complete checkpoints reproduce scene003's final encoded image bit-for-bit.
+Results: `reports/s52-unified-native.json`; artifacts and complete checkpoints:
+`/Volumes/PortableSSD/Zohar Research/benchmarks/s52-unified-native`.
+
+## §53 — Component readiness audit and training-only trust fit (2026-11-05)
+
+The §52 chain is functional, but historical logs and current ablations do not
+establish that every component is best-performing or converged. Audited the
+historical RecipeNet/PMA, native adaptation, backbone tuning, denoiser, and
+refiner evidence against the actual code and saved artifacts. The stopped §21
+blend sweep was not mined for a retrospective winner.
+
+Eight existing development cases were evaluated with fixed component removals.
+These are interventions in the same checkpoint, not separately retrained arms.
+All checkpoint tensors were verified unchanged after the audit.
+
+| Intervention relative to full §52 chain | Mean PSNR change (dB) | Wins |
+| --- | ---: | ---: |
+| RecipeNet correction off | +0.004097 | 4/8 |
+| PMA correction off | −0.000039 | 4/8 |
+| Both corrections off | +0.003843 | 4/8 |
+| Published GDN weights restored | +0.003365 | 4/8 |
+| Refiner off | −0.001444 | 3/8 |
+| Denoiser trust fixed to 0.25 | +0.017877 | 8/8 |
+| Denoiser trust fixed to 1 | +0.034197 | 6/8 |
+
+RecipeNet transfer remains unresolved. Its uncertainty head is computed but
+unused in this chain: the two scale tensors did not change, and trajectory
+uncertainty is fixed to 1. PMA has the correct bounded, ordered native interface,
+but its incremental restoration benefit is negligible here; field MAE worsens
+from 0.531842 px with both corrections off to 0.542979 px with both on. Published
+GDN remains the supported reference. The frozen pretrained DRUNet is a
+defensible initialization, but historical DPIR evidence does not validate the
+exact post-GDN noise heuristic. The fresh width16 refiner trained all 178 tensors,
+but 229 updates do not establish convergence or optimal capacity.
+
+The balanced pass visited 229 examples from a 421-example pool (229 contents),
+leaving 192 draws unvisited. Backbone gradients clipped on 44 steps. The trust
+scalar increased on every consecutive transition and ended at 0.021098: this
+was evidence of an unfinished optimization schedule, not an optimal 2% blend.
+Per-step losses on changing examples cannot establish a learning-curve plateau.
+
+A separate registered diagnostic fitted only this scalar on 16 existing training
+examples for 128 steps at LR 0.01, freezing every network tensor. The endpoint was
+0.722484. Reloading its complete checkpoint gave +0.035766 dB versus §52 on
+development (median +0.040174,6/8), and +0.036669 dB versus published GDN
+(median +0.016348,4/8). It still fails the 5/8 gate against published GDN.
+Real calibration 10 NIQE worsened from 6.370477 to 6.901068 while TOPIQ improved
+from 0.302797 to 0.315009. The scene003 comparison shows smoothing without an
+unambiguous quality win. No model was promoted. Network weights and the original
+§52 checkpoint are preserved; the scalar candidate is separate.
+
+Split erratum: the actual `reports/gbr-splits.json` contains 10 calibration,
+20 monitor, and 69 sealed scenes. Earlier labels of sealed 70 were incorrect.
+R20 is an established development monitor, not sealed. This audit used the
+existing development 8 and calibration 10 only; benchmark isolation is unchanged.
+Frozen historical run artifacts are retained without rewriting their labels.
+
+Validation:7 focused tests pass, with 100% statement/branch coverage of the unified
+module; lint/format, whitespace checks, and wheel/sdist build pass. Tests include
+exception-safe ablation restoration and an analytic bounded scalar optimum.
+Readiness and detailed results: `reports/s53-readiness.json`,
+`reports/s53-component-audit.json`, and `reports/s53-trust-fit.json`.
+Plans and runners: `reports/s53-component-audit-plan.json`,
+`reports/s53-trust-fit-plan.json`, `examples/s53_component_audit.py`, and
+`examples/s53_fit_trust.py`. SSD artifacts are under
+`benchmarks/s53-component-audit` and `benchmarks/s53-trust-fit`.
+
+## §54 — Staged component optimization with a post-only control (2026-11-05)
+
+Following §53, implemented and completed a fixed local CPU/MPS schedule in
+`reports/s54-preregistration.json`. This is an optimization/transfer diagnostic,
+not a convergence or SOTA result. No development checkpoint selection occurred.
+The initial chain exactly reproduces published GDN. Published GDN and pretrained
+DRUNet remain frozen throughout; RecipeNet's unused scale head is explicitly
+frozen and excluded from all optimizers.
+
+All 421 training draws from 229 contents are visited exactly once per shuffled
+pass. RecipeNet receives two supervised active-label MSE passes at LR 1e-4;
+PMA receives two native-field L1 passes at LR 1e-4 with RecipeNet frozen; one joint
+motion pass uses image L1 + .05 field L1 + .01 calibration MSE, with RecipeNet
+LR 1e-5 and PMA LR 3e-5. Image-only gradients to both modules are verified nonzero.
+Then two independent post-stage arms each receive two passes: the full motion
+chain and published GDN without RecipeNet/PMA corrections. They share fresh
+refiner initialization and exact sample order, with refiner LR 1e-4 and scalar
+LR .01. The post-only control still uses gyro through GDN; it is not a single-image
+baseline. Total optimization: 3,789 updates, 1,585.24 seconds including evaluation.
+
+Eight fixed fitting draws and eight existing development cases are probed at
+stage boundaries and the joint midpoint. Complete checkpoints include optimizer
+states and exact orders. No benchmark or sealed image is used to adjust the run.
+
+| Development comparison at fixed endpoint | Mean PSNR change (dB) | Median | Wins |
+| --- | ---: | ---: | ---: |
+| Motion stage vs published GDN | −0.019246 | −0.012636 | 3/8 |
+| Full chain vs published GDN | +0.011379 | −0.000146 | 4/8 |
+| Post-only control vs published GDN | +0.030202 | +0.023086 | 6/8 |
+| Full chain vs post-only control | −0.018823 | −0.011730 | 3/8 |
+| RecipeNet removed from full chain | +0.013108 | +0.001441 | 5/8 |
+| PMA removed from full chain | +0.006179 | +0.003936 | 5/8 |
+
+RecipeNet's fixed fitting calibration MSE does not decrease: .998921 initially,
+1.000482 after supervised warm-up, 1.001129 after the joint stage. PMA field fitting
+reduces fitting-probe field MAE from .449167 to .443617 px, but development MAE
+increases from .535002 to .539786 px. The joint endpoint reaches .543366 px on
+development versus the uncorrected .531842 px. These probes do not demonstrate
+useful transferable calibration. They also do not establish the optimum of these
+architectures or replace a full training-set learning curve.
+
+The full-chain denoiser trust reaches .803974 (control .803046); its previously
+slow scalar schedule is addressed. On development, the denoiser blend adds
+.038760 dB over the motion/GDN stage, while the refiner subtracts .008135 dB
+(1/8 PSNR wins), though refiner L1 improves by .00002448. The objective/metric
+difference must be retained: an L1-trained refiner is not thereby a PSNR improvement.
+
+Real calibration10 means:
+
+| Model | NIQE (lower better) | TOPIQ (higher better) |
+| --- | ---: | ---: |
+| Published GDN | 6.373499 | .300612 |
+| Full chain | 6.903198 | .315955 |
+| Post-only control | 6.943625 | .314146 |
+
+NR metrics disagree relative to published GDN. Visual comparisons for scenes 003
+and 062 show stronger smoothing, with blur/ghosting remaining; no clear deblurring
+superiority is established. Both fixed endpoints are retained without promotion.
+The registered full-chain development gate fails. CBSD68, validation102, R20 and
+sealed69 remain untouched. Repeated development8 is not confirmatory evidence.
+
+Validation: 20 focused tests pass, including complete draw coverage, disjoint
+optimizer groups, frozen uncertainty, analytic active-label loss and strict paired
+case matching; unified/native-adapter statement and branch coverage is 100%.
+Lint, formatting, whitespace checks and wheel/sdist build pass. Frozen tensors
+match exactly. Cached post training and actual inference agree after checkpoint
+reload; separate standalone loaders reproduce real scene003's encoded outputs
+bit-for-bit for both complete models. All 962 artifact sidecars verify, and the
+original §52 checkpoint hash is unchanged.
+
+Results: `reports/s54-staged-chain.json`; runners `examples/s54_staged_chain.py`,
+`examples/s54_summarize.py`, and `examples/s54_plot.py`; tests `tests/test_s54.py`.
+All checkpoints, curves, optimizer states, real outputs and SHA sidecars are under
+`/Volumes/PortableSSD/Zohar Research/benchmarks/s54-staged-chain`.
+The next scientific bottleneck is transferable motion calibration; this result
+does not justify extending joint training on the assumption that it will fix it.
+
+## §55 — DRUNet interface carry-over audit (2026-11-05)
+
+User requested verification of colour/unit conversion and historical details.
+Read-only instrumentation of the actual §54 full checkpoint on the existing real
+calibration10 captures DRUNet's four-channel input and output. Independent NumPy
+references verify power-gamma encoding, normalized scalar sigma, and inverse
+encoding: maximum image/inverse errors 1.1921e-7; sigma error 3.7253e-9. Padding
+is to multiples of eight and cropped back. The checkpoint hash is unchanged.
+No training or held-out evaluation occurred. Runner and report:
+`examples/s55_interface_audit.py`, `reports/s55-interface-audit.json`.
+
+The basic linear -> gamma2.2 -> DRUNet -> linear conversion is present. This is
+an approximate display transfer, not exact piecewise sRGB. The published real
+preparation uses rawpy `ColorSpace.raw`, camera WB and gamma(1,1); no explicit
+camera-RGB-to-sRGB matrix surrounds DRUNet. Consequently gamma correctness alone
+does not establish a match to the prior's full colour distribution.
+
+Historical noise calibration was not fully carried over. The cached real items
+use blind_sigma with a floor, not DNG NoiseProfile (§23), and do not estimate
+residual noise after GDN. All ten cached sigma_n values equal .03 (7.65/255).
+The current observed-image median-Jacobian rule produces sigma_u of
+6.29095..15.74361/255. Its25/255 cap is therefore inactive on these ten images.
+It differs from historical gB's restored-image channel-mean Jacobian, mean after
+clipping, epsilon .001 and50/255 cap. Correct units do not validate this estimator.
+Any DNG-based replacement must account for preprocessing/noise propagation;
+using the raw sensor coefficients directly after GDN would also be unvalidated.
+
+The denoised branch floors linear values at .001 and has no upper clamp or
+out-of-range pass-through. Actual gamma inputs reach1.07153; at most .09180% of
+restored scalar values exceed1, and .07684% are negative. This revisits §22's
+range concern, but its pass-through variants were not established as adopted
+fixes. It is not evidence that these small fractions explain the measured failure.
+
+Preserved safeguards include scalar (constant) noise conditioning, pinned frozen
+pretrained DRUNet, native ordered motion-field semantics and real anchoring,
+fixed intrinsics, disabled OIS/pivot outputs, consistent evaluation masks and
+frozen unused uncertainty. CG-specific solver remedies are not automatically
+requirements of this native GDN path. No claim is made that every historical
+assumption has now been physically calibrated. Tests:25 passed, one MPS test
+skipped in the sandbox; the actual checkpoint instrumentation above ran on MPS.
+
+## §56 — Separate descriptive and operator PMA roles (2026-11-05)
+
+User requested both roles and a four-arm ablation with RecipeNet and the refiner.
+This implementation returns to the original §32 model-based chain, without GDN:
+RecipeNet → corrected sampling homographies H′ → one CG solve → frozen DRUNet
+(with the existing gamma/noise conversion) → refiner. The learned sigma/c
+predictor remains present. Neither legacy physics nor historical gated code is
+modified; new modules wrap the existing heads.
+
+**Descriptive PMA:** four fixed learned queries pool mass-biased, time-tagged
+patch sampling trajectories and local observation features. A zero-initialized
+projection adds the resulting channels to the refiner's first feature map. It
+does not alter the physical integration. Pooling has linear complexity in the
+number of exposure samples; there is no quadratic self-attention block.
+
+**Operator PMA:** an independent PMA supplies trajectory context to per-time
+scores. Scores are bounded by ±log(2), interpolated across image pixels, then
+converted to alpha_j(p) = w_j exp(score_j(p)) / sum_k w_k exp(score_k(p)).
+Zero scores reproduce the baseline. Zero physical masses remain zero. Weights
+are nonnegative and sum to one at each observation pixel; homographies keep
+their time order. This changes exposure weighting, not the geometry or sample
+count. Spatial reweighting is an effective blur-model correction hypothesis,
+not a claim that a real camera has a different shutter curve at every pixel.
+
+The operator is fixed during each linear solve. Its transpose applies weights
+before scattering, and its normal diagonal includes cross-pose terms. A custom
+implicit backward differentiates both pose and weight changes. Like the old
+chain, masks and operator-derived noise diagonals are detached; residual features
+carry image gradients but no direct operator-parameter gradient. Empty live data
+support fails closed. Tests compare against an independent grid_sample dense
+matrix and differentiable dense solve, including cache/gather/streaming paths.
+
+Ten focused tests pass with 100% statement/branch coverage of both new modules.
+Original-chain equivalence, both-branch image gradients, role isolation, exact
+checkpoint round trips, frozen denoiser and odd-size padding are covered. Actual
+MPS/pretrained smoke on training case4541 converges in all four arms (32 forward,
+9 refine, 39 adjoint iterations). Forward/backward costs2.44–4.55 seconds; largest
+zero-init cross-arm difference1.014e-6. At initialization the zero projections
+receive gradients first; their encoders start receiving gradients after these
+projections open. This is expected, not evidence of a disconnected branch.
+
+Pre-registered mechanics: `reports/s56-preregistration.json`. Fixed subsequent
+pilot: `reports/s56-pilot-plan.json`,64 matched updates per arm on64 corruption
+draws from16 training frames; same trained baseline and eight development cases.
+The calibration coefficient is fixed on training-only initial measurements.
+The ten original Recipe outputs remain intact for baseline parity. Zero-shot
+calibration and benefit on real photographs remain hypotheses. Existing colour,
+noise-model and dataset-renderer limitations are not solved by adding attention.
+
+**Fixed pilot result:** all256 updates completed, with every forward, refine and
+adjoint solve converged; frozen DRUNet tensors were checked unchanged per arm.
+Initial development mean24.47935 dB; the jointly trained baseline24.45812 dB.
+Relative to that trained baseline:
+
+| Arm | Fit16 Δ PSNR | Dev8 Δ PSNR | Dev median Δ | Dev wins |
+| --- | ---: | ---: | ---: | ---: |
+| Descriptive PMA | −0.07686 | −0.40315 | −0.18208 | 0/8 |
+| Operator PMA | +0.00384 | −0.00525 | −0.00272 | 2/8 |
+| Both | −0.07322 | −0.40645 | −0.18518 | 0/8 |
+
+The within-combined removals isolate a substantial direct descriptive effect:
+keeping only the operator PMA recovers0.40767 dB relative to both, while removing
+only the operator recovers0.00326 dB. Removing both recovers0.41229 dB. The shared
+components learned by the combined model are therefore not the main source of
+this endpoint regression. This does not establish that descriptive attention is
+fundamentally unhelpful; it failed this short initialization/schedule, including
+on the fitting probes. A training-only conditioning/step-size diagnostic is more
+justified than scaling up this recipe unchanged. None passes the registered
+positive-mean/median and≥5/8-win screen. No endpoint is promoted, no real-image
+improvement or zero-shot calibration is claimed, and no benchmark was opened.
+
+Reproduction: `examples/s56_dual_pma.py`, `examples/s56_verify.py`,
+`examples/s56_summarize.py`; artifacts in SSD`benchmarks/s56-dual-pma-pilot`;
+summary and hashes in`reports/s56-dual-pma.json`. The original trained chain vs
+new baseline also agrees on an actual MPS crop within9.537e-7
+(`reports/s56-legacy-parity.json`). Focused checks13 passed; new production modules
+100% statement/branch coverage. Full suite672 passed with6 skips and20 slow tests
+deselected; its code-map failure was fixed and rerun. Broad coverage is87.98%,
+below the repository100% gate, in other modules. Existing global lint35 errors
+and3 formatting failures remain; all new code passes lint/format. Wheel/sdist
+build succeeds. These broader gate limitations must not be described as a clean
+repository-wide pass.
+
+## §57 — Post-filter sweep on the exact original real gallery (2026-11-05)
+
+User explicitly requested filters on the Claude gallery “GyroBlur-Real: ours vs
+GyroDeblurNet.” Direct browser inspection was unavailable; the user supplied its
+identity. Local `benchmarks/r20-gallery/rows.jsonl` matches exactly: TopIQ means
+ours0.373926/GDN0.333927,13/20 wins; NIQE4.794639/4.634768,7/20 wins. The source
+is the original pretrained gamma-wrapped DPIR output, not the newer trained
+§54/§56 chain. All20 monitor scenes are already-exposed development data. No
+sealed69 images or synthetic benchmarks were accessed; no training was performed.
+
+Ran41 independent filter settings across15 families: Gaussian, explicit linear-
+light Gaussian controls, median, bilateral, TV, wavelet soft thresholding, NLM,
+self-guided, blurry-observation-guided, directional Gaussian, smooth Fourier
+low-pass, Laplacian-penalty smoothing, local median/MAD range clamping, unsharp
+negative control, and frozen pretrained DRUNet at5/15/25 normalized sigma units
+of1/255. Most filters act on the saved display-encoded PNGs. DRUNet receives those
+encoded values directly, without applying gamma twice. Filtering cannot undo
+information lost by the originals' clipping/quantization. Directional filters
+use fixed image-axis angles, not gyro directions; these spectral post-filters
+are not an inverse of the gyro operator or an estimated nullspace penalty.
+
+All820 outputs and60 unchanged references decode correctly; hashes confirm
+originals unchanged and every filtered PNG matches its recorded hash.41 numerical
+filter tests and the source-distribution test pass. Viewer JavaScript syntax and
+DOM-simulated selector/crop/overview/download/wipe handling pass; native browser
+UI inspection was blocked by missing Computer Use permission. Contact sheets
+were visually inspected. The offline viewer has no external dependencies or
+uploads. Results: `reports/s57-output-filters.json`; scope recorded beforehand in
+`reports/s57-filter-plan.json`. Local deliverable:
+`/Users/zoharsorek/thesis/artifacts/real-filter-sweep/index.html`.
+
+Descriptive means over20 scenes, relative to the original output:
+
+| Setting | Gradient energy retained | Flat-region band energy retained |
+| --- | ---: | ---: |
+| Gaussian sigma1px | 60.9% | 45.4% |
+| Gaussian sigma4px | 14.5% | 3.9% |
+| TV weight0.06 | 69.5% | 56.8% |
+| NLM h0.08 | 78.5% | 65.8% |
+| Blurry-guided radius4, epsilon0.001 | 28.7% | 7.7% |
+| Smooth low-pass cutoff0.08 cycles/px | 36.6% | 15.7% |
+| Additional DRUNet sigma15/255 | 96.8% | 95.1% |
+
+These are not quality rankings: both energies include genuine structure, and
+strong smoothing lowers the ripple statistic by design. Visual inspection of
+fixed crops in027 and063, plus an additional lettering crop in027, shows the
+tradeoff: strong Gaussian/guided smoothing reduces oscillations but loses detail;
+TV/NLM preserve more edges without repairing the large duplicates; the extra
+DRUNet largely retains the malformed structures. Some wavelet settings introduce
+block-like texture. This supports investigating the reconstruction/model rather
+than treating generic post-filtering as a demonstrated cure. It does not prove
+which solver/model defect is dominant, nor establish that every filter fails in
+every image. All variants remain available for user visual comparison; no
+TopIQ/NIQE or PSNR-based winner is claimed and nothing is promoted.
+
+## §58 — Operator sampling diagnostic (7 November 2026)
+
+User authorized the proposed spatial/temporal sampling test after §57's output
+filters failed to repair the large real-image structures. The exact gallery
+uses eight-stage DPIR; it is not the newer one-stage trained chain. This
+experiment isolates the old restorer on two existing R20 monitor crops (027,
+063), with a one-stage first-DPIR-stage control. No RecipeNet/PMA/refiner training
+or held-out benchmarking occurs.
+
+Fixed comparison: baseline; spatial 2×2 midpoint integration over each output
+pixel; fourfold temporal intervals; both. Spatial integration evaluates H T_delta
+on the continuous bilinear sharp-image reconstruction, then averages; existing
+MotionBlur supplies its exact transpose. This assumes a box pixel response and
+smooths identity motion (separable [1/8, 3/4, 1/8]); it is not ideal bandlimited
+resampling and cannot undo prior sensor/preprocessing aliasing. Geometry and
+legacy production code remain unchanged. Common intersection/light mask, noise
+floor 7.65/255, original gamma wrapper, start sigma 49/255, CG 300/rtol1e-5 are
+fixed. Each 192px displayed crop has 64px context inside a 320px solve. Original
+full-frame outputs are displayed separately because crop solves can differ.
+
+The plan is `reports/s58-sampling-plan.json`; all results and convergence records
+are retained in `reports/s58-sampling-results.json`. Artifacts live at
+`/Users/zoharsorek/thesis/artifacts/operator-sampling/index.html`, including final
+linear tensors, pre-denoiser solves, source hashes and display panels.
+
+Independent CPU tests compare the integrated operator with grid_sample and its
+autograd transpose (factors 1/2/4), DC preservation, explicit identity response,
+and a known piecewise-linear translation exposure whose coarse samples alias.
+Five new tests plus 23 legacy operator tests pass; focused operator coverage 78%
+is not a full-suite coverage claim. Four repository checks and wheel/sdist build
+pass. Actual restoration uses MPS and the pinned pretrained color DRUNet.
+
+Outcome: all 16 restorations /72 CG solves converged. In the four inspected
+one/eight-stage contact sheets, neither spatial integration, temporal refinement
+nor both repairs the large distorted/duplicated structure. This is negative
+pilot evidence, not a PSNR claim or proof against every kind of aliasing.
+Fourfold temporal integration is close to a 16-fold reference on decoded GDN
+proxy crops: RMS differences 1.69e-5 (027), 8.72e-6 (063) in linear units, versus
+2.62e-4/1.15e-4 for the baseline. Spatial 2 versus spatial 8 differs by
+2.39e-5/5.05e-5 at fixed temporal 4. These are numerical convergence diagnostics,
+not quality metrics or ground truth.
+
+Crop versus original full-frame baseline MAE is 3.197/0.459 display levels for
+027/063. Consequently the experiment compares matched crop reconstructions;
+it does not claim exact full-frame reproduction. The visible large failure
+persists in both. No sampling arm is promoted or expanded to the 20 scenes.
+The stronger next hypothesis is a blur-model/calibration or prior/data-balance
+problem; these results do not distinguish those causes. No trained-chain or
+sealed-set result is implied. All 46 PNG artifacts decode successfully.
+
+## §59 — Pixel displacement trust penalty and spatial Wiener diagnostic (7 November 2026)
+
+User requested both an operator-displacement penalty and Wiener deconvolution.
+These are separate experiments; no nominal-operator inversion is presented as a
+trained RecipeNet/PMA result.
+
+**Penalty.** `operator_constraints.py` projects corrected and detached nominal
+homographies onto a fixed 17×17 grid including image corners, in the current
+image's pixel coordinates. Geometry cost is the nominal-exposure-weighted mean
+squared Euclidean position change (px²). It cannot be evaded by PMA suppressing
+mass on a moved pose. Operator PMA does not change homographies, so a second
+cost measures exposure redistribution: squared transport distance along the
+nominal trajectory polyline, computed from absolute cumulative-mass differences
+and segment lengths. This catches symmetric reweighting with unchanged centroid;
+it is conservative compared with unconstrained Euclidean transport on paths
+that loop or intersect. The reference is noisy nominal gyro geometry, not an
+oracle, and the regularizer can oppose a valid calibration correction.
+
+The matched pilot trains RecipeNet and operator PMA only (predictor, DRUNet,
+refiner frozen; descriptive PMA disabled following §56). Two arms use identical
+initialization and 32 shuffled training draws: original image/calibration loss,
+or that loss plus 0.001 times the two pixel-squared costs. Full fit 16/dev 8 are
+reported with no endpoint selection. The coefficient is fixed, not tuned on
+real data. `reports/s59-displacement-plan.json` records the plan. An initial
+MPS-to-float64 transfer error occurred before optimizer updates; that attempt is
+retained, the transfer now goes to CPU before float64, and a hardware gradient
+test verifies the fix.
+
+**Spatial Wiener-style inversion.** No pooling into a single PSF is used:
+`wiener.py` solves `(Aᵀ M A + lambda I)x = Aᵀ M y` with the full gyro-derived
+spatial operator and its exact transpose. This is the zero-mean isotropic-prior
+special case of linear Wiener estimation / quadratic Tikhonov inversion, not
+an estimate of optimal image/noise covariances. Zero boundaries and masks are
+explicit; no circular FFT approximation is introduced. Large lambda shrinks
+contrast toward zero as well as suppressing unstable frequencies. No denoiser,
+refiner, positivity constraint, or clipping enters the solve. Linear tensors
+are saved; PNGs use the existing display encoding and clipping.
+
+The two §58 monitor crops use lambda `[0.0001,0.001,0.01,0.1,1]`. Matched controls
+render a known training sharp image with the same A, with zero noise or seeded
+linear noise sigma 0.005. These are deliberately matched-model sanity controls,
+not independent renderer or real-transfer tests. All 30 solves converge. Clean
+controls improve from 16.89/16.97 dB input to 27.01/27.80 dB at lambda 0.0001. With
+added noise, the same weak regularization gives 15.84/17.24 dB; lambda 0.001 gives
+22.04/21.96 dB. All values are unclipped central-crop PSNR against the known
+synthetic source, never real-image PSNR.
+
+Real crops visibly show noise/ringing amplification at weak lambda and residual
+blur/contrast loss at strong lambda. On 027, lambda 0.0001 achieves reblur RMS 0.0031
+while producing a poor-looking image: forward consistency alone does not validate
+operator accuracy. These results establish inversion sensitivity, not that the
+operator is wrong. The sweep is retained in `reports/s59-wiener.json` and
+`/Users/zoharsorek/thesis/artifacts/operator-wiener/index.html`.
+
+Sources: the [Wiener–Hunt formulation](https://scikit-image.org/docs/stable/api/skimage.restoration.html#skimage.restoration.wiener)
+connects quadratic regularization with Wiener restoration; a
+[spatially varying iterative restoration reference](https://api.drum.lib.umd.edu/server/api/core/bitstreams/654dcdf4-525f-418b-b7e2-21b766bb90cb/content)
+describes global operator/CG treatment. [MultiWienerNet](https://waller-lab.github.io/MultiWienerNet/)
+is a different learned multiple-filter approach; it is not used in this test.
+
+**Pilot outcome.** Control versus penalized endpoint, development 8:
+PSNR 24.469800 versus 24.467350 dB (paired mean −0.002449 dB), geometry cost
+1.301172 versus 1.192325 px² (−8.37%), exposure transport cost 0.001884 versus
+0.001516 px² (−19.51%). Fit 16 mean delta is +0.002141 dB. The initial development
+mean was 24.479352 dB. Thus the trust penalty reduces the intended geometric
+quantity but provides no image-quality gain in this short pilot. No endpoint
+is promoted, and no trained real-image evaluation is implied.
+
+All 64 training updates have converged forward/refine/adjoint solves; all 72
+logged evaluation forwards converge. Frozen downstream weights are verified
+unchanged. A bitwise output reload assertion exposed ordinary MPS repeatability:
+unchanged-weight forward max difference 1.79e-7, reload difference 2.09e-7, with
+all checkpoint tensors exactly equal. The verification now checks exact tensors
+and output tolerance 1e-6 (absolute, zero relative), explicitly grounded in that
+measurement. The completed control was retained and only the unrun penalty arm
+was resumed. It was not retrained or selected based on the result.
+
+The two new numerical modules pass 100% statement/branch coverage in six tests,
+including the actual MPS transfer/backward test. The focused regression run has
+36 passes/one sandbox MPS skip (hardware checked separately), and repository
+checks include wheel/sdist construction. The artifact verification separately
+checks penalty-only gradients through the real RecipeNet/PMA checkpoint,
+matched schedules, source hashes and 48 decoded Wiener PNGs.
+
+## §60 — Naive global displacement histogram (7 November 2026)
+
+User requested a version_0-style single PSF, followed by DRUNet restoration and
+Wiener deconvolution, to check whether ripples require spatially varying blur.
+Read `../version_0/psf_from_gyro_advanced.py`: it pools displacements over a 50×50
+grid spanning ±200px around the image centre into one normalized histogram.
+Reimplemented that pooling with current GyroBlur-Real intrinsics, gyro convention,
+exposure weights and midpoint reference; did not transplant the old camera's
+1920×1200 dimensions/focal values or change temporal integration. Because current
+H maps observation to reference, convolution offsets are minus its sampling
+displacements. A translation test verifies orientation explicitly.
+
+Two kernels per scene: old 65-bin range [-32,32] (bin width 64/65), and exact
+one-pixel bins [-32.5,32.5]. Both remain 65×65 here, with zero clipped mass.
+They are applied globally to the full 1000×760 frames 027/063. No per-patch PSF
+or spatially varying operator remains. Padded FFT linear convolution and its
+exact transpose use zero extension, not periodic image boundaries. Both kernel
+variants share the same conservative support/light mask and noise estimate.
+
+Fixed downstream interventions: one/eight-stage original DPIR schedules with
+frozen gamma-wrapped color DRUNet; original frozen refiner additionally applied
+after the one-stage output. RecipeNet/PMA are bypassed and the learned parameter
+predictor is replaced by the fixed schedule to isolate the naive operator.
+This is not a retrained complete-chain result. Wiener-style zero-mean quadratic
+inversions use strengths 0.0001/0.001/0.01/0.1/1 with no learned prior. Full-frame
+outputs and unclipped linear solves are saved; comparison crops match §§58/59.
+
+All 56 CG solves converged. Across the eight inspected DRUNet/Wiener contact
+sheets (two scenes, two bin conventions), weak regularization/raw inversion
+retains strong oscillatory/noisy patterns. DRUNet suppresses fine noise but
+large distorted/repeated structures remain; eight stages do not cure them, and
+the separate frozen refiner does not clearly repair them. Strong Wiener
+regularization reduces artifacts at the cost of residual blur and contrast.
+The two histogram bin conventions change numerical kernels but do not change
+this qualitative outcome. These observations do not prove either operator is
+physically correct, and do not isolate every contribution to the original
+pipeline's artifacts. They show spatial variation and circular FFT boundaries
+are not required to produce these failure modes.
+
+On a 512×512 frequency lattice, the unit-bin kernels have 19.36%/24.58% of sampled
+transfer magnitudes below 0.01, with DC normalized to 1. These infinite-convolution
+transfer diagnostics are not singular values of the finite masked operator,
+and are not a claim of exact zeros. They are consistent with weakly observed
+frequencies even in the naive global blur model.
+
+Four new independent numerical tests pass with 100% new-module statement/branch
+coverage; the focused histogram/Wiener/repository run passes 10 tests including
+wheel/sdist construction. All 100 PNGs decode and gallery links resolve.
+Source/kernel/output hashes and all solves are in `reports/s60-histogram.json`
+and `/Users/zoharsorek/thesis/artifacts/histogram-psf/index.html`. Real images
+have no sharp ground truth. Sealed/held-out data remain untouched; no promotion.
+
+## 61. Strong-ringing regions: spatial variation isolated (7 November 2026)
+
+Fixed 256px display regions in scenes 002 (car/background waves), 053 (chess
+bands), 089 (lettering halos) were selected from existing outputs before new
+restorations. Solve on 512px context crops. Compare varying gyro H, the same
+subpixel/time trajectory at the ROI center applied everywhere, and a global
+unit-pixel displacement histogram. Frozen-local preserves temporal weights and
+interpolation, isolating spatial dependence more directly than histogram pooling.
+
+All arms share observation mask, noise, solver tolerances and gamma-wrapped
+frozen DRUNet. Fixed DPIR schedules use 1 or 8 stages; a separate frozen refiner
+is applied after one stage. Wiener strengths: 0.0001, 0.001, 0.01, 0.1, 1.
+RecipeNet/PMA and the learned predictor are bypassed to isolate nominal operators.
+All 126 CG solves converged. Varying crop baselines visually reproduce the old
+full-frame failure. Strong waves/bands/halos remain with both invariant controls,
+and appear in raw/Wiener inversions before learned image processing. The refiner
+does not visibly eliminate them. Spatial variation is therefore not necessary
+for these failures. This does not establish that either operator is correct:
+shared trajectory mismatch and ill-conditioned inversion remain candidates.
+No sharp real GT, quality ranking, training, or sealed-set access.
+
+Gallery: `../artifacts/ringing-operator-comparison/index.html`; retained
+[report](../reports/s61-ringing-operators.json) includes verification/provenance.
+
+## 62. Direct operator supervision with local PSD (7 November 2026)
+
+Added differentiable forward rendering and directional log-power losses on
+Hann-windowed patches in linear RGB. Compare calibration alone, calibration
+plus forward-image L1, and the same objective plus PSD. No image-restoration
+backpropagation: RecipeNet and exposure PMA alone are trainable. OIS correction
+is forced to zero in training and evaluation; downstream predictor, DRUNet and
+refiner are frozen. This isolates forward-model fitting from inverse stability.
+
+Masks exclude invalid/moving-object tiles and highlights. A preflight rejected
+one development case with no fully valid 32/64px patches; no updates occurred.
+Retained this attempt in `operator-spectral-support-preflight`. The registered
+run uses every available fully valid scale among 16/32/64px; scale selection
+depends only on fixed data masks and is shared across arms. No masked holes are
+filled to fabricate frequency evidence. The spectral floor is 1e-4, with mean
+subtraction and RMS-normalized Hann windows. Spatial L1 retains phase/brightness
+constraints absent from PSD. Loss coefficients are normalized once using only
+initial training-frame losses (calibration share 0.1; PSD share 0.25).
+
+The same 64 corruption draws over 16 existing training frames and 8 development
+frames are reused. First run: 32 updates per arm. Because predictions barely
+changed and the accuracy gate failed, a separately retained exploratory run
+extends the same schedule cyclically to 512 updates per arm. This extension is
+development-informed, not confirmatory. No CBSD68, sealed real frames or final
+benchmarks used. The label-corrected R1 reference retains irreducible gyro noise
+and is not asserted to equal the dataset renderer exactly.
+
+Accuracy gate: development corrected-reference render MSE and trajectory RMSE
+must both improve versus pixel-only training. Restored-image PSNR is measured
+separately using the frozen one-stage chain. Numerical tests cover analytic
+translation, NumPy spectrum parity, finite-difference gradients and equivalence
+with the existing spatial operator on valid interior samples.
+
+Results: both the 32- and 512-update PSD candidates failed the preregistered
+accuracy gate. After 512 updates, development trajectory RMSE was
+2.357208 px initially,
+2.377934 with forward-pixel training, and
+2.378223 with PSD. PSD candidate reference-render MSE increased
+4.40% versus initialization.
+Frozen-chain development PSNR: 24.384574 dB initially,
+24.324469 pixel-only,
+24.325118 with PSD. The very small spectral-loss
+decrease is not evidence of improved geometry. No weights promoted or real-image
+gain claimed. Across both runs, 1632 updates and 64 downstream solves; all
+solves converged. Isolated PSD gradients reach RecipeNet and operator PMA; saved
+weights reload with exact state and matching checked metrics. New module has
+100% statement/branch coverage. Focused suite: 20 passed, one MPS skip on sandbox
+CPU run; explicit MPS operator-constraint suite subsequently passed all 4 tests.
+
+Retained [32-step report](../reports/s62-operator-spectrum.json) and
+[512-step report](../reports/s62-extended-operator-spectrum.json).
+
+## 63. Exact-render supervision and independent operator probes (7 November 2026)
+
+User requested continuation after the negative spectral-loss result. Repeat
+512 updates per arm with the same initialization, schedule and learning rates,
+but replace the forward-supervision target with the sharp training crop rendered
+by its label-corrected R1 operator and nominal exposure weights. Network inputs
+and evaluation observations remain unchanged; this isolates supervision-target
+mismatch, not all input-domain differences. Normalize loss coefficients on
+initial training losses against this matched target. No target images or labels
+from development frames enter training.
+
+Before evaluating the matched endpoint, register 24 independent Rademacher
+probe images per development case, seeded by 63000 + case ID, paired across
+all arms. Holding each image-conditioned predicted operator fixed, compare its
+output with the reference operator on these probes. Mean squared output
+difference is an unbiased Monte Carlo estimate of masked squared Frobenius
+operator error per valid output pixel. Thus the metric is independent of scene
+texture and does not require the physically non-identifiable trajectory to be
+unique. It is not real-image quality or a real-data ground-truth operator.
+
+The exact-render PSD arm passes the narrow gate versus pixel-only training:
+trajectory RMSE 2.368333→2.368042 px and reference-image render MSE
+0.0001036564→0.0001033017. However, initial trajectory RMSE remains better
+(2.357208 px); reference-image render MSE improves only 0.23% from initialization.
+Frozen-chain PSNR remains below initialization: 24.384574→24.375000 dB.
+
+Independent probes: initial mean operator error 0.0161021462; matched-target
+PSD 0.0160881115, a 0.0872% reduction, 5/8 cases improved.
+Observed-target PSD gives only 0.0129% reduction (4/8). These small changes do
+not establish a practically improved operator or real-image benefit. The matched
+control reduces the deterioration from fitting observed blur, but does not rescue
+this training approach. No candidate promoted. A lower trajectory error is not
+necessary for operator equivalence, hence retain both geometric and random-probe
+metrics rather than conflating them.
+
+All 1536 matched-target updates completed; all 32 frozen-chain solves converged.
+Across §62–63: 3168 updates, 96 downstream solves. Checkpoint reloads reproduce
+the checked metrics exactly, and isolated PSD gradients reach both modules.
+The random-probe evaluation uses 8 cases × 4 arms × 2 runs = 64 rows, each with
+24 probes. All code, checkpoints, source hashes, plans and results retained.
+See [matched report](../reports/s63-operator-spectrum.json) and
+[operator probes](../reports/s63-operator-probes.json).
+
+## 64. Direct per-record operator fitting (7 November 2026)
+
+Bypass RecipeNet and PMA encoders; directly optimize nine normalized physical
+corrections (OIS fixed zero) and optionally bounded global temporal exposure
+weights. Eight reused synthetic development records are fitted individually
+using their sharp GT. This is a paired diagnostic, not deployable zero-shot
+real-image calibration or evidence of network generalization.
+
+Before fitting, found true pivot labels outside RecipeHead's ±3-SD output bounds
+on 3699 (−3.878/+4.987 SD) and 3514 (−4.349 SD). The true parameter vector cannot
+be recovered by that bounded head on those cases, although an equivalent blur
+may have different parameters. Include a direct-fit pivot-only ±6-SD arm; all
+other correction bounds stay ±3 SD. Do not change the production head's range
+without evidence that retraining and transfer benefit.
+
+Registered four arms: pixel MSE, pixel+PSD, wider-pivot pixel, and pixel+PSD plus
+free global exposure logits with the same factor-two logit bound used by PMA.
+Exposure-only freedom is a restricted diagnostic; it does not reproduce PMA's
+image-conditioned spatial encoder. Each uses matched/observed targets, zero
+initial correction, nominal exposure, 128 Adam updates (LR .05 corrections/.03
+exposure), and best training-objective checkpoint including initialization.
+PSD coefficient is .25 × initial MSE / initial PSD loss per record/target. No
+label parameter loss and no restoration loss. Fixed central 192px fit region
+and data masks, fully valid 16/32/64px patches. Full 384px context is retained.
+
+Score independent operator agreement using 24 paired Rademacher probes and
+reference-image render MSE; label-corrected R1 is the synthetic reference, not
+asserted to reproduce the observed dataset renderer exactly. A single local
+start cannot establish global non-identifiability. Wide-pivot label-initialized
+controls separately verify exact reference reachability.
+
+Evaluate original frozen one-stage chain on the observed blur using initial,
+reference and every fitted operator. Freeze predictor outputs at nominal
+zero-correction values per record to isolate operator changes; pretrained
+DRUNet/refiner weights stay fixed. Display images use the existing gallery gamma
+encoding. No real-image benchmark, CBSD68 or sealed-set access.
+
+Results (8 paired development records; diagnostics fitted using sharp GT):
+| Target | Fit | Probe error reduction | PSNR mean gain | Median gain | PSNR improved |
+|---|---|---:|---:|---:|---:|
+| Matched | recipe_pixel | 88.45% | +0.9295 dB | +0.4439 dB | 6/8 |
+| Matched | recipe_psd | 92.86% | +0.9243 dB | +0.4441 dB | 6/8 |
+| Matched | wide_pivot_pixel | 89.14% | +0.9284 dB | +0.4378 dB | 6/8 |
+| Matched | recipe_exposure_psd | 86.68% | +0.9181 dB | +0.4361 dB | 6/8 |
+| Observed | recipe_pixel | 64.67% | +0.8883 dB | +0.4123 dB | 6/8 |
+| Observed | recipe_psd | 63.70% | +0.8834 dB | +0.4142 dB | 6/8 |
+| Observed | wide_pivot_pixel | 67.11% | +0.8831 dB | +0.4039 dB | 6/8 |
+| Observed | recipe_exposure_psd | 63.58% | +0.9191 dB | +0.3664 dB | 6/8 |
+
+Direct fitting can recover much more accurate reference operators than the
+previous small network-training pilots. This establishes fitting potential
+when paired sharp images are available, not that RecipeNet can infer these
+corrections from a real blurred image alone. Wider pivot bounds give a modest
+improvement to pixel-only operator agreement and do not resolve observed-target
+fitting ambiguities. PSD helps exact-render operator agreement but slightly
+worsens mean agreement on observed targets. Free exposure weights can reduce
+image-fitting error while increasing texture-independent operator error. Do not
+promote per-record GT-fitted corrections or treat them as real-image results.
+
+The reference-operator arm itself averages 25.3066 dB versus nominal 24.3943 dB
+under this fixed-predictor restoration control. Correcting the operator helps,
+but residual blur/distortions remain in several displayed dataset scenes.
+
+All 8192 direct-fit updates completed. All 80 completed restoration CG solves
+converged. One pre-solve MPS padded-gather allocation attempt failed after 57
+evaluations (requested 2486.37 GiB); isolated sort/search offsets agreed with CPU,
+so the cause is not established. Preserve failed log/source; resume remaining
+23 evaluations in fresh processes with unchanged operator math. No production
+operator change or tolerance relaxation. Wide-pivot label controls reproduce
+reference renders with zero measured MSE on all eight records. Reloaded direct
+correction predictions match saved values exactly; 113 gallery/plot PNGs and
+all gallery links verified. Focused tests/build: 9 passed; formatting/lint pass.
+
+[Retained results](../reports/s64-direct-operator.json). Gallery:
+`../artifacts/direct-operator-fit/index.html`; operator error figure:
+`../artifacts/direct-operator-fit/operator-errors.png`.
+
+## 65. Persistent ringing under strong blur: exact-operator control
+
+User correctly challenged the §64 visual quality: numerical operator/PSNR gains
+do not establish that strong-blur ripples are fixed. Select visibly problematic
+car2515/truck3568 before new controls. Generate exact corrected-reference blur
+from the full384px sharp crop with the identical float32 spatial operator used
+in inversion; add independently seeded sigma0.005 noise without clipping for
+a second condition. Compare original dataset observation as a third condition.
+Retain identical observation/scoring masks and fixed nominal chain predictor
+outputs/noise features across conditions. This isolates observation mismatch,
+not optimal clean-data tuning; missing observations remain an inverse limitation.
+
+Save first CG solution, DRUNet result, and refiner output. Also solve independent
+quadratic/Wiener special cases with lambda1e-4/1e-3/0.1, 1500 CG cap, rtol1e-5.
+All 6 chain and18 Wiener solves converge;50 PNGs/links/source hashes verified.
+Ringing/echoes are visible already before the learned cleanup; clean matched
+inputs reduce severe dataset distortions but the fixed one-stage pipeline still
+leaves blurred/repeated/spurious structure. On car2515 clean data, unclipped
+PSNR is19.93 dB for the chain versus25.28 dB at Wiener lambda1e-4. With only
+sigma0.005 added noise that Wiener setting drops to16.76 dB; lambda1e-3 gives
+21.19 dB. The truck retains visible inverse artifacts even in exact-clean
+controls; do not imply that the car result generalizes to every trajectory.
+
+Interpretation: both forward-model fidelity and inversion stability matter.
+Matched-reference error/mean PSNR cannot replace a strong-blur artifact check.
+No anti-ringing fix or real-image improvement established. Gallery:
+`../artifacts/strong-blur-exact-control/index.html`;
+[measurements](../reports/s65-strong-blur.json).
+
+## 66. Fundamental stored-pair forward test (7 November 2026)
+
+User requested actual per-pixel/per-channel agreement between HX and stored Y.
+Distinguish three notions: (a) mathematical implementation, (b) fidelity to the
+independent source pair, and (c) equality to a self-generated target. Only (b)
+validates the model against that pair; self-generation is tautological.
+
+For all8 reused paired development crops, verify X matches the original sharp
+PNG exactly, then apply nominal clean gyro R1,81-sample clean R1, the previous
+label-corrected reference and directly fitted observed-pixel operator. Compare
+with original avg_blur PNG and cached augmented Y separately. Cached Y includes
+RSBlur noise/saturation/color processing, optional added object motion and fp16
+storage; equality to camera-only HX cannot be assumed. Clean gyro removes the
+injected timing/bias/alignment/pivot/focal/OIS/white/supplement perturbations.
+
+Retain full384² RGB residual tensors. Report MAE/RMSE/bias/max/p95/p99 per channel
+and all-RGB fractions within1e-6,1/255,5/255. Scopes: common geometric support,
+central192 without photometric screening, and existing screened fit mask. No
+fitted gain, registration or gamma adjustment; comparison is in working linear
+RGB. Fixed-error-scale panels expose localized structural discrepancies.
+
+For clean81-sample R1 on original avg_blur, central192 aggregate RMSE:
+3582 .002315;2515 .002671;3873 .081844;3699 .040906;3514 .002293;3974 .002264;
+3568 .077364;3917 .002305. Five cases have≈+.00196 channel bias, consistent
+with truncation-scale quantization. Hypothetical uint8 truncation yields exact
+RGB equality on47.8–95.1% of pixels in these five, not every pixel. Large
+structured foreground discrepancies remain on the other three; camera-only
+motion is not established as an exact model of these full image pairs.
+
+Independent 25-row dense image-operator matrices (25×147456), separately
+assembled from bilinear contributions and multiplied by all3 X channels, match
+float64 operator application on2515/3568 within8.88e-16/1.44e-15. This validates
+the sampled implementation without certifying the assumed camera model.
+
+Conclusion: previous terminology accurate/oracle referred to corrections within
+the assumed model, not proof of exact fidelity to independent stored Y. No exact
+stored-pair forward gate passed. On noisy/clipped images the complete relation
+must include noise/nonlinear processing and unmodeled motion; do not fit camera
+H to reproduce noise. No new training or inverse run in this audit.
+Gallery: `../artifacts/forward-pixel-audit/index.html`;
+[all statistics](../reports/s66-forward-pixels.json).
+
+## 67. Reusable forward-residual attribution (7 November 2026)
+
+User approved attribution before further inverse changes, explicitly requesting
+saved results for reuse. Freeze the eight reused development cases from§64–66;
+no held-out evaluation, training, inverse run, or calibration fitting here.
+
+Before measurement save four clean-camera variants (R1 with81/161 samples and
+81-sample timing±0.5ms), coarse foreground review rectangles,16px uncertainty
+band, support/interior rules, quantization screen and Monte Carlo seeds.
+Rectangles were chosen after earlier sharp/residual inspection; they are
+explicitly non-blind, not independent motion ground truth. Include the union
+of source rectangle and its camera-warped footprint; foreground, uncertainty
+and background-candidate masks form a disjoint partition of common geometric
+support intersected with interior16. Preserve central192 and old error-screened
+fit masks separately. Never use residual screening as proof of camera fidelity.
+
+### Original source vs camera model
+
+| Case | Eligible RGB RMSE | Background candidate RGB RMSE | Exploratory background screen |
+|---|---:|---:|---|
+|3582|0.002304|0.002304|pass|
+|2515|0.002561|0.002561|pass|
+|3873|0.066398|0.002315|pass|
+|3699|0.027923|0.004818|fail|
+|3514|0.004637|0.002312|pass|
+|3974|0.011543|0.011543|fail|
+|3568|0.067248|0.002423|pass|
+|3917|0.025216|0.008607|fail|
+
+The exploratory truncation screen assumes a stored level represents[Y,Y+1/255).
+Require≥512 pixels,≥99% all-RGB violations≤one additional code, and violation
+RMSE≤0.25/255. This is deliberately not exact equality or proof of renderer
+implementation. Only2/8 entire eligible regions pass;5/8 background candidates
+and5/8 central192 regions pass. All primary failures remain in the bundle.
+
+Coarse foreground rectangles occupy86.738%/72.026% of eligible3873/3568 pixels
+and contain99.984%/99.878% of camera residual energy. Broad non-blind masks make
+this localization evidence, not a causal estimate. For3699 foreground+band
+contains98.062% of energy; its failed background screen still contains missed
+parts of the woman cutout. Full-frame context reveals a television mostly
+outside crop3974 blurring into it, and3917 has a long residual trail beyond its
+initial gold-object region. Preserve these failures rather than expanding
+masks until a pass. No independent static GT exists for these eight records.
+
+Doubling temporal samples does not remove structured discrepancies; fixed
+±0.5ms timing sensitivity gives small/mixed changes. Thus a global timing or
+sampling adjustment is not supported as the remedy for these object regions.
+Independent object/occlusion motion is outside the camera-only family; more
+flexible camera exposure weights alone cannot generally represent it.
+
+### Exact augmented observation replay
+
+Metadata confirms all eight recent cached records have empty *extra* object
+augmentation. Their original publisher source images already contain pasted
+foregrounds. Replay the original full-frame avg_blur and sat_mask through
+seeded RSBlur camera-colour transforms, saturation, Poisson/read noise and
+fp16 storage, then crop. All8 reproduce cached Y bitwise. Cropping before
+noise generation would change the random stream; crop draws are used only
+for independent noise moment estimation (eight seeds, all saved).
+
+Save ordered stages and successive float64 increments from camera HX through
+original avg_blur, unchanged object stage, colour without saturation,
+deterministic saturation, noisy observation, fp16 storage and cached Y.
+All8 telescope exactly to Ycached−HX (zero closure residual). Their squared
+errors do not add: stages can cancel, so do not report summed explained variance.
+The known later saturation increment reaches RMS0.148456 on3568; realized noise
+RMS spans0.02135–0.04984 and agrees with MC RMS within0.6%; fp16 increment RMS
+is below0.000072. Later augmentation saturation overlap cannot explain the
+earlier original avg_blur discrepancy. Do not fit H to random noise realization.
+
+### Saved reusable result and decision
+
+`../artifacts/forward-attribution-v1/` (~436MiB) contains eight tensor-only cases,
+full RGB inputs/targets, all four operators and support, generated float64 and
+actually applied float32 poses/masses, clean geometry dictionaries, masks,
+predictions, ordered increments, noise moment maps/seeds, provenance, a portable
+loader, numerical source snapshots, full-frame context, gallery and README.
+`weights_only=True` loading and manifest checks need no custom Geometry class
+or original dataset. Reconstruct H directly from saved poses/masses/support.
+All32 saved operator applications replay exactly; all8 partitions, stage
+closures, source/case hashes and PNGs are verified independently of generation.
+
+Keep this v1 unchanged for reuse. Future operator training should use independent
+motion/occlusion annotation or exact camera-only controls for learnability,
+with noise/saturation-aware observation losses; retain unfiltered source-pair
+error separately. Subsequent inverse work should revisit the exact-clean/noisy
+controls from§65. No ringing fix, real-image superiority or final benchmark
+claim follows from this audit.
+
+[Raw measurements](../reports/s67-forward-attribution.json),
+[post-audit findings](../reports/s67-forward-attribution-findings.json).
+
+## 68. Fixed-H one/four/eight-stage inverse controls (7 November 2026)
+
+User approved the next concrete inverse-stability experiment. Reuse all8 §67
+development sharp crops and saved clean R1_81 operators. Generate H(X) on MPS
+with the same float32 cached implementation/support used in inversion; retain
+CPU-stream comparison (maximum difference≤2.63e-6 across these cases). Add
+unclipped independent Gaussian sigma0.005 noise only on support, seed68000+case.
+Every pixel including pasted source foreground follows the same H in this
+control; this is deliberately not an assertion about publisher avg_blur fidelity.
+
+### Fixed controls and schedule fairness
+
+Disable RecipeNet, descriptive/operator PMA, learned schedule predictor, GDN and
+refiner. Load only the checksum-verified released frozen colour DRUNet. Reuse
+the existing matrix-free `restore_pnp` implementation with unwhitened normal
+equations,1500 CG cap and rtol1e-5, fresh MPS process per condition. All224 inner
+solves converge; this does not assert convergence of the outer PnP iteration.
+
+Both clean/noisy conditions use algorithm sigma0.005 to isolate added noise,
+not claim optimal noiseless tuning. Primary one-stage uses terminal sigma0.005;
+4/8 use logarithmic continuation49/255→0.005. Their final rho is0.23. Also retain
+original-start1 (sigma49/255,rho0.000155724) because standard DPIR stages=1 only
+uses the start of its schedule. Stage count and continuation path change
+together; do not claim an isolated pure count effect. Stronger original-start1
+is reported explicitly, preventing a weak endpoint-only baseline from hiding
+the size of the true improvement. Shared first data steps agree within0.000323
+maximum RGB across repeated MPS executions, much smaller than source artifacts.
+
+DRUNet receives normalized gamma2.2 RGB through existing `gamma_denoise`,
+with linear sigma converted by the image Jacobian, mean sigma map, cap50/255,
+gamma floor0.001, no passthrough or test-time augmentation. Save actual effective
+gamma sigmas/cap fractions per stage. No repeated /255 or gamma-domain solve.
+Scores use unclipped linear RGB in central192 intersected with3×3-eroded support;
+flat-region gradient≤0.01 is reference-only evaluation, never an algorithm input.
+
+### Measurements and artifact failures
+
+| Configuration | Mean clean PSNR | Mean noisy PSNR |
+|---|---:|---:|
+|Terminal-matched1|24.583|24.582|
+|Original-start1|29.184|28.192|
+|4-stage continuation|30.005|30.628|
+|8-stage continuation|30.452|30.969|
+
+Both4/8 improve original-start1 on8/8 cases in each condition. Mean8-stage gain
+is+1.268 dB clean/+2.777 dB noisy; median+1.138/+3.346 dB. Beyond4 stages,
+mean gain is+0.448/+0.341 dB. Both pass the predeclared numerical gate versus
+terminal1 (median PSNR gain≥0.3, strong cases not worse by>0.1, median flat
+Laplacian residual nonincreasing, all solves converged). Original-start comparisons
+are secondary descriptive results and do not revise that gate after measurement.
+
+Strong clean car2515 improves26.433→28.810 dB original1→8; truck3568 improves
+22.207→22.663 dB but retains conspicuous repeated diagonal foliage. Truck clean
+flat Laplacian error increases1.057× vs original1. Noisy3873 improves PSNR but
+has conspicuous moiré/colour texture and flat Laplacian error1.530×. Thus mean
+PSNR and median artifact proxies do not establish artifact removal. Raw CG and
+denoised intermediates preserve where patterns appear; no new refiner hides them.
+Several paths peak before stage8; retain the scheduled endpoint and all earlier
+scores without selecting per-scene best stages using sharp GT.
+
+Noise is one Gaussian draw per case at a lower level than recent RSBlur
+observations; no clipping, signal dependence, real foreground mismatch or
+camera calibration uncertainty. Some noisy cases score above clean with the
+fixed nonlinear prior/schedule; this is not proof that noise improves recovery.
+The384px context and missing boundary observations remain limitations. Runtime
+includes instrumentation and metric extraction, not deployment throughput.
+
+### Reuse and decision
+
+`../artifacts/fixed-h-stage-comparison-v1/` retains72 primary tensor files:
+8 input/operator/seed/mask packages and64 output packages with224 raw/denoised
+stage pairs. Tensor/primitives-only loading needs no original SSD or model for
+analysis. All inputs and operator values are checked against §67; saved metrics,
+stage counts, sigmas, checksums, noise draws and source identity are verified.
+Offline interactive eight-stage curves, fixed-scale RGB error panels, side-by-
+side outputs and a separate visual review make failures inspectable. The frozen
+plan records acceptance before measurement; no training or sealed evaluation.
+
+Use iterative inversion as the controlled reference; no production promotion or
+anti-ringing claim. The old real gallery already used8-stage DPIR. Persistent
+artifacts under matched H identify inverse prior/regularization and finite-context
+effects as further targets; avoid fitting camera geometry to hide these failures.
+Reintroducing learned components remains a later controlled ablation, not a
+conclusion that more iterations alone beat GDN on real images.
+
+[All measurements](../reports/s68-fixed-h-results.json).
+
+Post-primary precision follow-up: before measurement, register two affected
+first CG steps (clean3568/noisy3873) for CPU float64 re-solve with the same saved
+float32 pose values/Y/prior/mask/rho, cap1500, rtol1e-10. Both converge450/461
+iterations. Central correction RMS0.0007659/0.0015215; noisy3873 **fails** the
+registered≤0.001 screen, and max corrections are0.005992/0.006820. Raw PSNR
+changes+0.04579/−0.00304 dB. These differences are modest compared with raw
+reconstruction error but establish numerical sensitivity, not universal parity.
+No full CPU PnP replay or proof excluding MPS effects. Keep failed screen and
+corrected tensors. Exact executed source snapshot is retained matching its plan
+hash; a style-only explicit synchronous variable binding is in the working script.
+Tighter numerical accuracy and inverse regularization remain follow-up targets.
+[Precision measurements](../reports/s68-cpu-precision-check.json).
+
+## 69. Fixed-matrix precision and independent regularization controls (8 November 2026)
+
+User approved tighter CG accuracy, then regularization changes with H fixed.
+Preselect3568/3873 with clean/noisy S68 observations (four reused development
+conditions). Repeat loose noisy3873 once, then run all four eight-stage paths
+at rtol1e-6 before a2×2 regularization comparison. All17 paths complete with
+136/136 converged CG subproblems at cap1500. No learned component or H changes.
+
+The copied Y, masks and exact MPS-rendered clean input stay fixed. Tighter CG
+changes final PSNR by+0.00300/+0.00042dB for clean/noisy truck and+0.04270/−0.00456
+for clean/noisy airplane. Repeat-loose noisy-airplane variation is−0.000046dB.
+These effects can exceed run variation but do not remove conspicuous artifacts.
+
+Improve the precision reference: freeze actual MPS float32 interpolation
+coefficients and indices (int32), then evaluate that same discrete matrix with
+CPU float64 arithmetic. No regenerated float64 homographies/stencils, so the
+S68 interpolation confound is removed. CPU rtol1e-10 reference solves converge
+399/404 iterations. First-step correction RMS:
+
+| Example | Loose1e-5 | Tight1e-6 |
+|---|---:|---:|
+|Clean3568|0.0007658|0.0002418|
+|Noisy3873|0.0015214|0.0004257|
+
+Both tighter steps pass the preset≤0.001 screen and improve on loose. This
+addresses those sampled data steps; it is not full eight-stage CPU/MPS parity
+and does not erase the original S68 failed screen. Actual frozen stencils and
+strict CPU reference images are saved for reuse without reinterpolation.
+
+At tighter accuracy compare rho-floor0.001 (early prior anchoring), linear
+denoising-sigma floor0.015 (late cleanup) and both, independently of the other
+schedule variable. Preserve the original8-stage schedule elsewhere. Gates:
+all solves converge, PSNR loss≤0.3dB on every condition, flat Laplacian error
+reduction≥10% on BOTH clean3568 and noisy3873,≤5% worsening elsewhere, then
+visual review. All three candidates fail at least one gate; thresholds unchanged.
+
+Rho-floor reduces noisy-airplane flat Laplacian error to0.520× tight baseline,
+but PSNR losses elsewhere reach0.897dB and clean-truck duplicate foliage stays.
+Sigma-floor preserves PSNR guard but target error reductions are only0.7%/3.5%.
+Both reduces noisy-airplane error to0.503× yet loses up to1.064dB elsewhere.
+Inspection confirms noise/moire suppression versus blur/texture trade-offs,
+not a general anti-ringing fix. Promote none; retain every raw/denoised stage.
+
+Artifact: `../artifacts/fixed-h-regularization-v1/`. Tensor-only inputs, exact
+stencils, scalar CPU references, all17 outputs, source/checkpoint hashes,
+gallery, visual interpretation and standalone seal/verifier are retained.
+[Results](../reports/s69-fixed-h-results.json),
+[fixed-matrix references](../reports/s69-fixed-matrix-precision.json).
+
+User subsequently authorized a real-development comparison. Its reference is
+the tighter unmodified eight-stage configuration, not a failed regularization
+floor. No joint training, sealed scenes or CBSD68 were used in§69.
+
+## §70 — Real-development comparison, 8 November 2026
+
+Completed all20 existing monitor frames at full1000x760,160/160 converged CG
+solves. Current tighter8-stage reference is effectively unchanged from old8:
+mean absolute encoded difference0.00352 on0–255 scale. TopIQ0.373939 vs cached
+GDN0.333927 (13/20); corrected NIQE-MATLAB4.794517 vs4.634768 (7/20).
+Strong-blur repeated edges remain severe; no superiority claim. Old pipeline
+already used8 stages. RecipeNet/PMA/refiner disabled; no training, real sharp GT,
+real PSNR, sealed69 or CBSD68 evaluation.
+
+Found inherited S50 scorer parameter mismatch: niqe_matlab was explicitly given
+standard NIQE parameters. Preserve initial measurements; recompute only NIQE
+using cached default MATLAB parameters. Corrected old outputs reproduce historical
+gallery scores exactly. See `metric-correction.json`, retained original scores,
+and visual-review.md in `../artifacts/real-development-stages-v1/`.
+[Paired measurements](../reports/s70-real-development-results.json).
+
+Fixed crops across all20 and known ringing ROIs002/053/089 remain available.
+Do not optimize the real chain solely against TopIQ: repeated text/edges can
+receive higher scores despite poorer coherence. Numerical precision alone has
+reached diminishing returns; real forward-model calibration needs separate
+evidence from inverse regularization under known H.
+
+## Provenance note on §36–§70 (8 November 2026)
+
+§36–§70 were run and written outside the thesis auditor's review and stayed uncommitted until
+8 Nov 2026, when they were committed together after the fact. Their "pre-registered" or
+"fixed before measurement" claims therefore have no commit timestamp before their outputs, and
+their readings carry no auditor sign-off. Plan JSONs and bundle hash manifests are the only
+ordering evidence. §71 onward is pre-registered by its own commit before any output.

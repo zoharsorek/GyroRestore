@@ -8,6 +8,156 @@ run. Superseded material is not kept in the working tree. The state before the
 
 ## 0. Scoreboard (method × benchmark; update whenever a run lands)
 
+
+**5 Nov real-output filter sweep (§57):** user identified the original20-scene
+DPIR-vs-GDN gallery; its saved metrics match exactly. Completed41 independent
+post-filter settings across15 families (820 filtered images plus60 unchanged
+references). The offline viewer supports linked crops and wipe comparisons.
+Strong filters reduce ripple but also remove much edge energy; inspected027/063
+crops retain large duplicates under the less destructive filters. No winning
+filter or recovered texture is established. No training or sealed-data access.
+[Results and provenance](../reports/s57-output-filters.json).
+
+
+**5 Nov dual-PMA original-chain pilot (§56):** implemented independent descriptive
+PMA conditioning of the refiner and spatial exposure-reweighting PMA around the
+original one-stage CG → frozen DRUNet chain. RecipeNet, sigma/c predictor and
+refiner train in every arm. Four matched64-update arms completed on existing
+training draws; all256 updates converged. On development8, descriptor-only,
+reweight-only and both change PSNR by−0.40315,−0.00525 and−0.40645 dB versus the
+trained baseline (wins0/8,2/8,0/8). Removing the descriptor from the trained
+combined model recovers+0.40767 dB. No promotion; real performance remains
+untested for these endpoints, and held-out benchmarks were untouched. See
+[retained report](../reports/s56-dual-pma.json),
+[fixed plan](../reports/s56-pilot-plan.json), and §56 in019. New modules have
+100% focused coverage; repository-wide coverage/lint gates remain unmet outside
+these modules. The checkpoint reload audit is recorded in the retained report.
+
+
+**5 Nov interface audit (§55):** live instrumentation of §54 on real calibration10
+confirms gamma2.2/inverse and normalized sigma numerically. It does not certify
+full colour/noise matching: camera-RGB-to-sRGB conversion is absent; all ten
+input sigma estimates are at .03; post-GDN residual noise is not calibrated;
+the historical noise rule differs; small out-of-range inputs persist. The25/255
+cap was inactive on these images. No model/data changes. [Audit](../reports/s55-interface-audit.json).
+
+
+**5 Nov staged optimization (§54):** completed 3,789 local updates across separate
+RecipeNet/PMA warm-ups, joint motion fitting, and two independently trained post
+arms. Published GDN/DRUNet stay frozen; every pass covers all 421 training draws.
+Fixed final full-chain gain is +.01138 dB versus published GDN (4/8, negative
+median), versus +.03020 dB for the post-only control (6/8). Full loses .01882 dB
+to that control; removing RecipeNet or PMA also slightly helps. Trust reaches
+.804, but the refiner lowers PSNR while improving L1. Real NIQE worsens and TOPIQ
+improves; visual checks show smoothing without clear deblurring superiority.
+No promotion or sealed evaluation. Twenty focused tests pass; complete
+checkpoints reproduce saved real outputs exactly. [Results](../reports/s54-staged-chain.json),
+[fixed protocol](../reports/s54-preregistration.json).
+
+**5 Nov component-readiness audit:** §53 rereads historical evidence and verifies
+raw logs/tensor changes, then runs fixed within-chain removal ablations. §52 is
+functional, not a best-component or convergence result: RecipeNet/PMA transfer
+remains unresolved; uncertainty is unused; the refiner had only229 updates; the
+denoiser trust rose on all228 transitions. Fitting only that scalar on16 training
+examples moves it .0211→.7225 and gains .03577 dB over §52 on dev8, but only4/8
+beat published GDN and real NIQE worsens while TOPIQ improves. No promotion.
+[Component assessment](../reports/s53-readiness.json), [ablations](../reports/s53-component-audit.json),
+[scalar fit](../reports/s53-trust-fit.json). Split correction:10 calibration,
+20 development-monitor, **69 sealed** scenes; prior `sealed70` labels were wrong.
+
+**5 Nov unified-chain outcome:** §52 implements and trains one
+RecipeNet → native PMA → GDN → DRUNet trust blend → refiner model. Two matched
+229-update runs visit all 229 training contents once, drawn from the 421-example
+pool. Full-chain fit8 gains +0.24543 dB versus published GDN; development8 gains
+only +0.00090 dB (median −0.00954, 4/8 improve), failing the registered gate.
+The +4.6592 dB advantage over the matched zero-field control is an ablation result,
+not superiority over single-image SOTA. Real calibration10 NIQE/TOPIQ move slightly
+favorably, without establishing real-image superiority. Complete 49.7M-parameter
+checkpoints load without the older initialization checkpoints and reproduce real
+scene003 bit-for-bit after encoding. Benchmarks remain reserved; no promotion.
+[Results](../reports/s52-unified-native.json), [019 §52](019-hypernet-draft.md).
+
+**5 Nov Astra direct-edit outcome:** actual GPT-6 Astra audited the trained branches
+and implemented an opt-in confidence-weighted SAB. No gradient training: 86/100
+registered restorer forwards, dev8 and real calibration10 only. Native half-recipe
+weights gain +0.00147 dB (5/8); mass-aware SAB changes −0.000003 dB. On the separate
+CG/DRUNet/refiner chain, half-recipe loses −0.02852 dB and half-refiner −0.05946 dB.
+Both native edits slightly worsen aggregate real NIQE and TOPIQ; these are descriptive,
+not ground-truth quality measures. No model promoted. There is no existing trained
+serial checkpoint containing all requested components, so no all-components result
+is claimed. [Results](../reports/s51-astra-direct-edits.json), [019 §51](019-hypernet-draft.md).
+
+**5 Nov partial-backbone outcome:** §50 completed the authorized matched comparison
+(421 examples, 458 steps per arm). Dev8 ΔPSNR versus published GDN: backbone-only
+−0.0699 dB, joint −0.0783 dB, frozen modules −0.0012 dB. Joint loses to the tuned
+control by .00844 dB (2/8 improve). All five endpoints including §49 were evaluated
+on real calibration10; differences do not establish a real-image advantage.
+Only the 26 allowlisted backbone tensors changed; no final benchmarks were opened.
+No model promoted and no full unfreezing justified. See [paired results](../reports/s50-partial-joint.json)
+and [019 §50](019-hypernet-draft.md).
+
+**5 Nov joint-native outcome:** [019 §§47–49](019-hypernet-draft.md#47--joint-native-field-recipenet--image-conditioned-pma-2026-11-05)
+implements and trains both RecipeNet and bounded PMA, including a detail-preserving
+image branch, on 421 examples spanning 229 contents. The broader fixed runs still
+fail transfer: joint development gains −0.322 / −0.477 dB, only 2/8 / 3/8 improve.
+Original-training field error improves, while development error worsens; RecipeNet
+remains the main source of regression and PMA does not rescue it. Stop these
+candidates without promotion or a real-image superiority claim. Frozen GDN verified
+unchanged; benchmarks remain reserved; all compute local. [Full results](../reports/s47-s49-native-adaptation.json).
+
+**5 Nov work reopened by user:** both RecipeNet and PMA are now being trained in
+the native input path under [019 §47](019-hypernet-draft.md), using field and image
+supervision instead of parameter regression alone. PMA is image-conditioned and
+bounded, GDN frozen, and held-out benchmarks remain reserved. The earlier stop
+below applies to the parameter-regression route, not all learned gyro adaptation.
+
+**5 Nov stop decision:** [019 §§45–46](019-hypernet-draft.md#45--broader-content-local-mps-pilot-2026-11-04)
+completed the local 48-content pilot. Training fits pass, but both new-record
+screens fail: full head -0.519 dB and timing-only -0.938 dB versus zero correction,
+each improves2/8; physical oracle +0.835 dB,7/8. The matched16-content control also
+fails. Stop under the user's dead-end condition: the tested fitting/augmentation/
+content-expansion/timing-loss remedies do not produce reliable calibration. No
+specific next architectural replacement is established; no PMA or real-image claim.
+MPS is useful for preprocessing/calibration; canonical CPU support masks repair
+a one-cell device disagreement, with failed artifacts preserved. No cloud spend,
+upload or protected-data access. The prepared CUDA job is deferred, not awaiting
+approval. Detailed hypotheses/limitations and all outcomes are in019.
+
+**Later 4 Nov compute update:** Native MPS passes §44 preprocessing and batch16
+gradient parity, with 7.7 s preprocessing versus CPU13.3 s and about 14.7× training
+throughput. This removes the immediate paid-compute boundary below: CUDA smoke is
+deferred, not awaiting action. The registered §45 broader-content pilot is running
+locally (48 training contents, fixed heads/new-record screen, no real/CBSD68 access).
+
+**4 Nov autonomous diagnostic sequence (§§40–44):** four corruptions per image with
+matched preprocessing improve same-content fresh PSNR about 0.56 dB, largely through
+timing estimation. Aggregate parameter calibration still fails. On eight additional
+records, mean +0.90 dB is dominated by one +8.51 dB recovery; half worsen, and field
+error worsens. Timing-only training does not fix transfer. See [019 §§40–43](019-hypernet-draft.md#40--multiple-corruptions-with-matched-preprocessing-2026-11-04)
+for fixed protocols, failed gates and exact tables. These are adaptive synthetic
+development results, not evidence of real-image superiority. PMA remains deferred;
+backbone is unchanged; real/CBSD68/sealed sets untouched. A broader-content pilot
+needs a compute quote. The §44 GPU timing/parity smoke is prepared and CPU-validated,
+but awaits explicit paid-compute approval. No cloud session/upload/spend occurred.
+
+**4 Nov matched-exposure update:** [019 §39](019-hypernet-draft.md#39--matched-exposure-16-frame-calibration-comparison-2026-11-04)
+gives each of 16 frames 500 updates. Both calibration/NLL and plain MSE now pass fit
+(96.94%/99.64% parameter MSE reduction), but fail fresh-corruption transfer on those
+same images (27.48%/31.15% worse parameter MSE than initial; essentially unchanged
+PSNR). This supersedes the concern that RecipeNet cannot fit these 16 records.
+It does not establish real-image improvement. Next proposed diagnostic is multiple
+corruption draws per training image with consistent preprocessing, before PMA.
+The reused fresh set is development evidence. Pre-run rules are hashed in the SSD
+artifact directory, not committed in a new Git commit.
+
+**4 Nov diagnostic update:** [019 §38](019-hypernet-draft.md#38--one-frame-calibration-positive-control-and-gradient-audit-2026-11-04)
+passes one-frame RecipeNet fitting: existing calibration loss reduces parameter MSE
+99.78%, plain MSE reaches numerical precision, and all 28 local derivative checks
+agree through the frozen native-input backbone. This is an optimization positive
+control, not a real-image improvement. The §37 16-frame fitting/fresh-draw problem
+remains; compare matched training exposure before attributing it to representation.
+Rules were saved before execution as hashed artifact snapshots, not a new Git commit.
+
 Every cell is a number with its report, or "not run". Official evaluators only. S test is a
 reused test set since 002 Amendment 3 (access 3).
 
@@ -321,3 +471,190 @@ See [licensing.md](licensing.md) for the full record.
 - Source paths and hashes recorded inside kept reports, and references in the immutable
   protocols (e.g. `docs/audit-2026-09-13.md` in Protocol 002), resolve at tag
   `pre-cleanup-2026-09-26`.
+
+### 7 November 2026 — operator sampling pilot (§58)
+
+Two real monitor crops, four spatial/temporal sampling arms, one/eight-stage
+DPIR: all 72 CG solves converged. No clear visual repair of the large artifacts;
+no promotion. This tests the old gallery restorer, not the trained full chain.
+Crop/full-frame differences are retained as a limitation. Results and numerical
+checks: [sampling diagnostic](../reports/s58-sampling-results.json).
+
+### 7 November 2026 — displacement trust and spatial inversion (§59)
+
+Added pixel-unit trajectory/exposure penalties and a matrix-free spatial Wiener
+special case. Matched 32-step operator-only training reduced development
+geometric/exposure squared costs by 8.37%/19.51%, but PSNR changed −0.00245 dB
+versus control: no promotion. Two real crop inversion sweeps expose strong
+noise/ringing amplification at weak regularization; small reblur error alone
+is not evidence of a correct operator. See [pilot](../reports/s59-displacement-results.json)
+and [inversions](../reports/s59-wiener.json). No trained real-image gain or
+held-out benchmark result is claimed.
+
+### 7 November 2026 — naive global histogram PSF (§60)
+
+One displacement-histogram kernel per full frame, tested with fixed DRUNet
+restoration, separate frozen refiner and Wiener inversion on 027/063. All 56
+solves converged; ripples/noisy oscillations and structural distortions remain
+in the inspected crops. Exact pixel-bin controls do not change that conclusion.
+Spatial variation is not necessary for these failure modes. See the
+[retained global-PSF comparison](../reports/s60-histogram.json).
+
+### 7 November 2026 — matched strong-ringing regions (§61)
+
+Scenes 002/053/089 retain pronounced bands/halos with varying H, the same
+local subpixel trajectory frozen across the image, and a global histogram PSF.
+All 126 CG solves converged. Artifacts also precede DRUNet/refiner. Spatial
+variation is not necessary; shared operator mismatch and inverse conditioning
+remain possible. No real GT or benchmark gain claimed.
+See [matched comparison](../reports/s61-ringing-operators.json).
+
+### 7 November 2026 — spectral operator supervision (§62)
+
+Implemented directional patch PSD and direct forward-image supervision for
+RecipeNet/operator PMA, freezing the rest of the chain. Both 32- and 512-update
+controlled pilots failed the accuracy gate: 512-step PSD training increased
+development trajectory RMSE 2.3572→2.3782 px and reduced PSNR by 0.0595 dB.
+Spectral-only gradients and checkpoint reloads verified; no candidate promoted.
+See [retained extended comparison](../reports/s62-extended-operator-spectrum.json).
+
+### 7 November 2026 — exact-render PSD control (§63)
+
+Continued with exact-render supervision targets and independent random-probe
+operator comparisons. Matched-target PSD improves probe operator error by only
+0.087% (5/8 development cases) versus initialization; restored PSNR still drops
+0.0096 dB. It modestly beats pixel-only training, but does not establish useful
+operator accuracy or real-image improvement. No weights promoted. See
+[matched control](../reports/s63-operator-spectrum.json) and
+[texture-independent probes](../reports/s63-operator-probes.json).
+
+### 7 November 2026 — direct per-record fitting (§64)
+
+Direct physical-parameter fitting bypassing RecipeNet recovers accurate
+reference operators: pixel+PSD reduces mean random-probe error by 92.86%
+on matched targets (8/8), and improves frozen-restorer PSNR by mean +0.9243 /
+median +0.4441 dB (6/8). Observed-target fits reduce operator error less; PSD
+and extra exposure freedom can trade fitting error against reference accuracy.
+Two pivot targets exceed the current head bounds; widening alone is a modest
+fix. These use sharp GT and cannot be deployed as real-image calibration.
+80 completed solves converge; one MPS allocation failure retained and remaining
+23 evaluations resumed in fresh processes without operator/tolerance changes.
+See [full direct-fit results](../reports/s64-direct-operator.json).
+
+### 7 November 2026 — strong ringing remains (§65)
+
+User correctly noted persistent strong-blur ripples after §64. Exact-render
+controls on 2515/3568 show that the fixed one-stage chain can retain artifacts
+even with matched noiseless observations. Weak Wiener inversion recovers more
+detail in the clean car example but amplifies sigma0.005 noise strongly.
+Operator correction alone does not establish a ringing solution; inverse
+regularization and observation mismatch/data coverage remain separate issues.
+All 24 solves converge. See [strong-blur controls](../reports/s65-strong-blur.json).
+
+### 7 November 2026 — actual stored-pair forward gate (§66)
+
+User correctly requested per-channel/pixel HX=Y before further inverse changes.
+Audited original sharp/avg_blur PNG pairs independently from augmented cached Y.
+Clean gyro R1 with81 samples gives central192 RGB RMSE0.00226–0.00267 on5/8,
+but0.04091/0.07736/0.08184 on3699/3568/3873. Structured object-region residuals
+remain. Five cases have positive≈0.00196 bias consistent with truncation-scale
+quantization; encoding hypotheses do not produce universal exact pixel equality.
+No exact stored-pair forward gate passed. Independent explicit dense25-row
+matmul on2515/3568 matches float64 operator to1.45e-15. Recent self-render
+equality is by construction, not independent forward-model fidelity evidence.
+See [pixel/channel audit](../reports/s66-forward-pixels.json).
+
+### 7 November 2026 — reusable forward attribution (§67)
+
+Saved eight development cases in `../artifacts/forward-attribution-v1/` with
+tensor-only RGB inputs/targets, four complete operators, all masks/predictions,
+ordered float64 processing increments, noise moments, source snapshots/hashes
+and a standalone checksum-verified loader. No further training or inversion.
+
+All8 cached observations replay **bit-for-bit** using original full-frame blur,
+saturation, seeded RSBlur synthesis and fp16 storage. Camera-only fidelity is
+separate: background candidates pass a loose quantization screen in5/8; only2/8
+whole eligible regions pass. No exact stored-pair equality is established.
+3873/3568 concentrate99.984%/99.878% of camera residual energy in broad review
+regions;3699 concentrates98.062% in foreground plus uncertainty band. These are
+non-blind coarse annotations, not independent motion GT. Full-frame context
+exposes incomplete masks, including a television outside crop3974 blurring into
+it. Initial failed screens remain unchanged. More temporal samples or fixed
+±0.5ms timing changes do not remove these structured source discrepancies.
+
+Known augmentation saturation is substantial on3568 (increment RMS0.14846),
+while seeded noise RMS0.02135–0.04984 agrees with eight-draw Monte Carlo moments.
+Those later effects cannot explain original avg_blur mismatch. Do not force
+camera geometry to fit source foreground or random noise. See
+[measurements](../reports/s67-forward-attribution.json) and
+[interpretation](../reports/s67-forward-attribution-findings.json).
+
+### 7 November 2026 — fixed-H iterative inverse controls (§68)
+
+Completed all8 reused development cases with exact matched clean and sigma0.005
+Gaussian-noisy observations, four frozen CG→DRUNet schedules,224/224 converged
+inner CG solves. RecipeNet, both PMAs, learned schedule predictor, GDN and refiner
+are disabled. The original-start1 baseline is retained separately from terminal-
+matched1/4/8, avoiding a misleading weak single-stage-only comparison.
+
+Mean unclipped linear-RGB PSNR: original-start1=29.184/28.192 dB clean/noisy;
+4-stage=30.005/30.628;8-stage=30.452/30.969. Eight stages improve original-start1
+on8/8 in both conditions, mean+1.268/+2.777 dB. Gain beyond4 is+0.448/+0.341 dB.
+Both multi-stage schedules pass the registered numerical development gate.
+Visual acceptance is not established: clean truck3568 retains repeated diagonal
+foliage, and noisy3873 has moiré/colour texture with flat Laplacian error1.53×
+original-start1. Preserve these as failures despite mean PSNR improvements.
+
+The result supports an iterative diagnostic reference, not a ringing-free
+restorer or real-image superiority. The old real gallery already used8-stage
+DPIR; more stages alone cannot explain or fix its persistent real artifacts.
+No real held-out/CBSD68 access, training or production model promotion.
+Reusable inputs, all raw/denoised stages, masks, convergence, source hashes,
+offline stage curves and gallery: `../artifacts/fixed-h-stage-comparison-v1/`.
+See [measurements](../reports/s68-fixed-h-results.json).
+
+Secondary CPU float64 first-step checks converge at rtol1e-10, with correction
+RMS0.000766 on clean3568 and0.001521 on noisy3873. The latter **fails** its
+predeclared0.001 screen; retain this sensitivity. Raw PSNR changes+0.0458/−0.0030
+dB. These are sampled data steps, not full CPU/MPS pipeline parity. See
+[precision diagnostic](../reports/s68-cpu-precision-check.json).
+
+### 8 November 2026 — accuracy/regularization follow-up (§69)
+
+Completed17 eight-stage runs (136/136 converged CG solves) on3568/3873, clean
+and noisy matched inputs. Tightening rtol1e-5→1e-6 changes final PSNR by−0.00456
+to+0.04270dB; visible artifacts largely remain. A repeated loose run differs
+by only−0.000046dB. No camera H, observations, masks or weights change.
+
+Freeze actual MPS float32 interpolation coefficients, then evaluate that same
+matrix in CPU float64 at rtol1e-10. This removes S68's interpolation confound.
+Tight first-step correction RMS0.0002418/0.0004257 passes the unchanged0.001
+screen on both checks, versus loose0.0007658/0.0015214. No full backend parity claim.
+
+All3 regularization variants fail at least one preset gate: rho-floor0.001
+halves noisy-airplane flat Laplacian error but costs too much PSNR elsewhere;
+sigma-floor0.015 does not sufficiently reduce the two target artifacts; both
+trades texture for suppression and fails guards. Promote none. Saved gallery,
+actual stencils, CPU references and all stages:
+`../artifacts/fixed-h-regularization-v1/`. See
+[results](../reports/s69-fixed-h-results.json) and
+[fixed-matrix precision checks](../reports/s69-fixed-matrix-precision.json).
+User explicitly authorized the real-development comparison afterward; its
+reference remains the tighter unmodified8-stage path, not a failed floor variant.
+
+### 8 November 2026 — real-development comparison (§70)
+
+Completed all20 existing monitor frames at full1000x760,160/160 converged CG
+solves. Current tighter8-stage reference is effectively unchanged from old8:
+mean absolute encoded difference0.00352 on0–255 scale. TopIQ0.373939 vs cached
+GDN0.333927 (13/20); corrected NIQE-MATLAB4.794517 vs4.634768 (7/20).
+Strong-blur repeated edges remain severe; no superiority claim. Old pipeline
+already used8 stages. RecipeNet/PMA/refiner disabled; no training, real sharp GT,
+real PSNR, sealed69 or CBSD68 evaluation.
+
+Found inherited S50 scorer parameter mismatch: niqe_matlab was explicitly given
+standard NIQE parameters. Preserve initial measurements; recompute only NIQE
+using cached default MATLAB parameters. Corrected old outputs reproduce historical
+gallery scores exactly. See `metric-correction.json`, retained original scores,
+and visual-review.md in `../artifacts/real-development-stages-v1/`.
+[Paired measurements](../reports/s70-real-development-results.json).

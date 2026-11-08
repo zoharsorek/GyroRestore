@@ -9156,3 +9156,26 @@ auditor.
   row from Phase 0.
 - **Afterwards:** a passing arm is confirmed on the fresh ≥ 60-crop set (§71b) before Phase 2
   uses it. No real images, no training, no sealed sets.
+
+**Phase 1 addendum, auditor rulings and amendments (8 Nov, committed before any Phase 1 output):**
+- **λ citation check:** Krishnan & Fergus, NIPS 2009, checked in the paper itself.
+  - The paper does NOT state λ = 2000. It chose λ per image by exhaustive search on SNR.
+  - Its intensity scale is [0, 1]: the LUT covers gradients −0.6 ≤ v ≤ 0.6, and noise was 1% before
+    255-level quantisation.
+  - The authors' released demo, the usual source of "2000", could not be retrieved to verify (the
+    URL now returns HTML).
+  - So λ = 2000 stays primary, as a [0, 1]-scale value of UNVERIFIED provenance, fixed a priori in
+    both conditions (consistent with §69's fixed ρ). λ = 500 is descriptive only.
+- **β schedule corrected to the paper's** (§3: T = 1, β₀ = 1, β_Inc = 2√2, β_Max = 256): iterate while
+  β < 256, i.e. 6 outer iterations, not the 8 written above.
+- **Limitation:** K&F's α = 2/3 prior was fitted to gamma-encoded image gradients. This solve runs in
+  linear RGB, where dark-region gradients are compressed. That is a prior mismatch, not tuned away.
+- **1D:** "replace with y's band" stays primary; pure attenuation (W·x̂₁) is descriptive.
+  - **Prediction (written before the run):** 1D should reduce the noisy-condition ghost
+    (amplification) and leave the clean-condition ghost unchanged. Phase 0 showed y has ≈ 0
+    null-band content, so in the clean condition the y-band replacement ≡ attenuation toward 0.
+    A roll-off can stop amplification; it cannot restore erased detail.
+- **PASS stays "both conditions"** (§69's gate, unchanged).
+- **Named secondary outcome, declared now:** "noisy-only pass" = all §69 gates met on the noisy
+  condition only. It is reported as such, never as a pass. It counts as design input for Phase 2
+  (noisy-gated), never as mechanism mitigation.

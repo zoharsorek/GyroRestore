@@ -67,7 +67,7 @@ def grad_t(gx, gy):
 def w_step(v, beta):
     """argmin_w |w|^(2/3) + β/2 (w − v)², exactly: the real roots of K&F's quartic
     w⁴ − 3v w³ + 3v² w² − v³ w + 8/(27β³) = 0 (w between 0 and v), against w = 0."""
-    flat = v.reshape(-1).double().cpu()
+    flat = v.reshape(-1).cpu().double()
     a = torch.abs(flat)
     c = 8 / (27 * beta**3)
     comp = torch.zeros(len(a), 4, 4, dtype=torch.float64)  # companion of the quartic in |v|

@@ -190,6 +190,7 @@ def run_case(case, dev, dru, out):
         arms = {"baseline": (base, stages, {}),
                 "1A_lam2000": dpir(op, y, valid, dru, lambda r: arm_1a(r, 2000.0)),
                 "1A_lam500": dpir(op, y, valid, dru, lambda r: arm_1a(r, 500.0)),
+        "1A_lam8000": dpir(op, y, valid, dru, lambda r: arm_1a(r, 8000.0)),
                 "1D_rolloff": dpir(op, y, valid, dru, arm_1d),
                 "1D_attenuate": dpir(op, y, valid, dru, lambda r: arm_1d(r, True))}  # fmt: skip
         for name, (final, st, ex) in arms.items():

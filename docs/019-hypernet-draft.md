@@ -9179,3 +9179,4 @@ auditor.
 - **Named secondary outcome, declared now:** "noisy-only pass" = all §69 gates met on the noisy
   condition only. It is reported as such, never as a pass. It counts as design input for Phase 2
   (noisy-gated), never as mechanism mitigation.
+- **λ = 8000** is added as descriptive only (auditor, optional), so the λ sensitivity is bracketed on both sides; committed before output.

@@ -9695,3 +9695,6 @@ G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compare
 - **Note for §75:** per-image H refinement has a poor record here (§23 echo/ripple, §34/§37
   RecipeNet). Any version must be validated on synthetic data with a known H error and say why it
   differs. Refiner retraining on realistic RSBlur synthesis is synthetic-only and within the rules.
+- **§74a gallery sealed (before showing):** 46 items (40 crop pairs from 20 scenes plus 6 catch
+  trials), executed script = 70431a0. Key: SSD `benchmarks/s73-b2/g2/s74_pair_key.json`, **sha256
+  24a95a2185e3f00f4417bf4c4374a15b9cae564ed5ecb94f7f4fa79d3f207eb8**.

@@ -9623,3 +9623,7 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
   to GyroDeblurNet. A robust, heteroscedastic, saturation-aware data term does not close the gap.
   The analytic restorer looked competitive only on crops rendered by its own exact H (§71) and on
   GyroDeblurNet-trained dev content.
+- **Scope:** R20 only (dev, n = 20). The sealed 69 are untouched.
+- **Rule (auditor, 8 Nov):** NR metrics are not a usable proxy for R20 preference in this project.
+  This is the third time one has pointed the wrong way (§23, §70, §73). No TopIQ/NIQE number gates
+  anything.

@@ -9121,3 +9121,38 @@ auditor.
   ‖H x_sharp − y_dataset‖ on the 8 dev pairs only. Five are at uint8-truncation level (RMSE ≈ 0.0023);
   three have structured foreground residuals (pasted objects, not camera motion). No per-frame
   train-set survey or rendering-pipeline decomposition exists.
+
+### §71 Phase 1 addendum: first-inversion arms (pre-registered 8 Nov 2026, before any Phase 1 output; user: "go with phase 1A … perhaps applying there an anti-aliasing filter might help")
+
+- **Setting:** the 8 §68 crops, clean and σ0.005, as dev. Each arm REPLACES stage 1 of the tight
+  8-stage DPIR (§69 settings: rtol 1e-6, cap 1500, the same schedule and DRUNet). Stages 2–8 are
+  unchanged.
+- **Baseline:** §69's saved tight 8-stage run.
+- **1B** (padded domain) is dropped by the Phase 0 rule: the boundary energy share was 0.7–1.8%,
+  below 15%.
+- **Arms** (parameters fixed here):
+  - **1A, hyper-Laplacian first solve.** min λ/2‖M(Hx − y)‖² + Σ|∇x|^α with α = 2/3, by
+    half-quadratic splitting (Krishnan & Fergus 2009):
+    - β from 1, ×2√2 per outer iteration, 8 outer iterations;
+    - w-step: the closed-form α = 2/3 root (their lookup-free analytic solver);
+    - x-step: CG on (λHᵀMH + β∇ᵀ∇)x = λHᵀMy + β∇ᵀw (rtol 1e-6, cap 1500);
+    - initialised at y;
+    - primary λ = 2000 (their default); λ = 500 is descriptive only, not gated.
+  - **1D, null-aware spectral roll-off** (user proposal). The standard stage-1 solution x̂₁ is
+    reweighted per 160-px tile (Hann, stride 80, WOLA) by W(f), a function of the tile's local
+    |H_loc(f)|²:
+    - W = 1 for |H|² ≥ 100ρ₁ and W = 0.1 for |H|² ≤ ρ₁, raised-cosine in log|H|² between;
+    - the removed part is replaced by the same band of the anchor y, so nothing new is created.
+    It cannot restore lost frequencies. It smooths the truncation (Gibbs) and damps
+    noise-amplified bands, trading some sharpness that later stages may recover.
+- **Gates (§69, unchanged), each arm vs the tight baseline, on the 8-stage FINAL:**
+  - all solves converge;
+  - PSNR loss ≤ 0.3 dB on every case × condition;
+  - flat-Laplacian ghost measure ≥ 10% lower on BOTH 3568 and 3873, in BOTH conditions;
+  - ≤ 5% ghost worsening on any other case × condition;
+  - then a visual check of 3568/3873 crops by the user and the auditor before any pass is
+    reported.
+- **Also reported:** stage-1 metrics, all stages, the λ = 500 row, and the GyroDeblurNet context
+  row from Phase 0.
+- **Afterwards:** a passing arm is confirmed on the fresh ≥ 60-crop set (§71b) before Phase 2
+  uses it. No real images, no training, no sealed sets.

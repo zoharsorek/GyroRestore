@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 import pywt
 import torch
+import torch.nn.functional as F
 from scipy.stats import norm
 from torch import Tensor
 
@@ -197,3 +198,49 @@ def ensemble_operator(forwards, adjoints):
         return sum(a(p) for a, p in zip(adjoints, parts, strict=True)) / count
 
     return forward, adjoint
+
+
+def noise_level_function(image, support, highpass="box5", bins=16, min_pixels=500):
+    """019 §73 B2: per-channel noise-level function σ²(μ) = a·μ + b, fitted from the image alone.
+
+    image: C×H×W linear RGB; support: H×W bool. Local mean μ = 5×5 box; the high-pass residual is
+    y − box5(y) (white-noise variance factor 24/25) or the 5-point Laplacian (factor 20). Unclipped
+    (0 < y < 0.98) support pixels, 2-px eroded, in `bins` equal-count μ bins; per bin the MAD²
+    variance (bins with ≥ `min_pixels`); non-negative least squares on [μ, 1].
+    Returns (a, b): C-element float64 arrays.
+    """
+    from scipy.optimize import nnls
+
+    y = image.double()[None]
+    mu = F.avg_pool2d(y, 5, 1, 2, count_include_pad=False)[0]
+    if highpass == "box5":
+        r, factor = y[0] - mu, 24 / 25
+    elif highpass == "laplacian":
+        k = y.new_tensor([[0, -1, 0], [-1, 4, -1], [0, -1, 0]]).expand(y.shape[1], 1, 3, 3)
+        r, factor = F.conv2d(y, k, padding=1, groups=y.shape[1])[0], 20.0
+    else:
+        raise ValueError("highpass must be 'box5' or 'laplacian'")
+    inner = F.max_pool2d((~support).double()[None, None], 5, 1, 2)[0, 0] == 0
+    a, b = np.zeros(len(r)), np.zeros(len(r))
+    for c in range(len(r)):
+        ok = inner & (image[c] > 0) & (image[c] < 0.98)
+        m, v = mu[c][ok].numpy(), r[c][ok].numpy()
+        edges = np.quantile(m, np.linspace(0, 1, bins + 1))
+        rows, rhs = [], []
+        for lo, hi in zip(edges[:-1], edges[1:], strict=True):
+            sel = (m >= lo) & (m <= hi)
+            if sel.sum() < min_pixels:
+                continue
+            mad = np.median(np.abs(v[sel] - np.median(v[sel]))) / norm.ppf(0.75)
+            rows.append([m[sel].mean(), 1.0])
+            rhs.append(mad**2 / factor)
+        if len(rows) >= 2:
+            a[c], b[c] = nnls(np.array(rows), np.array(rhs))[0]
+    return a, b
+
+
+def noise_map(image, a, b, floor=1e-3):
+    """σ_i = sqrt(a·μ_i + b) per channel (μ = 5×5 box mean), floored: C×H×W."""
+    mu = F.avg_pool2d(image.double()[None], 5, 1, 2, count_include_pad=False)[0]
+    var = mu * mu.new_tensor(a)[:, None, None] + mu.new_tensor(b)[:, None, None]
+    return var.clamp_min(floor**2).sqrt().to(image.dtype)

@@ -9574,3 +9574,12 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
 - **Reading:** B2 is a de-ghosting change with small PSNR effect, not a fix for the
   observation-model collapse. G2 (real R20, blind, decoupled by the user's decision) tests whether
   the de-ghosting is visible on real images.
+- **G1 provenance:**
+  - run 1 (7131158) started about 12:08 and was stopped at 12:12 after 4 crops
+    (`rows_stopped_v1.jsonl`, no edge measure);
+  - c19f607 was committed at 12:14;
+  - run 2 then started fresh on c19f607 (executed sha cae1b4ce…, saved in the run dir at launch).
+  The 6 reported crops, including their ghost and edge numbers, were computed live by run 2 on
+  c19f607, not post hoc.
+- **Auditor's error (stated by the auditor):** the edge guard's ratio-to-baseline form was the
+  auditor's specification. |edge_rel − 1| is the right form. Recorded post hoc and not applied.

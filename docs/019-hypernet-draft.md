@@ -9744,3 +9744,5 @@ G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compare
 - **Consequence:** the §75 choice cannot be made by this tally. Per the pre-registration the real
   classification is reported as "classifier not validated" and not read.
 - **§74a republish (8 Nov):** gallery version 2 changed only the page script (a literal newline inside a JS string had blanked the page). Strips, item order and the key are unchanged; the key sha256 is still 24a95a21…207eb8.
+
+§74a deviation (8 Nov, before any answers or key access): at the user's request ("too many examples") the page was cut to items P01–P12, the first 12 of the already-shuffled order. The rule is key-blind (the key was not opened). The catch count among the 12 is unknown until unblinding. Power is lower: with about 10 decisive items, ≥ 2/3 and p < 0.05 needs about 9/10. The same pass rule applies; the result is reported as a 12-item subset.

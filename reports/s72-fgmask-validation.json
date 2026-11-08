@@ -1,0 +1,47 @@
+{
+ "rule": "fg = 16-px dilation of the union of connected components (8-connected, after a 7\u00d77 closing) of\n{max_c |avg_blur \u2212 H\u00b7X| > 3/255} \u2229 support, keeping components \u2265 0.5 % of the crop area.\nValidation (pre-registered): against B1's hand foreground (foreground_review \u222a uncertain_band) on\n\u00a767's eligible region, IoU \u2265 0.5 on EVERY B1 crop with hand foreground. Also reported: the fg\nfraction on crops without hand foreground. Fail \u2192 the gate is worded \"model-mismatch regions\".",
+ "cases": {
+  "2515": {
+   "hand_fraction": 0.0,
+   "auto_fraction": 0.0,
+   "iou": null
+  },
+  "3514": {
+   "hand_fraction": 0.11770954728126526,
+   "auto_fraction": 0.101911261677742,
+   "iou": 0.6950675587039223
+  },
+  "3568": {
+   "hand_fraction": 0.8048573732376099,
+   "auto_fraction": 0.6200173497200012,
+   "iou": 0.7399018003273322
+  },
+  "3582": {
+   "hand_fraction": 0.0,
+   "auto_fraction": 0.0,
+   "iou": null
+  },
+  "3699": {
+   "hand_fraction": 0.3490626811981201,
+   "auto_fraction": 0.31677883863449097,
+   "iou": 0.7192125879402561
+  },
+  "3873": {
+   "hand_fraction": 0.9164199233055115,
+   "auto_fraction": 0.6792334914207458,
+   "iou": 0.7411814865697096
+  },
+  "3917": {
+   "hand_fraction": 0.08573398739099503,
+   "auto_fraction": 0.06143803521990776,
+   "iou": 0.45341721968456433
+  },
+  "3974": {
+   "hand_fraction": 0.0,
+   "auto_fraction": 0.045432157814502716,
+   "iou": null
+  }
+ },
+ "validation_pass": false,
+ "wording": "model-mismatch regions"
+}

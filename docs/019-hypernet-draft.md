@@ -9627,3 +9627,44 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
 - **Rule (auditor, 8 Nov):** NR metrics are not a usable proxy for R20 preference in this project.
   This is the third time one has pointed the wrong way (§23, §70, §73). No TopIQ/NIQE number gates
   anything.
+
+## §74 Keep the full chain; confirm B2's real de-ghosting, then locate the residual ghosts (pre-registered 8 Nov 2026, before any output)
+
+**User, after G2:** "in many of the R images, I've seen improved ghosting, compare to baseline. it
+means that we're on the right way to mitigate these. keep with our full chain, and investigate how
+to solve this."
+
+G2 asked for the LEAST ghosting among three, so B2 vs current8 was never compared directly
+(028 → B2, 035 → current8, all other scenes → GyroDeblurNet).
+
+**§74a, blind two-way gallery** (no compute; existing outputs):
+- **Content:** B2 vs §70 current8 on all 20 R20 scenes, the same strips minus GyroDeblurNet, in a
+  NEW per-scene seeded order f"s74-pair-key-{scene}". The key sha256 is recorded here before showing.
+- **Questions:** "fewer ghosts / ringing?" (X / Y / no difference) and "better overall?" (X / Y / no
+  difference).
+- **Primary reading:** B2's ghost wins vs current8's ghost wins over the decisive scenes, two-sided
+  sign test. "B2 de-ghosts on real" iff B2 wins on ≥ 2/3 of decisive scenes AND p < 0.05. Overall
+  preference is reported beside it.
+- **Caveats:**
+  - the user has seen these images once before (G2) and knows the G2 aggregates;
+  - the order is re-randomised, but recall is possible;
+  - dev, n = 20, not a claim.
+
+**§74b, residual-ghost diagnosis** (local, descriptive, no tuning):
+- **Per R20 scene:**
+  - the reblur residual r = H·x̂_B2 − y on the data support;
+  - B2's final IRLS weight map;
+  - the residual's structure: the share of |r| energy within 3 px of strong edges of x̂ vs in flat
+    regions; directional autocorrelation of r along the local blur direction at lags ≤ blur length
+    (echo = a timing / extent error); per-column-band residual trend (rolling shutter, as §23);
+    saturation-adjacent share.
+- **Pre-registered classification per scene:**
+  - **"model (H) error"** iff the edge share is ≥ 0.6 AND the directional echo peak is ≥ 0.3;
+  - **"noise / saturation"** iff the flat share or the saturation-adjacent share is ≥ 0.5;
+  - otherwise **"mixed"**.
+- **The tally decides the next pre-registered step** (§75):
+  - mostly H error → per-image H refinement driven by B2's robust residual (timing / extent /
+    rolling shutter), validated on synthetic first;
+  - mostly noise / saturation → retrain the chain's refiner on realistic RSBlur synthesis behind B2.
+- **Panels** of r and weight maps are inspected by the user and the auditor before the tally is
+  final.

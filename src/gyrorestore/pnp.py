@@ -59,6 +59,7 @@ def restore_pnp(
     saturated=None,
     clip_level=0.98,
     data_weight=None,
+    noise_map=None,
 ):
     """Alternate (HᵀMH+rho I) solves and a frozen denoiser; return final denoising.
 
@@ -78,6 +79,10 @@ def restore_pnp(
     (mask ? 1 : saturated ? [H x < clip_level] : 0) × robust weight.
     `data_weight` (019 §26 T5): a fixed 1×H×W weight in (0, 1] used as the robust weight from
     stage 0 on; exclusive with IRLS.
+    `noise_map` (019 §73 B2): per-pixel noise σ_i (C×H×W or 1×H×W, > 0). Each pixel's data
+    weight is multiplied by (noise_sigma / σ_i)² (capped at 1: noise_sigma is the reference, the
+    schedule's terminal level), and `robust_sigmas` m then scales per pixel, c_i = m · σ_i
+    (channel mean). None keeps the homoscedastic path exactly.
     """
     if observed.ndim != 3 or not observed.is_floating_point() or not observed.isfinite().all():
         raise ValueError("observed must be finite floating C×H×W")
@@ -96,12 +101,19 @@ def restore_pnp(
     robust = torch.ones_like(observed[:1]) if data_weight is None else data_weight
     if robust.shape != observed[:1].shape or not ((robust > 0) & (robust <= 1)).all():
         raise ValueError("data_weight must be 1×H×W in (0, 1]")
-    rhs_data = adjoint(observed * valid * robust)
+    hetero = 1.0
+    if noise_map is not None:
+        if noise_map.shape not in (observed.shape, observed[:1].shape) or not (noise_map > 0).all():
+            raise ValueError("noise_map must be positive, C×H×W or 1×H×W")
+        hetero = (float(noise_sigma) / noise_map).square().clamp(max=1)
+    rhs_data = adjoint(observed * valid * robust * hetero)
     image = observed.clone() if initial is None else initial.clone()
     if image.shape != observed.shape or image.dtype != observed.dtype:
         raise ValueError("initial must match the observation's shape and dtype")
     if robust_sigmas is not None:
-        robust_scale = robust_sigmas * float(noise_sigma)
+        robust_scale = robust_sigmas * (
+            float(noise_sigma) if noise_map is None else noise_map.mean(0, keepdim=True)
+        )
     if saturated is not None and (saturated.shape != observed.shape or (saturated & valid).any()):
         raise ValueError("saturated must match the observation and be disjoint from mask")
     solves = []
@@ -114,7 +126,7 @@ def restore_pnp(
             squared = (forward(image) - observed).square().mean(0, keepdim=True)
             robust = 1 / (1 + squared / robust_scale**2)
         active = valid if saturated is None else valid | (saturated & (forward(image) < clip_level))
-        weight = active * robust
+        weight = active * robust * hetero
         if refresh or saturated is not None:
             rhs_data = adjoint(observed * weight)
         penalty = float(rho)

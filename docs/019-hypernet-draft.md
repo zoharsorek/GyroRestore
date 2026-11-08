@@ -9497,3 +9497,31 @@ w_i = (σ_ref / σ_i)² · c_i · s_i
 
 **Cost:** local MPS. G1 is about 51 × 2 × 35 s ≈ 1 h. G2 is about 20 scenes × 4 min ≈ 1.3 h
 (separate, later).
+
+**§73 auditor rulings and amendments (8 Nov, committed before any output):**
+- **Held-out set:** the 51 never-restored B1b crops are valid. They were selected by a seeded rule
+  committed before any B2 design, never restored and never viewed; the 9 that informed B2 are
+  excluded. They fall into about 10 bootstrap groups (transitive chaining); the group count is
+  reported beside every LB. B1's 8 crops are dev: G0 and ablations only.
+- **T1, an added G1 guard (no harm on well-behaved crops):** on held-out crops where baseline DPIR did
+  NOT collapse (baseline R4 PSNR within 3 dB of its own R0 PSNR) and that have no highlights, the
+  median gain must be ≥ −0.1 dB. This needs a baseline R0 run per held-out crop: 3 DPIR runs per crop.
+- **G0 risks:**
+  - edges in a blurred y leak into the box5 high-pass, so MAD over-estimates σ in edge-dense bins;
+  - the noise is Poisson–Gaussian in RAW, then passed through the colour pipeline, so a per-channel
+    a·μ + b is an approximation.
+  - **One fallback is declared now:** if box5 fails G0, the 5-point Laplacian high-pass (variance
+    factor 20) is evaluated ONCE under the same G0. If it passes, it is used; otherwise B2 stops (no
+    G1, no re-fit).
+- **Why σ_ref is the 5th percentile, not the median:** the lowest-noise regions set the denoiser's
+  strength, and the per-pixel data weights carry the rest. Fixed a priori, not tuned.
+- **IRLS log:** the share of pixels with c_i < 0.5 is logged per crop. A large share on crops without
+  mismatch regions would mean IRLS is down-weighting legitimate edges.
+- **Process:**
+  - G0 must pass before G1, and G1 before G2;
+  - G1 tests only the full (a + b + c), so attribution on the held-out set is unknown if it passes.
+    Ablations on dev are descriptive;
+  - A4: the 5-crop CPU check must agree within 0.05 dB on every gated number, else G1 is re-run on
+    CPU;
+  - GyroDeblurNet is descriptive ("trained on this content").
+- **Cost:** G1 is about 51 × 3 × 35 s ≈ 1.5 h; G2 about 1.3 h. Local.

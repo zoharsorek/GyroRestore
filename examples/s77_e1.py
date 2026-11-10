@@ -286,6 +286,17 @@ def stats(args):
         )
         r["unconverged"] = sum(not x[rung]["converged"] for x in rows)
         res[rung] = r
+    # descriptive, added after the first stats pass (019 §77 E1 result): the pre-registered
+    # noise-map rows on (iii); not a claim arm
+    res["pg"]["descriptive_noise_map"] = {
+        f"{name}_disp": ci(
+            [x["pg"]["ours_noise_map"]["disp"] - x["pg"][ref]["disp"] for x in rows], clusters
+        )  # fmt: skip
+        for name, ref in (
+            ("noise_map_minus_gdn_fair", "gdn_fair"),
+            ("noise_map_minus_ours", "ours"),
+        )  # fmt: skip
+    }
     std = {}
     for unit in ("disp", "lin"):
         for arm in ("gdn_fair", "gdn_exact"):

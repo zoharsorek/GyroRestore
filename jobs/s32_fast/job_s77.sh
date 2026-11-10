@@ -4,7 +4,7 @@
 fail() { echo "STEP_FAIL $1 $(date +%T)"; echo JOB_DONE; exit 1; }
 nvidia-smi --query-gpu=name,memory.total --format=csv > /content/gpu.txt
 cd /content && sha256sum -c code.sha || fail code_sha
-SKIP_DRUNET_DOWNLOAD=1 bash bootstrap.sh && echo ENV_READY || fail bootstrap
+bash bootstrap.sh && echo ENV_READY || fail bootstrap
 cd /content/repo && OUT=/content/out && mkdir -p $OUT && cp /content/commit.txt /content/gpu.txt $OUT/
 echo "COMMIT $(cat /content/commit.txt)"; RUN=".venv/bin/python -u"
 C() { python3 -c "import json; print(json.load(open('/content/launch.json')).get('$1', ''))"; }
@@ -12,6 +12,6 @@ $RUN examples/s77_sweep.py --help > /dev/null && echo PREFLIGHT_OK || fail prefl
 echo "STEP sweep $(date +%T)"
 timeout $(python3 -c "import json; print(json.load(open('/content/launch.json'))['timeouts_min']['sweep'])")m \
   $RUN examples/s77_sweep.py run --pack /content/pack.pt --out $OUT --device cuda --part "$(C part)" \
-  --cells "$(C cells)" --cases "$(C cases)" --drunet /content/drunet_color.pth --gdn /content/gdn.pt \
+  --cells "$(C cells)" --cases "$(C cases)" --drunet /root/thesis/weights/drunet_color.pth --gdn /content/gdn.pt \
   > $OUT/sweep.log 2>&1 && grep -q RUN_DONE $OUT/sweep.log || echo "STEP_FAIL sweep $(date +%T)"
 grep -c PROGRESS $OUT/sweep.log | sed 's/^/ROWS /'; echo "STEP done $(date +%T)"; echo JOB_DONE

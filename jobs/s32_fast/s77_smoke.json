@@ -1,0 +1,19 @@
+{
+ "job": "job_s77.sh",
+ "arm": "s77-e2-smoke",
+ "setup_h": 0.25,
+ "pull_h": 0.15,
+ "backstop_h": 1.0,
+ "timeouts_min": {
+  "sweep": 20
+ },
+ "part": "0/1",
+ "cases": "5130",
+ "cells": "s1.00|none|y,s1.10|g005|y,t4ms|pg|y,s1.20|none|y,t8ms|g010|y,s1.00|pg|y",
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77-e2-smoke",
+ "mid": "launch.json",
+ "files": {
+  "pack.pt": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77-e2/pack.pt",
+  "gdn.pt": "/Users/zoharsorek/thesis/weights/gdn_synth_epoch300.pt"
+ }
+}

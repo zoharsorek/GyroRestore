@@ -250,9 +250,26 @@ def stats(args):
     res = dict(n=len(rows), excluded=json.loads((prep / "crops.json").read_text())["excluded"])
 
     def ci(delta, cl):
-        lo, hi = cluster_bootstrap(np.asarray(delta), cl)
-        return dict(mean=float(np.mean(delta)), median=float(np.median(delta)), ci=[lo, hi],
-                    wins=int(np.sum(np.asarray(delta) > 0)), n=len(delta))  # fmt: skip
+        """Image-weighted mean, blocks resampled; sensitivity rows (§77 auditor): block-level
+        two-sided sign test on block means, and the CI without the largest block."""
+        from scipy.stats import binomtest
+
+        delta, cl = np.asarray(delta), np.asarray(cl)
+        lo, hi = cluster_bootstrap(delta, cl)
+        means = [float(delta[cl == b].mean()) for b in sorted(set(cl.tolist()))]
+        pos = sum(m > 0 for m in means)
+        big = max(set(cl.tolist()), key=lambda b: int((cl == b).sum()))
+        keep = cl != big
+        if not keep.any():  # a single block (e.g. a small subset): no leave-out row
+            keep = None
+        lo2, hi2 = cluster_bootstrap(delta[keep], cl[keep]) if keep is not None else (None, None)
+        return dict(mean=float(delta.mean()), median=float(np.median(delta)), ci=[lo, hi],
+                    wins=int((delta > 0).sum()), n=len(delta),
+                    block_sign=dict(positive=pos, blocks=len(means),
+                                    p=float(binomtest(pos, len(means)).pvalue)),
+                    without_largest_block=None if keep is None else dict(
+                        block=int(big), mean=float(delta[keep].mean()), ci=[lo2, hi2],
+                        n=int(keep.sum())))  # fmt: skip
 
     for rung in RUNGS:
         r = {}

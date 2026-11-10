@@ -9841,3 +9841,15 @@ Script: `examples/s76b_probe.py`. CPU only (restores and statistics). Outputs to
 - **If the pass fails:** the HF head has no premise; stop before any GPU, back to the user.
 - **If it passes:** a descriptive R20 page (fixed rule: G = 1 where the bin is in the top MTF quintile and echo score < 0.3, else 0; x_phys input, labelled) shown blind vs GDN; not a gate; adds R20 exposure.
 - **Cost.** Local CPU. Expected about 1.5 h (current8 dominates), worst case 4 h.
+
+### §76 step 0b result: FAIL. The HF head has no premise; stopped before any GPU.
+Run at 6aab628 on CPU; outputs in SSD benchmarks/s76b (8 crop files + summary.json, sidecars verified). 9 tiles per crop.
+- **Gate (x_phys, P_0, top MTF quintile, ratio to GDN error):** R3 0/8 wins, median 72.0; Herr 0/8, median 81.4. FAIL on both rungs.
+- **Complement:** x_phys loses in Q1–Q2 on 8/8 at R3 and Herr. The script's "separates" flag is trivially true, because x_phys loses everywhere at these rungs. It is not evidence for the MTF gate.
+- **Descriptive (median ratio, wins/8), P_0/P_1/P_2 at Q5:**
+  - R0 (exact H, no noise): x_phys 0.45 (8/8) / 0.39 (8/8) / 0.55 (5/8); current8 0.78 / 0.45 / 0.42. Here the MTF does separate: x_phys P_0 Q1–Q2 median 1.01 (4/8).
+  - R1 (objects, no noise): x_phys 2.19 / 1.25 / 3.21; phys_den 0.97 / 1.07 / 1.97; current8 0.94 / 0.99 / 1.63.
+  - R3 (full chain): phys_den 1.59 / 1.45 / 1.83; current8 1.30 / 1.81 / 2.50.
+  - Herr (×1.15 H + noise): phys_den 1.13 / 1.20 / 1.56; current8 1.18 / 1.35 / 1.62.
+- **Reading.** The user's observation (clearer edges from the physics chain) is real only with exact H and no camera noise: there, physics beats GDN in the kept high bands on 8/8 crops. Camera noise alone makes the raw stage-1 solve 5–80× worse than GDN in the fine bands (noise amplification at ρ₁). Even the fully denoised current8 loses the fine bands at R3 and Herr on 6–7 of 8 crops. So a gate on the kernel MTF cannot find reliable physics detail under realistic noise or H error, because there is almost none in these crops. GDN saw these frames, which favours it; but at R0 the same frames gave physics 8/8, so this does not explain the R3/Herr loss.
+- **Per the pre-registration:** no GPU, no R20 page; back to the user.

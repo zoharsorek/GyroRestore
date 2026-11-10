@@ -12,10 +12,10 @@ import subprocess
 import threading
 import time
 
-from google.colab import drive, runtime
+from google.colab import runtime
 
 CFG = json.load(open("/content/launch.json"))
-RELEASE_MIN, DRIVE = 10, CFG["drive_out"]
+RELEASE_MIN, DRIVE = 10, CFG.get("drive_out")  # None: no Drive (small jobs, §77)
 if "timeouts_min" in CFG:  # serial per-step timeouts = the job budget, one source (auditor F1)
     CFG["cap_h"] = sum(CFG["timeouts_min"].values()) / 60
 LOGS = "cp /content/job.log /content/out/*.log {}"
@@ -39,6 +39,11 @@ def listing() -> str:
 
 
 def flush_and_release() -> None:
+    if DRIVE is None:
+        runtime.unassign()
+        return
+    from google.colab import drive
+
     try:
         drive.flush_and_unmount()
         log("DRIVE_FLUSHED")
@@ -47,7 +52,18 @@ def flush_and_release() -> None:
     runtime.unassign()
 
 
+def release_at_done() -> None:
+    """No-Drive jobs: the watcher pulls /content/out; release RELEASE_MIN after JOB_DONE."""
+    while "JOB_DONE" not in open("/content/job.log").read():
+        time.sleep(60)
+    log("NO_DRIVE_RELEASE_PENDING")
+    time.sleep(RELEASE_MIN * 60)
+    runtime.unassign()
+
+
 def mirror_and_release() -> None:
+    from google.colab import drive
+
     os.makedirs(f"{DRIVE}/logs", exist_ok=True)
     while True:
         time.sleep(60)
@@ -76,5 +92,5 @@ threading.Timer(CFG["backstop_h"] * 3600, flush_and_release).start()
 # append mode: log() writes to job.log too, so the job's own writes must not overwrite its lines
 subprocess.Popen(f"nohup bash /content/{CFG['job']} >> /content/job.log 2>&1 &", shell=True)
 time.sleep(2)
-threading.Thread(target=mirror_and_release, daemon=True).start()
+threading.Thread(target=mirror_and_release if DRIVE else release_at_done, daemon=True).start()
 print("launched", CFG["job"])

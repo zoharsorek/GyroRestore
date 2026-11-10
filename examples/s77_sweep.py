@@ -150,6 +150,7 @@ def psnr(x, ref, mask, encode):
 
 
 def run(args):
+    from s68_controls import masks
     from s71_phase0 import gdn_field
     from s73_b2 import restore
 
@@ -189,7 +190,7 @@ def run(args):
         res, info = restore(y.to(dev), op, dru, op.mask.cpu(), "baseline", "box5")
         ours = res.image.cpu()
         g = gyrodeblur.predict(gdn, y.to(dev), gdn_field(op, SHAPE).to(dev)).cpu()
-        mask = (op_true.mask & op.mask).cpu()
+        mask = masks(it["X"].float(), (op_true.mask & op.mask).cpu())["score"]  # §68 central 192
         x = it["X"].float()
         row = dict(case=it["case"], cell=cell, converged=all(s.converged for s in res.solves),
                    sigma=info["sigma"],

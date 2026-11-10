@@ -125,7 +125,11 @@ def observe(item, kind, noise, op_true, mats):
     x = item["X"].float()
     if kind == "objects":
         return item["R1"].float()
-    hx = op_true.forward(x.to(op_true.weights.device)).cpu().float()
+    from gyrorestore.operator import MotionBlur
+
+    # float64 on the CPU: y must be identical on the Mac and the VM (§77 parity gate)
+    op64 = MotionBlur(item["h"]["s1.00"].double(), item["w"].double(), SHAPE, cache_entries=0)
+    hx = op64.forward(x.double()).float()
     draw = rsblur.sample(np.random.default_rng(case))
     if kind == "sat":
         return rsblur.synthesize(hx.permute(1, 2, 0), item["sat"].float().permute(1, 2, 0), draw,
@@ -136,10 +140,23 @@ def observe(item, kind, noise, op_true, mats):
     if noise in ("g005", "g010"):
         sigma = 0.005 if noise == "g005" else 0.010
         return hx + sigma * torch.randn(hx.shape, generator=gen)
-    zeros = torch.zeros_like(hx).permute(1, 2, 0)
-    return rsblur.synthesize(hx.permute(1, 2, 0), zeros, draw, mats, gen, noise=True).permute(
-        2, 0, 1
-    )
+    return pg_observe(hx, draw, mats, case)
+
+
+def pg_observe(hx, draw, mats, seed):
+    """rsblur.synthesize's formula with sat mask 0 and noise on, but the shot and read draws come
+    from numpy default_rng(seed): torch.poisson differs between arm64 and x86 (019 §77 parity
+    amendment). C×H×W linear in → C×H×W linear out, float32."""
+    ccm, lin2xyz, xyz2lin = (m.double() for m in mats)
+    gains = torch.tensor([draw.gain_r, 1.0, draw.gain_b], dtype=torch.float64)
+    x = torch.clip(hx.permute(1, 2, 0).double(), 0, 1)
+    x = x @ lin2xyz @ torch.linalg.inv(ccm) / gains
+    rng = np.random.default_rng(seed)
+    lam = (x.clamp_min(0) / draw.shot).numpy()
+    x = torch.from_numpy(rng.poisson(lam).astype(np.float64)) * draw.shot
+    x = x + torch.from_numpy(rng.standard_normal(x.shape)) * np.sqrt(draw.read)
+    x = torch.clip(x * gains, 0, 1)
+    return torch.clip(x @ ccm @ xyz2lin, 0, 1).permute(2, 0, 1).float().contiguous()
 
 
 def psnr(x, ref, mask, encode):
@@ -200,7 +217,10 @@ def run(args):
             gf = gyrodeblur.predict(gdn, y.to(dev), it["fair"].float().to(dev)).cpu()
             row["gdn_fair"] = dict(disp=psnr(gf, x, mask, True), lin=psnr(gf, x, mask, False))
         name = f"{it['case']}_{cell.replace('|', '_')}.pt"
-        torch.save(dict(ours=ours.half(), gdn=g.half()), out / "outputs" / name)
+        rec = dict(ours=ours.half(), gdn=g.half())
+        if args.save_y:
+            rec["y"] = y
+        torch.save(rec, out / "outputs" / name)
         with rows.open("a") as f:
             f.write(json.dumps(row) + "\n")
         print(f"PROGRESS {k + 1}/{total} {it['case']} {cell} d_disp "
@@ -247,6 +267,7 @@ def main():
     a.add_argument("--part", default="0/1")
     a.add_argument("--cells", default="")
     a.add_argument("--cases", default="")
+    a.add_argument("--save-y", action="store_true", help="keep each cell's y (parity smokes)")
     a.add_argument("--drunet", default="../weights/drunet_color.pth")
     a.add_argument("--gdn", default="../weights/gdn_synth_epoch300.pt")
     args = a.parse_args()

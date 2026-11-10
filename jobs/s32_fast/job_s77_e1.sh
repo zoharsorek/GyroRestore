@@ -11,6 +11,8 @@ echo "COMMIT $(cat /content/commit.txt)"; RUN=".venv/bin/python -u"
 C() { python3 -c "import json; print(json.load(open('/content/launch.json')).get('$1', ''))"; }
 T() { python3 -c "import json; print(json.load(open('/content/launch.json'))['timeouts_min']['$1'])"; }
 SPLIT=$(C split); PART=$(C part); P=${PART/\//of}
+V=$($RUN -c "import numpy, torch; print(numpy.__version__, torch.__version__)"); echo "VERSIONS $V"
+[ "${V%% *}" = "$(C numpy)" ] || fail "numpy_${V%% *}_vs_$(C numpy)"
 $RUN examples/s77_e1.py --help > /dev/null && echo PREFLIGHT_OK || fail preflight
 mkdir -p /content/prep && tar -xf /content/prep.tar -C /content/prep || fail prep_untar
 IDS=/content/prep/ids_$P.txt; awk '$1 % 5 == 0' $IDS > /content/ids_cmf.txt

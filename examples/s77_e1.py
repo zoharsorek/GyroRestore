@@ -150,8 +150,10 @@ def one(case, box, *, dev, dru, gdn, mats, root, stream, split):
     from s68_controls import masks
     from s71_phase0 import gdn_field
     from s73_b2 import restore
+    from s77_sweep import pg_observe
 
     from gyrorestore import gyrodeblur, hprime, kernel_set, rsblur
+    from gyrorestore.operator import MotionBlur
 
     top, left = box
     sharp = load_png(root / f"{split}/sharp/{case:06d}.png")
@@ -172,13 +174,12 @@ def one(case, box, *, dev, dru, gdn, mats, root, stream, split):
     exact = gdn_field(op, (C, C)).to(dev)
     fair = kernel_set.native_field(geometry(case, box, stream, exact=False), case, top, left, C)
     fair = fair.float().to(dev)
-    hx = op.forward(x.to(dev)).cpu().float()
+    h64, w64 = hprime.poses(geometry(case, box, stream))
+    op64 = MotionBlur(h64.double(), w64.double(), (C, C), cache_entries=0)
+    hx = op64.forward(x.double()).float()  # CPU float64: y identical on any machine (§77 parity)
     draw = rsblur.sample(np.random.default_rng(case))
     noise = torch.randn(hx.shape, generator=torch.Generator().manual_seed(case))
-    z = torch.zeros_like(hx).permute(1, 2, 0)
-    pg = rsblur.synthesize(hx.permute(1, 2, 0), z, draw, mats,
-                           torch.Generator().manual_seed(case + 1), noise=True)  # fmt: skip
-    ys = dict(none=hx, g005=hx + 0.005 * noise, pg=pg.permute(2, 0, 1))
+    ys = dict(none=hx, g005=hx + 0.005 * noise, pg=pg_observe(hx, draw, mats, case + 1))
     row = dict(id=case, box=[top, left])
     for rung, y in ys.items():
         yd = y.float().to(dev)

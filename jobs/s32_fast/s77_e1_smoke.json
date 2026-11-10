@@ -1,0 +1,12 @@
+{
+ "job": "job_s77_e1.sh", "arm": "s77-e1-smoke-train",
+ "setup_h": 0.25, "pull_h": 0.15, "backstop_h": 1.25,
+ "timeouts_min": {"fetch": 10, "fetch_cmf": 10, "run": 15},
+ "split": "train", "part": "0/1",
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77-e1-smoke",
+ "mid": "launch.json",
+ "files": {
+  "prep.tar": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77-e1-smoke-prep.tar",
+  "gdn.pt": "/Users/zoharsorek/thesis/weights/gdn_synth_epoch300.pt"
+ }
+}

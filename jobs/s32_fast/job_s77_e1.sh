@@ -17,7 +17,7 @@ IDS=/content/prep/ids_$P.txt; awk '$1 % 5 == 0' $IDS > /content/ids_cmf.txt
 echo "STEP fetch $(date +%T) ids $(wc -l < $IDS)"
 timeout $(T fetch)m $RUN examples/fetch_gyroblur.py --split $SPLIT --kinds sharp,avg_blur --root /content/data \
   --ids $IDS > $OUT/fetch.log 2>&1 || fail fetch
-timeout $(T fetch)m $RUN examples/fetch_gyroblur.py --split $SPLIT --kinds camera_motion_field \
+timeout $(T fetch_cmf)m $RUN examples/fetch_gyroblur.py --split $SPLIT --kinds camera_motion_field \
   --root /content/data --ids /content/ids_cmf.txt >> $OUT/fetch.log 2>&1 || fail fetch_cmf
 # every fetched file must match the Mac's SSD copy (sha list made from the SSD after pre-registration)
 (cd /content/data/GyroBlur-Synth && find $SPLIT -type f \( -name '*.png' -o -name '*.npy' \) | sort > /content/got.txt \

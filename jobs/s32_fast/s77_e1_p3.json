@@ -7,7 +7,7 @@
  "timeouts_min": {
   "fetch": 25,
   "fetch_cmf": 10,
-  "run": 360
+  "run": 350
  },
  "split": "test",
  "part": "3/4",

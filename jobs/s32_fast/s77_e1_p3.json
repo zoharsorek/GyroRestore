@@ -3,11 +3,11 @@
  "arm": "s77-e1-p3",
  "setup_h": 0.25,
  "pull_h": 0.15,
- "backstop_h": 6.0,
+ "backstop_h": 7.0,
  "timeouts_min": {
-  "fetch": 45,
+  "fetch": 25,
   "fetch_cmf": 10,
-  "run": 270
+  "run": 360
  },
  "split": "test",
  "part": "3/4",

@@ -114,7 +114,11 @@ def main():
     )
     parser.add_argument("--root", default="data", help="untracked destination directory")
     parser.add_argument("--limit", type=int, help="stop after this many cases per kind")
+    parser.add_argument("--ids", help="file of case ids (one per line): fetch only these (019 §77)")
     args = parser.parse_args()
+    wanted = None
+    if args.ids:
+        wanted = {int(v) for v in Path(args.ids).read_text().split()}
 
     base = Path(args.root) / "GyroBlur-Synth"
     base.mkdir(parents=True, exist_ok=True)
@@ -148,6 +152,8 @@ def main():
             print(f"{kind}: absent from {args.split}/ — skipped")
             continue
         entries = listing(folders[kind])
+        if wanted is not None:
+            entries = [(f, n) for f, n in entries if int(Path(n).stem) in wanted]
         if args.limit:
             entries = entries[: args.limit]
         destination = base / args.split / kind

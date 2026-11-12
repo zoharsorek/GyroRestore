@@ -29,7 +29,8 @@ R20 = REPO.parent / "artifacts/real-development-stages-v1"
 OUT = Path(__file__).parent
 WIN, SHAPE, GAP = 160, (384, 384), 4
 STEST = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/s77-paper/examples")
-CONDS = (("none", "y = Hx"), ("pg", "Hx + camera noise"), ("std", "dataset y"))
+CONDS = (("none", "y = Hx"), ("pg", "Hx + camera noise"), ("std", "dataset y (x4)"))
+STD_GAIN = 4
 RUNGS = (("R0", "y = Hx"), ("R1", "frame-avg. + objects"), ("R3", "+ sat., RAW noise"))
 
 
@@ -121,8 +122,11 @@ def stest():
     rows = []
     for cond, _ in CONDS:
         case = info[cond]["id"]
-        rows.append([Image.open(STEST / f"{case}_{cond}_{k}.png").crop((c0, c0, c1, c1))
-                     for k in ("y", "ours", "gdn", "gt")])  # fmt: skip
+        row = [Image.open(STEST / f"{case}_{cond}_{k}.png").crop((c0, c0, c1, c1))
+               for k in ("y", "ours", "gdn", "gt")]  # fmt: skip
+        if cond == "std":  # dark night scene: same display gain on all 4 tiles, for viewing only
+            row = [im.point(lambda v: min(255, v * STD_GAIN)) for im in row]
+        rows.append(row)
     left = [f"{lab}\nid {info[c]['id']}" for c, lab in CONDS]
     top = ["observed y", "ours", "GyroDeblurNet", "sharp x"]
     grid(rows, left, top, 192).save(OUT / "stest.png")

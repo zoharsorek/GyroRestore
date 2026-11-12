@@ -4,6 +4,8 @@ ladder.png: one §76b dev crop (GDN-seen S-train) at three observation types, co
 (current8) / GyroDeblurNet / sharp. The crop is the one with the median R0 PSNR gap
 (current8 − GDN, §68 central-192 scope, display encoding); the window is the 160² with the most
 sharp-image edge energy inside the support (§76b viewer rule).
+stest.png: the 3 sealed S-test examples re-restored by examples/s77_figs.py examples (median rule,
+PSNR checked against the E1 rows), central 192² (the scored region): y / ours / GDN / sharp.
 real.png: R20 scenes 002 and 028 (§70 outputs): input / GyroDeblurNet / ours, §70 max-gradient crop.
     .venv/bin/python reports/s77_paper/make_figs.py
 """
@@ -26,6 +28,8 @@ S76B = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/s76b")
 R20 = REPO.parent / "artifacts/real-development-stages-v1"
 OUT = Path(__file__).parent
 WIN, SHAPE, GAP = 160, (384, 384), 4
+STEST = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/s77-paper/examples")
+CONDS = (("none", "y = Hx"), ("pg", "Hx + camera noise"), ("std", "dataset y"))
 RUNGS = (("R0", "y = Hx"), ("R1", "frame-avg. + objects"), ("R3", "+ sat., RAW noise"))
 
 
@@ -57,7 +61,7 @@ def tile(img):
 def grid(tiles, labels_left, labels_top, size):
     rows, cols = len(tiles), len(tiles[0])
     font = ImageFont.load_default(size=22)
-    lw, th = 170, 28
+    lw, th = 215, 28
     W, H = lw + cols * (size + GAP), th + rows * (size + GAP)
     canvas = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(canvas)
@@ -111,6 +115,19 @@ def real():
     )
 
 
+def stest():
+    info = json.loads((STEST / "examples.json").read_text())
+    c0, c1 = 96, 288
+    rows = []
+    for cond, _ in CONDS:
+        case = info[cond]["id"]
+        rows.append([Image.open(STEST / f"{case}_{cond}_{k}.png").crop((c0, c0, c1, c1))
+                     for k in ("y", "ours", "gdn", "gt")])  # fmt: skip
+    left = [f"{lab}\nid {info[c]['id']}" for c, lab in CONDS]
+    top = ["observed y", "ours", "GyroDeblurNet", "sharp x"]
+    grid(rows, left, top, 192).save(OUT / "stest.png")
+
+
 if __name__ == "__main__":
-    ladder()
+    stest()
     real()

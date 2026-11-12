@@ -1,15 +1,15 @@
 \begin{figure*}[t]
 \centering
 \begin{subfigure}[t]{0.56\textwidth}
-\includegraphics[width=\linewidth]{ladder}
-\caption{Synthetic development crop (GyroBlur-Synth training frame 3082, the crop with the median $Hx$ gap among 8). Display PSNR, ours / \gdn{}: $Hx$ 25.1 / 24.2; frame-averaged blur with objects (no saturation or noise) 28.6 / 24.9; with saturation and RAW noise 22.6 / 24.7.}
-\label{fig:ladder}
+\includegraphics[width=\linewidth]{stest}
+\caption{Sealed S-test images, central $192^2$ (the scored region). Each row is the image whose $\Delta$ (vs the corrupted arm) is closest to that condition's median; re-restored on CPU, matching the E1 scores within $10^{-3}$\,dB. Display PSNR, ours / \gdn{}: id 559 ($y = Hx$) 22.90 / 20.79; id 276 (camera noise) 25.03 / 25.72; id 71 (dataset $y$, a dark night scene) 26.64 / 29.23.}
+\label{fig:stest}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.42\textwidth}
 \includegraphics[width=\linewidth]{real}
 \caption{Real phone images (R20 development set; illustrative, hand-picked). Scene 002: our solver turns model violations into ghosts and ringing. Scene 028 is one of the 2 of 19 scenes where ours was preferred blind overall, though ghost edges remain.}
 \label{fig:real}
 \end{subfigure}
-\caption{Qualitative comparison. With $y = Hx$ the analytic pipeline restores finer structure (the fence). Once saturation and camera noise enter $y$, it produces coloured ringing that \gdn{} avoids. On real images the same failure dominates.}
+\caption{Qualitative comparison. With $y = Hx$ the analytic pipeline recovers sharper foliage. Under camera noise it leaves streaks around the characters that \gdn{} avoids. On real images, model violations dominate.}
 \label{fig:examples}
 \end{figure*}

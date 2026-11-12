@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from s77_e1 import SSD_ROOT, C, geometry, load_png, operator, psnr, split_stream  # noqa: E402
 
 CONDS = ("none", "pg", "std")
-LEGEND = ("vs exact gyro", "vs noisy gyro (official)")
+LEGEND = ("vs exact gyro", "vs corrupted gyro")
 
 
 def forest(args):

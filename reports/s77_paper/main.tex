@@ -16,11 +16,12 @@
 \begin{abstract}
 We study non-blind single-image motion deblurring when a gyroscope records the camera's rotation during the exposure.
 An analytic pipeline turns the gyro samples into a spatially varying blur operator $H$ and inverts it with an 8-stage plug-and-play solver with a learned denoiser prior.
-We compare it with \gdn{}~\cite{gyrodeblurnet}, a network trained end to end on the same data, on the sealed GyroBlur-Synth test set (640 images, one run).
-When the observation is consistent with the operator, $y = Hx$, the analytic pipeline is ahead by $+2.3$\,dB without noise and $+1.6$\,dB with Gaussian noise ($\sigma = 0.005$).
+We compare it with \gdn{}~\cite{gyrodeblurnet}, a network trained end to end on the same data, using its released checkpoint without retraining, on the sealed GyroBlur-Synth test set (640 images, one run).
+When the observation is rendered with \emph{our} operator, $y = Hx$, the analytic pipeline is ahead by $+2.3$\,dB without noise and $+1.6$\,dB with Gaussian noise ($\sigma = 0.005$).
 It falls $1.0$\,dB behind under camera Poisson--Gaussian noise and $3.4$\,dB behind on the dataset's own blurred images.
 These images also contain effects that never pass through the gyro: independently moving objects, sensor saturation, and RAW noise.
-\gdn{} gains nothing from an error-free gyro ($-0.08$\,dB), so its strength is robustness to model violations, not a more accurate model.
+\gdn{} gains nothing from an error-free gyro ($-0.08$\,dB); a development diagnostic suggests its advantage lies in robustness to effects outside the gyro model.
+On real phone images, judged blind, \gdn{} was preferred in 17 of 19 scenes.
 \end{abstract}
 
 \section{Introduction}
@@ -53,9 +54,9 @@ The result is then passed through the RSBlur camera pipeline~\cite{rsblur}: clip
 The test split has these effects baked in.
 
 \paragraph{Where the gyro error goes.}
-To mimic real sensors, \gdn{} corrupts the \emph{gyro}: per-axis white noise ($\sigma \approx 0.001$\,rad/s) and a perturbed rotation centre.
+To mimic real sensors, \gdn{} corrupts the \emph{gyro}: per-axis white noise ($\sigma \approx 0.001$\,rad/s) and a rotation centre shifted by up to $\pm 500$\,px.
 This corruption enters only the network's input motion field; it never touches $y$.
-Over a typical exposure the white noise displaces the blur path by only $0.03$--$0.05$\,px.
+Over a typical exposure the white noise displaces the blur path by only $0.03$--$0.05$\,px (derived from the noise level, not measured); the centre shift is a structured, larger error.
 Every other departure from $y = Hx$ (objects, saturation, noise) enters $y$ directly.
 This split, gyro errors versus image-side effects, is central to our results.
 
@@ -86,20 +87,20 @@ We solve $\min_x \tfrac12\|M(Hx - y)\|^2 + \lambda\,\phi(x)$ by half-quadratic s
   z_k &= \mathcal{D}(x_k;\, \sigma_k).
 \end{align}
 The data step is solved by conjugate gradients (up to 1500 iterations, relative tolerance $10^{-6}$).
-$\mathcal{D}$ is DRUNet at noise level $\sigma_k$, log-spaced from $49/255$ down to the noise level $\sigma$, and $\rho_k = 0.23\,\sigma^2/\sigma_k^2$ as in DPIR~\cite{dpir}.
+$\mathcal{D}$ is DRUNet, applied in display gamma, at noise level $\sigma_k$, log-spaced from $49/255$ down to the noise level $\sigma$, and $\rho_k = 0.23\,\sigma^2/\sigma_k^2$ as in DPIR~\cite{dpir}.
 $\sigma$ is estimated blindly from $y$ (wavelet median absolute deviation inside $M$, floor $0.005$).
 
 \begin{figure*}[t]
 \centering
 \input{pipeline}
-\caption{The analytic pipeline (top) and \gdn{} (bottom) receive the same blurred image $y$ and the same gyro stream. Ours builds an explicit blur operator $H$ and inverts it. \gdn{} encodes the gyro as a motion field and learns the inverse end to end.}
+\caption{The analytic pipeline (top) and \gdn{} (bottom) receive the same blurred image $y$. Ours always receives the error-free gyro; \gdn{} receives either the error-free or the corrupted gyro. Ours builds an explicit blur operator $H$ and inverts it. \gdn{} encodes the gyro as a motion field and learns the inverse end to end.}
 \label{fig:pipeline}
 \end{figure*}
 
 \section{Experimental protocol}
 \label{sec:protocol}
 \paragraph{Data and scoring.}
-We use all 640 GyroBlur-Synth test images, unused before this run.
+We use all 640 GyroBlur-Synth test images, sealed since 20 October 2026. An earlier pipeline was scored on them once before the seal; nothing in this report was tuned on them.
 For each image, a $384^2$ crop is placed using the gyro alone (closest to the frame centre with its central $192^2$ inside $H$'s support).
 PSNR is computed on that central $192^2$ in display encoding ($x^{1/2.2}$, 8-bit quantised).
 
@@ -111,11 +112,12 @@ We vary only how $y$ is made, keeping $x$ and the gyro fixed:
 \item \textbf{$Hx$ + camera noise}: the RSBlur white-balance and colour round trip with Poisson--Gaussian noise, without saturation;
 \item \textbf{dataset $y$}: the test set's own blurred image, \gdn{}'s official input.
 \end{enumerate}
-\gdn{} runs twice on each $y$: with the motion field from the error-free gyro (\emph{exact}) and from its own corrupted gyro (\emph{official}).
-On the dataset $y$ it runs on the full frame, as in its protocol, and is cropped afterwards.
+\gdn{} runs twice on each $y$: with the motion field from the error-free gyro (\emph{exact}), and from the gyro corrupted with \gdn{}'s white noise and centre shift (\emph{corrupted}, our reproduction of its corruption).
+On the dataset $y$ it runs on the full frame, as in its protocol, and is cropped afterwards; on 128 of these images we also run it on the released motion field (\emph{official}).
+Our pipeline always uses the error-free gyro, which makes the dataset-$y$ comparison generous to it.
 
 \paragraph{Statistics.}
-Test images come from overlapping gyro windows of the same videos, forming 13 groups.
+Test images come in contiguous index blocks of frames from the same videos, forming 13 groups.
 We report the mean paired difference $\Delta = \text{ours} - \gdn{}$ with a 95\% cluster-bootstrap CI over groups.
 We count a win only if the CI excludes 0 against \emph{both} \gdn{} arms.
 With only 13 groups the percentile CI under-covers.
@@ -133,15 +135,15 @@ Table~\ref{tab:main} and Figure~\ref{fig:forest} give the results.
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccc@{}}
 \toprule
-Observation $y$ & vs exact & vs official & groups \\
+Observation $y$ & vs exact & vs corrupted & groups \\
 \midrule
 $Hx$ & $\mathbf{+2.34}$ \scriptsize{[1.00, 3.66]} & $\mathbf{+2.25}$ \scriptsize{[1.01, 3.39]} & 12/13 \\
-$Hx$ + Gaussian & $\mathbf{+1.61}$ \scriptsize{[0.73, 2.60]} & $\mathbf{+1.53}$ \scriptsize{[0.75, 2.31]} & 12/13 \\
+$Hx$ + Gaussian & $\mathbf{+1.61}$ \scriptsize{[0.73, 2.60]} & $\mathbf{+1.53}$ \scriptsize{[0.75, 2.31]} & 13/13 \\
 $Hx$ + camera noise & $-0.94$ \scriptsize{[$-$1.52, $-$0.27]} & $-1.00$ \scriptsize{[$-$1.52, $-$0.47]} & 1/13 \\
 dataset $y$ & $-3.30$ \scriptsize{[$-$4.24, $-$2.59]} & $-3.36$ \scriptsize{[$-$4.28, $-$2.64]} & 0/13 \\
 \bottomrule
 \end{tabular}}
-\caption{Mean $\Delta$ = ours $-$ \gdn{} (display PSNR, dB) on the 640 test images, with 95\% cluster-bootstrap CIs. The last column counts the groups where ours wins on average, vs the official arm. Leaving out the largest group changes no verdict.}
+\caption{Mean $\Delta$ = ours $-$ \gdn{} (display PSNR, dB) on the 640 test images, with 95\% cluster-bootstrap CIs. The last column counts the groups where ours wins on average, vs the corrupted arm. Leaving out the largest group changes no verdict.}
 \label{tab:main}
 \end{table}
 
@@ -154,14 +156,14 @@ dataset $y$ & $-3.30$ \scriptsize{[$-$4.24, $-$2.59]} & $-3.36$ \scriptsize{[$-$
 
 \paragraph{Where the analytic pipeline is better.}
 When $y = Hx$, it beats \gdn{} on 507--517 of 640 images and in 12 of 13 groups.
-The advantage survives Gaussian noise ($+1.5$\,dB, 462--473 images).
+The advantage survives Gaussian noise ($+1.5$\,dB, 462--473 images, 12--13 of 13 groups).
 It holds against both \gdn{} arms, so it does not depend on which gyro the network receives.
 These observation types lie outside \gdn{}'s training conditions, which always include camera noise; they are the analytic method's home ground.
 
 \paragraph{Where it is no longer better.}
 Camera noise reverses the sign ($-1.0$\,dB; 191--204 images ahead).
 On the dataset's own blurred images, the deficit grows to $-3.4$\,dB (60 of 640 images ahead), with every group behind.
-Against \gdn{}'s official motion field on its own protocol (128 images), the gap is $-3.1$\,dB.
+Against \gdn{} on its released motion field and full-frame protocol (128 images), the gap is $-3.1$\,dB.
 
 \paragraph{\gdn{} does not need an exact gyro.}
 Giving \gdn{} the error-free field instead of its corrupted one changes it by $-0.08$\,dB [$-0.37$, $+0.06$].
@@ -172,9 +174,10 @@ The network is already insensitive to the gyro errors of its own training distri
 
 \section{Why the advantage disappears}
 \label{sec:why}
-The same error-free $H$ gives $+2.3$\,dB on $Hx$ and $-3.3$\,dB on the dataset's $y$.
-That $5.6$\,dB swing comes from $y$ alone, since $x$, the gyro and $H$ are unchanged.
-To locate it, we added the dataset's effects one at a time on 8 development crops (Table~\ref{tab:ladder}).
+The swing is the analytic pipeline dropping, not \gdn{} improving.
+Mean display PSNR of \gdn{} (corrupted gyro) is nearly flat: 23.56, 23.51, 23.11 and 23.50\,dB on $Hx$, Gaussian, camera noise and dataset $y$ (on dataset $y$ it runs full-frame).
+Ours, with the same error-free $H$ throughout, falls from 25.81 to 25.04, 22.11 and 20.14\,dB.
+To locate the drop, we added the dataset's effects one at a time on 8 development crops (Table~\ref{tab:ladder}), with the same 8-stage solver family.
 These crops are training frames that \gdn{} has seen, so the table is diagnostic only.
 
 \begin{table}[t]
@@ -195,26 +198,25 @@ $Hx$ & 30.53 & 27.94 & 7/8 \\
 \label{tab:ladder}
 \end{table}
 
-Three effects explain the swing.
-None of them passes through the gyro.
+On these crops, the loss tracks three effects, none of which passes through the gyro.
 \begin{itemize}
 \item \textbf{Independently moving objects.} No camera-rotation $H$ can explain them. The least-squares data term turns them into ghosts; on crops with such objects the loss sits in the object regions (9--16\,dB), while crops without them lose at most 0.12\,dB.
 \item \textbf{Saturation.} Clipping is non-linear. Partially brightened halos escape the saturation mask, and the solver reproduces their energy as ringing (up to $-14$\,dB on crops with highlights).
 \item \textbf{Camera noise.} Signal-dependent noise violates the homoscedastic Gaussian likelihood. A per-pixel noise map improves the analytic pipeline by $+0.48$\,dB [0.25, 0.75] on the camera-noise test, but leaves it $0.52$\,dB behind \gdn{} [$-1.23$, $+0.21$]. This is descriptive, not a claim.
 \end{itemize}
-The colour round trip and fp16 storage cost nothing.
+The colour round trip and fp16 storage cost nothing. The small rise from the saturation row to the RAW-noise row is not noise helping: the blind $\sigma$ estimate rises (0.005 to 0.02--0.045), and the stronger regularisation partly rescues diverging crops.
 \gdn{} loses at most $1.7$\,dB anywhere on the same ladder: it was trained on exactly these effects.
 
 This also answers a natural question: \emph{given $y$ and its gyro, can $x$ be recovered analytically?}
 Not exactly, for two reasons.
 First, even with $y = Hx$, deblurring is ill-posed: frequencies that $H$ suppresses are lost, so any method returns a regularised estimate.
 Second, the dataset's $y$ contains components that no gyro-derived $H$ represents.
-Gyro denoising cannot help with them: the gyro noise in this dataset is negligible (0.03--0.05\,px), and its errors never reach $y$.
+Gyro denoising cannot help with them: the gyro's white noise is negligible (0.03--0.05\,px, derived), and gyro errors never reach $y$. The structured centre shift is a different matter; our pipeline was not tested with it.
 
 \section{Conclusion and future work}
-With a consistent forward model, explicit physics plus a generic denoiser prior beats a state-of-the-art gyro deblurring network by 1.5--2.3\,dB on a sealed benchmark.
-Its weakness is model violation, not inversion: moving objects, saturation and camera noise enter $y$ without passing through the gyro.
-\gdn{}'s advantage on the benchmark comes from robustness to these violations, learned from data that contains them, not from a better use of the gyro.
+When $y$ is rendered with our own operator, explicit physics plus a generic denoiser prior beats the released (not retrained) \gdn{} by 1.5--2.3\,dB on a sealed benchmark.
+Its losses track model violations: moving objects, saturation and camera noise enter $y$ without passing through the gyro.
+\gdn{} does not gain from an exact gyro; the development diagnostic suggests its benchmark advantage comes from robustness to these violations, learned from data that contains them.
 
 Future work follows directly from the decomposition:
 \begin{itemize}

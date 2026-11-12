@@ -2,12 +2,12 @@
 \centering
 \begin{subfigure}[t]{0.56\textwidth}
 \includegraphics[width=\linewidth]{ladder}
-\caption{Synthetic development crop (GyroBlur-Synth training frame 3082, the crop with the median $Hx$ gap among 8). Display PSNR, ours / \gdn{}: $Hx$ 25.1 / 24.2; dataset blur 28.6 / 24.9; with saturation and RAW noise 22.6 / 24.7.}
+\caption{Synthetic development crop (GyroBlur-Synth training frame 3082, the crop with the median $Hx$ gap among 8). Display PSNR, ours / \gdn{}: $Hx$ 25.1 / 24.2; frame-averaged blur with objects (no saturation or noise) 28.6 / 24.9; with saturation and RAW noise 22.6 / 24.7.}
 \label{fig:ladder}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.42\textwidth}
 \includegraphics[width=\linewidth]{real}
-\caption{Real phone images (R20 development set). Scene 002: our solver turns model violations into ghosts and ringing. Scene 028 is one of the 2 of 19 scenes where ours was preferred blind.}
+\caption{Real phone images (R20 development set; illustrative, hand-picked). Scene 002: our solver turns model violations into ghosts and ringing. Scene 028 is one of the 2 of 19 scenes where ours was preferred blind overall, though ghost edges remain.}
 \label{fig:real}
 \end{subfigure}
 \caption{Qualitative comparison. With $y = Hx$ the analytic pipeline restores finer structure (the fence). Once saturation and camera noise enter $y$, it produces coloured ringing that \gdn{} avoids. On real images the same failure dominates.}

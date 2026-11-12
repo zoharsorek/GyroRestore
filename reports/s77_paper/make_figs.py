@@ -26,7 +26,7 @@ S76B = Path("/Volumes/PortableSSD/Zohar Research/benchmarks/s76b")
 R20 = REPO.parent / "artifacts/real-development-stages-v1"
 OUT = Path(__file__).parent
 WIN, SHAPE, GAP = 160, (384, 384), 4
-RUNGS = (("R0", "y = Hx"), ("R1", "dataset blur"), ("R3", "+ sat., RAW noise"))
+RUNGS = (("R0", "y = Hx"), ("R1", "frame-avg. + objects"), ("R3", "+ sat., RAW noise"))
 
 
 def enc(img):

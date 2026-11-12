@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from s77_e1 import SSD_ROOT, C, geometry, load_png, operator, psnr, split_stream  # noqa: E402
 
 CONDS = ("none", "pg", "std")
+LEGEND = ("vs exact gyro", "vs noisy gyro (official)")
 
 
 def forest(args):
@@ -40,12 +41,13 @@ def forest(args):
             d = r[f"ours_minus_{arm}_disp"]
             yy = i + (j - 0.5) * 0.22
             ax.errorbar(d["mean"], yy, xerr=[[d["mean"] - d["ci"][0]], [d["ci"][1] - d["mean"]]],
-                        fmt=mk, color="k" if j == 0 else "0.5", ms=4, capsize=2, lw=1)  # fmt: skip
+                        fmt=mk, color="k" if j == 0 else "0.5", ms=4, capsize=2, lw=1,
+                        label=None if i else LEGEND[j])  # fmt: skip
     ax.axvline(0, color="0.3", lw=0.8, ls="--")
     ax.set_yticks(range(len(rows)), [lab for _, lab in rows])
     ax.invert_yaxis()
     ax.set_xlabel("ours − GyroDeblurNet, display PSNR (dB)")
-    ax.legend(["exact gyro", "noisy gyro (official)"], loc="lower right", fontsize=7, frameon=False)
+    ax.legend(loc="lower right", fontsize=7, frameon=False)
     fig.tight_layout()
     fig.savefig(Path(args.out) / "forest.pdf")
 

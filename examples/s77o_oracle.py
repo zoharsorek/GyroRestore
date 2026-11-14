@@ -221,14 +221,71 @@ def stats(args):
     print(json.dumps(res, indent=1))
 
 
+def anchor(args):
+    """Amendment C1 (auditor, 15 Nov, after outputs): the corrected CIs with the E1 anchor's own
+    uncertainty. arm_corr = mean_o[(arm − gdn) − (O2 − gdn_O2)] + mean_E1[ours − gdn_exact on pg];
+    a joint bootstrap resamples §77o groups and E1 blocks independently (10k, rng 0). Existing E1
+    rows only, no new look at the S-test. Plus C3 descriptives on O2 − O0. Writes anchor.json."""
+    out, e1 = Path(args.out), Path(args.e1)
+    rows = [json.loads(r) for r in (out / "rows.jsonl").read_text().splitlines()]
+    blocks = json.loads((e1.parent / "s77-e1-prep/blocks.json").read_text())["blocks"]
+    e1rows = [json.loads(line) for p in sorted((e1 / "all").glob("rows_*.jsonl"))
+              for line in p.read_text().splitlines()]  # fmt: skip
+    e1d = np.array([x["pg"]["ours"]["disp"] - x["pg"]["gdn_exact"]["disp"] for x in e1rows])
+    e1cl = np.array([blocks[str(x["id"])] for x in e1rows])
+    groups = np.array([r["group"] for r in rows])
+    rng = np.random.default_rng(0)
+    gk, bk = sorted(set(groups.tolist())), sorted(set(e1cl.tolist()))
+    g_idx = [np.flatnonzero(groups == k) for k in gk]
+    b_idx = [np.flatnonzero(e1cl == k) for k in bk]
+    picks = [(np.concatenate([g_idx[i] for i in rng.choice(len(gk), len(gk))]),
+              np.concatenate([b_idx[i] for i in rng.choice(len(bk), len(bk))]))
+             for _ in range(10_000)]  # fmt: skip
+    anchor_boot = np.array([e1d[b].mean() for _, b in picks])
+    res = dict(e1_pg=dict(mean=float(e1d.mean()), n=len(e1d), blocks=len(bk),
+                          ci=np.percentile(anchor_boot, [2.5, 97.5]).tolist()))  # fmt: skip
+
+    def joint(d):
+        d = np.asarray(d)
+        boot = np.array([d[g].mean() for g, _ in picks]) + anchor_boot
+        return dict(mean=float(d.mean() + e1d.mean()),
+                    ci=np.percentile(boot, [2.5, 97.5]).tolist())  # fmt: skip
+
+    seen = [r["O2"]["disp"] - r["gdn_O2"]["disp"] for r in rows]
+    res["bias_hat"] = joint([-v for v in seen])
+    res["bias_hat"]["mean"] = -res["bias_hat"]["mean"]
+    res["bias_hat"]["ci"] = sorted(-v for v in res["bias_hat"]["ci"])
+    for arm in ("O0", "O2", "O3", "O3u", "Oc"):
+        res[f"{arm}_corr"] = joint(
+            [r[arm]["disp"] - r["gdn"]["disp"] - s for r, s in zip(rows, seen, strict=True)]
+        )
+    best = max(("O3", "O3u"), key=lambda a: res[f"{a}_corr"]["mean"])
+    res["decision_unchanged"] = dict(
+        noise_oracle=best, corr_mean_gt_minus1=res[f"{best}_corr"]["mean"] > -1
+    )
+    d = np.array([r["O2"]["disp"] - r["O0"]["disp"] for r in rows])
+    res["C3_O2_minus_O0"] = dict(
+        mean=float(d.mean()), median=float(np.median(d)), negative=int((d < 0).sum()),
+        worst=[dict(case=r["case"], O0=r["O0"]["disp"], O2=r["O2"]["disp"],
+                    sigma_O0=r["O0"].get("sigma"), sigma_O2=r["O2"].get("sigma"),
+                    sat=r["sat_frac_scope"], bad=r["bad_frac_scope"])
+               for r in sorted(rows, key=lambda r: r["O2"]["disp"] - r["O0"]["disp"])[:6]],
+    )  # fmt: skip
+    save(res, out / "anchor.json")
+    print(json.dumps(res, indent=1))
+
+
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("mode", choices=["run", "stats"])
+    a.add_argument("mode", choices=["run", "stats", "anchor"])
     a.add_argument("--out", required=True)
     a.add_argument("--device", default="cpu")
     a.add_argument("--limit", type=int)
+    a.add_argument(
+        "--e1", default=str(Path("/Volumes/PortableSSD/Zohar Research/benchmarks/s77-e1"))
+    )
     args = a.parse_args()
-    {"run": run, "stats": stats}[args.mode](args)
+    {"run": run, "stats": stats, "anchor": anchor}[args.mode](args)
 
 
 if __name__ == "__main__":

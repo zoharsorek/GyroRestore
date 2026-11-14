@@ -171,7 +171,14 @@ For the linearised data step of Section~\ref{sec:restorer}, the error injected i
 The usual remedies approximate the variation instead of removing it: patch-wise convolutions with interpolated kernels~\cite{hirsch2010} carry an error that grows with patch size and roll, and projective blur models~\cite{whyte2012} have the same form as ours but must estimate the rotation from the blurred image.
 Here the rotation comes from the gyro, so $H$ models a static scene under pure rotation at every pixel, up to the 81-pose quadrature and bilinear interpolation.
 Against GyroBlur-Synth's own renderer it agrees to about 42\,dB (median), not identically; for the observations $y = Hx$ of Section~\ref{sec:results} it is exact by construction, because $y$ is made with this $H$.
-How much the spatial variation is worth within a crop, compared with a convolution, has not been measured here.
+We measured what this is worth on the $384 \times 384$ crops the restorer sees (32 GyroBlur-Synth TRAIN crops from 8 scene blocks, $y = Hx$, the restorer of Section~\ref{sec:restorer} with only the operator changed).
+The comparison operator is our earlier global PSF: one histogram of the gyro displacements pooled over a $50 \times 50$ grid within $\pm 200$\,px of the crop centre, applied as a convolution.
+On these TRAIN crops, exact $H$ beats this global PSF by 3.9\,dB display PSNR (median 4.1; 95\% block-bootstrap CI 2.7--5.2), winning on 32 of 32 crops and all 8 blocks; with Gaussian noise of $\sigma = 0.005$ the gain is the same (3.9\,dB, CI 2.6--5.2).
+Unit-pixel histogram bins recover only 0.25\,dB of it. The remaining 3.7\,dB (CI 2.5--4.9) separates per-pixel $H$ from this pooled kernel; it bundles spatial variation with the $\pm 200$\,px pooling and nearest-bin sub-pixel placement, which this comparison does not separate.
+The gap is large for a small variation: within a crop, the trajectories differ from the centre one by at most 3.0\,px (median over crops) on a 59\,px path, and the PSF's model residual is 6.5\% of the blur itself; across crops, the gain correlates with both (0.57 and 0.52, $n = 32$, descriptive only).
+We had predicted +0.3 to +2\,dB (0 to +1\,dB with noise); the measured gap exceeds both.
+Here $y$ is rendered by the same operator the exact arm inverts, so exact $H$ has no model error: 3.9\,dB is the cost of the global PSF's error relative to a perfect model, not a prediction for data from another renderer (with GyroBlur-Synth's renderer, $H$ itself agrees only to about 42\,dB, as above).
+This is a TRAIN-set development measurement with only 8 blocks, and it is for consistent data $y = Hx$; it says nothing about real images.
 
 \paragraph{What it costs, and where it stops being exact.}
 A convolution can be applied in $O(N \log N)$ and inverted in closed form with the FFT.

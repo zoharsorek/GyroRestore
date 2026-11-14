@@ -77,7 +77,9 @@ The blur operator is the exposure-weighted average of warps,
   Hx = \sum_{p=1}^{P} w_p \, \mathcal{W}_{H_p}(x),
 \end{equation}
 with trapezoidal weights $w_p$ and bilinear warps $\mathcal{W}$.
-$H$ is applied matrix-free; its exact transpose $H^{\top}$ scatters bilinear weights back.
+Each output pixel is traced through all $P$ homographies into the sharp image, so its blur kernel is the bilinear footprint of that trajectory.
+Rotation moves different pixels differently, so the kernel differs at every pixel: the spatially varying blur is exact by construction, with no patch-wise or low-rank approximation.
+$H$ is applied matrix-free, and the per-pixel kernels are never stored; its exact transpose $H^{\top}$ scatters bilinear weights back.
 Pixels whose exposure leaves the frame, or that are near-saturated in $y$, are masked out of the data term ($M$).
 
 \paragraph{Restoration.}
@@ -89,6 +91,15 @@ We solve $\min_x \tfrac12\|M(Hx - y)\|^2 + \lambda\,\phi(x)$ by half-quadratic s
 The data step is solved by conjugate gradients (up to 1500 iterations, relative tolerance $10^{-6}$).
 $\mathcal{D}$ is DRUNet, applied in display gamma, at noise level $\sigma_k$, log-spaced from $49/255$ down to the noise level $\sigma$, and $\rho_k = 0.23\,\sigma^2/\sigma_k^2$ as in DPIR~\cite{dpir}.
 $\sigma$ is estimated blindly from $y$ (wavelet median absolute deviation inside $M$, floor $0.005$).
+
+\paragraph{Two uses of the same motion.}
+The methods differ in how they use the spatially varying motion.
+For ours, the motion \emph{is} the operator: the solver enforces $Hx \approx y$ at every pixel through the products $Hx$ and $H^{\top}r$ inside conjugate gradients.
+For \gdn{}, the motion is an \emph{input}. Nine homographies spread over the exposure become eight per-pixel displacement vectors, stored as a 16-channel field at half resolution and fed to the network with $y$.
+How the network uses this field is learned, and nothing constrains its output to reproduce $y$.
+This difference explains two results below.
+When $y = Hx$ holds, enforcing the exact per-pixel kernels is decisive, and \gdn{} gains nothing from an error-free field (Section~\ref{sec:results}).
+When $y$ departs from $Hx$, the explicit constraint becomes a liability that a learned mapping can absorb (Section~\ref{sec:why}).
 
 \begin{figure*}[t]
 \centering

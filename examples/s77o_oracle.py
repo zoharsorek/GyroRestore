@@ -35,7 +35,8 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 from s77_e1 import psnr, save  # noqa: E402
 
-ARMS = ("O0", "O1", "O2", "O3", "Oc", "gdn", "gdn_O2")
+ARMS = ("O0", "O1", "O2", "O3", "O3u", "Oc", "gdn", "gdn_O2")
+E1_PG = -0.94  # §77 E1, S-test (unseen by GDN), PG rung: ours − GDN exact (A1 bias anchor)
 
 
 def render(blur, sat, draw, mats, seed=None):
@@ -97,18 +98,25 @@ def one(item, dev, dru, gdn, stream, mats):
     scope = masks(x, support)["score"]
     den = lambda z, s: gamma_denoise(dru, z, s, sigma_map=False)  # noqa: E731
 
-    def current8(obs, drop=None, noise_map=None):
+    def current8(obs, drop=None, noise_map=None, cap=None):
         mask = support & ~torch.from_numpy(light_y(obs.permute(1, 2, 0)))
         sigma = max(blind_sigma(obs.permute(1, 2, 0).numpy(), mask.numpy()), 0.005)
         if drop is not None:
             mask = mask & ~drop
-        kw = {}
-        if noise_map is not None:
+        kw, fwd, adj, data = {}, op.forward, op.adjoint, obs.to(dev)
+        if noise_map is not None and cap is None:
             # σ_ref = the same blind σ as O2, so only the relative per-pixel weights change
             kw = dict(noise_map=noise_map.clamp_min(1e-3).to(dev))
-        res = restore_pnp(obs.to(dev), op.forward, op.adjoint, den, noise_sigma=sigma, stages=8,
-                          cg_steps=1500, rtol=1e-6,
-                          mask=mask.to(dev)[None].expand_as(obs).contiguous(), **kw)  # fmt: skip
+        elif noise_map is not None:
+            # O3u: weights (σ_ref/σ_i)² capped at `cap`, not 1, applied as sqrt(w)·H and sqrt(w)·y
+            # (restore_pnp caps its own noise_map weights at 1); ρ stays calibrated at σ_ref
+            root = (sigma / noise_map.clamp_min(1e-3)).square().clamp(max=cap).sqrt().to(dev)
+            fwd = lambda v: op.forward(v) * root  # noqa: E731
+            adj = lambda r: op.adjoint(r * root)  # noqa: E731
+            data, kw = data * root, dict(initial=obs.to(dev))
+        res = restore_pnp(data, fwd, adj, den, noise_sigma=sigma, stages=8, cg_steps=1500,
+                          rtol=1e-6, mask=mask.to(dev)[None].expand_as(obs).contiguous(),
+                          **kw)  # fmt: skip
         return res.image.cpu(), dict(sigma=sigma, unconverged=sum(not s.converged
                                                                   for s in res.solves))  # fmt: skip
 
@@ -119,6 +127,7 @@ def one(item, dev, dru, gdn, stream, mats):
     out["O1"] = current8(y, drop=bad)
     out["O2"] = current8(y2)
     out["O3"] = current8(y2, noise_map=std2)
+    out["O3u"] = current8(y2, noise_map=std2, cap=25.0)
     out["Oc"] = current8(yc)
     with torch.no_grad():
         out["gdn"] = (gyrodeblur.predict(gdn, y.to(dev), field).cpu(), {})
@@ -170,7 +179,7 @@ def stats(args):
     groups = [r["group"] for r in rows]
     mean_disp = {a: float(np.mean([r[a]["disp"] for r in rows])) for a in ARMS}
     res = dict(n=len(rows), groups=len(set(groups)), mean_disp=mean_disp)
-    for arm in ("O0", "O1", "O2", "O3", "Oc"):
+    for arm in ("O0", "O1", "O2", "O3", "O3u", "Oc"):
         for ref in ("gdn", "O0"):
             if arm == ref:
                 continue
@@ -183,6 +192,28 @@ def stats(args):
                 wins=int(sum(v > 0 for v in d)),
                 group_wins=int(sum(np.mean(v) > 0 for v in by.values())),
             )  # fmt: skip
+    # A1: per crop, b_i = (O2 − gdn_O2)_i − E1_PG is the GDN-seen bias on the PG rung;
+    # arm_corr_i = (arm − gdn)_i − b_i. A2: decision on the corrected values, with CIs.
+    bias = [r["O2"]["disp"] - r["gdn_O2"]["disp"] - E1_PG for r in rows]
+    res["bias_hat"] = dict(mean=float(np.mean(bias)), ci=cluster_bootstrap(bias, groups))
+    for arm in ("O0", "O2", "O3", "O3u"):
+        d = [r[arm]["disp"] - r["gdn"]["disp"] - b for r, b in zip(rows, bias, strict=True)]
+        by = {}
+        for v, gr in zip(d, groups, strict=True):
+            by.setdefault(gr, []).append(v)
+        res[f"{arm}_corr"] = dict(
+            mean=float(np.mean(d)), ci=cluster_bootstrap(d, groups),
+            group_wins=int(sum(np.mean(v) > 0 for v in by.values())),
+        )  # fmt: skip
+    best = max(("O3", "O3u"), key=lambda a: res[f"{a}_corr"]["mean"])
+    o0_loses = res["O0_minus_gdn"]["ci"][1] < 0
+    if any(res[f"{a}_corr"]["ci"][0] > 0 for a in ("O2", best)) and o0_loses:
+        verdict = "scale the correction head (target O3 - O0)"
+    elif res[f"{best}_corr"]["mean"] <= -1 and res[f"{best}_corr"]["ci"][1] < 0:
+        verdict = "correction-head line closed"
+    else:
+        verdict = "inconclusive"
+    res["decision"] = dict(noise_oracle=best, verdict=verdict)
     res["unconverged"] = sum(r[a].get("unconverged", 0) for r in rows for a in ARMS)
     res["crops_with_saturation"] = int(sum(r["sat_frac_scope"] > 0 for r in rows))
     res["crops_with_bad_gt_1pct"] = int(sum(r["bad_frac_scope"] > 0.01 for r in rows))

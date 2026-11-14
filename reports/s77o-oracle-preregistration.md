@@ -47,3 +47,21 @@ These are TRAIN crops GDN has seen, so I expect the gaps to be larger than on te
 **Cost.** MPS, one job at a time; checked before launch that no other MPS job runs. The first smoke (case 4288, first O3 draft) took 499 s per crop. The second (case 2991, final O3; all arms converged) took 108 s. 51 crops are expected to take about 1.5 h, worst case 7 h. No GPU units are used.
 
 **Outputs.** `rows.jsonl`, `claims.json` and their sha256 sidecars, in `/Volumes/PortableSSD/Zohar Research/benchmarks/s77o-oracle/`.
+
+## Amendments (auditor, 14 Nov), committed before the run
+
+- **A1, bias anchor (primary reading).** O2 is E1's PG rung on GDN-seen crops. E1 measured that rung on the unseen S-test: ours − GDN exact = −0.94 dB. The bias is estimated per crop and subtracted:
+  - b_i = (O2 − gdn_O2)_i − (−0.94), the GDN-seen bias;
+  - arm_corr_i = (arm − gdn)_i − b_i, for O0, O2, O3 and O3u.
+  - The decision uses the corrected values. The raw values are reported beside them, along with b̂ and its CI.
+- **A2, decision rule with CIs.** Group sign counts are reported next to every CI.
+  - **Closed:** the corrected mean of the better noise oracle is ≤ −1 dB AND its CI high is < 0.
+  - **Scale the head:** O2_corr or the better noise oracle's CI low is > 0, while O0 − gdn has CI high < 0.
+  - **Otherwise:** inconclusive.
+- **A3, O3u.** O3 is the oracle diagonal variance, with weights capped at 1. O3u is added: the same weights (σ_ref/σ_i)², capped at 25 instead of 1, applied as √w·H and √w·y, with the schedule unchanged.
+  - The decision uses whichever of O3 and O3u has the higher corrected mean.
+  - Unconverged solves are counted and kept.
+  - The weights are diagonal; the CCM's channel correlations are not modelled. This is stated in the readout.
+- **Smoke with O3u** (case 2991, outside the set): all 6 restorer arms converged in 177 s per crop. 51 crops are expected to take about 2.5 h, worst case 8 h.
+- **Provenance.** The 51 crops are §73 G1 development data. No arm or threshold was tuned on them.
+- **Device.** MPS, with no other MPS job for the whole run. The user is asked to hold Codex's loop off MPS.

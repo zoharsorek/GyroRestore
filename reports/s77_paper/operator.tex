@@ -1,0 +1,180 @@
+\section{Building the spatially varying operator $H$}
+\label{sec:operator}
+This section derives $H$ from the gyro, step by step, and explains why it is spatially varying.
+Figure~\ref{fig:opsteps} summarises the steps.
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=4mm, box/.style={draw, rounded corners=2pt, align=center, font=\small, inner sep=3pt, minimum height=13mm}, ar/.style={-{Stealth[length=2mm]}}]
+\node[box] (g) {gyro rates\\$\omega_i$, $i=0..10$\\(11 samples)};
+\node[box, right=of g] (r) {8 sub-steps per\\interval, step rotations\\$\Delta R = E(\omega\,\Delta t/8)$};
+\node[box, right=of r] (o) {81 orientations $R_p$\\composed from the\\middle ($R_{41}=I$)};
+\node[box, right=of o] (h) {homographies\\$H_p = K R_p^{\top} K^{-1}$\\(crop: $T^{-1} H_p T$)};
+\node[box, right=of h] (t) {per-pixel trajectory\\$q_p(u) = \pi(H_p \tilde u)$\\$p = 1..81$};
+\node[box, right=of t] (s) {bilinear stencils\\$\times$ trapezoid weights\\$w_p$};
+\node[box, right=of s, fill=black!6] (op) {$Hx$: gather\\$H^{\top} r$: scatter};
+\foreach \a/\b in {g/r, r/o, o/h, h/t, t/s, s/op} \draw[ar] (\a) -- (\b);
+\node[below=1mm of r, font=\scriptsize] {Step 2};
+\node[below=1mm of o, font=\scriptsize] {Step 2};
+\node[below=1mm of h, font=\scriptsize] {Step 3};
+\node[below=1mm of t, font=\scriptsize] {Step 4};
+\node[below=1mm of s, font=\scriptsize] {Steps 4--5};
+\node[below=1mm of op, font=\scriptsize] {Step 6};
+\end{tikzpicture}}
+\caption{From gyro samples to the operator. Nothing is learned or fitted; every step is a closed-form function of the gyro, the intrinsics $K$ and the exposure timestamps.}
+\label{fig:opsteps}
+\end{figure*}
+
+\paragraph{Step 1: camera model.}
+A pinhole camera with intrinsics
+\begin{equation}
+K = \begin{pmatrix} f_x & 0 & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{pmatrix}
+\end{equation}
+maps a point $X$ in camera coordinates to the pixel $\tilde u \sim K X$, in homogeneous coordinates; $\pi(\cdot)$ divides by the third component.
+For GyroBlur-Synth, $f_x = 2139.0$, $f_y = 2133.8$, $(c_x, c_y) = (640, 360)$, on a $1280 \times 720$ frame.
+If the camera only rotates, by $R(t)$ relative to a reference time $t_0$, a static scene point seen at $\tilde u$ at time $t$ was seen at
+\begin{equation}
+\tilde u_0 \sim K\, R(t)^{\top} K^{-1}\, \tilde u
+\end{equation}
+at $t_0$, independent of its depth.
+Two images of a rotating camera are therefore related by a homography.
+Translation would add depth-dependent parallax of $f\,|t|/Z$ pixels (about 1\,px for a 1\,mm shift at 2\,m), which this model and the dataset's renderer both ignore.
+
+\paragraph{Step 2: from gyro samples to orientations.}
+The gyro gives angular rates $\omega_i \in \mathbb{R}^3$ at 11 timestamps $t_0, \dots, t_{10}$ spanning the exposure.
+Following the renderer of GyroBlur-Synth, each interval is split into 8 sub-steps, with linearly interpolated rates
+\begin{equation}
+\omega_{i,j} = \omega_i + \tfrac{j}{8}(\omega_{i+1} - \omega_i), \quad j = 0, \dots, 7,
+\end{equation}
+and each sub-step rotates by $\Delta R_{i,j} = E(\omega_{i,j}\,\Delta t_i / 8)$, with $\Delta t_i = t_{i+1} - t_i$ and $E$ the renderer's Euler-angle map ($E(\theta) \approx \exp([\theta]_\times)$ for small angles).
+The 80 step rotations are composed outward from the middle of the exposure, which gives 81 orientations $R_1, \dots, R_{81}$ with $R_{41} = I$.
+The sharp image $x$ is the scene at mid-exposure.
+
+\paragraph{Step 3: one homography per pose.}
+Each orientation gives the homography that maps a pixel of the blurred image into the sharp image at pose $p$:
+\begin{equation}
+H_p = K R_p^{\top} K^{-1}.
+\end{equation}
+This is the \emph{sampling} direction: we ask where each observed pixel looked during the exposure.
+For a crop with top-left corner $(\ell, t)$, the homography is conjugated by the translation $T$ that moves crop coordinates to frame coordinates, $H_p \leftarrow T^{-1} H_p T$.
+
+\paragraph{Step 4: the exposure integral and its quadrature.}
+A pixel integrates light over the exposure of length $\tau$:
+\begin{equation}
+y(u) = \frac{1}{\tau} \int_0^{\tau} x\big(\pi(H(t)\,\tilde u)\big)\,dt
+\;\approx\; \sum_{p=1}^{81} w_p\, x\big(q_p(u)\big),
+\label{eq:quadrature}
+\end{equation}
+with $q_p(u) = \pi(H_p \tilde u)$ the pixel's \emph{trajectory} through the sharp image and trapezoidal weights $w = (\tfrac12, 1, \dots, 1, \tfrac12)/80$.
+Each $q_p(u)$ is a sub-pixel position, so $x$ is read there by bilinear interpolation (Figure~\ref{fig:stencil}):
+\begin{equation}
+x(q) = \sum_{j \in \mathcal{N}(q)} \beta_j(q)\, x_j,
+\end{equation}
+where $\mathcal{N}(q)$ are the four pixels around $q$. With $\delta_x, \delta_y \in [0,1)$ the fractional offsets, $\beta = (1-\delta_x)(1-\delta_y),\ \delta_x(1-\delta_y),\ (1-\delta_x)\delta_y,\ \delta_x\delta_y$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.95]
+\foreach \i in {0,...,6} \foreach \j in {0,...,4} \fill[black!35] (\i,\j) circle (1.4pt);
+\draw[very thick, black!70] plot[smooth, tension=0.7] coordinates {(0.3,0.6) (1.4,1.1) (2.6,1.9) (3.6,2.35) (4.7,2.6) (5.8,3.4)};
+\foreach \x/\y in {0.3/0.6, 0.85/0.85, 1.4/1.1, 2.0/1.5, 2.6/1.9, 3.1/2.15, 3.6/2.35, 4.15/2.45, 4.7/2.6, 5.25/2.95, 5.8/3.4}
+  \fill[white] (\x,\y) circle (1.6pt) (\x,\y) circle (1.6pt);
+\foreach \x/\y in {0.3/0.6, 0.85/0.85, 1.4/1.1, 2.0/1.5, 2.6/1.9, 3.1/2.15, 3.6/2.35, 4.15/2.45, 4.7/2.6, 5.25/2.95, 5.8/3.4}
+  \draw (\x,\y) circle (1.6pt);
+\draw[red!70!black, thick] (3,2) rectangle (4,3);
+\fill[red!70!black] (3.6,2.35) circle (2pt);
+\foreach \x/\y/\l in {3/2/$\beta_1$, 4/2/$\beta_2$, 3/3/$\beta_3$, 4/3/$\beta_4$} {
+  \fill[red!70!black] (\x,\y) circle (2pt);
+  \draw[red!70!black, -{Stealth[length=1.5mm]}] (\x,\y) -- ($(\x,\y)!0.75!(3.6,2.35)$);
+}
+\node[red!70!black, font=\scriptsize, anchor=north] at (3,2) {$x_{j_1}$};
+\node[red!70!black, font=\scriptsize, anchor=north] at (4,2) {$x_{j_2}$};
+\node[font=\scriptsize, anchor=west] at (3.65,2.25) {$q_p(u)$};
+\node[font=\scriptsize, anchor=east] at (0.25,0.6) {$q_1(u)$};
+\node[font=\scriptsize, anchor=west] at (5.85,3.4) {$q_{81}(u)$};
+\node[font=\small, anchor=north west, align=left] at (-0.2,-0.3) {gather ($Hx$): each $q_p$ reads $\sum_j \beta_j x_j$, weighted by $w_p$\\ scatter ($H^{\top}r$): $r_u\,w_p\,\beta_j$ is added back to each $x_j$};
+\end{tikzpicture}
+\caption{One output pixel $u$ (Step 4). Its trajectory (open circles: poses, every eighth drawn) crosses the sharp image's pixel grid (grey). At each pose the four surrounding pixels are read with bilinear weights $\beta$. The union of these footprints, weighted by $w_p$, is the pixel's blur kernel.}
+\label{fig:stencil}
+\end{figure}
+
+\paragraph{Step 5: the matrix, one row per pixel.}
+Substituting bilinear interpolation into~\eqref{eq:quadrature} gives a linear map $(Hx)_u = \sum_j h_{uj}\,x_j$ with
+\begin{equation}
+h_{uj} = \sum_{p=1}^{81} w_p\, \beta_j\big(q_p(u)\big).
+\label{eq:row}
+\end{equation}
+Row $u$ of $H$ is pixel $u$'s blur kernel $k_u$: non-negative, summing to 1, with at most $4 \times 81$ non-zeros along the trajectory.
+The same matrix applies to each colour channel.
+Figure~\ref{fig:kernels} shows three exact rows of one training frame.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\input{operator_kernels}
+\end{tikzpicture}
+\caption{Exact kernels $k_u$ (rows of $H$, Equation~\ref{eq:row}) at the top-left corner, the centre and the bottom-right corner of TRAIN frame 10101 ($41 \times 41$-pixel windows, darker = larger weight). The three kernels differ in length and shape: no single kernel describes the frame.}
+\label{fig:kernels}
+\end{figure}
+
+\paragraph{Step 6: applying $H$ and $H^{\top}$ without storing them.}
+For a $384^2$ crop, $H$ has up to $4 \times 81 \times 384^2 \approx 4.8 \times 10^7$ non-zeros per channel.
+We never form it.
+$Hx$ is computed as a \emph{gather}: for each pose, all pixels read their four neighbours at $q_p(u)$, and the 81 results are summed with weights $w_p$.
+The transpose $H^{\top} r$, which the solver needs as often as $H$ (Section~\ref{sec:restorer}), is the matching \emph{scatter}: each residual value $r_u$ is added back to the same four pixels with the same coefficients $w_p \beta_j$.
+Because both use identical coefficients, $\langle Hx, r\rangle = \langle x, H^{\top} r\rangle$ holds to rounding error; it is the exact adjoint of the discrete operator, not an approximation.
+Each product costs $O(4PN)$ for $N$ pixels and $P = 81$ poses.
+
+\paragraph{Step 7: which pixels the model covers.}
+If any $q_p(u)$ leaves the frame, part of pixel $u$'s light came from outside the image, and row $u$ is incomplete.
+These pixels are dropped from the data term.
+Pixels near saturation in $y$ (any channel $\ge 0.98$, dilated by 3\,px) are dropped as well, because clipping is not linear.
+The remaining pixels form the binary mask $M$.
+
+\subsection{Spatially invariant versus spatially varying blur}
+A spatially \emph{invariant} blur is a convolution, $y = k * x$, so $h_{uj} = k(j - u)$: every row is the same kernel, shifted.
+By~\eqref{eq:row}, that happens only if every pixel's trajectory is a translated copy of every other one, $q_p(u) - u$ independent of $u$, that is, only if every $H_p$ is a pure translation.
+Rotations are not.
+For a small rotation $\theta = (\theta_x, \theta_y, \theta_z)$, write $(\bar x, \bar y) = u - (c_x, c_y)$ and $f \approx f_x \approx f_y$.
+To first order, the displacement $d = \pi(K R^{\top} K^{-1}\tilde u) - u$ is (up to the sign convention of the axes)
+\begin{align}
+d_x &\approx -\theta_y\Big(f + \frac{\bar x^2}{f}\Big) + \theta_x \frac{\bar x \bar y}{f} + \theta_z\, \bar y, \\
+d_y &\approx \phantom{-}\theta_x\Big(f + \frac{\bar y^2}{f}\Big) - \theta_y \frac{\bar x \bar y}{f} - \theta_z\, \bar x.
+\end{align}
+Only the leading terms $-f\theta_y$ and $f\theta_x$ are the same everywhere.
+The rest depend on the pixel:
+\begin{itemize}
+\item \textbf{Roll} ($\theta_z$) rotates the image about the principal point. The blur is zero at the centre, grows linearly with the distance from it, and points in opposite directions on opposite sides. With these intrinsics, a roll of $0.1^\circ$ moves a corner pixel ($734$\,px from the centre) by $1.3$\,px and the centre pixel by nothing.
+\item \textbf{Perspective} terms $\bar x^2/f$ and $\bar x \bar y / f$ stretch yaw and pitch towards the edges: at $\bar x = \pm 640$, a yaw moves pixels $9\%$ further than at the centre, and adds a vertical component of up to $\theta_y \times 108$\,px in the corners.
+\end{itemize}
+Along a real trajectory these terms change direction over time, so the kernel varies in length, curvature and orientation across the frame.
+Figure~\ref{fig:traj} shows a TRAIN frame, chosen for visibility. On this frame, the blur path is 35\,px long at the centre and ranges from 23 to 52\,px across the full frame, and each path differs from the centre one by up to 9\,px. Within a $384^2$ crop the variation is smaller.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+\input{operator_traj}
+\node[font=\small] at (3,4.0) {(a) spatially varying (exact $H$)};
+\node[font=\small] at (9.6,4.0) {(b) spatially invariant (centre kernel everywhere)};
+\end{tikzpicture}
+\caption{Blur trajectories $q_p(u)$ of TRAIN frame 10101 at 15 pixels across the full $1280 \times 720$ frame (dots), magnified $\times 2.6$ for visibility. (a) Exact: length and shape change across the frame (23--52\,px; up to 9\,px from the centre path). (b) What a convolution model assumes: the centre trajectory copied everywhere. The frame was chosen for visibility: among every 25th TRAIN frame, the one with the largest corner-versus-centre difference and a centre path of at most 40\,px.}
+\label{fig:traj}
+\end{figure*}
+
+\paragraph{Why the exact operator is better.}
+Suppose the data are $y = Hx$, but the solver uses a convolution $C$ with the centre kernel.
+The observation then contains a residual $e = (H - C)\,x$ that the model cannot explain.
+It is not noise: we expect it to concentrate at edges, where a kernel misplaced by a few pixels misplaces the edge energy.
+The solver fits it anyway, so $e$ would be deconvolved into ghost edges and ringing.
+For the linearised data step of Section~\ref{sec:restorer}, the error injected into the estimate is $(C^{\top}C + \rho I)^{-1} C^{\top} e$, which is largest exactly at the frequencies the blur suppresses.
+The usual remedies approximate the variation instead of removing it: patch-wise convolutions with interpolated kernels~\cite{hirsch2010} carry an error that grows with patch size and roll, and projective blur models~\cite{whyte2012} have the same form as ours but must estimate the rotation from the blurred image.
+Here the rotation comes from the gyro, so $H$ models a static scene under pure rotation at every pixel, up to the 81-pose quadrature and bilinear interpolation.
+Against GyroBlur-Synth's own renderer it agrees to about 42\,dB (median), not identically; for the observations $y = Hx$ of Section~\ref{sec:results} it is exact by construction, because $y$ is made with this $H$.
+How much the spatial variation is worth within a crop, compared with a convolution, has not been measured here.
+
+\paragraph{What it costs, and where it stops being exact.}
+A convolution can be applied in $O(N \log N)$ and inverted in closed form with the FFT.
+$H$ costs $O(4PN)$ per product and must be inverted iteratively (Section~\ref{sec:restorer}).
+Exactness also rests on the model's assumptions: a static scene, pure rotation, and a linear sensor.
+Moving objects, saturation and processed noise break them, and Section~\ref{sec:why} shows that this is where the advantage is lost.

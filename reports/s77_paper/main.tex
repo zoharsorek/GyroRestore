@@ -1,7 +1,7 @@
 \documentclass[10pt,twocolumn]{article}
 \usepackage[margin=0.8in]{geometry}
 \usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,tikz,caption,subcaption,hyperref}
-\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
 \hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
 \graphicspath{{./}{./examples/}}
 \newcommand{\gdn}{GyroDeblurNet}
@@ -68,6 +68,7 @@ We use the released checkpoint unchanged.
 \section{Method}
 \label{sec:method}
 Figure~\ref{fig:pipeline} shows the pipeline. It has no trained component except the denoiser, an off-the-shelf DRUNet~\cite{dpir}.
+This section summarises it; Section~\ref{sec:operator} derives $H$ step by step, and Section~\ref{sec:restorer} details the restorer.
 
 \paragraph{Forward model.}
 The gyro samples inside the exposure are integrated into rotations $R(t)$ and resampled to $P = 81$ poses.
@@ -83,7 +84,7 @@ $H$ is applied matrix-free, and the per-pixel kernels are never stored; its exac
 Pixels whose exposure leaves the frame, or that are near-saturated in $y$, are masked out of the data term ($M$).
 
 \paragraph{Restoration.}
-We solve $\min_x \tfrac12\|M(Hx - y)\|^2 + \lambda\,\phi(x)$ by half-quadratic splitting with $K = 8$ stages:
+We solve $\min_x \tfrac12\|M(Hx - y)\|^2 + \lambda\,\phi(x)$ by half-quadratic splitting with 8 stages:
 \begin{align}
   x_k &= \arg\min_x \|M(Hx - y)\|^2 + \rho_k \|x - z_{k-1}\|^2, \\
   z_k &= \mathcal{D}(x_k;\, \sigma_k).
@@ -107,6 +108,10 @@ When $y$ departs from $Hx$, the explicit constraint becomes a liability that a l
 \caption{The analytic pipeline (top) and \gdn{} (bottom) receive the same blurred image $y$. Ours always receives the error-free gyro; \gdn{} receives either the error-free or the corrupted gyro. Ours builds an explicit blur operator $H$ and inverts it. \gdn{} encodes the gyro as a motion field and learns the inverse end to end.}
 \label{fig:pipeline}
 \end{figure*}
+
+\input{operator}
+
+\input{restorer}
 
 \section{Experimental protocol}
 \label{sec:protocol}

@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""019 §77o: oracle bounds — how far could repairing the measurement take the exact-H chain?
+
+TRAIN dev crops: the 51 §72 held-out crops (11 scene groups; GyroDeblurNet trained on these frames,
+so every comparison is biased towards it). The observation is rendered stage by stage with the
+RSBlur formula (rsblur.synthesize; numpy RNG as s77_sweep.pg_observe, platform-stable):
+  Y   = render(avg_blur, sat_mask, noise)     the dataset-like y (objects, saturation, colour, PG)
+  Yc  = render(H·x, 0, no noise)              the consistent version (y = Hx through the camera)
+  bad = §72 fg_mask(avg_blur, H·x) ∪ dilate3(sat_mask > 0 ∪ render(avg_blur, sat_mask) ≥ 0.98)
+Arms (all current8 = the paper's restorer with the exact H):
+  O0  Y as is (E1 STD-style baseline)
+  O1  Y, bad pixels dropped from the data term (oracle "detect and down-weight")
+  O2  render(H·x, 0, noise): the same camera noise on a consistent signal (oracle "repair": the
+      best any measurement-correction head could hand the solver)
+  O3  O2 + oracle per-pixel data weights (σ_ref/σ_i)², capped at 1: σ_i the exact PG std
+      through gains/CCM, σ_ref the same blind σ as O2 (restore_pnp noise_map); schedule unchanged
+  Oc  Yc, noise-free (descriptive: what noise costs)
+  GDN GyroDeblurNet on Y with the exact-gyro field (the reference); also on O2's y (descriptive)
+Scored on the §68 central-192 scope, display PSNR primary.
+
+    python examples/s77o_oracle.py run --out DIR [--device mps] [--limit N]
+    python examples/s77o_oracle.py stats --out DIR
+"""
+
+import argparse
+import json
+import sys
+import time
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import torch
+
+sys.path.insert(0, str(Path(__file__).parent))
+from s77_e1 import psnr, save  # noqa: E402
+
+ARMS = ("O0", "O1", "O2", "O3", "Oc", "gdn", "gdn_O2")
+
+
+def render(blur, sat, draw, mats, seed=None):
+    """rsblur.synthesize on C×H×W linear (float64; numpy RNG when seed is not None).
+    Returns (out, std): std is the exact per-pixel noise std before clipping (zeros if no noise)."""
+    ccm, lin2xyz, xyz2lin = (m.double() for m in mats)
+    gains = torch.tensor([draw.gain_r, 1.0, draw.gain_b], dtype=torch.float64)
+    x = torch.clip(
+        blur.permute(1, 2, 0).double() + draw.alpha * sat.permute(1, 2, 0).double(), 0, 1
+    )
+    x = x @ lin2xyz @ torch.linalg.inv(ccm) / gains
+    out_map = (gains[:, None] * (ccm @ xyz2lin)).square()  # var_out_j = sum_c (g_c M_cj)^2 v_c
+    std = ((draw.shot * x.clamp_min(0) + draw.read) @ out_map).sqrt()
+    if seed is not None:
+        rng = np.random.default_rng(seed)
+        x = torch.from_numpy(rng.poisson((x.clamp_min(0) / draw.shot).numpy()).astype(np.float64))
+        x = x * draw.shot + torch.from_numpy(rng.standard_normal(x.shape)) * np.sqrt(draw.read)
+    else:
+        std = torch.zeros_like(std)
+    x = torch.clip(x * gains, 0, 1)
+    out = torch.clip(x @ ccm @ xyz2lin, 0, 1)
+    return out.permute(2, 0, 1).float(), std.permute(2, 0, 1).float()
+
+
+def one(item, dev, dru, gdn, stream, mats):
+    from s68_controls import masks
+    from s71_phase0 import gdn_field
+    from s72_b1b import crop, load
+    from s72_fgmask import fg_mask
+    from s_fair_eval import light_y
+    from scipy.ndimage import binary_dilation
+
+    from gyrorestore import gyrodeblur, hprime, rsblur
+    from gyrorestore.benchmark import K
+    from gyrorestore.drunet import gamma_denoise
+    from gyrorestore.operator import MotionBlur
+    from gyrorestore.perturb import Perturbation
+    from gyrorestore.pnp import blind_sigma, restore_pnp
+
+    case, top, left = item["case"], item["top"], item["left"]
+    g = hprime.geometry(case, 0, Perturbation(), (top, left), 81, *stream, K)
+    g = replace(g, white=torch.zeros_like(g.white), noise=torch.zeros_like(g.noise))
+    h, w = hprime.poses(g)
+    op = MotionBlur(h.float().to(dev), w.float().to(dev), (384, 384), cache_entries=50_000_000)
+    support = op.mask.cpu()
+    x, blur, sat = (crop(load(n, case), top, left) for n in ("sharp", "avg_blur", "sat_mask"))
+    hx = MotionBlur(h.double(), w.double(), (384, 384), cache_entries=0).forward(x.double())
+    hx = hx.float()
+    draw = rsblur.sample(np.random.default_rng(case))
+    zero = torch.zeros_like(sat)
+    y, _ = render(blur, sat, draw, mats, seed=case + 1)
+    yc, _ = render(hx, zero, draw, mats)
+    assert yc.shape == y.shape
+    ydet, _ = render(blur, sat, draw, mats)
+    y2, std2 = render(hx, zero, draw, mats, seed=case + 1)
+    clipped = (sat.amax(0) > 0) | (ydet.amax(0) >= 0.98)
+    bad = torch.from_numpy(binary_dilation(clipped.numpy(), np.ones((7, 7), bool)))
+    bad = bad | fg_mask(blur, hx, support)
+    scope = masks(x, support)["score"]
+    den = lambda z, s: gamma_denoise(dru, z, s, sigma_map=False)  # noqa: E731
+
+    def current8(obs, drop=None, noise_map=None):
+        mask = support & ~torch.from_numpy(light_y(obs.permute(1, 2, 0)))
+        sigma = max(blind_sigma(obs.permute(1, 2, 0).numpy(), mask.numpy()), 0.005)
+        if drop is not None:
+            mask = mask & ~drop
+        kw = {}
+        if noise_map is not None:
+            # σ_ref = the same blind σ as O2, so only the relative per-pixel weights change
+            kw = dict(noise_map=noise_map.clamp_min(1e-3).to(dev))
+        res = restore_pnp(obs.to(dev), op.forward, op.adjoint, den, noise_sigma=sigma, stages=8,
+                          cg_steps=1500, rtol=1e-6,
+                          mask=mask.to(dev)[None].expand_as(obs).contiguous(), **kw)  # fmt: skip
+        return res.image.cpu(), dict(sigma=sigma, unconverged=sum(not s.converged
+                                                                  for s in res.solves))  # fmt: skip
+
+    field = gdn_field(op, (384, 384)).to(dev)
+    out, row = {}, dict(case=case, group=item["group"], box=[top, left])
+    t0 = time.time()
+    out["O0"] = current8(y)
+    out["O1"] = current8(y, drop=bad)
+    out["O2"] = current8(y2)
+    out["O3"] = current8(y2, noise_map=std2)
+    out["Oc"] = current8(yc)
+    with torch.no_grad():
+        out["gdn"] = (gyrodeblur.predict(gdn, y.to(dev), field).cpu(), {})
+        out["gdn_O2"] = (gyrodeblur.predict(gdn, y2.to(dev), field).cpu(), {})
+    for arm in ARMS:
+        img, info = out[arm]
+        row[arm] = dict(disp=psnr(img, x, scope, True), lin=psnr(img, x, scope, False), **info)
+    row["bad_frac_scope"] = float(bad[scope].float().mean())
+    row["sat_frac_scope"] = float((sat.amax(0) > 0)[scope].float().mean())
+    row["seconds"] = round(time.time() - t0, 1)
+    return row
+
+
+def run(args):
+    import s72_b1b as b1b
+    from s73_b2 import B1B_SEEN
+    from s77_e1 import SSD_ROOT, split_stream
+
+    from gyrorestore import gyrodeblur, rsblur
+    from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, load_drunet
+
+    torch.manual_seed(0)
+    dev = torch.device(args.device)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    crops = [c for c in json.loads(b1b.CROPS.read_text())["crops"] if c["case"] not in B1B_SEEN]
+    dru = load_drunet(b1b.DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=dev)
+    gdn = gyrodeblur.load_network(b1b.GDN, device=args.device)
+    stream, mats = split_stream(SSD_ROOT, "train"), rsblur.matrices()
+    path = out / "rows.jsonl"
+    done = (
+        {json.loads(r)["case"] for r in path.read_text().splitlines()} if path.exists() else set()
+    )
+    todo = [c for c in crops if c["case"] not in done][: args.limit]
+    with open(path, "a") as fh:
+        for item in todo:
+            row = one(item, dev, dru, gdn, stream, mats)
+            fh.write(json.dumps(row) + "\n")
+            fh.flush()
+            print("DONE", item["case"], row["seconds"], flush=True)
+    print("RUN_COMPLETE", len(done) + len(todo), "of", len(crops))
+
+
+def stats(args):
+    from s_fair_eval import cluster_bootstrap
+
+    out = Path(args.out)
+    rows = [json.loads(r) for r in (out / "rows.jsonl").read_text().splitlines()]
+    groups = [r["group"] for r in rows]
+    mean_disp = {a: float(np.mean([r[a]["disp"] for r in rows])) for a in ARMS}
+    res = dict(n=len(rows), groups=len(set(groups)), mean_disp=mean_disp)
+    for arm in ("O0", "O1", "O2", "O3", "Oc"):
+        for ref in ("gdn", "O0"):
+            if arm == ref:
+                continue
+            d = [r[arm]["disp"] - r[ref]["disp"] for r in rows]
+            by = {}
+            for v, gr in zip(d, groups, strict=True):
+                by.setdefault(gr, []).append(v)
+            res[f"{arm}_minus_{ref}"] = dict(
+                mean=float(np.mean(d)), median=float(np.median(d)), ci=cluster_bootstrap(d, groups),
+                wins=int(sum(v > 0 for v in d)),
+                group_wins=int(sum(np.mean(v) > 0 for v in by.values())),
+            )  # fmt: skip
+    res["unconverged"] = sum(r[a].get("unconverged", 0) for r in rows for a in ARMS)
+    res["crops_with_saturation"] = int(sum(r["sat_frac_scope"] > 0 for r in rows))
+    res["crops_with_bad_gt_1pct"] = int(sum(r["bad_frac_scope"] > 0.01 for r in rows))
+    save(res, out / "claims.json")
+    print(json.dumps(res, indent=1))
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("mode", choices=["run", "stats"])
+    a.add_argument("--out", required=True)
+    a.add_argument("--device", default="cpu")
+    a.add_argument("--limit", type=int)
+    args = a.parse_args()
+    {"run": run, "stats": stats}[args.mode](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

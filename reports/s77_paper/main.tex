@@ -247,6 +247,9 @@ Future work follows directly from the decomposition:
 \paragraph{Limitations.}
 The consistent-model observations are rendered with our own $H$, which favours our method by construction; this is stated as the claim's scope.
 \gdn{} was not retrained for those conditions.
+$H$ is zero outside its support, so the $Hx$ observations carry a black frame (about 20\% of a crop) that the dataset's $y$ lacks.
+On 51 development crops (\gdn{} training frames), the frame lowered our margin over \gdn{} by 1.9\,dB [1.54, 2.21] without noise and by 0.6\,dB [0.03, 1.25] with Gaussian noise, so the margins on those rows are conservative.
+With camera noise it raised our margin by 0.4\,dB [0.02, 0.76] (7 of 11 groups), measured with the dataset's noise rather than our camera-noise rendering, so the camera-noise loss may be about 0.4\,dB larger without the frame.
 The 13-group structure makes the CIs coarse; the group sign test (12--13 of 13) is the conservative support.
 On real images (a 20-scene development set judged blind), \gdn{} was preferred in 17 of 19 scenes.
 

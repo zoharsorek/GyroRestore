@@ -126,3 +126,13 @@ Val follows the same rule against the 60, with ids pairwise > 400 apart and in d
 The manifest records the rejection count for each filter (`feasibility`). If fewer than 400 training ids remain, all of them are taken and N is stated; the guard is never relaxed.
 
 **Readout caveat.** Our training frames are disjoint from the eval scenes only at the segment, 200-id and dHash level. TRAIN is video, so a distant reappearance of a scene that dHash misses is possible. Any residual scene overlap favours ours, so it works against the bias correction's assumption that ours is unseen. It is far smaller than GDN's advantage, since GDN trained on the eval frames themselves.
+
+## Amendment P2 (before any training)
+
+The P1 pool stopped on its assertion with 6 val and 108 train ids (`feasibility`: val rejected segment 1581, band 2984, dHash 1; train rejected segment 1749, band 3643, dHash 0). Only ~935 ids pass the held-segment and ±200 rules, in five stretches: 1–533, 951–1230, 1713–1752, 3283–3586 and 5360–5499. The val spacing I added (pairwise > 400 apart) spread the val bands over all of them.
+
+The fix changes that spacing only; none of the auditor's guards change:
+- Val is the 8 highest qualifying ids, in distinct segments.
+- Their ±200 bands and segments then remove only the top stretch, so about 768 training ids remain (simulated before running, without dHash).
+
+**Trade-off.** Val comes from one id stretch (8 distinct gyro segments). It serves only the plateau check.

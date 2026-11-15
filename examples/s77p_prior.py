@@ -4,9 +4,9 @@ Lightning config gyrorestore.training.configs.s77p.prior).
 
   pool   TRAIN ids outside every s_dev_split gyro segment holding a B1b case, > 200 from every
          B1b case (the scene-leak guard, above §33's same-scene gap of 184; amendment P1:
-         group-span bands left no ids) and dHash > 10 bits from every B1b frame; 8 val ids by the
-         same rule, pairwise > 400 apart in distinct segments; training then also kept out of the
-         val segments, > 200 and dHash > 10 away from every val id.
+         group-span bands left no ids) and dHash > 10 bits from every B1b frame; 8 val ids by
+         the same rule, the highest ids in distinct segments (amendment P2); training then also
+         kept out of the val segments, > 200 and dHash > 10 away from every val id.
          One 256² crop per id: the centre of E1's crop_box; cached to POOL/<case>.pt.
   eval   the 51 §77o-b crops with §77o-b's inputs re-derived (Y, y2f, hx_filled, + 0.005 noise):
          trained model P*, its untrained init I* at the training CG budget, and the init with
@@ -59,7 +59,8 @@ def select(ids, excluded_bands, excluded_hashes, dhash, rng, seg=None, held_segs
         return True
 
     counts = {"segment": 0, "band": 0, "dhash": 0}
-    return counts, (int(c) for c in rng.permutation(ids) if ok(int(c)))  # lazy: dhash reads a PNG
+    order = ids if rng is None else rng.permutation(ids)  # rng None: the given order
+    return counts, (int(c) for c in order if ok(int(c)))  # lazy: dhash reads a PNG
 
 
 def pool(args):
@@ -82,9 +83,11 @@ def pool(args):
     held, held_hash, held_segs = bands(cases), [dhash(c) for c in cases], {seg[c] for c in cases}
     rng = np.random.default_rng(SEED)
     val, train = [], []
-    vcounts, pick = select(np.arange(1, 5501), held, held_hash, dhash, rng, seg, held_segs)
+    # P2: val packed at the top of the id range (descending), so its ±200 bands cost one region
+    top_down = np.arange(5500, 0, -1)
+    vcounts, pick = select(top_down, held, held_hash, dhash, None, seg, held_segs)
     for c in pick:
-        if all(abs(c - v) > 2 * GUARD and seg[c] != seg[v] for v in val) and crop_box(c, stream):
+        if all(seg[c] != seg[v] for v in val) and crop_box(c, stream):
             val.append(c)
         if len(val) == N_VAL:
             break

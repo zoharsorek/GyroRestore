@@ -105,7 +105,7 @@ def sha256(path):
 def save(obj, path):
     path = Path(path)
     path.write_text(json.dumps(obj, indent=1) + "\n")
-    Path(f"{path}.sha256").write_text(sha256(path) + "\n")
+    Path(f"{path}.sha256").write_text(f"{sha256(path)}  {path.name}\n")  # shasum -c format
 
 
 def prepare(args):

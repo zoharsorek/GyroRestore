@@ -296,8 +296,9 @@ def stats(args):
     if p0["ci"][0] > 0:
         verdict = "GO: scale on GPU (quote) and blind R20 vs GDN"
     elif p2["ci"][1] < 0:
-        verdict = "STOP-signal" + ("" if res["plateau"] and res["plateau"]["plateaued"]
-                                   else " (provisional: val not plateaued)")  # fmt: skip
+        verdict = "STOP-signal, provisional (narrow val)" + (
+            "" if res["plateau"] and res["plateau"]["plateaued"] else "; val not plateaued"
+        )  # auditor, P2: val is one id stretch, so a STOP stays provisional regardless
     elif p2["ci"][0] > 0:
         verdict = "between: P2 wins, P0 does not; repair is the target, bounded by P2 − P0"
     else:

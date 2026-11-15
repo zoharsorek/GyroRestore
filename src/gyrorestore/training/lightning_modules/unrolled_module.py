@@ -53,7 +53,11 @@ class UnrolledLightningModule(BaseLightningModule):
         self.scheduler_cfg = config.training.get("scheduler")
 
     def transfer_batch_to_device(self, batch: Any, device: Any, dataloader_idx: int) -> Any:
-        return {k: v.to(device) if isinstance(v, Tensor) else v for k, v in batch.items()}
+        # float64 poses → float32 first (MPS has no float64; the operator runs in float32 anyway)
+        def move(v):
+            return (v.float() if v.dtype == torch.float64 else v).to(device)
+
+        return {k: move(v) if isinstance(v, Tensor) else v for k, v in batch.items()}
 
     def _step(self, batch: dict, stage: str) -> Tensor:
         op = MotionBlur(batch["h"].float(), batch["w"].float(), tuple(batch["y"].shape[-2:]),

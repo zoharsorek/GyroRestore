@@ -120,3 +120,28 @@ def test_018_guard_bounds_factors_and_clips_context():
     torch.testing.assert_close(far, edge)
     with pytest.raises(ValueError):
         Unrolled(tiny_prior(), bound=1.0)
+
+
+def test_gamma_prior_matches_gamma_denoise_and_passes_sigma_gradient():
+    from gyrorestore.drunet import gamma_denoise
+    from gyrorestore.unrolled import gamma_prior
+
+    prior = tiny_prior()
+    z = torch.rand(3, 16, 16, dtype=torch.float64) * 1.2 - 0.1
+    sigma = torch.tensor(0.03, dtype=torch.float64, requires_grad=True)
+    out = gamma_prior(prior, z, sigma)
+    torch.testing.assert_close(out, gamma_denoise(prior, z, 0.03, sigma_map=False))
+    out.sum().backward()
+    assert sigma.grad.abs() > 0
+
+
+def test_early_stop_only_changes_the_solve_budget():
+    y = torch.rand(3, 16, 16, dtype=torch.float64)
+    op = shift_operator((16, 16))
+    model = Unrolled(tiny_prior(), cg_steps=200, rtol=1e-10, gamma=True).double()
+    with torch.no_grad():
+        full, _ = model(y, 0.02, op, op.mask.expand(3, -1, -1).double())
+        model.early_stop = True
+        early, converged = model(y, 0.02, op, op.mask.expand(3, -1, -1).double())
+    assert all(converged)
+    torch.testing.assert_close(early, full, rtol=1e-6, atol=1e-8)

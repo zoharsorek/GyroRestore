@@ -18,10 +18,21 @@ import math
 import torch
 from torch import Tensor, nn
 
-from gyrorestore.drunet import DRUNet
+from gyrorestore.drunet import GAMMA, GAMMA_EPS, GAMMA_SIGMA_CAP, DRUNet
 from gyrorestore.solver import conjugate_gradient
 
 START_SIGMA = 49 / 255
+
+
+def gamma_prior(prior: DRUNet, image: Tensor, sigma: Tensor) -> Tensor:
+    """drunet.gamma_denoise(sigma_map=False) with σ kept a tensor, so σ's learned correction
+    gets a gradient; same value as gamma_denoise for the same inputs."""
+    z = image.clamp(min=GAMMA_EPS)
+    sigma_u = (sigma / GAMMA * z.mean(0, keepdim=True) ** (1 / GAMMA - 1)).clamp(
+        max=GAMMA_SIGMA_CAP
+    )
+    stacked = torch.cat([z ** (1 / GAMMA), sigma_u.mean().expand_as(z[:1])])[None]
+    return prior(stacked)[0].clamp(min=0) ** GAMMA
 
 
 class Unrolled(nn.Module):
@@ -38,6 +49,7 @@ class Unrolled(nn.Module):
         rtol: float = 1e-5,
         head: nn.Module | None = None,
         refiner: nn.Module | None = None,
+        gamma: bool = False,
     ):
         super().__init__()
         if iterations < 2 or cg_steps < 1:
@@ -48,6 +60,8 @@ class Unrolled(nn.Module):
         self.head = head  # 019 §13 refinement head; None keeps the 018 model and its state dict
         self.refiner = refiner  # 019 §16: x_K-only refiner, z = refiner(z) after the iterations
         self.floor, self.bound, self.amp, self.rtol = floor, bound, amp, rtol
+        self.gamma = gamma  # 019 §77p: denoise in display gamma, as current8's gamma_denoise
+        self.early_stop = False  # True: each solve stops at rtol (inference only, no grad)
         self.register_buffer("lo", torch.full((features,), -math.inf))
         self.register_buffer("hi", torch.full((features,), math.inf))
         self.mlp = nn.Sequential(
@@ -79,6 +93,8 @@ class Unrolled(nn.Module):
         return 0.23 * base**2 / sigma.square() * rho_c, sigma
 
     def denoise(self, image: Tensor, sigma: Tensor) -> Tensor:
+        if self.gamma:
+            return gamma_prior(self.prior, image, sigma)
         stacked = torch.cat([image, sigma.expand_as(image[:1])])[None]
         with torch.autocast("cuda", torch.bfloat16, enabled=self.amp and image.is_cuda):
             out = self.prior(stacked)[0]
@@ -96,7 +112,8 @@ class Unrolled(nn.Module):
         for k in range(self.iterations):
             solve = conjugate_gradient(
                 lambda v, r=rho[k]: op.adjoint(op.forward(v) * mask) + r * v,
-                rhs_data + rho[k] * z, initial=z, steps=self.cg_steps, rtol=self.rtol, check=False,
+                rhs_data + rho[k] * z, initial=z, steps=self.cg_steps, rtol=self.rtol,
+                check=self.early_stop,
             )  # fmt: skip
             converged.append(solve.converged)
             z = self.denoise(solve.image, sigma[k])

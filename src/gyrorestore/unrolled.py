@@ -110,13 +110,16 @@ class Unrolled(nn.Module):
         z, converged = y, []
         rhs_data = op.adjoint(y * mask)
         for k in range(self.iterations):
+            # clone: on MPS the 0-d view rho[k] (k ≥ 1) gave wrong CG solves at 384² with the
+            # cached MotionBlur (019 §77p, 16 Nov: init 11.1 dB vs current8 21.6; CPU exact)
+            r, s = rho[k].clone(), sigma[k].clone()
             solve = conjugate_gradient(
-                lambda v, r=rho[k]: op.adjoint(op.forward(v) * mask) + r * v,
-                rhs_data + rho[k] * z, initial=z, steps=self.cg_steps, rtol=self.rtol,
+                lambda v, r=r: op.adjoint(op.forward(v) * mask) + r * v,
+                rhs_data + r * z, initial=z, steps=self.cg_steps, rtol=self.rtol,
                 check=self.early_stop,
             )  # fmt: skip
             converged.append(solve.converged)
-            z = self.denoise(solve.image, sigma[k])
+            z = self.denoise(solve.image, s)
         if self.head is not None:
             with torch.autocast("cuda", torch.bfloat16, enabled=self.amp and y.is_cuda):
                 refined = self.head(z, y, op, op.mask)  # valid operator mask, no sat_mask

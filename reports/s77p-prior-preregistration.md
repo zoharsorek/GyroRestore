@@ -136,3 +136,22 @@ The fix changes that spacing only; none of the auditor's guards change:
 - Their ±200 bands and segments then remove only the top stretch, so about 768 training ids remain (simulated before running, without dHash).
 
 **Trade-off.** Val comes from one id stretch (8 distinct gyro segments). It serves only the plateau check.
+
+## Amendment P3 (16 Nov; pilot invalid, rerun before any valid output)
+
+**Fault.** The first eval crop (4923) failed the I0x reproduction check: I0x scored 11.05 dB vs current8's O0 21.63. Stage by stage on MPS, stage 1 matched current8 exactly. From stage 2 on, Unrolled's CG solve diverged (14.63 vs 16.28 dB). On CPU the same code equals current8 (21.573 vs 21.573 at CG 20).
+
+**Cause.** On MPS at 384², with the cached MotionBlur, the 0-d view `rho[k]` inside the CG gave wrong solves. With a float or `rho[k].clone()` the solves are exact. A 16–256² shift-operator model does not reproduce it.
+
+**Fix.** Commit affe276 clones the per-stage ρ and σ. After the fix:
+- MPS gives 21.573 vs current8's 21.573.
+- One training step's loss on three pool crops matches CPU exactly, and gradient norms match within 0.4% (float32).
+
+**Pilot invalid.** It trained under the fault (all of training ran on MPS).
+- Archived as `weights/s77p-prior/pilot-invalid-mps` and `benchmarks/s77p-prior/{train,eval}-invalid-mps`; the eval was stopped after 2 rows.
+- No decision or claim is read from them.
+- Seen before the fault was found: the val curve (33.5 → 34.0 dB, flat after step 1300) and one crop's P arms (P0 15.3, Pc 32.1 dB on 4923). Both come from the faulty solver.
+
+**Rerun.** The config, pool, seeds and rule are unchanged; only the code is fixed. Training uses the same command into `weights/s77p-prior/pilot`.
+
+**New gate before the full eval.** Run `eval --limit 1` first. Its I0x must be within 0.1 dB of §77o-b's O0 on that crop, or the eval stops. I0x − O0 is reported over all 51 crops, as already pre-registered.

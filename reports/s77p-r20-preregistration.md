@@ -55,3 +55,8 @@ Counts are over the 20 real items. A "-" (no preference) is counted separately.
 - P0 at CG 20: ~1 min per scene, so ~20 min in all.
 - Local only, no GPU units.
 - The user's rating time: 24 items, ~20 min.
+
+## Amendment R1 (auditor, 16 Nov; before any page is shown)
+
+1. The least-ghosting question (§73 G2's second question, the §73 failure mode) is reported descriptively next to "best": counts per arm, and P0 vs GDN with a sign-test p.
+2. P0 and current8 use the identical real-gyro H, data_support and σ from §70's `inputs.pt`, so the contrast is the prior (and solver budget) only. If any frame needed a different setting for P0, that frame would be excluded and counted, not adapted. None did: all 20 ran on the same code path.

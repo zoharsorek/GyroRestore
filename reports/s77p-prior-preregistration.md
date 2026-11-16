@@ -155,3 +155,8 @@ The fix changes that spacing only; none of the auditor's guards change:
 **Rerun.** The config, pool, seeds and rule are unchanged; only the code is fixed. Training uses the same command into `weights/s77p-prior/pilot`.
 
 **New gate before the full eval.** Run `eval --limit 1` first. Its I0x must be within 0.1 dB of §77o-b's O0 on that crop, or the eval stops. I0x − O0 is reported over all 51 crops, as already pre-registered.
+
+**P3 audit additions (auditor, 16 Nov).**
+- §77o and §77o-b are not affected. current8 (`pnp.restore_pnp`, which `s73_b2.restore` and `s77ob_oracle.current8` both call) passes `float(rho)` and `float(sigma)` to the CG and the denoiser, never a 0-d tensor view. No spot-check is needed.
+- An MPS-only regression test (skipped without MPS or the SSD pool) compares Unrolled on CPU and MPS on a real pool H. It must fail on pre-affe276 code. It runs after training, since only one MPS job runs at a time.
+- The invalid pilot's val curve does not inform the rerun's plateau judgement or the readout, beyond this disclosure.

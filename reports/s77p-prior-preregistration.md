@@ -160,3 +160,68 @@ The fix changes that spacing only; none of the auditor's guards change:
 - §77o and §77o-b are not affected. current8 (`pnp.restore_pnp`, which `s73_b2.restore` and `s77ob_oracle.current8` both call) passes `float(rho)` and `float(sigma)` to the CG and the denoiser, never a 0-d tensor view. No spot-check is needed.
 - An MPS-only regression test (skipped without MPS or the SSD pool) compares Unrolled on CPU and MPS on a real pool H. It must fail on pre-affe276 code. It runs after training, since only one MPS job runs at a time.
 - The invalid pilot's val curve does not inform the rerun's plateau judgement or the readout, beyond this disclosure.
+
+## Result (16 Nov; auditor-verified)
+
+**Verdict: BETWEEN** under the preregistered rule.
+
+**Run.** Rerun with fixed code; checkpoint best-step=001400, sha256 92ecf3d3…. The Timer stopped training at step 1891 of 2000, because awake-but-paused time counted. Outputs are on the SSD in `s77p-prior/{train,eval}`, with sidecars.
+
+**Reproduction checks.**
+- I0x − O0 = −2e-6 dB over the 51 crops.
+- GDN reproduction: maximum |Δ| = 0.0.
+- I0 − I0x = +0.04 [−0.00, +0.10] (truncation cost of the init).
+
+**Headline** (n = 51, 11 groups, joint seen-crop correction, E1_pg −0.936):
+
+| Contrast | Raw vs GDN | Wins (groups) | Corrected | Wins (groups) |
+|---|---|---|---|---|
+| P0 | −1.09 [−1.59, −0.60] | 14 (2) | **+0.07 [−0.68, +0.87]** | 25 (4) |
+| P2 | +0.48 [−0.15, +1.24] | 31 (7) | **+1.63 [+0.86, +2.46]** | 42 (11/11) |
+
+The learned prior is indistinguishable from GDN on the dataset input after the seen-crop correction; this is not equality. With a perfect measurement repair it beats GDN in all 11 groups.
+
+**Gap.** P2 − P0 = +1.57 [+1.15, +2.06] (38 wins, 11 groups). This is measurement inconsistency the gyro does not capture (synthetic): saturation, moving objects and the colour round trip on the support. It is not noise-paired. Real images add gyro error, OIS and real noise/ISP.
+
+**Contrasts:**
+- P0 − O0 +2.63 [2.20, 3.06] (49/51)
+- P2 − O2f +2.43
+- P2 − O3f +1.48
+- P2 − Oaf +1.69
+- P0 − I0 +2.59 (learned gain at equal budget)
+- P2 − I2 +2.39
+
+**Clean guard:** Pc − Ocf = +1.14 [0.80, 1.62] (41/51), passed.
+
+**Consistent model:**
+- Pc − gdn_none_filled +3.48
+- Pg − gdn_g005_filled +3.17
+- Pg − g005_filled +2.89
+
+These are dev measurements on GDN-seen crops. The S-test is spent, so there is no new sealed claim.
+
+**Plateau.** The rule failed (+0.20 dB over the tail, with an endpoint dip at step 1499). It qualifies only a STOP, so it does not bind here.
+
+**Unconverged solves:** 345–357 of 408 for the P arms at CG 20 (truncated by design); 0 for I0x.
+
+**Predictions vs actual:**
+
+| | Predicted | Actual |
+|---|---|---|
+| P2 − O2f | +2 | +2.43 |
+| P2_corr | +0.8 | +1.63 |
+| P0_corr | −1 | +0.07 |
+| Pc − Ocf | −0.3 | +1.14 |
+
+**Caveats:**
+- GDN has seen these crops (bias anchor from §77o-b).
+- Narrow val (one id stretch).
+- Possible residual scene overlap, which favours ours.
+- Single seed, pilot scale, Timer truncation.
+- The training renders use the eval's renderer (GDN's recipe), so P0's gain is in-distribution for the synthetic pipeline.
+- Synthetic only: no real-image claim without blind R20.
+
+**Next (auditor):**
+1. A three-way blind R20 test (GDN, P0, current8), preregistered first.
+2. Then §77q, a learned repair, bounded by P2.
+3. No GPU scale-up yet.

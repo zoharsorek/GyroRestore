@@ -100,3 +100,10 @@ Interim look, no decision taken from it (auditor wording).
   - 3 R20 scenes (002, 005, 014; arms r and p0b), which I inspected visually; the user did not see them.
 - **What it was:** a user-requested preview. It was not in the plan.
 - **Rules from here:** it must not shape the §77r wording. No further interim looks at eval crops or R20. The checkpoint is still selected by val, and the user remains the blind rater.
+
+## Deviation R-D2 (17 Nov 22:23, before any pre-registered eval output)
+
+Training was stopped at step ~1850 of 2000 on the user's instruction ("stop training and move on").
+- Val had plateaued since step 800: val PSNR 33.4–33.6, best checkpoint best-step=001300 (val L1 0.0222), with no later improvement across 5 val checks.
+- The checkpoint used is unchanged: the best by val L1, as pre-registered.
+- **For future runs (user):** define early stopping with patience in the config.

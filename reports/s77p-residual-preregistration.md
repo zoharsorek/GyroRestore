@@ -37,3 +37,18 @@ Either way, real noise/ISP, real saturation and the learned-prior domain gap are
 The first run took the real σ̂ from §70's `inputs.pt`. That value is floored at 7.65/255 = 0.03 on all 20 scenes, not the preregistered blind σ floored at 0.005, so real ρ was not comparable with the synthetic sets.
 - **Seen in that run:** real median ρ 0.65 against an O0 inter-quartile range of 1.25–1.79 ("ambiguous"). The r statistic does not depend on σ: real median 0.064, O0 0.178.
 - **Fix:** the script now computes the real σ̂ as preregistered, and the run is repeated. Only the corrected run is read.
+
+## Result (17 Nov, corrected run; descriptive)
+
+**Reading:** points to H error, by the preregistered rule.
+- Real median ρ is 3.04 (inter-quartile range 2.42–5.58) vs synthetic O0 at 1.38 (inter-quartile range 1.25–1.79, 90th percentile 2.25); O2f median is 1.22.
+- GDN reproduction: maximum |Δ| = 0.0.
+- The residual maps of the top-ρ real scenes (094 8.5, 089 8.1, 005 6.2) are edge-structured. 094 and 089 show doubled letter edges; 005 shows oriented edge residual over the whole car and trees. The synthetic O0 maps are noise-dominated, with residual only near saturated regions.
+
+**Caveats, which keep this from being established:**
+1. The real blind σ̂ sits at the 0.005 floor (median 0.0051), likely because the phone ISP denoises. This inflates real ρ. The σ-free r goes the other way (real median 0.064 vs O0 0.178, whose heavy PG noise dominates).
+2. GDN's x̂ is not ground truth: an imperfect GDN output also leaves edge residual.
+3. 089 and 094 are backlit signage, where near-threshold highlights and the ISP tone curve confound the residual.
+4. The map file real_028.png is stale, from the first (deviated) run.
+
+**Training-recipe note:** GDN's recipe trains with inaccurate gyro (acc → inacc). §77p trained on the exact H only. So the learned modules have not yet been trained to tolerate H error.

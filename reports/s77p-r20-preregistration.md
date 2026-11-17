@@ -96,3 +96,5 @@ Counts are over the 20 real items. A "-" (no preference) is counted separately.
 - R20 is dev, n = 20, with one rater.
 - Single checkpoint, pilot scale.
 - The user saw §77p's synthetic readout before rating, which would prime toward P0. The result went the other way.
+
+**User remark after unblinding (17 Nov), verbatim:** "I must say though that some of the results were better than once was". This is descriptive and outside the preregistered reading. It matches the visual note: P0 has fewer ghost rings than current8 on some scenes. The three-way answers do not identify P0 vs current8 (neither was ever chosen). A two-way blind P0 vs current8 (§74a style, with catch pairs) would quantify it if wanted. It does not change the stopping reading vs GDN.

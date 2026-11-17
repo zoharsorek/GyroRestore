@@ -59,7 +59,7 @@ def models(dev):
         m = build_model(cfg, dev)
         state = torch.load(path, map_location="cpu", weights_only=False)["state_dict"]
         m.load_state_dict({k.removeprefix("model."): v for k, v in state.items()}, strict=True)
-        out[name] = m.eval()
+        out[name] = m.to(dev).eval()  # build_model places only the prior; the head too
         print("MODEL", name, path.name, sha256(path)[:12], flush=True)
     return out
 

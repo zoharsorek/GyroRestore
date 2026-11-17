@@ -66,3 +66,33 @@ Counts are over the 20 real items. A "-" (no preference) is counted separately.
 - All 20 scenes restored, none excluded. P0 had 6–7 of 8 solves unconverged per scene (CG 20, truncated by design), at 15–35 s per scene.
 - Mean |Δ| of P0 vs current8 is 3.3–12.6/255; vs GDN it is 4.0–15.6/255.
 - Key: `benchmarks/s77p-r20/blind_key.json`, **sha256 9a301d8b3428e0c66e7a16c27f8e4a99666e793de676c12455e5949412d32799**. Strips are in `benchmarks/s77p-r20/page/strips` (24 items, I01–I24).
+
+## Result (17 Nov; answers dadd963 committed before unblinding; key sha256 matches 9a301d8b…)
+
+**Reading:** STOPPING EVIDENCE under the preregistered rule (GDN best on ≥ 15 of 20).
+
+- **Best overall** (20 real scenes): GDN 19, P0 0, current8 0. One scene (035) has no answer ("?").
+- **Least ghosting:** GDN 19, P0 0, current8 0. 035 is "-" (no preference).
+- 035 is also the scene where §73 G2's user chose current8.
+- **Sign tests:** P0 vs GDN is 0:19 on both questions, p ≈ 3.8e-6.
+- **Progress count:** P0 best, or "-" with P0 among the panels, on 1 of 20 (035) vs the ≥ 8 threshold.
+- **P0 vs current8:** never chosen against each other, so it is not identified by the answers.
+- **Catch items:** all 4 answered "-" for ghosting with best left blank, as expected (no preference). The consistency flag is not raised.
+- **vs §73 G2:** GDN 17/19 best and 18/20 least ghosting there, against 19/20 on both here. The learned prior did not move the real-image preference.
+
+**Visual note** (descriptive, after unblinding):
+- On 094 (I11), P0 keeps current8's repeated-edge ghost rings, slightly softer. GDN is clean.
+- On 068 (I06), P0 is close to GDN.
+- On 002 (I01), P0 has fewer ghost rings than current8, but some remain where GDN has none.
+- Edge replicas at a consistent offset are the signature of an H error (the restored kernel does not match the real blur), not of noise or of the prior.
+
+**Conclusion:**
+- The learned prior closes the noise and recipe gap on synthetic data: +2.6 dB over current8, and indistinguishable from GDN after the correction.
+- On real R20 it changes nothing in the user's preference: 0 of 20.
+- The remaining real-image deficit sits in what the gyro H does not measure (gyro timing and synchronisation, OIS, calibration, rolling shutter), not in the prior.
+- §77q (learned repair trained on the synthetic y ≠ Hx) would be synthetic-only and is not justified. §34's gyro-correction attempt was also not preferred on R20.
+
+**Caveats:**
+- R20 is dev, n = 20, with one rater.
+- Single checkpoint, pilot scale.
+- The user saw §77p's synthetic readout before rating, which would prime toward P0. The result went the other way.

@@ -77,7 +77,7 @@ Counts are over the 20 real items. A "-" (no preference) is counted separately.
 - **Sign tests:** P0 vs GDN is 0:19 on both questions, p ≈ 3.8e-6.
 - **Progress count:** P0 best, or "-" with P0 among the panels, on 1 of 20 (035) vs the ≥ 8 threshold.
 - **P0 vs current8:** never chosen against each other, so it is not identified by the answers.
-- **Catch items:** all 4 answered "-" for ghosting with best left blank, as expected (no preference). The consistency flag is not raised.
+- **Catch items:** all 4 answered best "?" (a non-answer) and ghost "-". Counting only definite A/B/C picks on catch items (auditor ruling): 0, so no flag.
 - **vs §73 G2:** GDN 17/19 best and 18/20 least ghosting there, against 19/20 on both here. The learned prior did not move the real-image preference.
 
 **Visual note** (descriptive, after unblinding):
@@ -86,11 +86,16 @@ Counts are over the 20 real items. A "-" (no preference) is counted separately.
 - On 002 (I01), P0 has fewer ghost rings than current8, but some remain where GDN has none.
 - Edge replicas at a consistent offset are the signature of an H error (the restored kernel does not match the real blur), not of noise or of the prior.
 
-**Conclusion:**
-- The learned prior closes the noise and recipe gap on synthetic data: +2.6 dB over current8, and indistinguishable from GDN after the correction.
-- On real R20 it changes nothing in the user's preference: 0 of 20.
-- The remaining real-image deficit sits in what the gyro H does not measure (gyro timing and synchronisation, OIS, calibration, rolling shutter), not in the prior.
-- §77q (learned repair trained on the synthetic y ≠ Hx) would be synthetic-only and is not justified. §34's gyro-correction attempt was also not preferred on R20.
+**Conclusion (auditor wording):**
+- By the preregistered reading, this is stopping evidence for the learned-prior extension at pilot scale. The user preferred GDN on 19 of 20 scenes (best and least ghosting); P0 got 0 of 20.
+- The remaining real-image deficit lies outside what the learned prior and synthetic noise training address.
+- This test does not separate H error (sync, OIS, calibration, rolling shutter) from real noise/ISP, real saturation and objects, or a domain gap in the learned prior.
+- §77q (learned repair on synthetic y ≠ Hx) is synthetic-only and not justified.
+- Whether the line stops is the user's decision under their own condition. The cumulative real-image record is:
+  - §73 G2: the classical chain was best on 2 of 19;
+  - §73 B2 (robust data term): 0;
+  - §77p: 0 of 20 despite closing the synthetic gap;
+  - the user's remark below.
 
 **Caveats:**
 - R20 is dev, n = 20, with one rater.

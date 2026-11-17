@@ -22,6 +22,7 @@ from gyrorestore.drunet import GAMMA, GAMMA_EPS, GAMMA_SIGMA_CAP, DRUNet
 from gyrorestore.solver import conjugate_gradient
 
 START_SIGMA = 49 / 255
+W_FLOOR = 0.05  # 019 §77r: robust data weight floor (auditor: the data term can never be dropped)
 
 
 def gamma_prior(prior: DRUNet, image: Tensor, sigma: Tensor) -> Tensor:
@@ -33,6 +34,42 @@ def gamma_prior(prior: DRUNet, image: Tensor, sigma: Tensor) -> Tensor:
     )
     stacked = torch.cat([z ** (1 / GAMMA), sigma_u.mean().expand_as(z[:1])])[None]
     return prior(stacked)[0].clamp(min=0) ** GAMMA
+
+
+class RobustHead(nn.Module):
+    """019 §77r per-image head: (a, log k) from y (display gamma) and the data mask.
+
+    a scales the image's σ (σ_img = σ_y · e^a, |a| ≤ log 4); k sets the robust scale c = k σ_img of
+    the per-pixel data weight w = max(1 / (1 + r²/c²), W_FLOOR), r² the stage residual. One degree
+    of freedom per image each (auditor: no free per-pixel w). c = k σ, not a free c, so the c·σ²
+    valley that collapsed §32's predictor is not reachable. At initialisation a = 0 and k = K0.
+    """
+
+    K0, K_RANGE, A_BOUND = 30.0, (1.0, 100.0), math.log(4)
+
+    def __init__(self, width: int = 16):
+        super().__init__()
+        self.convs = nn.Sequential(
+            nn.Conv2d(4, width, 3, stride=2, padding=1), nn.ReLU(),
+            nn.Conv2d(width, width, 3, stride=2, padding=1), nn.ReLU(),
+            nn.Conv2d(width, width, 3, stride=2, padding=1), nn.ReLU(),
+        )  # fmt: skip
+        self.out = nn.Linear(width, 2)
+        nn.init.zeros_(self.out.weight)
+        nn.init.zeros_(self.out.bias)
+        lo, hi = (math.log(v) for v in self.K_RANGE)
+        self.lo, self.span = lo, hi - lo
+        self.offset = math.log((math.log(self.K0) - lo) / (hi - math.log(self.K0)))  # logit
+
+    def forward(self, y: Tensor, mask: Tensor) -> tuple[Tensor, Tensor]:
+        m = mask[:1]
+        u = y.clamp(min=0) ** (1 / 2.2)
+        f = self.convs(torch.cat([u * m, m])[None])
+        pooled = f.mean((-2, -1))[0]
+        a_raw, k_raw = self.out(pooled)
+        a = self.A_BOUND * torch.tanh(a_raw)
+        log_k = self.lo + self.span * torch.sigmoid(k_raw + self.offset)
+        return a, log_k
 
 
 class Unrolled(nn.Module):
@@ -50,6 +87,7 @@ class Unrolled(nn.Module):
         head: nn.Module | None = None,
         refiner: nn.Module | None = None,
         gamma: bool = False,
+        robust_head: nn.Module | None = None,
     ):
         super().__init__()
         if iterations < 2 or cg_steps < 1:
@@ -62,6 +100,8 @@ class Unrolled(nn.Module):
         self.floor, self.bound, self.amp, self.rtol = floor, bound, amp, rtol
         self.gamma = gamma  # 019 §77p: denoise in display gamma, as current8's gamma_denoise
         self.early_stop = False  # True: each solve stops at rtol (inference only, no grad)
+        self.robust_head = robust_head  # 019 §77r; None keeps the §77p model and its state dict
+        self.stats: dict[str, float] = {}
         self.register_buffer("lo", torch.full((features,), -math.inf))
         self.register_buffer("hi", torch.full((features,), math.inf))
         self.mlp = nn.Sequential(
@@ -107,19 +147,38 @@ class Unrolled(nn.Module):
         if y.ndim != 3 or any(n % 8 for n in y.shape[-2:]):
             raise ValueError("require C x H x W with height and width divisible by 8")
         rho, sigma = self.schedule(sigma_y, context)
+        c = None
+        if self.robust_head is not None:
+            # σ_img = σ_y e^a: the DPIR schedule on base σ_img, as tensors (σ_k ∝ base^t,
+            # ρ_k ∝ base^2(1 − t)), so a gets a gradient; c = k σ_img in y's units
+            a, log_k = self.robust_head(y, mask)
+            t = torch.linspace(0, 1, self.iterations, device=rho.device, dtype=rho.dtype)
+            sigma, rho = sigma * torch.exp(a * t), rho * torch.exp(2 * a * (1 - t))
+            c = torch.exp(log_k + a) * max(sigma_y, self.floor, 1e-3)
+            self.stats = {"sigma_factor": float(torch.exp(a)), "k": float(torch.exp(log_k))}
         z, converged = y, []
-        rhs_data = op.adjoint(y * mask)
+        weight, rhs_data = mask, op.adjoint(y * mask)
+        lows, means = [], []
         for k in range(self.iterations):
+            if c is not None and k > 0:  # IRLS from the second stage; r² of the current iterate
+                r2 = (op.forward(z.detach()) - y).square().mean(0, keepdim=True)
+                weight = mask * (1 / (1 + r2 / c.square())).clamp(min=W_FLOOR)
+                rhs_data = op.adjoint(y * weight)
+                inside = mask[:1] > 0
+                means.append(float(weight[:1][inside].mean()))
+                lows.append(float((weight[:1][inside] < 0.2).float().mean()))
             # clone: on MPS the 0-d view rho[k] (k ≥ 1) gave wrong CG solves at 384² with the
             # cached MotionBlur (019 §77p, 16 Nov: init 11.1 dB vs current8 21.6; CPU exact)
             r, s = rho[k].clone(), sigma[k].clone()
             solve = conjugate_gradient(
-                lambda v, r=r: op.adjoint(op.forward(v) * mask) + r * v,
+                lambda v, r=r, m=weight: op.adjoint(op.forward(v) * m) + r * v,
                 rhs_data + r * z, initial=z, steps=self.cg_steps, rtol=self.rtol,
                 check=self.early_stop,
             )  # fmt: skip
             converged.append(solve.converged)
             z = self.denoise(solve.image, s)
+        if means:
+            self.stats |= {"w_mean": sum(means) / len(means), "w_below_0.2": lows[-1]}
         if self.head is not None:
             with torch.autocast("cuda", torch.bfloat16, enabled=self.amp and y.is_cuda):
                 refined = self.head(z, y, op, op.mask)  # valid operator mask, no sat_mask

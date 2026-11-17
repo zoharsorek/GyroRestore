@@ -145,3 +145,26 @@ def test_early_stop_only_changes_the_solve_budget():
         early, converged = model(y, 0.02, op, op.mask.expand(3, -1, -1).double())
     assert all(converged)
     torch.testing.assert_close(early, full, rtol=1e-6, atol=1e-8)
+
+
+def test_robust_head_init_floor_and_gradient():
+    from gyrorestore.unrolled import W_FLOOR, RobustHead
+
+    torch.manual_seed(0)
+    op = shift_operator((16, 16))
+    y = op.forward(torch.rand(3, 16, 16, dtype=torch.float64))
+    mask = op.mask.expand(3, -1, -1).double()
+    robust = Unrolled(tiny_prior(), cg_steps=20, gamma=True, robust_head=RobustHead()).double()
+    with torch.no_grad():
+        robust(y, 0.1, op, mask)
+    assert robust.stats["sigma_factor"] == 1.0 and abs(robust.stats["k"] - 30) < 1e-6
+    assert robust.stats["w_mean"] > 0.9  # neutrality on real data: the §77r smoke's w_mean
+    with torch.no_grad():
+        robust.robust_head.out.bias.fill_(-50)  # k → 1, a → −log 4: c far below the residuals
+        robust(y, 0.1, op, mask)
+    assert robust.stats["w_mean"] >= W_FLOOR - 1e-12
+    with torch.no_grad():
+        robust.robust_head.out.bias.zero_()
+    out, _ = robust(y, 0.1, op, mask)
+    out.sum().backward()
+    assert robust.robust_head.out.weight.grad.abs().sum() > 0

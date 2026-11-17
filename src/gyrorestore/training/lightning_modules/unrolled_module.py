@@ -19,14 +19,15 @@ from gyrorestore.drunet import load_drunet
 from gyrorestore.operator import MotionBlur
 from gyrorestore.training.base import BaseLightningModule
 from gyrorestore.training.losses.chain import masked_l1
-from gyrorestore.unrolled import Unrolled
+from gyrorestore.unrolled import RobustHead, Unrolled
 
 
 def build_model(cfg: ConfigDict, device: str | torch.device = "cpu") -> Unrolled:
     prior = load_drunet(Path(cfg.drunet.checkpoint), expected_sha256=cfg.drunet.sha256,
                         channels=3, device=torch.device(device)).requires_grad_(True)  # fmt: skip
+    head = RobustHead() if cfg.get("robust", False) else None  # 019 §77r
     return Unrolled(prior, iterations=cfg.iterations, cg_steps=cfg.cg_steps, bound=cfg.bound,
-                    rtol=cfg.rtol, gamma=True)  # fmt: skip
+                    rtol=cfg.rtol, gamma=True, robust_head=head)  # fmt: skip
 
 
 def central_box(shape: tuple[int, int], inner: int) -> Tensor:
@@ -72,6 +73,8 @@ class UnrolledLightningModule(BaseLightningModule):
                  on_step=on_step, on_epoch=True, batch_size=1)  # fmt: skip
         self.log(f"{stage}/unconverged", float(sum(not c for c in converged)),
                  on_step=False, on_epoch=True, reduce_fx="sum", batch_size=1)  # fmt: skip
+        for name, value in self.model.stats.items():  # §77r head: σ factor, k, w (collapse watch)
+            self.log(f"{stage}/head/{name}", value, on_step=on_step, on_epoch=True, batch_size=1)
         return total
 
     def training_step(self, batch: dict, batch_idx: int) -> Tensor:

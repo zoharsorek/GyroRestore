@@ -7,10 +7,18 @@ draws its observation at load time from a generator seeded by (seed, index, draw
   "dataset"     rsblur.synthesize(avg_blur, sat_mask, a fresh rsblur.sample draw, PG noise)
   "consistent"  H x inside the support, avg_blur outside, + N(0, s²), s from `gaussian`
 It also returns the blind σ (floored, as current8) and the data mask support ∧ ¬light_y.
+
+019 §77r `perturbed_share`: that share of samples gets the model operator H′ from a perturbed gyro
+(perturb.sample with dr, the §26/§31 frozen ranges, which includes its 20% clean = B6-fair
+supplement noise only), drawn per (seed, case, draw); the observation is unchanged (the world).
+Object draws are dropped: objects act on the world, which the stored observation already fixes.
+The data mask is then support ∧ support(H′) ∧ ¬light_y; `support` (the loss region) stays exact.
 """
 
 from __future__ import annotations
 
+import random
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -19,9 +27,13 @@ from scipy.ndimage import binary_dilation
 from torch.utils.data import Dataset
 
 from gyrorestore import rsblur
+from gyrorestore.operator import MotionBlur
 from gyrorestore.pnp import blind_sigma
 
 FLOOR = 0.005  # current8's blind-σ floor
+GYRO_ROOT = Path("/Volumes/PortableSSD/Zohar Research/repo-data/GyroBlur-Synth")
+FRAME = (720, 1280)  # S frame (height, width): the perturbation's pivot range
+POSES = 81
 LIGHT, LIGHT_RADIUS = 0.98, 3  # s_fair_eval.light_y
 
 
@@ -50,9 +62,10 @@ class ExactHCrops(Dataset):
     (val), else a new draw per load, counted per item (train; needs num_workers = 0)."""
 
     def __init__(self, pool: str, cases: list[int], seed: int = 0, consistent_share: float = 0.25,
-                 fixed: bool = False):  # fmt: skip
+                 fixed: bool = False, perturbed_share: float = 0.0):  # fmt: skip
         self.pool, self.cases, self.seed = Path(pool), list(cases), seed
-        self.share, self.fixed = consistent_share, fixed
+        self.share, self.fixed, self.perturbed = consistent_share, fixed, perturbed_share
+        self.stream = None
         self.mats = rsblur.matrices()
         self.loads = [0] * len(self.cases)
 
@@ -66,7 +79,12 @@ class ExactHCrops(Dataset):
         rng = np.random.default_rng([self.seed, self.cases[i], draw])
         kind = "consistent" if rng.random() < self.share else "dataset"
         y = observe(rec, kind, rng, self.mats).float()
-        mask = rec["support"] & ~light_y(y)
+        h, w, support = rec["h"], rec["w"], rec["support"]
+        perturbed = rng.random() < self.perturbed
+        if perturbed:
+            h, w = self.perturbed_poses(rec, i, draw)
+            support = support & MotionBlur(h, w, tuple(y.shape[-2:]), cache_entries=0).mask
+        mask = support & ~light_y(y)
         sigma = max(blind_sigma(y.permute(1, 2, 0).numpy(), mask.numpy()), FLOOR)
         return dict(
             case=self.cases[i],
@@ -74,11 +92,24 @@ class ExactHCrops(Dataset):
             y=y,
             mask=mask,
             sigma=sigma,
-            h=rec["h"],
-            w=rec["w"],
+            h=h,
+            w=w,
             support=rec["support"],
             consistent=kind == "consistent",
+            perturbed=perturbed,
         )
+
+    def perturbed_poses(self, rec: dict, i: int, draw: int):
+        from gyrorestore import hprime, perturb
+        from gyrorestore.benchmark import K
+
+        if self.stream is None:
+            self.stream = hprime.stream(GYRO_ROOT)
+        case = self.cases[i]
+        p = perturb.sample(random.Random(f"s77r-{self.seed}-{case}-{draw}"), FRAME[1], FRAME[0],
+                           dr=True)  # fmt: skip
+        g = hprime.geometry(case, draw, replace(p, obj={}), rec["box"], POSES, *self.stream, K)
+        return hprime.poses(g)
 
     @staticmethod
     def collate_fn(batch: list[dict]) -> dict:

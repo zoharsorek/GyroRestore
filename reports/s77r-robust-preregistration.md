@@ -107,3 +107,9 @@ Training was stopped at step ~1850 of 2000 on the user's instruction ("stop trai
 - Val had plateaued since step 800: val PSNR 33.4–33.6, best checkpoint best-step=001300 (val L1 0.0222), with no later improvement across 5 val checks.
 - The checkpoint used is unchanged: the best by val L1, as pre-registered.
 - **For future runs (user):** define early stopping with patience in the config.
+
+## Sealed gallery keys (17 Nov, committed before the user sees either gallery)
+
+- **Three-way T** (R / P0b / GDN, 20 scenes + 4 catch items, letters ABC): `blind_key_T.json` sha256 be5b4a3913c1fd5d7f8b08e5c773cc5303c9216305946d1c520c196f2a096a5d
+- **Two-way W** (P0b / current8, 20 scenes + 6 catch pairs, letters XY): `blind_key_W.json` sha256 92070d4d8bebf164e60a5656fc4c957d537b1e9683b0c7b5aec85e7a9373a41c
+- **Pages:** SSD `benchmarks/s77r-robust/r20/page/index_T.html`, `index_W.html` (page.sha256). The keys stay unopened until the user's answers are committed verbatim.

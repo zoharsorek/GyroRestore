@@ -85,3 +85,9 @@ Ghosting is reported next to "best". The two-way is descriptive: P0b vs current8
 
 - `benchmarks/s77r-robust/` on the SSD: train/, eval/, r20/, with sha256 sidecars.
 - Weights: `~/thesis/weights/s77r-robust/`.
+
+## Amendment R1 (auditor, 17 Nov; before any val/eval output)
+
+1. **Bound pinning:** report the fraction of crops with k at either bound (1 or 100) and with a at ±log 4. If more than 50% sit at k = 100, the robust term is effectively off. That is read as "head inactive", not as a robustness result.
+2. **Perturbation exposure:** report the train and val draws: the share of exact-H, clean (B6-fair-only) and perturbed draws, and the distributions of per-draw t_d and OIS gain. These are recomputed from the seeds, since the draws are deterministic per (seed, case, draw).
+3. **Sleep:** training runs under `caffeinate -i -w <pid>` (started 17 Nov, pid 24612), which prevents idle sleep. Any pause, e.g. a closed lid, is recorded, as in §77p.

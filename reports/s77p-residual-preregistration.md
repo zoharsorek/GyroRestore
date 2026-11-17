@@ -31,3 +31,9 @@ Either way, real noise/ISP, real saturation and the learned-prior domain gap are
 
 - SSD `benchmarks/s77p-residual/`: rows.jsonl (per frame r, ρ, σ̂ and |M|), summary.json, and residual maps (|y − H x̂| ×8, display gamma) for the 3 highest-ρ real scenes and 3 synthetic crops, with sha256 sidecars.
 - Script: `examples/s77p_residual.py`. CPU/MPS, minutes.
+
+## Deviation D1 (17 Nov, after the first run)
+
+The first run took the real σ̂ from §70's `inputs.pt`. That value is floored at 7.65/255 = 0.03 on all 20 scenes, not the preregistered blind σ floored at 0.005, so real ρ was not comparable with the synthetic sets.
+- **Seen in that run:** real median ρ 0.65 against an O0 inter-quartile range of 1.25–1.79 ("ambiguous"). The r statistic does not depend on σ: real median 0.064, O0 0.178.
+- **Fix:** the script now computes the real σ̂ as preregistered, and the run is repeated. Only the corrected run is read.

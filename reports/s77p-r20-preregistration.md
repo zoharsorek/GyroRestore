@@ -103,3 +103,9 @@ Counts are over the 20 real items. A "-" (no preference) is counted separately.
 - The user saw §77p's synthetic readout before rating, which would prime toward P0. The result went the other way.
 
 **User remark after unblinding (17 Nov), verbatim:** "I must say though that some of the results were better than once was". This is descriptive and outside the preregistered reading. It matches the visual note: P0 has fewer ghost rings than current8 on some scenes. The three-way answers do not identify P0 vs current8 (neither was ever chosen). A two-way blind P0 vs current8 (§74a style, with catch pairs) would quantify it if wanted. It does not change the stopping reading vs GDN.
+
+## Deviation flagged by the auditor (17 Nov, after unblinding)
+
+Auditor condition 3 says "settings fixed as trained". P0 ran on R20 at §70's σ (the 7.65/255 = 0.03 floor on all 20 scenes), but it was trained with blind σ floored at 0.005. Its schedule input was therefore out of distribution. The 0/20 is extreme, so this likely does not change the reading, but it weakens "the learned prior was tested on real images".
+
+The stopping-evidence label stays, with this caveat. The σ = 0.03 result stays recorded as is. A P0 arm at blind σ, as trained, goes into the next rating session (§77r).

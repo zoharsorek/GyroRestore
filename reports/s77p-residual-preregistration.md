@@ -40,7 +40,11 @@ The first run took the real σ̂ from §70's `inputs.pt`. That value is floored 
 
 ## Result (17 Nov, corrected run; descriptive)
 
-**Reading:** points to H error, by the preregistered rule.
+**Reading:** consistent with H error (doubled edges on 094/089, oriented residual on 005); not established (auditor wording). The mechanical rule says "points to H error". The two statistics disagree:
+- σ-normalised ρ: real median 3.04 vs O0 1.38;
+- σ-free r: real median 0.064 vs O0 0.178.
+
+Neither is clean. Synthetic O0 is noise-dominated (σ ≈ 0.035), while the real σ̂ sits at the 0.005 floor. A cleaner descriptive statistic, the residual's correlation with the blur-direction gradient of H x̂, is optional for §77r's readout.
 - Real median ρ is 3.04 (inter-quartile range 2.42–5.58) vs synthetic O0 at 1.38 (inter-quartile range 1.25–1.79, 90th percentile 2.25); O2f median is 1.22.
 - GDN reproduction: maximum |Δ| = 0.0.
 - The residual maps of the top-ρ real scenes (094 8.5, 089 8.1, 005 6.2) are edge-structured. 094 and 089 show doubled letter edges; 005 shows oriented edge residual over the whole car and trees. The synthetic O0 maps are noise-dominated, with residual only near saturated regions.

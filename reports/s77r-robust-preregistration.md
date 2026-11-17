@@ -91,3 +91,12 @@ Ghosting is reported next to "best". The two-way is descriptive: P0b vs current8
 1. **Bound pinning:** report the fraction of crops with k at either bound (1 or 100) and with a at ±log 4. If more than 50% sit at k = 100, the robust term is effectively off. That is read as "head inactive", not as a robustness result.
 2. **Perturbation exposure:** report the train and val draws: the share of exact-H, clean (B6-fair-only) and perturbed draws, and the distributions of per-draw t_d and OIS gain. These are recomputed from the seeds, since the draws are deterministic per (seed, case, draw).
 3. **Sleep:** training runs under `caffeinate -i -w <pid>` (started 17 Nov, pid 24612), which prevents idle sleep. Any pause, e.g. a closed lid, is recorded, as in §77p.
+
+## Deviation R-D1 (17 Nov, before the pre-registered eval)
+
+Interim look, no decision taken from it (auditor wording).
+- **What ran:** the step-1300 best checkpoint, while training was running, on CPU, into scratch space (not cited).
+  - 4 of the 51 eval crops (synth --limit 4: 4923, 1471, 2698, 2763);
+  - 3 R20 scenes (002, 005, 014; arms r and p0b), which I inspected visually; the user did not see them.
+- **What it was:** a user-requested preview. It was not in the plan.
+- **Rules from here:** it must not shape the §77r wording. No further interim looks at eval crops or R20. The checkpoint is still selected by val, and the user remains the blind rater.

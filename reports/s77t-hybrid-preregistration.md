@@ -74,3 +74,8 @@ Committed before any training or eval output. The cache precompute (data generat
 
 - **SSD** `benchmarks/s77t-hybrid/{cache, train-G, train-E, train-C, eval, r20}` with sha256 sidecars in shasum -c format, written by the scripts.
 - **Weights:** `~/thesis/weights/s77t-hybrid/`.
+
+## Deviations
+
+- **T-D1 (19 Nov, before any cited output): MPS fallback for the deformable conv.** The first launch failed on all three arms at the first backward: `torchvision::_deform_conv2d_backward` has no MPS kernel. Training now runs with `PYTORCH_ENABLE_MPS_FALLBACK=1`, so that one op's backward runs on CPU and everything else stays on MPS. The crash logs are archived in SSD `benchmarks/s77t-hybrid/attempt1-mps-deform-crash/`. No other change: same config, cache and seeds.
+- **Observation, no change (smoke, not cited):** on about 5% of the train samples, GyroDeblurNet's own output at init blows up (L1 to x up to 11.9, against ~0.1 for y). These are the samples whose field exceeds about 18 px per segment. For comparison, the exact field on the 51 eval crops stays ≤ 10.1 px, and the §77r eval perturbation reaches 23.7 px. The data is kept as preregistered: not exploding on large or wrong fields is part of the task, gradient clipping (0.5) bounds those steps, and val, the early-stopping monitor, has no such samples. Train L1 is therefore dominated by these samples and is not comparable to val L1.

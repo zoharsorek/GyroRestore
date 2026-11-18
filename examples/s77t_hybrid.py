@@ -186,6 +186,7 @@ def one_synth(item, dev, phys, nets, gdn, stream, mats):
     from dataclasses import replace
 
     from s68_controls import masks
+    from s71_phase0 import gdn_field
     from s72_b1b import crop, load
     from s77_e1 import psnr
     from s77o_oracle import render
@@ -211,6 +212,7 @@ def one_synth(item, dev, phys, nets, gdn, stream, mats):
     y, _ = render(blur, sat, rsblur.sample(np.random.default_rng(case)), mats, seed=case + 1)
     scope = masks(x, support)["score"]
     row, t0 = dict(case=case, group=item["group"]), time.time()
+    row["p_fieldmax"] = float(gdn_field(op_p, (384, 384)).abs().max())  # auditor T-D1 split
     for name, yin, o, sup in (("0", y, op, support), ("p", y, op_p, support & op_p.mask.cpu()),
                               ("c", hxf, op, support)):  # fmt: skip
         outs, sigma = restore_all(yin, o, sup, phys, nets, dev, gdn, dc=True)
@@ -275,6 +277,15 @@ def do_stats(args):
                 mean=float(v.mean()), median=float(np.median(v)),
                 ci=cluster_bootstrap(v.tolist(), groups), wins=int((v > 0).sum()),
                 group_wins=int(sum(m > 0 for m in by.values())))  # fmt: skip
+    # auditor T-D1, descriptive: eval-p split by field max (GDN diverges on > 18 px in training)
+    big = np.array([r["p_fieldmax"] > 18 for r in rows])
+    res["p_by_fieldmax"] = {
+        k: dict(n=int(s.sum()), mean={a: float(np.mean([r["p"][a]["disp"] for r, m in
+                                                         zip(rows, s, strict=True) if m]))
+                                      for a in SYNTH} if s.any() else None)
+        for k, s in (("le18", ~big), ("gt18", big))
+    }  # fmt: skip
+    res["clamp_policy"] = "every arm and GDN clamped to [0, 1] before display PSNR and echo"
     save(res, out / "claims.json")
     print(json.dumps(res, indent=1))
 

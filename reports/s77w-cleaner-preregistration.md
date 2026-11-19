@@ -84,7 +84,7 @@ A cleaner that predicts δ = y − H x hands the chain the input it is good at. 
 
 - **Training, one L4:**
   - expected: about 1 h including setup and upload, about 1.7 units;
-  - worst case: (0.15 h pre-start + 2 h cap + 0.25 h backstop) × 1.7 ≈ 4.1 units.
+  - worst case: ~~(0.15 h pre-start + 2 h cap + 0.25 h backstop) × 1.7 ≈ 4.1 units~~, superseded by revision W1 (f): ≈ 4.5 units.
 - **Upload:** the slim pack, about 430 MB at about 1 MB/s, about 7 min, onto the VM before training. Code via `colab upload` of `git archive HEAD`.
 - **Eval:** inference on the Mac (MPS), about 1 h synthetic and 20 min R20, unless the user wants it on the VM.
 

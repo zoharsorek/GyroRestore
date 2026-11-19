@@ -21,7 +21,7 @@ COLUMNS = (
 )
 
 
-def build(run, columns=COLUMNS, title="§77u: CG vs Richardson–Lucy data step"):
+def build(run, columns=COLUMNS, title="§77u: CG vs Richardson–Lucy data step", note=""):
     """run/images/<case>/*.png + run/rows.jsonl (§77u rows nest input 0 under "0") → index.html."""
     lines = (run / "rows.jsonl").read_text().splitlines()
     rows = {str(r["case"]): r for r in map(json.loads, lines)}
@@ -47,6 +47,7 @@ thead th{{position:sticky;top:0;background:#f6f6f4}}
 img{{width:384px;image-rendering:pixelated;cursor:zoom-in}} img.z{{width:768px;cursor:zoom-out}}
 </style>
 <h2>{html.escape(title)}: GDN full recipe, exact gyro (labelled)</h2>
+<p><b>{html.escape(note)}</b></p>
 <p>Display-encoded (gamma 2.2), lossless PNG. Click an image for 2×. PSNR: display, central
 scope.</p>
 <table><thead><tr><th>case</th>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>

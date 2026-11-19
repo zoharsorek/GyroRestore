@@ -84,3 +84,7 @@ The 51 §77o-b crops, input 0 (the GDN render, exact H).
 - **Output:** display-encoded PNGs with sidecars and a labelled page (not blind).
 - **Descriptive only:** no rating, no NR metric, no reading rule. A later decision would need the blind pairwise check (§77x X1).
 - **Order:** it runs on MPS after the §77y diagnostics, one MPS job at a time; a 1-scene smoke comes first.
+- **Y2 conditions (auditor, before any R20 output):**
+  - Nothing (TOL, σ, schedule, arm) is tuned or chosen on R20. This is stated in the page header and in the readout.
+  - **C8 repro gate:** pass if max uint8 |Δ| ≤ 1 vs eight_tight. On a fail, the page is labelled "C8 recomputed, differs from §70", and that is reported before the user views it.
+  - The synthetic §77y primary and the repro/KKT diagnostics are reported to the user before the R20 page.

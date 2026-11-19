@@ -22,6 +22,8 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+REPRO_MAX = 1  # max uint8 |Δ| of the recomputed C8 vs §70's stored eight_tight (auditor)
+
 
 def main():
     from r_gyroblur_real import encode
@@ -74,7 +76,12 @@ def main():
         ("RL5", "plain RL ×5 + pretrained"),
         ("GDN", "GDN (cached)"),
     )
-    build(out, columns, "§77y R20: CG vs penalised RL (pretrained DRUNet), real")
+    worst = max(r["c8_repro_max_uint8"] for r in rows)
+    note = "Inspection only: nothing (TOL, σ, schedule, arm) is tuned or chosen on R20."
+    if worst > REPRO_MAX:  # auditor: fixed now, before any R20 output
+        note += f" C8 recomputed, differs from §70 (max |Δ| {worst} > {REPRO_MAX} uint8)."
+        print("C8_REPRO_FAIL", worst, flush=True)
+    build(out, columns, "§77y R20: CG vs penalised RL (pretrained DRUNet), real", note)
     print("R20_DONE", flush=True)
 
 

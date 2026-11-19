@@ -65,7 +65,23 @@ def current8(y, op, m3, den, sigma):
                        cg_steps=1500, rtol=1e-6, mask=m3 > 0).image  # fmt: skip
 
 
-def one(item, dev, phys, den, stream, mats):
+def save_images(folder, images):
+    """Display-encoded PNGs (r_gyroblur_real.encode) of input 0, with a shasum -c sidecar."""
+    import hashlib
+
+    from PIL import Image
+    from r_gyroblur_real import encode
+
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = []
+    for name, v in images.items():
+        Image.fromarray(encode(v.cpu())).save(folder / f"{name}.png")
+        digest = hashlib.sha256((folder / f"{name}.png").read_bytes()).hexdigest()
+        lines.append(f"{digest}  {name}.png")
+    (folder / "files.sha256").write_text("\n".join(lines) + "\n")
+
+
+def one(item, dev, phys, den, stream, mats, images=None):
     from s68_controls import masks
     from s72_b1b import crop, load
     from s77_e1 import psnr
@@ -105,6 +121,8 @@ def one(item, dev, phys, den, stream, mats):
                              echo=echo_cov(v.cpu(), x, op.homographies, support))
                      for k, v in arms}  # fmt: skip
         row[name]["sigma"] = sigma  # auditor: blind Gaussian σ per crop, reported beside RL
+        if name == "0" and images is not None:  # user, 19 Nov: visual ringing/ghosting check
+            save_images(images / str(case), dict(sharp=x, y=y, **dict(arms)))
     return row
 
 
@@ -138,7 +156,7 @@ def main():
     with open(path, "a") as fh:
         for item in [c for c in crops if c["case"] not in done][: args.limit]:
             t0 = time.time()
-            fh.write(json.dumps(one(item, dev, phys, den, stream, mats)) + "\n")
+            fh.write(json.dumps(one(item, dev, phys, den, stream, mats, out / "images")) + "\n")
             fh.flush()
             print("DONE", item["case"], round(time.time() - t0, 1), flush=True)
     sidecar(path)

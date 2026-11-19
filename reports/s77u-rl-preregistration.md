@@ -50,3 +50,14 @@ Committed before any cited output. A one-crop mechanics smoke ran first (CPU, sc
 - **Reported** like A1. Descriptive, with the same reading rules.
 - **Smokes (never cited):** one crop on MPS, 67 s per crop for all five arms. Full run ≈ 1 h on MPS.
 - **Location:** not launched until the user says where to run it.
+
+## Deviation U-D1 (19 Nov, 12:23): stopped by the user, relaunched with images
+
+- **User:** "stop the run then, I want to visualy compare the ringings and ghosting, comparing with our pipeline when y is produced with GDN full distortion recipe."
+- **First launch** (12:10, HEAD 1bcde5a): stopped after 8 crops, archived as `benchmarks/s77u-rl-attempt1-stopped/`. The only numbers looked at were a reproduction check on 6 of its crops:
+  - C8 = §77o-b O0 within 1e-4 dB;
+  - K0 = §77p P0 within 7e-5 dB.
+  - No RL arm's numbers were looked at.
+- **Change:** the script now also saves display-encoded PNGs (r_gyroblur_real.encode, the R20 convention) for input 0 (the GDN render, exact H): sharp, y, K0, K10, PNPRL, C8, PNPRL_ots, with a shasum -c sidecar per crop.
+- Nothing else changed. The relaunch writes a fresh `benchmarks/s77u-rl/`.
+- **Visual review:** descriptive, labelled (not blind), for the user's ringing and ghosting judgement. It changes no rule.

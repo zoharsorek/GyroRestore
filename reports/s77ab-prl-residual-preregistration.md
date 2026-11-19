@@ -89,3 +89,10 @@ Every feature is computed by the same code in training and on real images, from 
   - Batch stays 1: every sample has its own H, and gradient accumulation would add no samples per hour.
 - **Repro after the code move:** `s77y_diag kkt` on crop 4923 matches §77y's rows to 0.0 dB; the §77y test passes.
 - **Cost:** priced from the L4 smoke. Worst case = (0.15 + backstop) × 1.7, with backstop ≥ cap + upload + setup + sync. Training needs the user's go.
+
+## Go (user, 19 Nov, verbatim): "go"
+
+- **Quoted plan:** one L4, upload and setup, a 10-step timing smoke, then training on the same VM.
+  - If the median step exceeds 20 s, the training is skipped.
+  - Expected about 7.5 units, ceiling about 8.5: backstop 4.85 h + 0.15 h pre-start, × 1.7.
+- **Job:** `jobs/s32_fast/job_s77ab.sh` with `s77ab.json`. The data is a slim fp16 copy of the pool (`hx` dropped) plus the gyro stream: `benchmarks/s77ab-residual/data.tar`.

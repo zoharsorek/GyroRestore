@@ -28,3 +28,14 @@ Committed before any cited output. A one-crop mechanics smoke ran first (CPU, sc
 - **Cost:** MPS, after the §77t eval chain, about 30–40 min.
 - **Script:** `examples/s77u_rl.py`.
 - **Outputs:** SSD `benchmarks/s77u-rl/` (rows.jsonl, claims.json, sha256 sidecars).
+
+## Amendment A1 (19 Nov, before any cited output): PnP-RL arm
+
+**User (19 Nov):** "maybe we should take lucy-richardson instead of our restorer, and add to it the denoiser?"
+
+- **Added arm PNPRL:** RL replaces the CG data step of the §77p chain.
+  - Per stage of the §77p σ schedule (8 stages, at the blind σ): 5 masked RL steps from the previous denoised image, then the frozen §77p DRUNet at that stage's σ.
+  - Starts at y. Untrained: the denoiser and schedule are §77p's, and 5 inner steps are fixed now with no tuning.
+- **Reported** like K = 10: mean display PSNR, median echo, and PNPRL − x_phys with CI and wins.
+- **Descriptive.** If PNPRL beats x_phys at p or at 0, the next step (e.g. a trained PnP-RL) goes to the auditor first.
+- **Why it could differ from the CG chain:** RL's Poisson likelihood should handle the GDN recipe's Poisson–Gaussian noise and saturation better (§77 E1 showed the CG chain fails under Poisson–Gaussian noise). Under a wrong H′ it still enforces y ≈ H′x, so the gyro echo is not expected to go away.

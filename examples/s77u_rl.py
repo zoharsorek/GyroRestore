@@ -22,6 +22,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 
 K, EPS = 10, 1e-6
+PNP_INNER = 5  # RL steps per stage in PnP-RL (8 stages from the §77p σ schedule)
 
 
 def richardson_lucy(x, y, op, m3, steps):
@@ -33,6 +34,16 @@ def richardson_lucy(x, y, op, m3, steps):
         ratio = op.adjoint(m3 * y / op.forward(x).clamp_min(EPS)) / norm.clamp_min(EPS)
         x = torch.where(seen, x * ratio, x)
     return x
+
+
+def pnp_rl(y, op, m3, phys, sigma):
+    """PnP-RL (user, 19 Nov): RL replaces the CG data step; per stage, PNP_INNER masked RL steps
+    from the previous denoised image, then the frozen §77p DRUNet at that stage's σ. Starts at y."""
+    _, sig = phys.schedule(sigma)
+    z = y
+    for s in sig:
+        z = phys.denoise(richardson_lucy(z, y, op, m3, PNP_INNER), s)
+    return z
 
 
 def one(item, dev, phys, stream, mats):
@@ -67,9 +78,10 @@ def one(item, dev, phys, stream, mats):
         with torch.no_grad():
             xp, _ = phys(y.to(dev), sigma, o, m3)
             xr = richardson_lucy(xp, y.to(dev), o, m3, K)
-        row[name] = {f"K{k}": dict(disp=psnr(v.cpu(), x, scope, True),
-                                   echo=echo_cov(v.cpu(), x, op.homographies, support))
-                     for k, v in ((0, xp), (K, xr))}  # fmt: skip
+            xq = pnp_rl(y.to(dev), o, m3, phys, sigma)
+        row[name] = {k: dict(disp=psnr(v.cpu(), x, scope, True),
+                             echo=echo_cov(v.cpu(), x, op.homographies, support))
+                     for k, v in (("K0", xp), (f"K{K}", xr), ("PNPRL", xq))}  # fmt: skip
     return row
 
 
@@ -106,14 +118,16 @@ def main():
     rows = [json.loads(r) for r in path.read_text().splitlines()]
     groups = [r["group"] for r in rows]
     res = dict(n=len(rows), K=K)
+    arms = ("K0", f"K{K}", "PNPRL")
     for i in ("0", "p"):
-        v = np.array([r[i][f"K{K}"]["disp"] - r[i]["K0"]["disp"] for r in rows])
         res[i] = dict(
-            mean={k: float(np.mean([r[i][k]["disp"] for r in rows])) for k in ("K0", f"K{K}")},
-            echo={k: float(np.median([r[i][k]["echo"] for r in rows])) for k in ("K0", f"K{K}")},
-            rl_minus_phys=dict(mean=float(v.mean()), ci=cluster_bootstrap(v.tolist(), groups),
-                               wins=int((v > 0).sum())),
-        )  # fmt: skip
+            mean={k: float(np.mean([r[i][k]["disp"] for r in rows])) for k in arms},
+            echo={k: float(np.median([r[i][k]["echo"] for r in rows])) for k in arms},
+        )
+        for k in arms[1:]:
+            v = np.array([r[i][k]["disp"] - r[i]["K0"]["disp"] for r in rows])
+            res[i][f"{k}_minus_phys"] = dict(mean=float(v.mean()), wins=int((v > 0).sum()),
+                                             ci=cluster_bootstrap(v.tolist(), groups))  # fmt: skip
     save(res, out / "claims.json")
     print(json.dumps(res, indent=1))
     print("RL_COMPLETE", flush=True)

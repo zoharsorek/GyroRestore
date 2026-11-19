@@ -66,12 +66,15 @@ def poisson_tv_prox(
     kkt_tolerance=1e-3,
     eps_counts=1e-6,
     eps_tv=1e-3,
+    cosine=False,
 ):
     """Projected AdamW (weight_decay=0); optimize only the reconstructed image.
 
     Stops on a fresh projected-gradient KKT residual, not small iterate movement.
     Residual uses the SUM-energy gradient: ||x-[x-grad F]+||/max(1,||x||).
     A cap is reported as nonconvergence. Adam moments reset at every outer stage.
+    cosine: lr decays to 0 over max_steps (CosineAnnealingLR); constant-lr Adam jitters at
+    ~lr around the optimum and cannot meet a tight KKT tolerance.
     """
     values = (beta, shot_scale, lr, kkt_tolerance, eps_counts, eps_tv)
     if not all(math.isfinite(v) and v > 0 for v in values) or (
@@ -106,6 +109,7 @@ def poisson_tv_prox(
     y, prior = y.detach(), prior.detach()
     x = torch.nn.Parameter(prior.clone().clamp_min(0))
     optimizer = torch.optim.AdamW([x], lr=lr, weight_decay=0.0)
+    decay = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, max_steps) if cosine else None
     history = []
     step = 0
     while True:
@@ -125,6 +129,8 @@ def poisson_tv_prox(
         if converged or step == max_steps:
             break
         optimizer.step()
+        if decay is not None:
+            decay.step()
         with torch.no_grad():
             x.clamp_(min=0)
         step += 1

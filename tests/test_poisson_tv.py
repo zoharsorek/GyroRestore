@@ -173,3 +173,13 @@ def test_invalid_inputs_and_nonfinite_paths_are_not_hidden():
         )
     with pytest.raises(RuntimeError, match="nonfinite"):
         poisson_tv_prox(y, lambda z: z + torch.sqrt((z - 0.5).abs()), y, **base)
+
+
+def test_cosine_decay_settles_where_constant_lr_jitters():
+    y = torch.full((3, 6, 6), 0.2, dtype=torch.float64)
+    y[..., 3:] = 0.8  # an edge: near-nonsmooth TV (eps 1e-4) makes constant-lr Adam jitter
+    prior = torch.full_like(y, 0.5)
+    kw = dict(beta=2.0, shot_scale=0.3, lambda_tv=2.0, lr=0.05, max_steps=400, eps_tv=1e-4)
+    flat = poisson_tv_prox(y, lambda z: z, prior, kkt_tolerance=1e-12, **kw)
+    cosine = poisson_tv_prox(y, lambda z: z, prior, kkt_tolerance=1e-12, cosine=True, **kw)
+    assert cosine.projected_kkt < 0.1 * flat.projected_kkt

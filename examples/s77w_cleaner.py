@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """019 §77w: observation cleaner y → H x (reports/s77w-cleaner-preregistration.md).
 
-pack   the slim §77p pool for the VM: blur and H x in fp16, sat uint8, support; manifest copied;
+pack   the slim §77p pool for the VM: blur, H x and sat in fp16, support; manifest copied;
        files.sha256 in shasum -c format.
 
     python examples/s77w_cleaner.py pack --out DIR
@@ -26,10 +26,8 @@ def do_pack(args):
     lines = []
     for case in manifest["train"] + manifest["val"]:
         rec = torch.load(POOL / f"{case:06d}.pt", weights_only=True)
-        slim = dict(blur=rec["blur"].half(), hx=rec["hx"].half(), sat=rec["sat"].to(torch.uint8),
+        slim = dict(blur=rec["blur"].half(), hx=rec["hx"].half(), sat=rec["sat"].half(),
                     support=rec["support"])  # fmt: skip
-        if not torch.equal(slim["sat"].float(), rec["sat"]):
-            raise ValueError(f"sat of {case} is not 0/1")
         name = f"{case:06d}.pt"
         torch.save(slim, out / name)
         lines.append(f"{hashlib.sha256((out / name).read_bytes()).hexdigest()}  {name}")

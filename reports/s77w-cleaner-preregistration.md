@@ -32,7 +32,7 @@ A cleaner that predicts δ = y − H x hands the chain the input it is good at. 
 - **Pool:** the §77p pool (400 train ids, 8 val ids, 256² crops, the §77p scene-leak guards against the eval crops), exact-gyro H.
 - **y:** the GDN recipe (`exact_h.observe(kind="dataset")`: rsblur synthesis with saturation, the colour round trip and PG noise). A fresh draw per load for train; for val, 4 fixed draws per id (32 samples).
 - **Target:** H x inside the support, avg_blur outside (the filled consistent observation, as §77o-b).
-- **For the VM:** a slim pack of the pool (blur and H x in fp16, sat as uint8, support), with a sha256 manifest.
+- **For the VM:** a slim pack of the pool (blur, H x and the continuous sat map in fp16, support), with a sha256 manifest.
 
 ## Training (Lightning; `training/configs/s77w/cleaner.py`)
 

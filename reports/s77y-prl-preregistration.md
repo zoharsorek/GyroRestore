@@ -109,3 +109,14 @@ The 51 §77o-b crops, input 0 (the GDN render, exact H).
   - PRLc: PRL stopped at relative KKT < 1e-2, cap 5000;
   - CGi: current8's CG with PRL's stopping rule, the inexact-solve control.
   - **Poisson credit** requires PRLc − C8 CI low > 0 AND PRLc − CGi CI low > 0. CGi ≈ PRL means the gain is regularisation by under-solving.
+
+## R20 (Y2) run (19 Nov, 15:47): descriptive
+
+- **Done:** 20/20 scenes. **C8 repro gate: PASS** (max |Δ| = 1 uint8 vs eight_tight on scene 002).
+- **PRL iterations:** about 200–370 at stage 1 down to about 13–38 at stage 8; none at the cap. PRL is as run, i.e. unconverged (see the synthetic KKT).
+- **Visual look, 3 scenes** (033, 069, 002; centre 400², labelled, anecdotal):
+  - multi-copy text echoes remain in C8 and PRL alike (033, 069);
+  - PRL is slightly smoother, with fewer ripples on the car body in 002, but the echo bands remain;
+  - our §77p P0B shows the same echoes plus stronger streak ringing;
+  - GDN is clean on all three.
+- **Nothing is tuned or chosen on R20.**

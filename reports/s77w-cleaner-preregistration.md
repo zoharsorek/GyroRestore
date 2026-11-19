@@ -99,3 +99,35 @@ A cleaner that predicts δ = y − H x hands the chain the input it is good at. 
 - **Targets:** pack vs pool max |Δ| ≤ 2e-4 (fp16).
 - **y:** the noise-free synthesis agrees within 3.5e-4. The noisy y differs, because torch.poisson's consumption of the random stream depends on the exact rate values, so fp16 inputs draw another realisation from the same distribution.
 - **Consequence:** training and val both read the pack, so they are consistent. The val draws are those of the pack.
+
+## Revision W1 (19 Nov, before any training): auditor fixes (a)–(f)
+
+These supersede the sections above where they differ.
+
+- **(a) Gyro field input.**
+  - **Why it is needed:** inside the support the target is H x, while y is synthesised from the dataset's avg_blur. So δ also holds the avg_blur vs H x mismatch (§72's pasted moving objects, the blur model), which is not inferable from y without the camera motion.
+  - **Change:** the cleaner now also takes GDN's 16-channel gyro field of H (`s71_phase0.gdn_field`, half resolution, nearest-upsampled), 21 input channels in total.
+  - **Implementation:** the field is precomputed per id into the pack (exact H is fixed per id), so it costs nothing per load. At eval it comes from the same operator the chain uses.
+  - The old pack without the field is kept as `pack-v1-nofield`, unused.
+- **(b) Fixed R20 arm rule:** Wt goes to R20 only if the lower end of its synthetic Wt − W CI is > 0; otherwise W. This addresses the auditor's point that synthetic highlights are in-distribution for the cleaner's inpainting, while real highlights are where it deviates most.
+- **(c) Prior work, unaudited:** the uncommitted Codex backlog, `docs/PROGRESS.md`.
+  - **S85**, learned camera-consistent ("counterfactual H_cam X") measurement canonicalisers: "better canonical measurement MSE does not guarantee inversion quality; unit-bound clean HDR loses 1.157 dB mean".
+  - **S82**, observation-only: +0.345 dB on noisy synthetic input.
+  - **S90**, real20: no convincing real improvement.
+  - These are cited as unaudited. §77w differs:
+    - it trains to the filled H x of the exact gyro with the GDN recipe, from scratch with 12.8 M parameters;
+    - it feeds the data term of the trained §77p chain;
+    - σ is set from the cleaner's measured error.
+  - The S85 lesson ("measurement MSE ≠ inversion") is why the primary metric is the chain's x-space PSNR, not the y-space PSNR.
+- **(d) σ for W and Wt:**
+  - **Primary:** σ_W = RMS(ŷ − H x) over the val support at the best checkpoint, computed once after training and before any eval, floored at 0.005. Reason: ŷ's error is structured, not white, and at the 0.005 floor the chain over-trusts it and rings.
+  - **Descriptive:** the blind σ of ŷ (floored), reported alongside.
+- **(e) Eval:**
+  - **Input 0 is in-distribution for the cleaner** (same render, exact H), so W − P0 there is an upper bound, worded as such.
+  - **Input p added, descriptive:** Y with the §77r eval H′, with the field of H′. R20 has H error the cleaner never saw, and this shows whether the gain survives it.
+  - **Disjointness verified:** min |id gap| between the 408 pool ids and the 51 eval crops = 201 (> 200, the §77p guard; dHash per the §77p pool rule).
+- **(f) Cost and guards:**
+  - **VM backstop:** ≥ 2.5 h from VM start (training cap 2 h; upload, setup and the checkpoint sync to the SSD fit inside). Worst case (0.15 + 2.5) × 1.7 ≈ 4.5 units; expected about 1.7.
+  - **Data workers:** num_workers 4.
+  - **GPU utilisation:** logged by `nvidia-smi` every 5 s for the run. If the mean over the first 200 steps is < 70%, it is reported, with no relaunch. CostGuard's gate checks are chain-specific, so it is not used here.
+- **Gallery:** the key's sha256 is committed into this prereg before the gallery is shown.

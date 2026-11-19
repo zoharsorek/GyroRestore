@@ -41,5 +41,5 @@ class CleanerPairs(Dataset):
         y = observe(rec, "dataset", np.random.default_rng(key), self.mats).float()
         support = rec["support"]
         target = torch.where(support, rec["hx"], rec["blur"]).float()
-        return dict(y=y, target=target, feats=Cleaner.features(y, support),
+        return dict(y=y, target=target, feats=Cleaner.features(y, support, rec["field"]),
                     support=support[None].float())  # fmt: skip

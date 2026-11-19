@@ -92,3 +92,10 @@ A cleaner that predicts δ = y − H x hands the chain the input it is good at. 
 
 - **SSD:** `benchmarks/s77w-cleaner/{pack, train, eval, r20}`, with sha256 sidecars in shasum -c format.
 - **Weights:** `~/thesis/weights/s77w-cleaner/`.
+
+## Pack check (before any training)
+
+- **Pack:** 409 files (408 ids plus the manifest), 488 MB, verified with `shasum -c`.
+- **Targets:** pack vs pool max |Δ| ≤ 2e-4 (fp16).
+- **y:** the noise-free synthesis agrees within 3.5e-4. The noisy y differs, because torch.poisson's consumption of the random stream depends on the exact rate values, so fp16 inputs draw another realisation from the same distribution.
+- **Consequence:** training and val both read the pack, so they are consistent. The val draws are those of the pack.

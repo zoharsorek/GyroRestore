@@ -82,6 +82,7 @@ def one(item, dev, phys, stream, mats):
         row[name] = {k: dict(disp=psnr(v.cpu(), x, scope, True),
                              echo=echo_cov(v.cpu(), x, op.homographies, support))
                      for k, v in (("K0", xp), (f"K{K}", xr), ("PNPRL", xq))}  # fmt: skip
+        row[name]["sigma"] = sigma  # auditor: blind Gaussian σ per crop, reported beside RL
     return row
 
 

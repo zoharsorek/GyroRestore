@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-19",
+  "configuration": "Poisson-TV/AdamW data prox + frozen DRUNet,8stages",
+  "tests": {
+    "passed": 73,
+    "skipped": 1,
+    "skip_reason": "MPS-specific DRUNet test: CPU validation only"
+  },
+  "new_module_coverage": {
+    "statement": 100,
+    "branch": 100
+  },
+  "lint": "Ruff and format pass",
+  "build": "wheel and sdist pass --no-isolation",
+  "quality_evaluation": "Not performed; CPU64x64 TV0/TV1 integration smokes finite, all30step inner solves capped/unconverged",
+  "source_sha256": {
+    "src/gyrorestore/poisson_tv.py": "c7ec9a37f0a79b410aa06c6401b9a2706c856d61c16641ba91fa9fa906fcca7f",
+    "examples/poisson_tv_drunet.py": "460dc6bf7bd78482a2e64bc5c2dfd5cd8353f9abaca767a7a85f2124e8605cbf",
+    "tests/test_poisson_tv.py": "5f706651e2a08908bb6550ba1d612f0617e3b63629eb85633e50bd0073885c41"
+  },
+  "logs": [
+    "/private/tmp/poisson-tv-regression-tests.log",
+    "/private/tmp/poisson-tv-build.log"
+  ],
+  "smoke": "../artifacts/poisson-tv-drunet-smoke-v2"
+}

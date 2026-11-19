@@ -1,0 +1,26 @@
+Please update the latest thesis R20 comparison table and corresponding gallery to include the NEW model configuration:
+
+Poisson-TV optimized with AdamW + pretrained DRUNet (8 stages).
+
+This configuration is implemented locally, but HAS NOT been evaluated on R20 yet. Do not fabricate scores, copy the synthetic smoke numbers into R20, or mark it as an improvement before testing.
+
+Repository: /Users/zoharsorek/thesis/repo
+Runner: examples/poisson_tv_drunet.py
+Solver: src/gyrorestore/poisson_tv.py
+Usage and units: examples/README.md, section "Poisson-TV/AdamW plus pretrained DRUNet"
+Validation: reports/poisson-tv-drunet-validation.json
+Integration-only results: reports/poisson-tv-drunet-integration.json
+
+Please:
+1. Locate the current R20 table/gallery and retain the existing models, settings, provenance and comparability notes. Add this new configuration, initially labelled pending until its actual R20 run finishes.
+2. Fix/register its settings using authorized TRAIN/development calibration, not R20 outcomes. Keep the same R20 inputs, exact spatially varying H, geometric support/data_support, eight-stage schedule, sigma=.03 and existing gamma/noise-Jacobian DRUNet conversion. AdamW weight_decay=0; only reconstructed pixels are optimized. Each stage includes the quadratic link to the previous denoised image, plus scaled Poisson loss and smoothed TV. The pretrained denoiser stays frozen.
+3. Run the existing20 real monitor scenes, one MPS job at a time. Preserve original baselines rather than recomputing all models unnecessarily. Do not open sealed real69/CBSD68/test or spend on cloud compute.
+4. Add the measured model row/column and images to the latest table/gallery. Clearly distinguish completed scenes, inner KKT convergence/cap hits, runtime and any failed runs. No sharp real ground truth means no real PSNR. Keep the table's existing evaluation rules; do not introduce a new NR selection rule. Retain existing notes about sigma mismatches among older models.
+5. Save the updated table/gallery and report their exact paths back to the user. Do not replace old sealed artifacts.
+
+Example command SHAPE only, NOT a selected hyperparameter setting:
+.venv/bin/python examples/poisson_tv_drunet.py --input ../artifacts/real-development-stages-v1/002/inputs.pt --out ../artifacts/poisson-tv-dev-002-tv1 --lambda-tv 1 --steps 500 --lr .01 --device mps
+
+Choose/register actual settings first. TV=0 is available as a control to distinguish TV from Poisson/Adam changes. Default shot scale sigma^2/mean(masked y) is a normalized-RGB curvature surrogate, not physically calibrated photon counts. Background defaults0; do not invent a measured background/read-noise estimate. TV is smoothed (eps_tv=.001 by default).
+
+Validation already performed:73tests passed,1MPS-specific test skipped; newsolver100%statement/branchcoverage; Ruff/build pass. Released-DRUNet CPU64x64 TV0/TV1 smokes finished all8stages but hit all30-step optimization caps, so they establish integration only, not convergence or image-quality superiority.

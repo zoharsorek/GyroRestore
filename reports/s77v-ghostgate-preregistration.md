@@ -2,6 +2,7 @@
 
 Committed before any cited output.
 - **Mechanics smokes** (2 crops, cases 4923 and 1471; scratchpad; never cited): the first on CPU, the rest on MPS (user, 19 Nov: smokes on MPS by default).
+- **Stride (auditor B2):** stride 2 is kept because the positive control passes there. In the 2-crop MPS smoke after B1–B3, ΔR²_q was 0.77 and 0.48, both ≥ 0.10. Only zq was reported from that smoke, as the auditor required.
 - **Thresholds:** the rule's thresholds (median ≥ 0.10; ≥ 70% of crops above the shuffled p90) were written into the script before the first smoke ran, and were never changed after any smoke output.
 - **Revision:** the first draft (4ff266d) was revised before any run, on auditor fixes A1–A3 below.
 
@@ -34,7 +35,8 @@ At stage 1 of the §77p chain, under a wrong H′, does the y-space residual r�
 - **Descriptive:** e₁ = v₁ − x. It mixes the echo with noise residual, null-band loss and denoiser bias.
 - Reported per crop: var(d₁)/var(e₁) over the scope.
 
-**Fit:** a ridge linear filter per predictor plus a bias (ridge 1e-3 × mean Gram diagonal).
+**Fit:** a ridge linear filter per predictor plus a bias.
+- **Ridge (auditor B1):** chosen per crop and predictor set from {1e-3, 1e-2, 1e-1, 1} × the mean Gram diagonal, by 2-fold CV inside the even (fit) cells, split by cell-row parity. The odd (test) cells never enter the fit or the choice.
 - **Taps:** every pixel to ±6 px, then every 2nd pixel out to ±R, per axis.
 - **R per crop (auditor A2), fixed before the data:** R = min(24, max(2, ⌈D⌉)), where D is the max pixel distance between where H′ and H send the same point (17 × 17 grid over the crop, all poses).
 - **Pixels:** the scope (the §68 score mask ∧ M), taken at stride 2. Fitted on the even cells of a 32-px checkerboard and scored by held-out R² on the odd cells.
@@ -45,14 +47,17 @@ At stage 1 of the §77p chain, under a wrong H′, does the y-space residual r�
 - **zr:** [z₁, r₁];
 - **zb:** [z₁, b₁];
 - **zr_sh:** [z₁, r₁ of the next crop in list order], a fixed-derangement shuffled control.
+- **zq (auditor B3, positive control for sensitivity):** [z₁, q] with q = d₁ + Gaussian noise of std = std(d₁) over the scope (SNR 1), seeded by the case id. Same taps and fit.
 
-**Measures:** ΔR²_r = R²(zr) − R²(z); ΔR²_b likewise; ΔR²_sh = R²(zr_sh) − R²(z).
+**Measures:** ΔR²_r = R²(zr) − R²(z); ΔR²_b, ΔR²_sh and ΔR²_q likewise.
 
 ## Rule (fixed; primary target d₁)
 
 **ALIVE** only if both hold:
 1. the median ΔR²_r ≥ 0.10;
 2. ΔR²_r > the 90th percentile of ΔR²_sh on ≥ 36 of the 51 crops.
+
+**INSENSITIVE** (auditor B3), if not ALIVE and the positive control clears ΔR²_q ≥ 0.10 on fewer than 36 of the 51 crops. The fit could not have detected a signal, so nothing is concluded about r₁.
 
 **Otherwise DEAD.** Wording (auditor A3): "r₁ carries no LINEARLY recoverable H′-ghost information within the window". A linear filter is a lower bound on what a nonlinear network could extract. Whether D is then dropped is the user's decision, given this evidence.
 

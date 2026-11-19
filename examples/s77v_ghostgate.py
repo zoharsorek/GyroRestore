@@ -31,8 +31,9 @@ import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-R_MAX, DENSE, RIDGE, BLOCK, STRIDE = 24, 6, 1e-3, 32, 2
-SETS = ("z", "zr", "zb", "zr_sh")
+R_MAX, DENSE, BLOCK, STRIDE = 24, 6, 32, 2
+RIDGES = (1e-3, 1e-2, 1e-1, 1.0)  # × mean Gram diagonal; chosen by inner 2-fold CV (auditor B1)
+SETS = ("z", "zr", "zb", "zr_sh", "zq")
 SMOKED = (4923, 1471)  # seen in the mechanics smokes; sensitivity line excludes them
 
 
@@ -46,10 +47,32 @@ def taps(radius):
     return [(dy, dx) for dy in one for dx in one]
 
 
+def _gram(a, t, sel, chunk=8192):
+    """Float64 Gram and right-hand side over the rows `sel` of the float32 design `a`."""
+    rows = sel.nonzero()[:, 0]
+    g = torch.zeros(a.shape[1], a.shape[1], dtype=torch.float64)
+    v = torch.zeros(a.shape[1], dtype=torch.float64)
+    for i in range(0, len(rows), chunk):
+        c, tc = a[rows[i : i + chunk]].double(), t[rows[i : i + chunk]]
+        g += c.T @ c
+        v += c.T @ tc
+    return g, v
+
+
+def _solve(g, v, ridge):
+    eye = torch.eye(len(g), dtype=g.dtype)
+    return torch.linalg.solve(g + ridge * g.diagonal().mean() * eye, v)
+
+
+def _sse(a, t, sel, coef):
+    return float((t[sel] - a[sel].double() @ coef).square().sum())
+
+
 def held_out_r2(target, preds, scope, radius):
-    """Ridge linear filter over taps(radius) per predictor (+ bias), fitted on the even cells of a
-    BLOCK-px checkerboard and scored by R² on the odd cells, over `scope` pixels at STRIDE
-    (H×W float64). Checkerboard, not top/bottom halves: half-crop content shift gave R² −1.9."""
+    """Ridge linear filter over taps(radius) per predictor (+ bias). Fitted on the even cells of a
+    BLOCK-px checkerboard, ridge chosen from RIDGES by 2-fold CV inside the even cells (split by
+    cell-row parity); R² on the odd cells, never seen by the fit or the ridge choice. Scope pixels
+    at STRIDE (H×W float64). Checkerboard, not halves: half-crop content shift gave R² −1.9."""
     h, w = target.shape
     ys, xs = torch.meshgrid(torch.arange(0, h, STRIDE), torch.arange(0, w, STRIDE), indexing="ij")
     keep = scope[ys, xs]
@@ -57,17 +80,20 @@ def held_out_r2(target, preds, scope, radius):
     tp = taps(radius)
     cols = []
     for pr in preds:
-        padded = F.pad(pr[None, None], (radius,) * 4)[0, 0]
+        padded = F.pad(pr[None, None], (radius,) * 4)[0, 0].float()
         cols += [padded[ys + radius + dy, xs + radius + dx] for dy, dx in tp]
     a = torch.stack(cols + [torch.ones_like(cols[0])], 1)
-    even = (ys // BLOCK + xs // BLOCK) % 2 == 0
+    cy, cx = ys // BLOCK, xs // BLOCK
+    even = (cy + cx) % 2 == 0
+    folds = (even & (cy % 2 == 0), even & (cy % 2 == 1))
     t = target[ys, xs]
-    af, tf = a[even], t[even]
-    gram = af.T @ af
-    gram += RIDGE * gram.diagonal().mean() * torch.eye(len(gram), dtype=gram.dtype)
-    coef = torch.linalg.solve(gram, af.T @ tf)
-    res = t[~even] - a[~even] @ coef
-    return float(1 - res.square().sum() / (t[~even] - t[~even].mean()).square().sum())
+    grams = [_gram(a, t, f) for f in folds]
+    cv = {r: sum(_sse(a, t, folds[1 - k], _solve(*grams[k], r)) for k in (0, 1)) for r in RIDGES}
+    ridge = min(cv, key=cv.get)
+    coef = _solve(grams[0][0] + grams[1][0], grams[0][1] + grams[1][1], ridge)
+    test = ~even
+    tt = t[test]
+    return float(1 - _sse(a, t, test, coef) / float((tt - tt.mean()).square().sum())), ridge
 
 
 def displacement(hom_a, hom_b, shape):
@@ -133,6 +159,9 @@ def prepare(item, dev, phys, stream, mats):
         maps = dict(d1=v1 - v1h, e1=v1 - x.to(dev), z1=z1, r1=r1, b1=op_p.adjoint(r1))
     maps = {k: luma(v.cpu()) for k, v in maps.items()}
     scope = masks(x, sup)["score"] & mask
+    noise = torch.randn(maps["d1"].shape, generator=torch.Generator().manual_seed(case),
+                        dtype=torch.float64)  # fmt: skip
+    maps["q"] = maps["d1"] + noise * float(maps["d1"][scope].std())  # auditor B3: SNR 1
     var = lambda v: float(v[scope].var())  # noqa: E731
     info = dict(
         sigma=sigma, shift=shift, radius=radius, var_ratio=var(maps["d1"]) / var(maps["e1"])
@@ -169,12 +198,15 @@ def main():
     for i, (item, m, scope, info) in enumerate(prepared):
         other = prepared[(i + 1) % len(prepared)][1]  # fixed derangement (shuffled control)
         preds = dict(z=[m["z1"]], zr=[m["z1"], m["r1"]], zb=[m["z1"], m["b1"]],
-                     zr_sh=[m["z1"], other["r1"]])  # fmt: skip
+                     zr_sh=[m["z1"], other["r1"]], zq=[m["z1"], m["q"]])  # fmt: skip
         row = dict(case=item["case"], group=item["group"], **info)
         for target in ("d1", "e1"):
-            row[target] = {s: held_out_r2(m[target], preds[s], scope, info["radius"]) for s in SETS}
+            fits = {s: held_out_r2(m[target], preds[s], scope, info["radius"]) for s in SETS}
+            row[target] = {s: f[0] for s, f in fits.items()}
+            row[target]["ridge"] = {s: f[1] for s, f in fits.items()}
         rows.append(row)
-        print("FIT", item["case"], info["radius"], json.dumps(row["d1"]), flush=True)
+        dq = row["d1"]["zq"] - row["d1"]["z"]  # progress shows only the positive control
+        print("FIT", item["case"], info["radius"], f"dq={dq:.3f}", flush=True)
     path = out / "rows.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
     sidecar(path)
@@ -183,17 +215,21 @@ def main():
         if not sub:
             return None
         g = lambda s: np.array([r[target][s] for r in sub])  # noqa: E731
-        d, d_sh = g("zr") - g("z"), g("zr_sh") - g("z")
+        d, d_sh, d_q = g("zr") - g("z"), g("zr_sh") - g("z"), g("zq") - g("z")
         p90 = float(np.percentile(d_sh, 90))
-        above = int((d > p90).sum())
+        above, need = int((d > p90).sum()), math.ceil(0.70 * len(sub))
+        sensitive = int((d_q >= 0.10).sum())
+        alive = np.median(d) >= 0.10 and above >= need
         return dict(
             n=len(sub),
             median_r2={s: float(np.median(g(s))) for s in SETS},
             median_delta_r=float(np.median(d)),
             median_delta_b=float(np.median(g("zb") - g("z"))),
+            median_delta_q=float(np.median(d_q)),
             shuffled_p90=p90,
             above_shuffled_p90=above,
-            alive=bool(np.median(d) >= 0.10 and above >= math.ceil(0.70 * len(sub))),
+            positive_control_pass=sensitive,
+            verdict="ALIVE" if alive else "INSENSITIVE" if sensitive < need else "DEAD",
         )
 
     rest = [r for r in rows if r["case"] not in SMOKED]
@@ -201,7 +237,7 @@ def main():
                sensitivity_without_smoked=verdict(rest, "d1"),
                median_var_ratio=float(np.median([r["var_ratio"] for r in rows])),
                median_radius=float(np.median([r["radius"] for r in rows])))  # fmt: skip
-    res["gate"] = "ALIVE" if res["primary"]["alive"] else "DEAD"
+    res["gate"] = res["primary"]["verdict"]
     save(res, out / "claims.json")
     print(json.dumps(res, indent=1))
     print("GATE_COMPLETE", flush=True)

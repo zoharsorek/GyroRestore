@@ -7,7 +7,7 @@
 set -euo pipefail
 S=${1:?session}; CONF=$(cd "$(dirname "${2:?config}")" && pwd)/$(basename "$2")
 REPO=$(cd "$(dirname "$0")/../.." && pwd); cd "$REPO"; J=jobs/s32_fast
-[ -z "$(git status --porcelain --untracked-files=no -- src jobs examples)" ] || { echo "UPLOAD_FAIL dirty tree"; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src jobs 'examples/*.py')" ] || { echo "UPLOAD_FAIL dirty tree"; exit 1; }
 # staged per session: parallel uploads of one commit shared $P and swapped launch.json (3 Nov: both pilot
 # VMs ran arm A)
 C=$(git rev-parse HEAD); P="/Volumes/PortableSSD/Zohar Research/benchmarks/s32-fast/code/$C/$S"

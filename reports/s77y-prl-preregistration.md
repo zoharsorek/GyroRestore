@@ -88,3 +88,7 @@ The 51 §77o-b crops, input 0 (the GDN render, exact H).
   - Nothing (TOL, σ, schedule, arm) is tuned or chosen on R20. This is stated in the page header and in the readout.
   - **C8 repro gate:** pass if max uint8 |Δ| ≤ 1 vs eight_tight. On a fail, the page is labelled "C8 recomputed, differs from §70", and that is reported before the user views it.
   - The synthetic §77y primary and the repro/KKT diagnostics are reported to the user before the R20 page.
+- **Y2 revision (user, before any R20 output):** "we already have the results of our pipeline using CG and GDN, all we need to add is RL+DURNet right?"
+  - C8 on the page is §70's stored eight_tight. The repro gate recomputes C8 on the first scene only, with the same ≤ 1 uint8 threshold.
+  - Added column P0B: our §77p chain's stored R20 output (`s77r-robust/r20/<scene>/p0b.png`). It uses the blind σ floored at 0.005, while C8, PRL and RL5 use §70's σ = 0.03, so it is not σ-matched; this is stated on the page.
+  - Only PRL and RL5 are computed.

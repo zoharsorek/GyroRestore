@@ -58,3 +58,10 @@ If RL* beats C8 (CI low > 0) or the user prefers it visually, the next step is a
   - No MPS fallback flag: GDN's loader refuses it, and inference needs none.
 - **Script:** `examples/s77x_rl_sweep.py` (select, eval).
 - **Outputs:** SSD `benchmarks/s77x-rl-sweep/`: select.json, rows.jsonl, claims.json, images/ (with sidecars) and images/index.html.
+
+## Amendment X1 (19 Nov, during select, before the eval phase wrote any row): auditor
+
+- **Sensitivity, unseen crops.** The user saw the images of 17 eval crops in §77u (U-D1/U-D2: 734, 745, 1431, 1471, 1477, 2462, 2698, 2705, 2763, 3787, 3807, 4174, 4296, 4319, 4487, 4923, 5130), and this hypothesis came from that view. RL* − C8 is also reported on the other 34 crops, with CI and wins. The primary stays on all 51.
+- **Visual trigger.** If the user's visual preference (labelled, not blind) is the only trigger for the VM step, i.e. the CI does not favour RL, the go request says so. It then offers a short blind pairwise check first: RL* vs C8, about 12 crops plus catch items.
+- **Descriptive:** the share of score-mask pixels under the 0.1 × max coverage cut, where RL keeps y while C8 deconvolves. A PSNR difference there is a border effect, not a data-step effect.
+- **Mechanics:** a CPU smoke of the amended eval (3 crops, scratchpad) checked only the stats path. The MPS was busy with select (one MPS job at a time).

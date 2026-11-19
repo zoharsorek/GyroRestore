@@ -28,6 +28,10 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 
 EPS, REL = 1e-6, 0.1  # RL keeps pixels whose coverage Hᵀ M is below REL × its max (border fix)
+# the 17 eval crops whose images the user saw in §77u (U-D1/U-D2; one was partial): auditor
+# sensitivity line on the other 34
+SHOWN_S77U = (734, 745, 1431, 1471, 1477, 2462, 2698, 2705, 2763, 3787, 3807, 4174, 4296, 4319,
+              4487, 4923, 5130)  # fmt: skip
 SCHEDULES = {
     "n5": [5] * 8,
     "n10": [10] * 8,
@@ -155,7 +159,10 @@ def one(item, dev, gdn, den, inner, stream, mats, images):
             GDN=gyrodeblur.predict(gdn, y.to(dev), gdn_field(op, (384, 384)).to(dev)),
         )
     clipped = float((scope & ~mask).sum() / scope.sum())
-    row = dict(case=case, group=item["group"], sigma=sigma, clipped=clipped)
+    norm = op.adjoint(m3)  # auditor: score pixels RL leaves untouched (border, not data step)
+    weak = (norm <= REL * norm.amax()).any(0).cpu()
+    uncovered = float((scope & weak).sum() / scope.sum())
+    row = dict(case=case, group=item["group"], sigma=sigma, clipped=clipped, uncovered=uncovered)
     hom = op.homographies
     row |= {k: dict(disp=disp_psnr(v, x, scope), echo=echo_cov(v.cpu(), x, hom, support))
             for k, v in arms.items()}  # fmt: skip
@@ -203,6 +210,14 @@ def do_eval(args):
         rl_minus_c8_high_clip=dict(n=int((~low).sum()), mean=float(v[~low].mean()),
                                    wins=int((v[~low] > 0).sum())),
     )  # fmt: skip
+    unseen = np.array([r["case"] not in SHOWN_S77U for r in rows])
+    res["rl_minus_c8_unseen"] = dict(
+        n=int(unseen.sum()), mean=float(v[unseen].mean()) if unseen.any() else None,
+        ci=cluster_bootstrap(v[unseen].tolist(), list(np.array(groups)[unseen]))
+        if unseen.sum() > 1 else None, wins=int((v[unseen] > 0).sum()))  # fmt: skip
+    res["uncovered_score_share"] = dict(
+        median=float(np.median([r["uncovered"] for r in rows])),
+        max=float(np.max([r["uncovered"] for r in rows])))  # fmt: skip
     save(res, out / "claims.json")
     print(json.dumps(res, indent=1))
     page(out, sel)

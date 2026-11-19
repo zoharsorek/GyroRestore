@@ -65,3 +65,24 @@ If RL* beats C8 (CI low > 0) or the user prefers it visually, the next step is a
 - **Visual trigger.** If the user's visual preference (labelled, not blind) is the only trigger for the VM step, i.e. the CI does not favour RL, the go request says so. It then offers a short blind pairwise check first: RL* vs C8, about 12 crops plus catch items.
 - **Descriptive:** the share of score-mask pixels under the 0.1 × max coverage cut, where RL keeps y while C8 deconvolves. A PSNR difference there is a border effect, not a data-step effect.
 - **Mechanics:** a CPU smoke of the amended eval (3 crops, scratchpad) checked only the stats path. The MPS was busy with select (one MPS job at a time).
+
+## Results (19 Nov, ~13:20; numbers verified by the auditor, sidecars OK)
+
+**Selection** (val, 32 samples, display PSNR): C8 32.93; n5 **33.15**; n10 30.95; n20 25.94; n40 21.09; ramp 22.65. RL* = n5.
+- More RL iterations were worse on average.
+- Per sample (auditor, descriptive): n10 > n5 on 11/32, mostly at low σ. Spearman of n10 − n5 vs σ = −0.50 (p 0.004).
+
+**Eval** (51 crops, input 0): C8 21.02 (= §77o-b O0); RL 21.36; GDN 24.74 (seen).
+- **Primary:** RL − C8 = +0.35 dB [−0.007, +0.75], 28/51. **No difference shown.**
+- **Ghosting:** echo medians C8 6.9e-4, RL 6.8e-4 (GDN 2.3e-4). RL does not reduce ghosting.
+- **Sensitivity, unseen 34 crops (descriptive):** +0.74 [+0.33, +1.06], 21/34. The 17 shown crops were the first in processing order, not selected by outcome. The primary rules.
+- **Clip split:** low +0.21 (14/32), high +0.57 (14/19). No Poisson-likelihood credit.
+- **σ split (auditor, post-hoc, descriptive):** above-median σ +0.01 (13/25), below +0.67 (15/26). Spearman of RL − C8 vs σ = −0.26 (p 0.06). The gain does not track the noise level.
+- **Uncovered score share:** median 0, max 0.25 (one crop).
+- **Cross-run context:** §77p P0 = 23.65 on the same crops and input (its own claims.json). P0 − RL = +2.29, P0 − C8 = +2.63, GDN − P0 = +1.09 (seen).
+
+**Visual** (5 crops inspected, labelled, anecdotal): RL avoided C8's colour-speckle explosions on dark crops but was softer, and showed echo bands on high-contrast edges.
+
+**Next step:** the rule is not met by the CI. The VM step (an RL-unrolled fine-tune) needs the user's visual preference, and a blind pairwise RL* vs C8 check is offered first (X1).
+
+**Process note:** a first readout reached the user before the auditor's wording check. It said "removes the noise explosions" and "more iterations are worse" without the qualifications above, and was corrected the same turn.

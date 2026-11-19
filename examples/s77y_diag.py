@@ -3,7 +3,8 @@
 
 split  PRL − C8 by the crop's masked mean ȳ at its median (dark vs bright), from rows.jsonl and
        the deterministic render and blind mask (no restore).
-kkt    the first N eval crops in processing order: PRL re-run; per stage, the relative KKT
+kkt    the first N eval crops in processing order: PRL re-run (also a repro gate: its display
+       PSNR must equal rows.jsonl's within 1e-4 dB, auditor); per stage, the relative KKT
        residual at stop ‖(1/s)(a − Hᵀ(M y / Hz)) + β(z − v)‖ / (‖β(z − v)‖ + ε) (the objective's
        true gradient; all iterates stay > 0).
 
@@ -38,10 +39,10 @@ def crop_inputs(item, dev, stream, mats):
     g = replace(g, white=torch.zeros_like(g.white), noise=torch.zeros_like(g.noise))
     h, w = hprime.poses(g)
     op = MotionBlur(h.float().to(dev), w.float().to(dev), (384, 384), cache_entries=50_000_000)
-    blur, sat = (crop(load(n, case), top, left) for n in ("avg_blur", "sat_mask"))
+    x, blur, sat = (crop(load(n, case), top, left) for n in ("sharp", "avg_blur", "sat_mask"))
     y, _ = render(blur, sat, rsblur.sample(np.random.default_rng(case)), mats, seed=case + 1)
     mask, sigma = blind(y, op.mask.cpu())
-    return y, op, mask, sigma
+    return y, op, mask, sigma, x
 
 
 def crops_and_stream():
@@ -63,7 +64,7 @@ def do_split(args):
     for item in crops:
         if item["case"] not in rows:
             continue
-        y, _, mask, _ = crop_inputs(item, torch.device("cpu"), stream, mats)
+        y, _, mask, _, _ = crop_inputs(item, torch.device("cpu"), stream, mats)
         m = mask[None].expand_as(y)
         ybar.append(float(y[m].mean()))
         r = rows[item["case"]]
@@ -83,17 +84,19 @@ def do_split(args):
 
 
 def do_kkt(args):
-    from s77x_rl_sweep import pretrained
+    from s68_controls import masks
+    from s77x_rl_sweep import disp_psnr, pretrained
     from s77y_prl import EPS, prl_stage
 
     from gyrorestore.pnp import schedule
 
     run, dev = Path(args.run), torch.device(args.device)
+    rows = {r["case"]: r for r in map(json.loads, (run / "rows.jsonl").read_text().splitlines())}
     den = pretrained(dev)
     crops, stream, mats = crops_and_stream()
     out = []
     for item in crops[: args.limit]:
-        y, op, mask, sigma = crop_inputs(item, dev, stream, mats)
+        y, op, mask, sigma, x = crop_inputs(item, dev, stream, mats)
         m3 = mask[None].expand_as(y).float().to(dev)
         yd = y.to(dev).clamp_min(0)
         a = op.adjoint(m3)
@@ -109,10 +112,15 @@ def do_kkt(args):
                 rel = float(grad.norm() / ((beta * (z - v)).norm() + EPS))
                 stages.append(dict(iters=n, kkt=rel))
                 z = den(z, float(level))
-        out.append(dict(case=item["case"], stages=stages))
+        repro = disp_psnr(z, x, masks(x, op.mask.cpu())["score"])
+        diff = abs(repro - rows[item["case"]]["PRL"]["disp"])
+        out.append(dict(case=item["case"], stages=stages, repro_diff=diff))
+        if diff > 1e-4:
+            print("REPRO_FAIL", item["case"], diff, flush=True)
         print("KKT", item["case"], [round(st["kkt"], 4) for st in stages], flush=True)
     late = [st["kkt"] for r in out for st in r["stages"][4:]]
-    res = dict(n=len(out), median_kkt_late=float(np.median(late)),
+    res = dict(n=len(out), repro_ok=all(r["repro_diff"] <= 1e-4 for r in out),
+               median_kkt_late=float(np.median(late)),
                converged=bool(np.median(late) <= 1e-2), rows=out)  # fmt: skip
     (run / "kkt.json").write_text(json.dumps(res, indent=1) + "\n")
     from s77t_hybrid import sidecar

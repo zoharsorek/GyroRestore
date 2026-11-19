@@ -46,7 +46,26 @@ def pnp_rl(y, op, m3, phys, sigma):
     return z
 
 
-def one(item, dev, phys, stream, mats):
+def pnp_rl_ots(y, op, m3, den, sigma):
+    """A2 (auditor, 19 Nov): PnP-RL with the off-the-shelf DRUNet and current8's DPIR schedule,
+    so PNPRL_ots − current8 isolates the data step (RL vs CG) with no co-trained denoiser."""
+    from gyrorestore.pnp import schedule
+
+    _, levels = schedule(sigma, 8)
+    z = y
+    for s in levels:
+        z = den(richardson_lucy(z, y, op, m3, PNP_INNER), float(s))
+    return z
+
+
+def current8(y, op, m3, den, sigma):
+    from gyrorestore.pnp import restore_pnp
+
+    return restore_pnp(y, op.forward, op.adjoint, den, noise_sigma=sigma, stages=8,
+                       cg_steps=1500, rtol=1e-6, mask=m3 > 0).image  # fmt: skip
+
+
+def one(item, dev, phys, den, stream, mats):
     from s68_controls import masks
     from s72_b1b import crop, load
     from s77_e1 import psnr
@@ -79,9 +98,12 @@ def one(item, dev, phys, stream, mats):
             xp, _ = phys(y.to(dev), sigma, o, m3)
             xr = richardson_lucy(xp, y.to(dev), o, m3, K)
             xq = pnp_rl(y.to(dev), o, m3, phys, sigma)
+            xc = current8(y.to(dev), o, m3, den, sigma)
+            xo = pnp_rl_ots(y.to(dev), o, m3, den, sigma)
+        arms = (("K0", xp), (f"K{K}", xr), ("PNPRL", xq), ("C8", xc), ("PNPRL_ots", xo))
         row[name] = {k: dict(disp=psnr(v.cpu(), x, scope, True),
                              echo=echo_cov(v.cpu(), x, op.homographies, support))
-                     for k, v in (("K0", xp), (f"K{K}", xr), ("PNPRL", xq))}  # fmt: skip
+                     for k, v in arms}  # fmt: skip
         row[name]["sigma"] = sigma  # auditor: blind Gaussian σ per crop, reported beside RL
     return row
 
@@ -104,6 +126,10 @@ def main():
     dev, out = torch.device(args.device), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     phys = physics(dev)
+    from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, gamma_denoise, load_drunet
+
+    dru = load_drunet(b1b.DRUNET, expected_sha256=COLOR_CHECKPOINT_SHA256, channels=3, device=dev)
+    den = lambda z, s: gamma_denoise(dru, z, s, sigma_map=False)  # noqa: E731
     crops = [c for c in json.loads(b1b.CROPS.read_text())["crops"] if c["case"] not in B1B_SEEN]
     stream, mats = split_stream(SSD_ROOT, "train"), rsblur.matrices()
     path = out / "rows.jsonl"
@@ -112,22 +138,22 @@ def main():
     with open(path, "a") as fh:
         for item in [c for c in crops if c["case"] not in done][: args.limit]:
             t0 = time.time()
-            fh.write(json.dumps(one(item, dev, phys, stream, mats)) + "\n")
+            fh.write(json.dumps(one(item, dev, phys, den, stream, mats)) + "\n")
             fh.flush()
             print("DONE", item["case"], round(time.time() - t0, 1), flush=True)
     sidecar(path)
     rows = [json.loads(r) for r in path.read_text().splitlines()]
     groups = [r["group"] for r in rows]
     res = dict(n=len(rows), K=K)
-    arms = ("K0", f"K{K}", "PNPRL")
+    arms = ("K0", f"K{K}", "PNPRL", "C8", "PNPRL_ots")
     for i in ("0", "p"):
         res[i] = dict(
             mean={k: float(np.mean([r[i][k]["disp"] for r in rows])) for k in arms},
             echo={k: float(np.median([r[i][k]["echo"] for r in rows])) for k in arms},
         )
-        for k in arms[1:]:
-            v = np.array([r[i][k]["disp"] - r[i]["K0"]["disp"] for r in rows])
-            res[i][f"{k}_minus_phys"] = dict(mean=float(v.mean()), wins=int((v > 0).sum()),
+        for k, ref in ((f"K{K}", "K0"), ("PNPRL", "K0"), ("PNPRL_ots", "C8")):
+            v = np.array([r[i][k]["disp"] - r[i][ref]["disp"] for r in rows])
+            res[i][f"{k}_minus_{ref}"] = dict(mean=float(v.mean()), wins=int((v > 0).sum()),
                                              ci=cluster_bootstrap(v.tolist(), groups))  # fmt: skip
     save(res, out / "claims.json")
     print(json.dumps(res, indent=1))

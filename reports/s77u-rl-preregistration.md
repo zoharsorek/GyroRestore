@@ -39,3 +39,14 @@ Committed before any cited output. A one-crop mechanics smoke ran first (CPU, sc
 - **Reported** like K = 10: mean display PSNR, median echo, and PNPRL − x_phys with CI and wins.
 - **Descriptive.** If PNPRL beats x_phys at p or at 0, the next step (e.g. a trained PnP-RL) goes to the auditor first.
 - **Why it could differ from the CG chain:** RL's Poisson likelihood should handle the GDN recipe's Poisson–Gaussian noise and saturation better (§77 E1 showed the CG chain fails under Poisson–Gaussian noise). Under a wrong H′ it still enforces y ≈ H′x, so the gyro echo is not expected to go away.
+
+## Amendment A2 (19 Nov, before any cited output): off-the-shelf PnP-RL vs current8
+
+**From the auditor,** after the user asked it directly: "should we try replacing our restorer with lucy-richardson with the pretrained denoiser?"
+
+- **Arm C8 (current8):** CG + the off-the-shelf color DRUNet (sha-checked), DPIR schedule, 8 stages, CG 1500, rtol 1e-6, at the same blind σ and mask.
+- **Arm PNPRL_ots:** the same off-the-shelf DRUNet and DPIR levels, with 5 masked RL steps per stage in place of CG. Starts at y.
+- **Contrast PNPRL_ots − C8:** isolates the data step (RL vs CG) without A1's bias, where §77p's DRUNet was co-trained on CG iterates.
+- **Reported** like A1. Descriptive, with the same reading rules.
+- **Smokes (never cited):** one crop on MPS, 67 s per crop for all five arms. Full run ≈ 1 h on MPS.
+- **Location:** not launched until the user says where to run it.

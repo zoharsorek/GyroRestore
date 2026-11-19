@@ -21,31 +21,30 @@ COLUMNS = (
 )
 
 
-def main():
-    a = argparse.ArgumentParser()
-    a.add_argument("--run", required=True)
-    run = Path(a.parse_args().run)
+def build(run, columns=COLUMNS, title="§77u: CG vs Richardson–Lucy data step"):
+    """run/images/<case>/*.png + run/rows.jsonl (§77u rows nest input 0 under "0") → index.html."""
     rows = {r["case"]: r for r in map(json.loads, (run / "rows.jsonl").read_text().splitlines())}
     cases = sorted(int(p.name) for p in (run / "images").iterdir() if p.is_dir())
-    head = "".join(f"<th>{html.escape(t)}</th>" for _, t in COLUMNS)
+    head = "".join(f"<th>{html.escape(t)}</th>" for _, t in columns)
     body = []
     for c in cases:
-        r = rows.get(c, {}).get("0", {})
+        r = rows.get(c, {})
+        r = r.get("0", r)
         cells = []
-        for key, _ in COLUMNS:
-            psnr = f"{r[key]['disp']:.2f} dB" if key in r else ""
+        for key, _ in columns:
+            psnr = f"{r[key]['disp']:.2f} dB" if isinstance(r.get(key), dict) else ""
             img = f'<img src="{c}/{key}.png" loading="lazy">'
             cells.append(f"<td>{img}<br><small>{psnr}</small></td>")
         sigma = f"σ {r['sigma']:.4f}" if "sigma" in r else ""
         body.append(f"<tr><th>{c}<br><small>{sigma}</small></th>{''.join(cells)}</tr>")
-    page = f"""<!doctype html><meta charset="utf-8"><title>§77u solver swap</title>
+    page = f"""<!doctype html><meta charset="utf-8"><title>{html.escape(title)}</title>
 <style>
 body{{font:13px system-ui;margin:16px;background:#f6f6f4;color:#222}}
 table{{border-collapse:collapse}} td,th{{padding:4px;vertical-align:top;text-align:center}}
 thead th{{position:sticky;top:0;background:#f6f6f4}}
 img{{width:384px;image-rendering:pixelated;cursor:zoom-in}} img.z{{width:768px;cursor:zoom-out}}
 </style>
-<h2>§77u: CG vs Richardson–Lucy data step, GDN full recipe, exact gyro (labelled)</h2>
+<h2>{html.escape(title)}: GDN full recipe, exact gyro (labelled)</h2>
 <p>Display-encoded (gamma 2.2), lossless PNG. Click an image for 2×. PSNR: display, central
 scope.</p>
 <table><thead><tr><th>case</th>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>
@@ -53,6 +52,12 @@ scope.</p>
 """
     (run / "images" / "index.html").write_text(page)
     print("PAGE", run / "images" / "index.html", len(cases))
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--run", required=True)
+    build(Path(a.parse_args().run))
 
 
 if __name__ == "__main__":

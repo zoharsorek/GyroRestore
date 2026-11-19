@@ -1,0 +1,60 @@
+# §77x pre-registration: Richardson–Lucy data step with the pretrained DRUNet, iteration sweep (19 Nov 2026)
+
+Committed before any cited output. A mechanics smoke ran first on MPS (1 val id, 1 eval crop; scratchpad, never cited).
+
+**User (19 Nov):**
+- "general speaking, it seems like RL+pretrained DRUNet with more than 5 iterations is worth trying, as it almost doest exhibit explosions, comparing with CG+pretrained DRUNet."
+- "the next table should be: sharp, y: GDN recipe, CP+pretrained DRUNet, RL (with more than 5 iterations)+pretrained DRUNet, and GDN".
+
+**Background (§77u, stopped by the user; interim, descriptive):** on 12 crops, CG + pretrained DRUNet (current8) showed coloured noise confetti and streak ghosts. RL with 5 steps per stage + the same DRUNet showed almost no noise explosion but was under-deblurred, with rainbow fringes at the coverage border.
+
+**Question:** with the same off-the-shelf pretrained DRUNet and DPIR schedule, is RL a better data step than CG once it gets enough iterations? This comparison has no training bias toward either solver; §77p's DRUNet was fine-tuned with CG, so it is not used here.
+
+## Arms
+
+- **C8:** current8, i.e. CG (1500 iterations, rtol 1e-6) + the off-the-shelf color DRUNet (sha-checked), DPIR, 8 stages. Blind σ floored at 0.005; mask support ∧ ¬light_y.
+- **RL(s):** the same DRUNet, levels, σ and mask. Per stage k, s[k] masked RL steps from the previous image, starting at y.
+- **Border fix,** fixed now and not tuned: RL updates only pixels whose coverage HᵀM exceeds 0.1 × its maximum; the others keep their value. §77u's near-zero threshold left rainbow fringes.
+- **Schedules s:**
+  - n5, n10, n20, n40 (constant per stage);
+  - ramp (5, 7, 9, 12, 17, 22, 30, 40), geometric over the 8 stages, few early when the denoiser is strong and more late.
+
+## Selection (never on the eval crops)
+
+- **Data:** the §77p pool's 8 val ids × 4 fixed GDN-recipe draws (seed (1, case, k)), 256², exact H.
+- **Score:** display PSNR on the central 160 × 160 ∧ support.
+- **Choice:** RL* = the schedule with the highest mean. C8 is reported alongside.
+
+## Evaluation
+
+The 51 §77o-b crops, input 0 (the GDN render, exact H).
+
+**Arms:** C8, RL* and GDN on the field of H. GDN is context only: it has seen these crops (S-train).
+
+**Primary:** RL* − C8, display PSNR, cluster bootstrap CI over the 11 groups, wins out of 51.
+- **RL is the better data step** (with the pretrained DRUNet): CI low > 0.
+- **CG is better:** CI high < 0.
+- **Otherwise:** no difference shown.
+
+**Descriptive:**
+- the gyro-echo covariance per arm (§76 statistic, along the exact homographies);
+- RL* − C8 split by clipped fraction at its median (auditor, §77u: Poisson-likelihood credit only if the gain holds on low-clip crops);
+- σ per crop.
+
+**Visual:** a labelled page (not blind), PNGs lossless, columns per the user: sharp | y (GDN recipe) | CG + pretrained DRUNet | RL* + pretrained DRUNet | GDN.
+
+**Caveat:** the PG noise is Poissonian in camera RAW. After the CCM/white-balance round trip and clipping it is not pure Poisson in linear-RGB y.
+
+## Next step, decided now
+
+If RL* beats C8 (CI low > 0) or the user prefers it visually, the next step is an RL-unrolled chain with the DRUNet fine-tuned inside it, as §77p did for CG. It would run on the VM, needs a quote and its own prereg, and would then be compared with §77p.
+
+## Cost and outputs
+
+- **Cost:** MPS inference.
+  - select: 32 samples × (C8 + 5 RL schedules);
+  - eval: 51 crops × 3 arms;
+  - timed in the MPS smoke: about 27 s per val sample (select ≈ 15 min) and 21 s per eval crop (≈ 18 min), about 35 min in total.
+  - No MPS fallback flag: GDN's loader refuses it, and inference needs none.
+- **Script:** `examples/s77x_rl_sweep.py` (select, eval).
+- **Outputs:** SSD `benchmarks/s77x-rl-sweep/`: select.json, rows.jsonl, claims.json, images/ (with sidecars) and images/index.html.

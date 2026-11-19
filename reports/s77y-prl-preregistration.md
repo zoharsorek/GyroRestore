@@ -112,11 +112,17 @@ The 51 §77o-b crops, input 0 (the GDN render, exact H).
 
 ## R20 (Y2) run (19 Nov, 15:47): descriptive
 
-- **Done:** 20/20 scenes. **C8 repro gate: PASS** (max |Δ| = 1 uint8 vs eight_tight on scene 002).
+- **Done:** 20/20 scenes.
+- **C8 repro gate:** PASS on scene 002 only (the smoke scene and the first in the full run; max |Δ| = 1 uint8); not computed on the other 19.
+  - The page's C8 column is §70's stored eight_tight itself, so it needs no per-scene check.
+  - The gate verifies only that a recompute with the PRL settings (σ 0.03, data_support, CG 1500 / rtol 1e-6) reproduces §70's stored output, i.e. that PRL and C8 share settings. That was checked on one scene.
+  - (Auditor correction; comparing the saved C8.png to eight_tight would be circular.)
 - **PRL iterations:** about 200–370 at stage 1 down to about 13–38 at stage 8; none at the cap. PRL is as run, i.e. unconverged (see the synthetic KKT).
 - **Visual look, 3 scenes** (033, 069, 002; centre 400², labelled, anecdotal):
   - multi-copy text echoes remain in C8 and PRL alike (033, 069);
   - PRL is slightly smoother, with fewer ripples on the car body in 002, but the echo bands remain;
   - our §77p P0B shows the same echoes plus stronger streak ringing;
   - GDN is clean on all three.
+- **Point lights** (auditor, on 033): ceiling lights are about 25-px "/" streaks in y. GDN collapses them to dots; C8 and PRL leave them as reshaped streaks. Reading: "consistent with H error (point lights not collapsed)", no claim.
+  - Proposed diagnostic, folded into §77s: compare the observed point-light streaks with our H's PSF (angle, length).
 - **Nothing is tuned or chosen on R20.**

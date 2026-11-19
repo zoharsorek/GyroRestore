@@ -63,3 +63,14 @@ The 51 §77o-b crops, input 0 (the GDN render, exact H).
 - **Cost:** MPS inference, ≈ 88 s per crop, ≈ 75 min.
 - **Script:** `examples/s77y_prl.py`.
 - **Outputs:** SSD `benchmarks/s77y-prl/`: rows.jsonl, claims.json, images/ (with sidecars) and images/index.html.
+
+## Amendment Y1 (19 Nov, during the run, before any output was read): auditor
+
+- **Known bias, stated in the readout:** the per-pixel Poisson data weight is ∝ ȳ/Hz, about 1/Hz relative to CG.
+  - Dark pixels get more trust than under CG, bright ones less.
+  - Real PG noise has a read-noise floor, so in shadows pure Poisson over-trusts y and can amplify noise there, while bright regions come out softer.
+  - The exact fix (a shifted Poisson with b = read/shot) needs a blind read-noise estimate we do not have, so the run is kept as preregistered.
+- **Descriptive split added:** PRL − C8 at the median of the crop's masked mean ȳ (dark vs bright), next to the σ split. It is computed after the run from the deterministic inputs: the render and blind mask, no restore.
+- **Convergence diagnostic** (not logged by the running job): after the run, on the first 5 eval crops in processing order, PRL is re-run and every stage's relative KKT residual at stop is logged: ‖a/s − e·z_t/(s·z) + β(z − v)‖ / (‖β(z − v)‖ + ε).
+  - If the median on late stages (5–8) exceeds 1e-2, the readout says "PRL not converged at TOL 1e-4".
+  - This is descriptive and does not change the primary.

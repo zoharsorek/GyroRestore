@@ -1,6 +1,9 @@
-# §77v pre-registration: does the residual carry the ghost? (gate for an in-loop refiner, 19 Nov 2026)
+# §77v pre-registration: does the residual carry the gyro ghost? (gate for an in-loop refiner, 19 Nov 2026)
 
-Committed before any cited output. Mechanics smokes on 2 crops (scratchpad, never cited): the first on CPU, then on MPS after the split fix (user, 19 Nov: smokes on MPS by default).
+Committed before any cited output.
+- **Mechanics smokes** (2 crops, cases 4923 and 1471; scratchpad; never cited): the first on CPU, the rest on MPS (user, 19 Nov: smokes on MPS by default).
+- **Thresholds:** the rule's thresholds (median ≥ 0.10; ≥ 70% of crops above the shuffled p90) were written into the script before the first smoke ran, and were never changed after any smoke output.
+- **Revision:** the first draft (4ff266d) was revised before any run, on auditor fixes A1–A3 below.
 
 **User (19 Nov):** "taking GDN as refiner is rediculous... we should also think carefuly what is the input of the refiner, and what it outputs. We've seen that at the first restorer step we already get the ghosting, so maybe it should be injected back to the denoiser with high penalty?"
 
@@ -8,48 +11,60 @@ Committed before any cited output. Mechanics smokes on 2 crops (scratchpad, neve
 - §77t (GDN-capacity compensator) was terminated by the user with no evaluation (T-D2). It gives no evidence for or against a residual-fed refiner.
 - This gate is the only evidence before an in-loop refiner ("D") is designed or trained.
 
-**Auditor (19 Nov), structural point:** after a converged CG step, H′ᵀM(y − H′z₁) = ρ₁(z₁ − z₀), so the back-projected residual adds nothing beyond the iterate. Any refiner input must be the y-space residual r = M(y − H′z). The gate tests this as well.
+**Auditor (19 Nov), structural point:** after a converged CG step, H′ᵀM(y − H′z₁) = ρ₁(z₁ − z₀), so the back-projected residual adds nothing beyond the iterate. A refiner input must be the y-space residual r = M(y − H′z). The gate reports both. If ΔR²_b ≈ ΔR²_r, the identity does not hold at our CG settings, and that is stated.
 
 ## Question
 
-At stage 1 of the §77p chain, under a wrong H′, does the y-space residual r₁ predict the ghost e₁ = v₁ − x beyond what the iterate z₁ already predicts?
+At stage 1 of the §77p chain, under a wrong H′, does the y-space residual r₁ linearly predict the H′-induced part of the output (the gyro ghost) beyond what the iterate z₁ already predicts?
 
 ## Method
 
-- **Crops:** the 51 §77o-b crops at 384². Render, blind σ, mask (support ∧ ¬light_y) and §77p model are the same as §77t and §77u.
-  - Input p (Y with the §77r eval perturbation H′) is the test.
-  - Input 0 (Y, exact H) is a reference only: its ghosts come from the null band (§71), and r ≈ 0 is expected.
-- **Stage 1, replicated exactly:**
+**Crops:** the 51 §77o-b crops at 384², input p: Y with the §77r eval perturbation H′. Render, blind σ, mask (support ∧ supp H′ ∧ ¬light_y) and §77p model are the same as §77t and §77u.
+
+**Stage 1, replicated exactly, twice, on the same y, mask and σ:**
+- **Under H′:**
   - z₁ = the CG solve (stage-1 ρ, `cg_steps`, from z₀ = y);
   - v₁ = DRUNet(z₁) at the stage-1 σ;
   - r₁ = M(y − H′z₁);
-  - b₁ = H′ᵀ r₁.
-  - All maps are linear-light luma (channel mean).
-- **Fit:** a ridge linear filter (ridge 1e-3 × mean Gram diagonal), one (2R+1)² kernel per predictor plus a bias. Fitted on the even cells of a 32-pixel checkerboard and scored by held-out R² on the odd cells, over the scope (the §68 score mask ∧ M). Changed from top/bottom halves after the mechanics smoke: content shift between the halves gave held-out R² of −1.9 even for the iterate alone, on one of two smoke crops; no rule or threshold was changed.
-  - **Window, fixed before the data:** R = min(12, max(2, ⌈blur length⌉)), with the blur length of the exact H from `s74_diag.blur_direction`.
-- **Predictor sets:**
-  - **z:** [z₁] (what the chain already has);
-  - **zr:** [z₁, r₁];
-  - **zb:** [z₁, b₁];
-  - **zr_sh:** [z₁, r₁ of the next crop in list order], a fixed-derangement shuffled control.
-- **Measures:** ΔR²_r = R²(zr) − R²(z), ΔR²_b likewise, and ΔR²_sh = R²(zr_sh) − R²(z).
+  - b₁ = H′ᵀr₁.
+- **Under the exact H:** v₁ʰ.
 
-## Rule (fixed now; input p, stage 1)
+**Targets** (luma maps; all maps are linear-light luma, the channel mean):
+- **Primary target (auditor A1, attainability):** d₁ = v₁ − v₁ʰ, the H′-induced part of the stage-1 output.
+- **Descriptive:** e₁ = v₁ − x. It mixes the echo with noise residual, null-band loss and denoiser bias.
+- Reported per crop: var(d₁)/var(e₁) over the scope.
 
-**ALIVE** (the residual carries ghost information that the iterate lacks) only if both hold:
+**Fit:** a ridge linear filter per predictor plus a bias (ridge 1e-3 × mean Gram diagonal).
+- **Taps:** every pixel to ±6 px, then every 2nd pixel out to ±R, per axis.
+- **R per crop (auditor A2), fixed before the data:** R = min(24, max(2, ⌈D⌉)), where D is the max pixel distance between where H′ and H send the same point (17 × 17 grid over the crop, all poses).
+- **Pixels:** the scope (the §68 score mask ∧ M), taken at stride 2. Fitted on the even cells of a 32-px checkerboard and scored by held-out R² on the odd cells.
+- The checkerboard replaced top/bottom halves after the first mechanics smoke: content shift between halves gave a held-out R² of −1.9 for z₁ alone. No rule or threshold was changed.
+
+**Predictor sets:**
+- **z:** [z₁];
+- **zr:** [z₁, r₁];
+- **zb:** [z₁, b₁];
+- **zr_sh:** [z₁, r₁ of the next crop in list order], a fixed-derangement shuffled control.
+
+**Measures:** ΔR²_r = R²(zr) − R²(z); ΔR²_b likewise; ΔR²_sh = R²(zr_sh) − R²(z).
+
+## Rule (fixed; primary target d₁)
+
+**ALIVE** only if both hold:
 1. the median ΔR²_r ≥ 0.10;
-2. ΔR²_r > the 90th percentile of ΔR²_sh on ≥ 36 of the 51 crops (70%).
+2. ΔR²_r > the 90th percentile of ΔR²_sh on ≥ 36 of the 51 crops.
 
-**Otherwise DEAD:** an in-loop refiner fed r would have no ghost information to learn from, and D is not built.
+**Otherwise DEAD.** Wording (auditor A3): "r₁ carries no LINEARLY recoverable H′-ghost information within the window". A linear filter is a lower bound on what a nonlinear network could extract. Whether D is then dropped is the user's decision, given this evidence.
 
-**Reported, descriptive:**
-- ΔR²_b (prediction: ≈ 0, per the auditor's identity);
-- input 0;
-- the same fit on the final x_phys with its residual (stage "f");
-- per-crop σ and R.
+**Sensitivity line:** the same verdict without the two smoke crops (4923, 1471), on 49 crops with ≥ 35 above.
+
+**Descriptive:**
+- the same fits on e₁;
+- ΔR²_b;
+- per-crop σ, D, R and var(d₁)/var(e₁).
 
 ## Cost and outputs
 
-- Inference only. Device and location (Mac or VM) are per the user's decision. On the Mac, the smoke's timing gives the cost; on the VM, a T4/L4 smoke comes first, then a go request with expected and worst cost.
+- **Cost:** inference only, about 10 min on MPS for 51 crops (smoke: ~4 s preparation plus ~4 s fitting per crop). Location (Mac or VM) is per the user's decision.
 - **Script:** `examples/s77v_ghostgate.py`.
 - **Outputs:** SSD `benchmarks/s77v-ghostgate/` (rows.jsonl, claims.json, sha256 sidecars).

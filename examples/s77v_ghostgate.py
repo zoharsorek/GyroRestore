@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""019 §77v: does the residual carry the ghost? Gate for an in-loop residual refiner
-(reports/s77v-ghostgate-preregistration.md).
+"""019 §77v: does the residual carry the gyro ghost? Gate for an in-loop residual refiner
+(reports/s77v-ghostgate-preregistration.md; auditor fixes A1–A3 applied).
 
-The 51 §77o-b crops, inputs p (Y, the §77r eval H′; the test) and 0 (Y, exact H; reference).
-Stage 1 of the §77p chain is replicated: z1 = CG solve from y, v1 = DRUNet(z1). Ghost target
-e = luma(v1) − luma(x) (and the final x_phys − x). Each predictor set is fitted to e by a ridge
-linear filter of radius R ≈ the blur length on the top half of the crop and scored by held-out
-R² on the bottom half:
+The 51 §77o-b crops, input p (Y with the §77r eval H′). Stage 1 of the §77p chain is replicated
+twice on the same y, mask and σ: under H′ (z1, v1, r1 = M (y − H′ z1)) and under the exact H (v1h).
+Primary target d1 = luma(v1 − v1h): the H′-induced part of the stage-1 output (descriptive:
+e1 = luma(v1 − x)). Each predictor set is fitted to the target by a ridge linear filter (taps
+dense to ±6 px, every 2nd px out to ±R, R from the crop's max |H′ − H| displacement), on the even
+cells of a 32-px checkerboard (pixels at stride 2), and scored by held-out R² on the odd cells:
     z      [z1]                  what the chain already has
-    zr     [z1, r1]              + the y-space residual r1 = M (y − H′ z1)
+    zr     [z1, r1]              + the y-space residual
     zb     [z1, H′ᵀ r1]          + the back-projected residual (auditor: ≈ ρ (z1 − y), no new info)
     zr_sh  [z1, r1 of crop i+1]  shuffled control
-ΔR² = R²(zr) − R²(z) is the information the residual adds beyond the iterate.
+ΔR² = R²(zr) − R²(z): the linearly recoverable ghost information the residual adds.
 
-    python examples/s77v_ghostgate.py --out DIR [--device cpu] [--limit N]
+    python examples/s77v_ghostgate.py --out DIR [--device mps] [--limit N]
 """
 
 import argparse
@@ -30,33 +31,56 @@ import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-R_MAX, RIDGE, BLOCK = 12, 1e-3, 32
+R_MAX, DENSE, RIDGE, BLOCK, STRIDE = 24, 6, 1e-3, 32, 2
 SETS = ("z", "zr", "zb", "zr_sh")
+SMOKED = (4923, 1471)  # seen in the mechanics smokes; sensitivity line excludes them
 
 
 def luma(v):
     return v.mean(0).double()
 
 
+def taps(radius):
+    """Per-axis offsets: every pixel to ±DENSE, then every 2nd pixel out to ±radius."""
+    one = sorted({o for o in range(-radius, radius + 1) if abs(o) <= DENSE or o % 2 == 0})
+    return [(dy, dx) for dy in one for dx in one]
+
+
 def held_out_r2(target, preds, scope, radius):
-    """Ridge linear filter (one (2R+1)² kernel per predictor) fit on the even cells of a
-    BLOCK-pixel checkerboard, R² on the odd cells, over `scope` pixels (H×W float64). The
-    checkerboard, not top/bottom halves: the smoke showed half-crop content shift (R² −1.9)."""
-    k = 2 * radius + 1
-    cols = [F.unfold(p[None, None], k, padding=radius)[0] for p in preds]  # (k², H·W) each
-    a = torch.cat(cols).T  # (H·W, F)
-    a = torch.cat([a, torch.ones_like(a[:, :1])], 1)
+    """Ridge linear filter over taps(radius) per predictor (+ bias), fitted on the even cells of a
+    BLOCK-px checkerboard and scored by R² on the odd cells, over `scope` pixels at STRIDE
+    (H×W float64). Checkerboard, not top/bottom halves: half-crop content shift gave R² −1.9."""
     h, w = target.shape
-    rows, cols_ = torch.arange(h)[:, None] // BLOCK, torch.arange(w)[None] // BLOCK
-    even = ((rows + cols_) % 2 == 0).flatten()
-    t, s = target.flatten(), scope.flatten()
-    fit, test = s & even, s & ~even
-    af, tf = a[fit], t[fit]
+    ys, xs = torch.meshgrid(torch.arange(0, h, STRIDE), torch.arange(0, w, STRIDE), indexing="ij")
+    keep = scope[ys, xs]
+    ys, xs = ys[keep], xs[keep]
+    tp = taps(radius)
+    cols = []
+    for pr in preds:
+        padded = F.pad(pr[None, None], (radius,) * 4)[0, 0]
+        cols += [padded[ys + radius + dy, xs + radius + dx] for dy, dx in tp]
+    a = torch.stack(cols + [torch.ones_like(cols[0])], 1)
+    even = (ys // BLOCK + xs // BLOCK) % 2 == 0
+    t = target[ys, xs]
+    af, tf = a[even], t[even]
     gram = af.T @ af
     gram += RIDGE * gram.diagonal().mean() * torch.eye(len(gram), dtype=gram.dtype)
     coef = torch.linalg.solve(gram, af.T @ tf)
-    res = t[test] - a[test] @ coef
-    return float(1 - res.square().sum() / (t[test] - t[test].mean()).square().sum())
+    res = t[~even] - a[~even] @ coef
+    return float(1 - res.square().sum() / (t[~even] - t[~even].mean()).square().sum())
+
+
+def displacement(hom_a, hom_b, shape):
+    """Max pixel distance between where hom_a and hom_b send the same point (17×17 grid)."""
+    h, w = shape
+    gy, gx = torch.meshgrid(
+        torch.linspace(0, h - 1, 17, dtype=torch.float64),
+        torch.linspace(0, w - 1, 17, dtype=torch.float64),
+        indexing="ij",
+    )
+    pts = torch.stack([gx.flatten(), gy.flatten(), torch.ones(17 * 17, dtype=torch.float64)])
+    qa, qb = hom_a.cpu().double() @ pts, hom_b.cpu().double() @ pts
+    return float((qa[:, :2] / qa[:, 2:] - qb[:, :2] / qb[:, 2:]).norm(dim=1).max())
 
 
 def stage1(y, op, m3, phys, sigma):
@@ -75,7 +99,6 @@ def prepare(item, dev, phys, stream, mats):
     """Per input: luma maps of the targets and predictors, scope, blur radius."""
     from s68_controls import masks
     from s72_b1b import crop, load
-    from s74_diag import blur_direction
     from s77o_oracle import render
     from s77r_eval import eval_perturbation
     from s77t_hybrid import blind
@@ -96,22 +119,25 @@ def prepare(item, dev, phys, stream, mats):
     op_p = MotionBlur(hp.float().to(dev), wp.float().to(dev), (384, 384), cache_entries=50_000_000)
     x, blur, sat = (crop(load(n, case), top, left) for n in ("sharp", "avg_blur", "sat_mask"))
     y, _ = render(blur, sat, rsblur.sample(np.random.default_rng(case)), mats, seed=case + 1)
-    _, length = blur_direction(op.homographies, tuple(support.shape))
-    radius = int(min(R_MAX, max(2, math.ceil(length))))
-    out = {}
-    for name, o, sup in (("p", op_p, support & op_p.mask.cpu()), ("0", op, support)):
-        mask, sigma = blind(y, sup)
-        m3 = mask[None].expand_as(y).float().to(dev)
-        yd = y.to(dev)
-        with torch.no_grad():
-            z1, v1, r1 = stage1(yd, o, m3, phys, sigma)
-            xf, _ = phys(yd, sigma, o, m3)
-            rf = m3 * (yd - o.forward(xf))
-            maps = dict(e1=v1 - x.to(dev), ef=xf - x.to(dev), z1=z1, xf=xf, r1=r1,
-                        b1=o.adjoint(r1), rf=rf, bf=o.adjoint(rf))  # fmt: skip
-        scope = masks(x, sup)["score"] & mask
-        out[name] = dict({k: luma(v.cpu()) for k, v in maps.items()}, scope=scope, sigma=sigma)
-    return out, radius
+    if len(op.homographies) != len(op_p.homographies):
+        raise ValueError("H and H′ pose counts differ")
+    shift = displacement(op_p.homographies, op.homographies, (384, 384))
+    radius = int(min(R_MAX, max(2, math.ceil(shift))))
+    sup = support & op_p.mask.cpu()
+    mask, sigma = blind(y, sup)
+    m3 = mask[None].expand_as(y).float().to(dev)
+    yd = y.to(dev)
+    with torch.no_grad():
+        z1, v1, r1 = stage1(yd, op_p, m3, phys, sigma)
+        _, v1h, _ = stage1(yd, op, m3, phys, sigma)  # same y, mask, σ; exact H
+        maps = dict(d1=v1 - v1h, e1=v1 - x.to(dev), z1=z1, r1=r1, b1=op_p.adjoint(r1))
+    maps = {k: luma(v.cpu()) for k, v in maps.items()}
+    scope = masks(x, sup)["score"] & mask
+    var = lambda v: float(v[scope].var())  # noqa: E731
+    info = dict(
+        sigma=sigma, shift=shift, radius=radius, var_ratio=var(maps["d1"]) / var(maps["e1"])
+    )
+    return maps, scope, info
 
 
 def main():
@@ -124,7 +150,7 @@ def main():
 
     a = argparse.ArgumentParser()
     a.add_argument("--out", required=True)
-    a.add_argument("--device", default="cpu")
+    a.add_argument("--device", default="mps")
     a.add_argument("--limit", type=int)
     args = a.parse_args()
     torch.manual_seed(0)
@@ -140,37 +166,42 @@ def main():
         prepared.append((item, *prepare(item, dev, phys, stream, mats)))
         print("PREP", item["case"], round(time.time() - t0, 1), flush=True)
     rows = []
-    for i, (item, maps, radius) in enumerate(prepared):
+    for i, (item, m, scope, info) in enumerate(prepared):
         other = prepared[(i + 1) % len(prepared)][1]  # fixed derangement (shuffled control)
-        row = dict(case=item["case"], group=item["group"], radius=radius)
-        for name, m in maps.items():
-            row[name] = dict(sigma=m["sigma"])
-            for stage, (e, z, r, b) in (("1", ("e1", "z1", "r1", "b1")),
-                                        ("f", ("ef", "xf", "rf", "bf"))):  # fmt: skip
-                preds = dict(z=[m[z]], zr=[m[z], m[r]], zb=[m[z], m[b]],
-                             zr_sh=[m[z], other[name][r]])  # fmt: skip
-                row[name][stage] = {s: held_out_r2(m[e], preds[s], m["scope"], radius)
-                                    for s in SETS}  # fmt: skip
+        preds = dict(z=[m["z1"]], zr=[m["z1"], m["r1"]], zb=[m["z1"], m["b1"]],
+                     zr_sh=[m["z1"], other["r1"]])  # fmt: skip
+        row = dict(case=item["case"], group=item["group"], **info)
+        for target in ("d1", "e1"):
+            row[target] = {s: held_out_r2(m[target], preds[s], scope, info["radius"]) for s in SETS}
         rows.append(row)
-        print("FIT", item["case"], json.dumps(row["p"]["1"]), flush=True)
+        print("FIT", item["case"], info["radius"], json.dumps(row["d1"]), flush=True)
     path = out / "rows.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
     sidecar(path)
-    res = dict(n=len(rows))
-    for name in ("p", "0"):
-        for stage in ("1", "f"):
-            g = lambda s: np.array([r[name][stage][s] for r in rows])  # noqa: E731,B023
-            d, d_sh = g("zr") - g("z"), g("zr_sh") - g("z")
-            res[f"{name}{stage}"] = dict(
-                median_r2={s: float(np.median(g(s))) for s in SETS},
-                median_delta_r=float(np.median(d)),
-                median_delta_b=float(np.median(g("zb") - g("z"))),
-                shuffled_p90=float(np.percentile(d_sh, 90)),
-                frac_delta_above_shuffled_p90=float(np.mean(d > np.percentile(d_sh, 90))),
-            )  # fmt: skip
-    p1 = res["p1"]
-    res["gate_pass"] = bool(p1["median_delta_r"] >= 0.10
-                            and p1["frac_delta_above_shuffled_p90"] >= 0.70)  # fmt: skip
+
+    def verdict(sub, target):
+        if not sub:
+            return None
+        g = lambda s: np.array([r[target][s] for r in sub])  # noqa: E731
+        d, d_sh = g("zr") - g("z"), g("zr_sh") - g("z")
+        p90 = float(np.percentile(d_sh, 90))
+        above = int((d > p90).sum())
+        return dict(
+            n=len(sub),
+            median_r2={s: float(np.median(g(s))) for s in SETS},
+            median_delta_r=float(np.median(d)),
+            median_delta_b=float(np.median(g("zb") - g("z"))),
+            shuffled_p90=p90,
+            above_shuffled_p90=above,
+            alive=bool(np.median(d) >= 0.10 and above >= math.ceil(0.70 * len(sub))),
+        )
+
+    rest = [r for r in rows if r["case"] not in SMOKED]
+    res = dict(n=len(rows), primary=verdict(rows, "d1"), descriptive_e1=verdict(rows, "e1"),
+               sensitivity_without_smoked=verdict(rest, "d1"),
+               median_var_ratio=float(np.median([r["var_ratio"] for r in rows])),
+               median_radius=float(np.median([r["radius"] for r in rows])))  # fmt: skip
+    res["gate"] = "ALIVE" if res["primary"]["alive"] else "DEAD"
     save(res, out / "claims.json")
     print(json.dumps(res, indent=1))
     print("GATE_COMPLETE", flush=True)

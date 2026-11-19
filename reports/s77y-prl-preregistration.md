@@ -1,0 +1,65 @@
+# §77y pre-registration: penalised Richardson–Lucy, the faithful swap of CG in current8 (19 Nov 2026)
+
+Committed before any cited output.
+- **Mechanics smoke:** MPS, 2 crops, scratchpad, never cited. It checked only the run, its speed (≈ 88 s per crop) and the convergence: stage iterations from ≈ 340 down to ≈ 35, none at the cap.
+- **Unit test:** `tests/test_s77y_prl.py` checks three limits:
+  - β → 0 gives plain RL's fixed point;
+  - pixels with no data return the denoiser output;
+  - the identity-H closed form.
+
+**User (19 Nov):**
+- "why not mimicing the way we use CG+DRUNet, but swapping CG with RL? it isnt common to give RL num of iteration, and convergence threshold so it stops when it converges?"
+- "yes please. from what I see visually, RL gives less noisy results, which is preferable over CG".
+
+**Why §77x was not that test.** Plain RL from v with a fixed iteration count has no ρ coupling to the denoiser output. Run to convergence, it goes to the unregularised maximum-likelihood solution and amplifies noise. In §77x the iteration count acted as the regulariser: n40 scored 12 dB below n5. The user's visual preference for RL's lower noise is recorded as stated. In §77x's aggregate the RL − C8 gain did not track σ (auditor, descriptive).
+
+## Method
+
+Per DPIR stage k, current8's CG solves min_z ½‖M(y − Hz)‖² + (ρ_k/2)‖z − v‖² to convergence (rtol 1e-6).
+
+**PRL** solves the same prox with the Poisson data term at matched curvature:
+
+  min_{z ≥ 0} (1/s) Σ_M [Hz − y log Hz] + (β_k/2)‖z − v‖²
+
+- **Weights:** β_k = ρ_k/σ² (the CG objective divided by σ²); s = σ²/ȳ, where ȳ is the mean masked y.
+- **The ρ_k, σ_k levels** are DPIR's (`pnp.schedule(σ, 8)`), the same as current8. No new or tuned parameters.
+- **Solver:** penalised EM (De Pierro 1995). With a = HᵀM1 and e = Hᵀ(My/Hz_t), each pixel takes the positive root of β z² + (a/s − β v) z − z_t e/s = 0, in the cancellation-free form.
+  - It starts from z = v.
+  - It stops when ‖Δz‖/‖z‖ < 1e-4, or at 500 iterations; stages at the cap are counted and reported.
+- **Pixels without data** (a = 0) return v, as CG does. So no coverage threshold is needed (§77x's 0.1 × max cut is not used).
+- **Shared with C8:** the off-the-shelf color DRUNet (sha-checked), blind σ floored at 0.005, mask support ∧ ¬light_y, starting at y.
+
+## Evaluation
+
+The 51 §77o-b crops, input 0 (the GDN render, exact H).
+
+**Arms:**
+- **C8:** CG + pretrained DRUNet (current8);
+- **PRL:** penalised RL + the same DRUNet;
+- **RL5:** §77x's plain RL with 5 steps per stage, for reference;
+- **GDN:** on the field of H, context only (it has seen these crops).
+
+**Primary:** PRL − C8, display PSNR, cluster bootstrap CI over the 11 groups, wins out of 51.
+- **PRL is the better data step** (with the pretrained DRUNet): CI low > 0.
+- **CG is better:** CI high < 0.
+- **Otherwise:** no difference shown.
+
+**Preregistered secondaries,** descriptive, following the auditor's §77x checks:
+- the PRL − C8 split at the median blind σ (if the Poisson data term is the reason, the gain should sit in the higher-σ half);
+- the median echo per arm, and the count of crops where PRL's echo < C8's (the user's ghosting concern);
+- PRL iteration counts, max and number of stages at the cap.
+
+**Visual:** a labelled page (not blind), lossless: sharp | y (GDN recipe) | CG + pretrained | PRL + pretrained | plain RL ×5 (§77x) | GDN. The user has seen all 51 crops' C8 and GDN images in §77x, so there is no unseen-crop sensitivity line.
+
+**Caveat:** the PG noise is Poissonian in camera RAW. After the CCM/white-balance round trip and clipping it is not pure Poisson in linear-RGB y. The curvature match uses one global s.
+
+## Next step, decided now
+
+- **If PRL − C8 has CI low > 0:** an RL-unrolled chain with the DRUNet fine-tuned inside it (the §77p recipe with PRL in place of CG), on the VM. It needs a quote and its own prereg, and would then be compared with §77p.
+- **If only the user's visual preference favours PRL:** the go request says so and offers the blind pairwise check first (as §77x X1).
+
+## Cost and outputs
+
+- **Cost:** MPS inference, ≈ 88 s per crop, ≈ 75 min.
+- **Script:** `examples/s77y_prl.py`.
+- **Outputs:** SSD `benchmarks/s77y-prl/`: rows.jsonl, claims.json, images/ (with sidecars) and images/index.html.

@@ -92,3 +92,20 @@ The 51 §77o-b crops, input 0 (the GDN render, exact H).
   - C8 on the page is §70's stored eight_tight. The repro gate recomputes C8 on the first scene only, with the same ≤ 1 uint8 threshold.
   - Added column P0B: our §77p chain's stored R20 output (`s77r-robust/r20/<scene>/p0b.png`). It uses the blind σ floored at 0.005, while C8, PRL and RL5 use §70's σ = 0.03, so it is not σ-matched; this is stated on the page.
   - Only PRL and RL5 are computed.
+
+## Results (19 Nov, 15:08; numbers verified by the auditor, sidecars OK)
+
+- **Repro gate:** PASS. The KKT re-run matches rows.jsonl within 1.9e-5 dB on 5 crops.
+- **Convergence:** **PRL not converged at TOL 1e-4.** The median relative KKT residual over stages 5–8 is 0.56, against the 1e-2 bar. 11 of 408 stages hit the 500 cap. Caveat: the ratio is normalised by ‖β(z − v)‖, which is small when a stage moves little, so it may overstate; the verdict stands.
+- **Means:** C8 21.02, PRL 22.12, RL5 21.36, GDN 24.74 (seen). Cross-run: §77p P0 = 23.65 on the same crops and input.
+- **Primary:** PRL − C8 = +1.10 dB [+0.74, +1.44], 44/51. The rule is met (CI low > 0).
+- **Wording (auditor):** "PRL as run (a partially solved Poisson prox, early-stopped EM from the denoiser output) beats C8 by +1.10 [+0.74, +1.44], 44/51, with a 27% lower echo median (39/51). Whether the gain comes from the Poisson likelihood or from the under-solved data step is not separated."
+  - PRL is not called the better data step.
+  - The dark-crop over-trust would also be masked by under-solving, so "not seen" is not evidence against it.
+- **Echo median:** C8 6.9e-4, PRL 5.0e-4, RL5 6.8e-4, GDN 2.3e-4. PRL < C8 on 39/51.
+- **σ split:** high σ +0.72 (19/25), low σ +1.46 (25/26).
+- **ȳ split:** dark +1.49 (25/26), bright +0.69 (19/25).
+- **Next:** §77z (MPS first). Arms:
+  - PRLc: PRL stopped at relative KKT < 1e-2, cap 5000;
+  - CGi: current8's CG with PRL's stopping rule, the inexact-solve control.
+  - **Poisson credit** requires PRLc − C8 CI low > 0 AND PRLc − CGi CI low > 0. CGi ≈ PRL means the gain is regularisation by under-solving.

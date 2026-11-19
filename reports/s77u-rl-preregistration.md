@@ -61,3 +61,13 @@ Committed before any cited output. A one-crop mechanics smoke ran first (CPU, sc
 - **Change:** the script now also saves display-encoded PNGs (r_gyroblur_real.encode, the R20 convention) for input 0 (the GDN render, exact H): sharp, y, K0, K10, PNPRL, C8, PNPRL_ots, with a shasum -c sidecar per crop.
 - Nothing else changed. The relaunch writes a fresh `benchmarks/s77u-rl/`.
 - **Visual review:** descriptive, labelled (not blind), for the user's ringing and ghosting judgement. It changes no rule.
+
+## Deviation U-D2 (19 Nov, ~12:50): stopped by the user after 16 crops, no stats
+
+- **User:** "you can stop you current run", after the interim visual review of the first 12 crops (labelled page, user-requested).
+- **Interim visual reading, descriptive** (12 crops, the user and Claude; not a preregistered reading):
+  - C8 (CG + pretrained DRUNet) shows coloured noise "confetti" and streak ghosts on most crops;
+  - PNPRL_ots (5 RL steps per stage + the same DRUNet) shows almost no noise explosion but is under-deblurred, with rainbow fringes at the coverage border;
+  - K0 (§77p) is best on 11 of 12.
+- **Status:** §77u is closed, with no statistics computed. Rows and images for 16 crops are kept in `benchmarks/s77u-rl/`.
+- **Follow-up:** §77x, an RL iteration sweep with the pretrained DRUNet. User: "RL+pretrained DRUNet with more than 5 iterations is worth trying, as it almost doest exhibit explosions".

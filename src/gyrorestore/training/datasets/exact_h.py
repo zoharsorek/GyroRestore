@@ -17,6 +17,7 @@ The data mask is then support ∧ support(H′) ∧ ¬light_y; `support` (the lo
 
 from __future__ import annotations
 
+import os
 import random
 from dataclasses import replace
 from pathlib import Path
@@ -31,7 +32,9 @@ from gyrorestore.operator import MotionBlur
 from gyrorestore.pnp import blind_sigma
 
 FLOOR = 0.005  # current8's blind-σ floor
-GYRO_ROOT = Path("/Volumes/PortableSSD/Zohar Research/repo-data/GyroBlur-Synth")
+GYRO_ROOT = Path(
+    os.environ.get("GYRO_ROOT", "/Volumes/PortableSSD/Zohar Research/repo-data/GyroBlur-Synth")
+)
 FRAME = (720, 1280)  # S frame (height, width): the perturbation's pivot range
 POSES = 81
 LIGHT, LIGHT_RADIUS = 0.98, 3  # s_fair_eval.light_y
@@ -74,6 +77,8 @@ class ExactHCrops(Dataset):
 
     def __getitem__(self, i: int) -> dict:
         rec = torch.load(self.pool / f"{self.cases[i]:06d}.pt", weights_only=True)
+        rec = {k: v.float() if torch.is_tensor(v) and v.dtype == torch.float16 else v  # slim pack
+               for k, v in rec.items()}  # fmt: skip
         draw = 0 if self.fixed else self.loads[i]
         self.loads[i] += 1
         rng = np.random.default_rng([self.seed, self.cases[i], draw])

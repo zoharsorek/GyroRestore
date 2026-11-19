@@ -74,3 +74,17 @@ def predict(model, image, field):
     if not result.isfinite().all():
         raise ValueError("nonfinite GyroDeblurNet output")
     return result
+
+
+def gdn_field(op, shape):
+    """GyroDeblurNet's 16-channel field from 9 equally spaced poses of the same exposure."""
+    poses = torch.linalg.inv(op.homographies.cpu().double())  # GDN maps the other way (checked)
+    idx = torch.linspace(0, len(poses) - 1, 9).round().long()
+    h, w = shape
+    ys, xs = torch.meshgrid(torch.arange(0, h, 2.0, dtype=torch.float64),
+                            torch.arange(0, w, 2.0, dtype=torch.float64),
+                            indexing="ij")  # fmt: skip
+    src = torch.stack([xs, ys, torch.ones_like(xs)], -1)
+    moved = torch.einsum("kij,hwj->khwi", poses[idx], src)
+    pts = moved[..., :2] / moved[..., 2:]
+    return torch.cat([pts[i + 1] - pts[i] for i in range(8)], -1).permute(2, 0, 1).float()

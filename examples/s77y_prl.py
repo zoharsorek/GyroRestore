@@ -30,26 +30,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-TOL, MAX_ITERS, EPS = 1e-4, 500, 1e-6
-
-
-def prl_stage(z, y, op, m3, v, beta, s, a):
-    """One penalised-EM prox solve from z; returns the solution and the iteration count."""
-    z, n = z.clamp_min(EPS), 0
-    while n < MAX_ITERS:
-        n += 1
-        e = op.adjoint(m3 * y / op.forward(z).clamp_min(EPS))
-        b = a / s - beta * v
-        c = z * e / s
-        root = torch.sqrt(b.square() + 4 * beta * c)
-        # the positive root without cancellation: 2c/(b + √·) when b > 0 (small β: the RL limit)
-        new = torch.where(b > 0, 2 * c / (b + root).clamp_min(EPS), (root - b) / (2 * beta))
-        new = new.clamp_min(EPS)
-        change = float((new - z).norm() / z.norm().clamp_min(EPS))
-        z = new
-        if change < TOL:
-            break
-    return z, n
+from gyrorestore.prl import EPS, MAX_ITERS, TOL, prl_stage  # noqa: F401, E402
 
 
 def pnp_prl(y, op, m3, den, sigma):

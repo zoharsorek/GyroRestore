@@ -1,0 +1,91 @@
+# §77ab pre-registration: penalised RL + learned residual + frozen pretrained DRUNet (19 Nov 2026)
+
+This file is committed before any cited output.
+
+**User (19 Nov):**
+- "continue with RL+pretrained DRUNet and train the residual. I think the residual should inject it's output to the solver's output (sum or subtract) and only then the denoiser step. to sum this: solver -> residual -> denoiser."
+- "the residual NN inputs (in inference) should be consistent or satisfy cases of real images, when we have no reference".
+
+## Model (`src/gyrorestore/prl_residual.py`)
+
+Per DPIR stage k (8 stages, `pnp.schedule(σ, 8)`):
+
+  v_k → PRL prox (§77y, unchanged: TOL 1e-4, cap 500, no gradient) → z_k → z_k + R(f_k) → DRUNet(σ_k) → v_{k+1}
+
+- **R:** one RefineHead (NAFNet U-Net, width 32, enc (1,1,2,2), mid 2), shared across stages. Its last conv is zero-initialised, so at init the chain is exactly §77y's PRL + pretrained DRUNet. Its output is a signed correction, which covers both "sum" and "subtract".
+- **Denoiser:** the off-the-shelf color DRUNet (sha-checked), gamma wrap, **frozen**. Only R trains.
+- **Inputs f_k:** z_k, y, the y-space residual M(y − H′z_k), the light mask (y ≥ 0.98), the data mask, GyroDeblurNet's 16-channel field of H′, and log σ_k.
+  - The back-projected residual Hᵀ(·) is excluded: at convergence it equals β(z − v), so it is redundant.
+
+## Inference-available inputs only (hard requirement, user)
+
+Every feature is computed by the same code in training and on real images, from y and the model operator only.
+
+| Input | Training | Real (R20) |
+|---|---|---|
+| H′ (solver, residual, field) | **perturbed** gyro: `perturb.sample(dr=True)`, the §77r machinery, `perturbed_share` 1.0 (perturb keeps its own ~20% clean draws) | §70's measured-gyro operator |
+| y | the rendered GyroDeblurNet recipe (from the world's H) | the photo |
+| data mask | support ∧ support(H′) ∧ ¬light_y(y) | §70 data_support = support ∧ ¬light_y |
+| light channel | from y | from y |
+| σ | blind estimate, floored at 0.005 | blind estimate, floored at 0.005 (**not** §70's 0.03) |
+
+- The rendering H, the renderer's saturation mask and x are never inputs. x and the exact support are used for the loss only.
+- `consistent_share` is 0: no y = Hx samples, since real images are never consistent.
+
+## Training (`configs/s77ab/residual.py`, Lightning)
+
+- **Data:** the §77p pool (the §77w corpus source): 400 train ids, 8 val ids (fixed draws, seed 1, same perturbation mixture), 256², one sample per step.
+- **Loss:** the mean over the 8 stages of L1 to x on support ∧ the central 192.
+  - PRL carries no gradient, so without a loss on every stage only the last stage's R would learn. The final image's loss is one of the 8 terms.
+- **Optimiser:** AdamW, lr 2e-4, warmup 100, clip 0.5.
+- **Stopping:** val every 100 steps, EarlyStopping on val image_l1 with patience 6, cap 1500 steps, 4 h wall cap.
+- **Compute:** one Colab L4.
+  - MPS smoke: about 45 s/step; L4 not yet measured.
+  - A 10-step L4 smoke comes first and sets the expected quote.
+  - **Worst case:** (0.15 h pre-start + 4 h cap + 0.25 h backstop) × 1.7 ≈ **7.5 units**. The user's go is needed.
+
+## Evaluation (Mac, MPS)
+
+**51 §77o-b crops, input 0** (GyroDeblurNet render, exact H; blind σ).
+- **Primary:** RES − PRL in display PSNR, with a cluster bootstrap CI over the 11 groups and wins out of 51.
+  - RES is better if CI low > 0, worse if CI high < 0; otherwise no difference is shown.
+  - PRL is §77y's stored row (same inputs and code; repro-checked on 1 crop within 1e-4 dB).
+- **Context:** C8, §77p P0 23.65, GyroDeblurNet 24.74 (it has seen these crops).
+- **Secondary:** echo median per arm, and the count of crops where RES's echo is below PRL's.
+
+**Perturbed-gyro check:** the same crops with a perturbed H′ (seeded, fixed now: `perturb.sample(dr=True)`, `Random(f"s77ab-eval-{case}")`). Reported as RES − PRL; descriptive.
+
+**R20:** a labelled page in a new directory; the §77y and §77aa pages stay untouched.
+- Columns: y | C8 (§70 stored) | PRL (§77y, σ 0.03) | RES (blind σ) | P0B | GyroDeblurNet.
+- The note states the σ difference.
+- No NR metric and no tuning. A decision needs the blind pairwise check.
+
+## Next arm, decided now (user)
+
+**§77ac:** fine-tune the DRUNet inside the PRL chain instead of CG. This is the §77p recipe with PRL, without R.
+- It gets its own prereg, which states the same no-gradient-through-PRL, per-stage loss design and the same inference-available rules.
+
+## Code
+
+- **New:** `src/gyrorestore/prl_residual.py`, `training/lightning_modules/prl_residual_module.py`, `training/configs/s77ab/residual.py`, `tests/test_prl_residual.py`.
+  - The test checks that the zero-init chain equals plain PRL, that R gets a gradient, and that the DRUNet stays frozen.
+- **Moved, unchanged:** `prl_stage` into `gyrorestore/prl.py`, and `gdn_field` into `gyrorestore/gyrodeblur.py`. The examples re-export both; the §77y test passes.
+
+## Amendment AB1 (19 Nov, auditor; before any training or eval)
+
+- **Loss weights:** w_k ∝ k (sum 1) replaces the equal mean.
+  - The early high-σ stages are DPIR intermediates, so the final stage dominates while early stages still get signal.
+- **Collapse watch:** ‖R_k‖/‖z_k‖ per stage is logged at every val. If the final-stage ratio is below 1%, the run is reported as "collapsed".
+- **Primary moved to the perturbed gyro.** It is now RES − PRL at the seeded eval perturbation (`perturb.sample(dr=True)`, `Random(f"s77ab-eval-{case}")`). PRL is recomputed at the same H′, since it is not in §77y's rows.
+  - **Input 0 (exact H) becomes a non-inferiority guard:** RES − PRL must have CI high > −0.3 dB; otherwise the readout says "RES hurts when H is exact".
+  - The training and eval perturbations come from the same distribution. This is in-distribution, an upper bound for real images.
+- **Field coordinates:** the pool crops' homographies are the crop-conjugated ones (`hprime.crop_op`, "in the crop's pixel frame"). The displacement field at crop pixel p therefore equals the full-frame field at p + (top, left). R20's operator is full-frame, so there is no field shift.
+- **Shared code:** the light mask (`exact_h.light_y`), the blind σ (`pnp.blind_sigma`, `exact_h.FLOOR`) and the light channel (`refine.SATURATED`, inside the model) are the same functions on R20 as in training.
+  - R20's data mask is recomputed with them: geometric support ∧ ¬light_y.
+  - The colour convention is the PRL chain's linear RGB, the same as §77y R20.
+- **Caveat, FFT scale:** the FFT block sees 256² in training and full frames on R20.
+  - **Preregistered fallback:** if R20 looks off, run R tiled (256² tiles, overlap 256 → stride 128, mean blending) and show both, labelled.
+- **Power:** if early stopping fires before step 600, or the cap binds while val is still improving, the readout says "under-trained at cap", not "the residual doesn't help".
+  - Batch stays 1: every sample has its own H, and gradient accumulation would add no samples per hour.
+- **Repro after the code move:** `s77y_diag kkt` on crop 4923 matches §77y's rows to 0.0 dB; the §77y test passes.
+- **Cost:** priced from the L4 smoke. Worst case = (0.15 + backstop) × 1.7, with backstop ≥ cap + upload + setup + sync. Training needs the user's go.

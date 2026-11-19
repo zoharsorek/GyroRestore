@@ -29,6 +29,7 @@ from s68_controls import NOISE_SIGMA, measures  # noqa: E402
 
 from gyrorestore import gyrodeblur  # noqa: E402
 from gyrorestore.drunet import COLOR_CHECKPOINT_SHA256, gamma_denoise, load_drunet  # noqa: E402
+from gyrorestore.gyrodeblur import gdn_field  # noqa: E402, F401  (moved; re-exported)
 from gyrorestore.operator import MotionBlur  # noqa: E402
 from gyrorestore.pnp import schedule  # noqa: E402
 from gyrorestore.solver import conjugate_gradient  # noqa: E402
@@ -130,20 +131,6 @@ def decompose(error, score, support, op, rho, shape, device):
                                enrichment=share / expect if expect else None)  # fmt: skip
     return dict(l_max_px=l_max, boundary_fraction=f_b, boundary_energy_share=e_b / (e_b + e_nb),
                 bands=rows)  # fmt: skip
-
-
-def gdn_field(op, shape):
-    """GyroDeblurNet's 16-channel field from 9 equally spaced poses of the same exposure."""
-    poses = torch.linalg.inv(op.homographies.cpu().double())  # GDN maps the other way (checked)
-    idx = torch.linspace(0, len(poses) - 1, 9).round().long()
-    h, w = shape
-    ys, xs = torch.meshgrid(torch.arange(0, h, 2.0, dtype=torch.float64),
-                            torch.arange(0, w, 2.0, dtype=torch.float64),
-                            indexing="ij")  # fmt: skip
-    src = torch.stack([xs, ys, torch.ones_like(xs)], -1)
-    moved = torch.einsum("kij,hwj->khwi", poses[idx], src)
-    pts = moved[..., :2] / moved[..., 2:]
-    return torch.cat([pts[i + 1] - pts[i] for i in range(8)], -1).permute(2, 0, 1).float()
 
 
 def run_case(case, dev, dru, gdn, out):

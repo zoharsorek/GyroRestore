@@ -96,3 +96,10 @@ Every feature is computed by the same code in training and on real images, from 
   - If the median step exceeds 20 s, the training is skipped.
   - Expected about 7.5 units, ceiling about 8.5: backstop 4.85 h + 0.15 h pre-start, × 1.7.
 - **Job:** `jobs/s32_fast/job_s77ab.sh` with `s77ab.json`. The data is a slim fp16 copy of the pool (`hx` dropped) plus the gyro stream: `benchmarks/s77ab-residual/data.tar`.
+
+## L4 timing smoke (19 Nov, 23:41–23:54; about 0.4 units)
+
+- **Measured:** median 20.7 s/step over 6 train steps (11–27 s); peak memory 9.6 GB.
+- **Gate:** the stop rule (> 20 s) fired as written. Training was not started, and the VM was released at JOB_DONE.
+- **Outputs:** SSD `benchmarks/s77ab-residual/run/` (timing.log, job.log, with sidecars).
+- **Implication:** about 690 steps fit in 4 h. That is above the auditor's 600-step under-training line, but thin. A relaunch needs a fresh user decision.

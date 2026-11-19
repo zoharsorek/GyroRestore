@@ -73,3 +73,7 @@ At stage 1 of the §77p chain, under a wrong H′, does the y-space residual r�
 - **Cost:** inference only, about 10 min on MPS for 51 crops (smoke: ~4 s preparation plus ~4 s fitting per crop). Location (Mac or VM) is per the user's decision.
 - **Script:** `examples/s77v_ghostgate.py`.
 - **Outputs:** SSD `benchmarks/s77v-ghostgate/` (rows.jsonl, claims.json, sha256 sidecars).
+
+## Status (19 Nov): PARKED by the user, never run
+
+The user replaced this gate with a better-aimed question: the non-gyro distortions δ = y_GDN-recipe − H·x under the exact gyro (§77w). No full run happened. The only outputs were the scratchpad mechanics smokes, never cited.

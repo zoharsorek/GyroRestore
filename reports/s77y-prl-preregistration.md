@@ -74,3 +74,13 @@ The 51 §77o-b crops, input 0 (the GDN render, exact H).
 - **Convergence diagnostic** (not logged by the running job): after the run, on the first 5 eval crops in processing order, PRL is re-run and every stage's relative KKT residual at stop is logged: ‖a/s − e·z_t/(s·z) + β(z − v)‖ / (‖β(z − v)‖ + ε).
   - If the median on late stages (5–8) exceeds 1e-2, the readout says "PRL not converged at TOL 1e-4".
   - This is descriptive and does not change the primary.
+
+## Amendment Y2 (19 Nov, before any R20 output): R20 visual comparison
+
+- **User:** "can we run this also on the real small testset we use for our comparison? this is where we saw the ghosting clearly".
+- **What runs:** the 20 R20 scenes, with §70's inputs, their H, the data_support mask and the global real σ = 0.03, the same settings as §70's current8.
+- **Arms:** y, C8 (recomputed with the PRL settings), PRL, RL5 and GDN (§70's cached output).
+- **Repro check:** the max |Δ| (uint8) between the recomputed C8 and §70's stored eight_tight, per scene.
+- **Output:** display-encoded PNGs with sidecars and a labelled page (not blind).
+- **Descriptive only:** no rating, no NR metric, no reading rule. A later decision would need the blind pairwise check (§77x X1).
+- **Order:** it runs on MPS after the §77y diagnostics, one MPS job at a time; a 1-scene smoke comes first.

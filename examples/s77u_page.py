@@ -23,8 +23,10 @@ COLUMNS = (
 
 def build(run, columns=COLUMNS, title="§77u: CG vs Richardson–Lucy data step"):
     """run/images/<case>/*.png + run/rows.jsonl (§77u rows nest input 0 under "0") → index.html."""
-    rows = {r["case"]: r for r in map(json.loads, (run / "rows.jsonl").read_text().splitlines())}
-    cases = sorted(int(p.name) for p in (run / "images").iterdir() if p.is_dir())
+    lines = (run / "rows.jsonl").read_text().splitlines()
+    rows = {str(r["case"]): r for r in map(json.loads, lines)}
+    dirs = [p.name for p in (run / "images").iterdir() if p.is_dir()]
+    cases = sorted(dirs, key=lambda n: (int(n) if n.isdigit() else 0, n))  # "002" stays "002"
     head = "".join(f"<th>{html.escape(t)}</th>" for _, t in columns)
     body = []
     for c in cases:

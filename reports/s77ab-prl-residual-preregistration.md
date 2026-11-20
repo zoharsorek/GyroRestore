@@ -111,3 +111,10 @@ Every feature is computed by the same code in training and on real images, from 
 - **Expected:** about 870 steps; about 9 units. **Ceiling:** (5.7 h backstop + 0.15 h pre-start) × 1.7 ≈ **10 units**.
 - **Reading note (auditor, before training):** the 5 h wall cap, not the 1500-step cap, is the expected stop. If early stopping has not fired when the wall cap hits, the readout says "stopped by wall cap at step N, patience not exhausted → possibly under-trained", whatever N is. A FAIL then reads "residual not shown to help at this budget", never "doesn't help".
 - **Sync:** the best checkpoint and metrics.csv must reach the SSD (run2/, with sidecars) before VM release; the watcher pulls all of /content/out at JOB_DONE.
+
+## Relaunch B attempt 1 (20 Nov, 06:41–≈07:00; about 0.5 units): failed before training
+
+- **Timing:** median 20.9 s/step, the same as before; the 30 s check passed.
+- **Training:** stopped at start with `RuntimeError: a GPU run needs training.cost_cap`. The config carried `cost_cap: None`, and the runner checks it only on CUDA, so the MPS smoke could not catch it. No training step ran.
+- **Fix:** the config now records the user's ceiling, `cost_cap {units 10, units_per_hour 1.7}` (record only; the runner builds no CostGuard from it). The other CUDA-only runner check, a dirty tree, does not apply: the VM's code is a git archive.
+- **Outputs:** SSD `run2/` (job.log, timing.log, launch.json).

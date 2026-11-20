@@ -37,7 +37,8 @@ def get_config() -> ConfigDict:
         "monitor": "val/loss/image_l1", "monitor_mode": "min", "save_top_k": 1,
         "last_every_n_epochs": 1, "loss_plot": False, "val_image_pairs": None,
         "max_epochs": STEPS // PER_EPOCH, "check_val_every_n_epoch": 1, "deterministic": "warn",
-        "gradient_clip": CLIP, "cost_cap": None, "log_every_n_steps": 10,
+        "gradient_clip": CLIP, "log_every_n_steps": 10,
+        "cost_cap": {"units": 10.0, "units_per_hour": 1.7},  # user, 20 Nov: "B, go" (≈10 u)
         "optim": {"cls": "torch.optim:AdamW", "lr": LR, "weight_decay": 0.0},
         "scheduler": {"cls": SCHEDULER, "warmup": WARMUP, "floor": 0.0},
     })  # fmt: skip

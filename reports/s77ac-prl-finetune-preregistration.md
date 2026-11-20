@@ -99,3 +99,10 @@ The training signal is therefore "denoise this PRL output at σ_k toward x", per
 - **PRL stop rule:** identical in training and eval (TOL 1e-4, cap 500), and unconverged by design. FT therefore learns to clean partially solved PRL iterates.
 - **Stopping-question wording:** "both fail" counts only if early stopping fired in both runs. It is then written as "evidence toward the user's stopping question", never as meeting the condition. A wall-cap stop with patience left reads "possibly under-trained".
 - **Scheduling:** §77ab and §77ac are independent, so parallel L4s are allowed. The go request offers parallel vs sequential, with each run's ceiling and the sum (about 20 units).
+
+## Code and smoke (20 Nov, before any GPU run)
+
+- `PrlResidual(prior, head=None, train_prior=True)`. The module logs `val/prior_drift`. Config: `configs/s77ac/finetune.py` (§77ab's config, head None, train_prior, lr 1e-5).
+- **Test:** at init (an identity prior) the fine-tune chain equals plain PRL to 1e-6, and the prior gets a gradient.
+- **MPS smoke** (never cited): 6 steps run cleanly; drift 3e-5; 32.6 M trainable parameters.
+- **Job:** the shared `job_s77ab.sh`, with `jobs/s32_fast/s77ac.json` (config module, SSD `s77ac-prl-finetune/run`) and the same CUDA preflight. Ceiling ≈ 10.3 units.

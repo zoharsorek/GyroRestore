@@ -29,6 +29,6 @@ for f in "${FILES[@]}" code.sha; do
 done
 printf 'import subprocess\nprint(subprocess.run(%s, shell=True, capture_output=True, text=True).stdout)\n' \
   "\"${JOIN}cd /content && sha256sum -c code.sha\"" > "$P/check.py"
-OK=$(perl -e 'alarm 180; exec @ARGV' colab exec -s "$S" --timeout 160 -f "$P/check.py" 2>&1 | grep -c ": OK$" || true)
+OK=$(perl -e 'alarm 420; exec @ARGV' colab exec -s "$S" --timeout 400 -f "$P/check.py" 2>&1 | grep -c ": OK$" || true)
 [ "$OK" = ${#FILES[@]} ] || { echo "UPLOAD_FAIL $OK/${#FILES[@]} verified"; exit 1; }
 echo "UPLOAD_OK $C $OK files"

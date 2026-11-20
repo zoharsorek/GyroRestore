@@ -6,6 +6,9 @@ R is one RefineHead shared by the 8 stages, zero-initialised (the untrained chai
 Every feature is available on a real image (user, 19 Nov): y, the stage's z, the y-space residual
 M(y − H′z), the light mask from y, the data mask, GyroDeblurNet's 16-channel field of the model
 operator H′ (the measured gyro, never the rendering H) and the stage level log σ_k.
+
+019 §77ac: `head=None, train_prior=True` is PRL + a fine-tuned DRUNet (no residual): the same
+forward, the prior trainable, each stage's DRUNet call getting gradient from its own loss only.
 """
 
 import math
@@ -32,15 +35,15 @@ def features(z: Tensor, y: Tensor, residual: Tensor, mask: Tensor, field: Tensor
 
 
 class PrlResidual(nn.Module):
-    def __init__(self, prior: nn.Module, width=32, encoder=(1, 1, 2, 2), decoder=(1, 1, 1, 1),
-                 middle=2):  # fmt: skip
+    def __init__(self, prior: nn.Module, head: dict | None = None, train_prior: bool = False):
+        """head: RefineHead kwargs (width, encoder, decoder, middle), None = no residual."""
         super().__init__()
-        self.prior = prior.eval().requires_grad_(False)  # frozen pretrained DRUNet
-        self.head = RefineHead(width, encoder, decoder, middle, channels=CHANNELS)
+        self.prior = prior.eval().requires_grad_(train_prior)  # §77ab frozen, §77ac fine-tuned
+        self.head = None if head is None else RefineHead(**head, channels=CHANNELS)
 
     def forward(self, y: Tensor, op, mask: Tensor, sigma: float):
         """y C×H×W, op the model operator H′, mask H×W bool → (8 stage outputs, PRL iterations,
-        ‖R_k‖/‖z_k‖ per stage: the collapse watch)."""
+        ‖R_k‖/‖z_k‖ per stage: the collapse watch; empty without a head)."""
         rhos, levels = schedule(sigma, 8)
         y = y.clamp_min(0)
         m3 = mask[None].expand_as(y).to(y.dtype)
@@ -53,10 +56,11 @@ class PrlResidual(nn.Module):
             with torch.no_grad():
                 z, n = prl_stage(v.detach(), y, op, m3, v.detach(), float(rho) / sigma**2, s, a)
                 residual = m3 * (y - op.forward(z))
-            f = features(z, y, residual, mask, field, float(level))
-            r = self.head.correction(f[None])[0]
-            ratios.append(float(r.detach().norm() / z.norm().clamp_min(EPS)))
-            z = z + r
+            if self.head is not None:
+                f = features(z, y, residual, mask, field, float(level))
+                r = self.head.correction(f[None])[0]
+                ratios.append(float(r.detach().norm() / z.norm().clamp_min(EPS)))
+                z = z + r
             v = gamma_denoise(self.prior, z, float(level), sigma_map=False)
             outs.append(v)
             iters.append(n)

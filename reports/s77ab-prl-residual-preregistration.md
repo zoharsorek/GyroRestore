@@ -118,3 +118,14 @@ Every feature is computed by the same code in training and on real images, from 
 - **Training:** stopped at start with `RuntimeError: a GPU run needs training.cost_cap`. The config carried `cost_cap: None`, and the runner checks it only on CUDA, so the MPS smoke could not catch it. No training step ran.
 - **Fix:** the config now records the user's ceiling, `cost_cap {units 10, units_per_hour 1.7}` (record only; the runner builds no CostGuard from it). The other CUDA-only runner check, a dirty tree, does not apply: the VM's code is a git archive.
 - **Outputs:** SSD `run2/` (job.log, timing.log, launch.json).
+
+## Correction to attempt 1's fix (20 Nov, before any relaunch)
+
+- `cost_cap` is **not** record only: `callbacks.build` turns it into a CostGuard.
+  - Its step-100 gate projects the cost over all 1500 steps (21 s × 1500 ≈ 15 units > 10), so it would have stopped the 5 h wall-capped run at step 100.
+  - Found in the §77ac MPS smoke (COST lines).
+- **Now:** `cost_cap {units 8.7, units_per_hour 1.7, gate_step 1e9}`. The projection gate is off, because the Timer already bounds the run. The spend stop (8.7 u ≈ 5.1 h of training) sits just after the 5 h Timer, as a second guard.
+- **Job:** a CUDA runner preflight on `smoke()` (6 steps, 2 val) runs between the timing step and the fit, timeout 10 min. Backstop 5.9 h, so the ceiling is (5.9 + 0.15) × 1.7 ≈ **10.3 units**. Outputs go to `run3/`.
+- **Code:** `PrlResidual(prior, head, train_prior)`. The head kwargs are now a dict (shared with §77ac). The §77ab test passes unchanged in substance, and a §77ab MPS smoke reruns as a regression check.
+- **Regression smoke** (MPS, never cited): runs cleanly. At the first val (step 2, warmup lr ≤ 6e-6) r_ratio/8 is 0.28 and val PSNR is 26.36. The pre-change smoke gave 26.31, so the behaviour is unchanged.
+  - Pre-outro activations average |h| ≈ 1.4, and one Adam step at lr 1e-5 moves r by ≤ ~0.004, so this is early-warmup noise, not a scale bug. No lr change.

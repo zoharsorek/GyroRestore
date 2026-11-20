@@ -1,0 +1,19 @@
+{
+ "job": "job_s77ab.sh",
+ "arm": "s77ac-prl-finetune",
+ "setup_h": 0.25,
+ "pull_h": 0.15,
+ "backstop_h": 5.9,
+ "timeouts_min": {
+  "timing": 10,
+  "preflight": 10,
+  "train": 305
+ },
+ "max_step_s": 30,
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77ac-prl-finetune/run",
+ "mid": "launch.json",
+ "files": {
+  "data.tar": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77ab-residual/data.tar"
+ },
+ "config": "gyrorestore.training.configs.s77ac.finetune"
+}

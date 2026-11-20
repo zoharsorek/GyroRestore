@@ -3,13 +3,14 @@
  "arm": "s77ab-residual",
  "setup_h": 0.25,
  "pull_h": 0.15,
- "backstop_h": 5.7,
+ "backstop_h": 5.9,
  "timeouts_min": {
   "timing": 10,
+  "preflight": 10,
   "train": 305
  },
  "max_step_s": 30,
- "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77ab-residual/run2",
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77ab-residual/run3",
  "mid": "launch.json",
  "files": {
   "data.tar": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77ab-residual/data.tar"

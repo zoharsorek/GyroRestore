@@ -38,7 +38,9 @@ def get_config() -> ConfigDict:
         "last_every_n_epochs": 1, "loss_plot": False, "val_image_pairs": None,
         "max_epochs": STEPS // PER_EPOCH, "check_val_every_n_epoch": 1, "deterministic": "warn",
         "gradient_clip": CLIP, "log_every_n_steps": 10,
-        "cost_cap": {"units": 10.0, "units_per_hour": 1.7},  # user, 20 Nov: "B, go" (≈10 u)
+        # CostGuard: spend stop just past the 5 h Timer (8.5 u); the step-100 projection gate is off
+        # (it projects all 1500 steps, ≈15 u, and would stop a wall-capped run at step 100)
+        "cost_cap": {"units": 8.7, "units_per_hour": 1.7, "gate_step": 10**9},
         "optim": {"cls": "torch.optim:AdamW", "lr": LR, "weight_decay": 0.0},
         "scheduler": {"cls": SCHEDULER, "warmup": WARMUP, "floor": 0.0},
     })  # fmt: skip

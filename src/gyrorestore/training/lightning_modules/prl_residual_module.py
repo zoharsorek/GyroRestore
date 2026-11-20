@@ -4,6 +4,9 @@ gradient, so each stage's output gets its own image loss (deep supervision; othe
 last stage's residual would learn): image_l1 = Σ_k w_k L1_k to the sharp crop on support ∧ the
 central box, w_k ∝ k (auditor: early high-σ stages are DPIR intermediates, the final dominates).
 val/psnr is the final stage's display PSNR on the same region.
+
+019 §77ac: `model.train_prior` with no `model.head` fine-tunes the DRUNet instead (same chain,
+same loss); val/prior_drift = ‖θ − θ0‖/‖θ0‖ (auditor: reported if > 10% at the first val).
 """
 
 from __future__ import annotations
@@ -34,7 +37,11 @@ class PrlResidualLightningModule(BaseLightningModule):
         cfg = config.model
         prior = load_drunet(Path(cfg.drunet.checkpoint), expected_sha256=cfg.drunet.sha256,
                             channels=3, device=torch.device("cpu"))  # fmt: skip
-        self.model = PrlResidual(prior, **cfg.head)
+        head = dict(cfg.head) if cfg.get("head") is not None else None
+        self.model = PrlResidual(prior, head, train_prior=cfg.get("train_prior", False))
+        if self.model.head is None:  # θ0, for the drift watch (not saved in checkpoints)
+            flat = torch.cat([p.detach().flatten() for p in prior.parameters()])
+            self.register_buffer("theta0", flat, persistent=False)
         self.loss_fns = nn.ModuleDict()
         self.loss_weights = {"image_l1": 1.0}
         self.inner = cfg.loss_inner
@@ -65,3 +72,9 @@ class PrlResidualLightningModule(BaseLightningModule):
 
     def validation_step(self, batch: dict, batch_idx: int) -> Tensor:
         return self._step(batch, "val")
+
+    def on_validation_epoch_end(self) -> None:
+        if self.model.head is None:
+            flat = torch.cat([p.detach().flatten() for p in self.model.prior.parameters()])
+            drift = (flat - self.theta0).norm() / self.theta0.norm()
+            self.log("val/prior_drift", float(drift), batch_size=1)

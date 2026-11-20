@@ -9,7 +9,7 @@
   "train": 305
  },
  "max_step_s": 30,
- "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77ab-residual/run",
+ "ssd_out": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77ab-residual/run2",
  "mid": "launch.json",
  "files": {
   "data.tar": "/Volumes/PortableSSD/Zohar Research/benchmarks/s77ab-residual/data.tar"

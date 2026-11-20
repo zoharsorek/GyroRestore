@@ -88,3 +88,14 @@ The training signal is therefore "denoise this PRL output at σ_k toward x", per
 
 - SSD `benchmarks/s77ac-prl-finetune/` (run logs, metrics.csv, best checkpoint, eval rows, R20 page; sidecars).
 - Weights go to `~/thesis/weights/s77ac-prl-finetune/`.
+
+## Amendment AC1 (20 Nov, auditor; before any code or run)
+
+- **lr:** 1e-5, no grid. A val grid would mean 3+ runs at about 10 units each. Per-stage gradients give θ the sum of 8 terms, a magnitude comparable to §77p's.
+- **Drift guard:** if ‖θ − θ0‖/‖θ0‖ exceeds about 10% at the first val, it is reported. No relaunch without the user.
+- **Schedule MLP:** stays out (one change). FT vs P0 is descriptive only: P0 differs in three ways (CG data step, through-solver gradients, schedule MLP).
+- **CBSD68: the user decides.** It is recorded as fetched for this prior-preservation flag, but also as sealed (11 Nov). The question goes into the go request.
+  - Default if unanswered: the flag runs on the 8 §77p val ids' sharp x at σ 15/25/50, labelled "in-domain prior check, not OOD".
+- **PRL stop rule:** identical in training and eval (TOL 1e-4, cap 500), and unconverged by design. FT therefore learns to clean partially solved PRL iterates.
+- **Stopping-question wording:** "both fail" counts only if early stopping fired in both runs. It is then written as "evidence toward the user's stopping question", never as meeting the condition. A wall-cap stop with patience left reads "possibly under-trained".
+- **Scheduling:** §77ab and §77ac are independent, so parallel L4s are allowed. The go request offers parallel vs sequential, with each run's ceiling and the sum (about 20 units).

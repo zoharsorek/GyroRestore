@@ -52,3 +52,10 @@ Plain masked Richardson–Lucy with the gyro operator, and no denoiser at any po
 ## Outputs
 
 SSD `benchmarks/s77ad-rl-r20/`: select.json, rows.jsonl, images/ with index.html, and sidecars.
+
+## Amendment AD1 (20 Nov, before any R20 output)
+
+- **First selection:** grid {10, 20, 50, 100, 200}. N* = 10, at the grid's lower edge: the mean falls monotonically (22.76, 21.82, 19.61, 17.68, 15.82 dB), and 28/32 samples order 10 > 20.
+  - A boundary optimum is not a selection. Kept as `select-grid1.json`.
+- **Change:** the grid becomes {1, 2, 3, 5, 7, 10, 20, 50}, with the same rule, tie and weak threshold. y itself (N = 0) is reported for context.
+- **If N* is again at the lower edge (1):** that is reported as "plain RL does not beat ~1 iteration on dev", and the R20 column uses N = 1 with that note.

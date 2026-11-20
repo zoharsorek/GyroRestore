@@ -25,7 +25,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-GRID, TIE = (10, 20, 50, 100, 200), 0.1
+GRID, TIE = (1, 2, 3, 5, 7, 10, 20, 50), 0.1  # AD1: extended down (N* = 10 was the edge)
 BENCH = Path("/Volumes/PortableSSD/Zohar Research/benchmarks")
 S77X, S77Y = BENCH / "s77x-rl-sweep", BENCH / "s77y-r20"
 
@@ -68,13 +68,14 @@ def do_select(args):
             m3 = (support & ~light_y(y))[None].expand_as(y).float().to(dev)
             with torch.no_grad():
                 path = rl_path(y.to(dev), op, m3, GRID)
-            row = dict(case=case, draw=k, C8=ref[(case, k)]["C8"], RL5=ref[(case, k)]["n5"])
+            row = dict(case=case, draw=k, C8=ref[(case, k)]["C8"], RL5=ref[(case, k)]["n5"],
+                       y=disp_psnr(y, x, inside & support))  # fmt: skip
             row |= {f"n{n}": disp_psnr(v, x, inside & support) for n, v in path.items()}
             rows.append(row)
             print("VAL", case, k, {n: round(v, 2) for n, v in row.items() if n[0] == "n"},
                   flush=True)  # fmt: skip
     arms = [f"n{n}" for n in GRID]
-    means = {n: float(np.mean([r[n] for r in rows])) for n in (*arms, "C8", "RL5")}
+    means = {n: float(np.mean([r[n] for r in rows])) for n in (*arms, "C8", "RL5", "y")}
     order = sorted(arms, key=lambda n: -means[n])
     best = order[0]
     if means[order[0]] - means[order[1]] <= TIE:

@@ -25,25 +25,30 @@ from gyrorestore.refine import SATURATED, RefineHead
 CHANNELS = 3 + 3 + 3 + 1 + 1 + 16 + 1
 
 
-def features(z: Tensor, y: Tensor, residual: Tensor, mask: Tensor, field: Tensor, level: float):
-    """C×H×W z, y, residual; H×W bool data mask; 16×H/2×W/2 field → CHANNELS×H×W."""
+def features(z: Tensor, y: Tensor, residual: Tensor, mask: Tensor, field: Tensor, level: float,
+             scale: tuple[float, float, float] = (1.0, 0.0, 1.0)):  # fmt: skip
+    """C×H×W z, y, residual; H×W bool data mask; 16×H/2×W/2 field → CHANNELS×H×W.
+    scale = (F, m, s): field / F and (log σ_k − m)/s, fixed constants (§77ab AB2)."""
     light = (y >= SATURATED).any(0, keepdim=True).to(y.dtype)
-    up = field.to(y.dtype).repeat_interleave(2, -2).repeat_interleave(2, -1)
+    up = (field.to(y.dtype) / scale[0]).repeat_interleave(2, -2).repeat_interleave(2, -1)
     up = up[..., : y.shape[-2], : y.shape[-1]]
-    lev = torch.full_like(light, math.log(level))
+    lev = torch.full_like(light, (math.log(level) - scale[1]) / scale[2])
     return torch.cat([z, y, residual, light, mask[None].to(y.dtype), up, lev])
 
 
 class PrlResidual(nn.Module):
-    def __init__(self, prior: nn.Module, head: dict | None = None, train_prior: bool = False):
-        """head: RefineHead kwargs (width, encoder, decoder, middle), None = no residual."""
+    def __init__(self, prior: nn.Module, head: dict | None = None, train_prior: bool = False,
+                 scale: tuple[float, float, float] = (1.0, 0.0, 1.0)):  # fmt: skip
+        """head: RefineHead kwargs (width, encoder, decoder, middle), None = no residual;
+        scale: the features' fixed (F, m, s)."""
         super().__init__()
+        self.scale = tuple(scale)
         self.prior = prior.eval().requires_grad_(train_prior)  # §77ab frozen, §77ac fine-tuned
         self.head = None if head is None else RefineHead(**head, channels=CHANNELS)
 
     def forward(self, y: Tensor, op, mask: Tensor, sigma: float):
         """y C×H×W, op the model operator H′, mask H×W bool → (8 stage outputs, PRL iterations,
-        ‖R_k‖/‖z_k‖ per stage: the collapse watch; empty without a head)."""
+        per stage (‖R_k‖/‖z_k‖, mean|R_k|): the collapse watch; empty without a head)."""
         rhos, levels = schedule(sigma, 8)
         y = y.clamp_min(0)
         m3 = mask[None].expand_as(y).to(y.dtype)
@@ -57,9 +62,10 @@ class PrlResidual(nn.Module):
                 z, n = prl_stage(v.detach(), y, op, m3, v.detach(), float(rho) / sigma**2, s, a)
                 residual = m3 * (y - op.forward(z))
             if self.head is not None:
-                f = features(z, y, residual, mask, field, float(level))
+                f = features(z, y, residual, mask, field, float(level), self.scale)
                 r = self.head.correction(f[None])[0]
-                ratios.append(float(r.detach().norm() / z.norm().clamp_min(EPS)))
+                ratios.append((float(r.detach().norm() / z.norm().clamp_min(EPS)),
+                               float(r.detach().abs().mean())))  # fmt: skip
                 z = z + r
             v = gamma_denoise(self.prior, z, float(level), sigma_map=False)
             outs.append(v)

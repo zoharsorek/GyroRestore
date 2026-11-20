@@ -18,13 +18,17 @@ def setup():
 
 def test_zero_init_is_plain_prl_and_head_gets_gradient():
     op, y, mask = setup()
-    model = PrlResidual(Identity(), dict(width=8, encoder=(1, 1), decoder=(1, 1), middle=1))
+    model = PrlResidual(
+        Identity(),
+        dict(width=8, encoder=(1, 1), decoder=(1, 1), middle=1),
+        scale=(22.0, -2.7, 0.68),
+    )
     outs, iters, ratios = model(y, op, mask, 0.03)
     assert len(outs) == 8 and len(iters) == 8 and model.head.intro.in_channels == CHANNELS
     model.head.outro.bias.data.fill_(0.01)
     outs2, _, ratios2 = model(y, op, mask, 0.03)
     assert not torch.allclose(outs[-1], outs2[-1])
-    assert max(ratios) == 0 and min(ratios2) > 0
+    assert max(r for r, _ in ratios) == 0 and min(r for r, _ in ratios2) > 0
     outs2[-1].sum().backward()
     assert model.head.outro.weight.grad is not None
     assert all(p.grad is None for p in model.prior.parameters())

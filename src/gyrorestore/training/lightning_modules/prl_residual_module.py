@@ -38,7 +38,8 @@ class PrlResidualLightningModule(BaseLightningModule):
         prior = load_drunet(Path(cfg.drunet.checkpoint), expected_sha256=cfg.drunet.sha256,
                             channels=3, device=torch.device("cpu"))  # fmt: skip
         head = dict(cfg.head) if cfg.get("head") is not None else None
-        self.model = PrlResidual(prior, head, train_prior=cfg.get("train_prior", False))
+        self.model = PrlResidual(prior, head, train_prior=cfg.get("train_prior", False),
+                                 scale=tuple(cfg.get("scale", (1.0, 0.0, 1.0))))  # fmt: skip
         if self.model.head is None:  # θ0, for the drift watch (not saved in checkpoints)
             flat = torch.cat([p.detach().flatten() for p in prior.parameters()])
             self.register_buffer("theta0", flat, persistent=False)
@@ -63,8 +64,15 @@ class PrlResidualLightningModule(BaseLightningModule):
         kw = dict(on_step=stage == "train", on_epoch=True, batch_size=1)
         self.log(f"{stage}/psnr", display_psnr(outs[-1].detach(), batch["x"], region), **kw)
         self.log(f"{stage}/prl_iters", float(sum(iters)), **kw)
-        for k, ratio in enumerate(ratios, 1):  # ‖R_k‖/‖z_k‖; collapsed if final < 1% (auditor)
+        for k, (ratio, r_abs) in enumerate(ratios, 1):  # collapse: median final ratio < 1% (AB2)
             self.log(f"{stage}/r_ratio/{k}", ratio, on_step=False, on_epoch=True, batch_size=1)
+            self.log(f"{stage}/r_abs/{k}", r_abs, on_step=False, on_epoch=True, batch_size=1)
+        if stage == "val":  # per crop: the median ratio and dark-crop harm are read from these
+            self.log(f"val/psnr_case/{batch['case']}", display_psnr(outs[-1].detach(), batch["x"],
+                     region), on_step=False, on_epoch=True, batch_size=1)  # fmt: skip
+            if ratios:
+                self.log(f"val/r_ratio_case/{batch['case']}", ratios[-1][0], on_step=False,
+                         on_epoch=True, batch_size=1)  # fmt: skip
         return total
 
     def training_step(self, batch: dict, batch_idx: int) -> Tensor:

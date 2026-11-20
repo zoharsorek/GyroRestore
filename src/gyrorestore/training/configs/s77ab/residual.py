@@ -32,6 +32,9 @@ def get_config() -> ConfigDict:
         "drunet": {"checkpoint": DRUNET, "sha256": COLOR_CHECKPOINT_SHA256},
         "head": {"width": 32, "encoder": (1, 1, 2, 2), "decoder": (1, 1, 1, 1), "middle": 2},
         "loss_inner": 192,
+        # AB2 (auditor): fixed input scaling, field / F and (log σ_k − m)/s; F = p99 |field| over
+        # 50 train samples (Random("s77ab-AB2")), m, s over the schedule at their median σ 0.0241
+        "scale": (22.1654, -2.688, 0.6799),
     })  # fmt: skip
     cfg.training = ConfigDict({
         "monitor": "val/loss/image_l1", "monitor_mode": "min", "save_top_k": 1,

@@ -129,3 +129,33 @@ Every feature is computed by the same code in training and on real images, from 
 - **Code:** `PrlResidual(prior, head, train_prior)`. The head kwargs are now a dict (shared with §77ac). The §77ab test passes unchanged in substance, and a §77ab MPS smoke reruns as a regression check.
 - **Regression smoke** (MPS, never cited): runs cleanly. At the first val (step 2, warmup lr ≤ 6e-6) r_ratio/8 is 0.28 and val PSNR is 26.36. The pre-change smoke gave 26.31, so the behaviour is unchanged.
   - Pre-outro activations average |h| ≈ 1.4, and one Adam step at lr 1e-5 moves r by ≤ ~0.004, so this is early-warmup noise, not a scale bug. No lr change.
+
+## Amendment AB2 (20 Nov, auditor; before any training)
+
+**Diagnosis of the smoke's r_ratio 0.28.**
+- It is the mean over the two smoke val crops: crop 0 at 0.003, and crop 5498 at 0.55.
+- Crop 5498 is very dark (mean|z| 0.005, max y 0.28). In absolute terms R is small (max 0.016 at step 6), but there it equals the signal, so the crop's display PSNR fell 28.55 → 24.59 in 6 steps.
+- Cause: the early head output is a near-constant offset, driven by near-constant DC input channels (field |f| 3.7–9.0, log σ_k ≈ −5.3; pre-outro max|h| 8.2).
+- A direct trace confirmed the head is correctly scaled: ‖r‖ is 0 at step 0, then 0.0016, 0.003 and 0.017 after 1, 3 and 10 steps on crop 0.
+
+**Change: fixed input scaling** (hygiene, no result seen).
+- field / F and (log σ_k − m)/s, with F 22.1654, m −2.688, s 0.6799.
+  - F = p99 |gdn_field(H′)| over 50 train-pool samples (`Random("s77ab-AB2")`).
+  - m and s are the mean and std of log σ_k over the 8-stage schedule at those samples' median blind σ, 0.0241.
+- The constants are fixed in the config. They are not per-crop: per-crop standardisation would discard the blur length.
+- y, z and the residual are unchanged.
+
+**Logging.**
+- val/r_abs/k = mean|R_k|, alongside the ratio.
+- The collapse rule now uses the **median over val crops** of the final-stage ratio (< 1%).
+- Per-crop val/psnr_case/<id> and val/r_ratio_case/<id> are logged.
+
+**Readout note.** The linear-space L1 under-weights dark regions relative to display PSNR. This is shared with §77p and kept for comparability.
+
+**Checks.** The init-identity test passes (zero-init R ⇒ plain PRL). The 10-step trace with the new scaling is below.
+- **AB2 10-step trace** (MPS, scratchpad `diag/trace2.py`; own loop with the config's lr warmup and clip; never cited):
+  - Pre-outro max|h|: 1.13 / 1.55 (crop 5499 / 5498), down from 8.2.
+  - Dark crop 5498, display PSNR at steps 0 → 3 → 6 → 10: 28.55 → 28.53 → **28.24** → 27.75. Before AB2 it was 24.59 at step 6 (Lightning smoke; a different sample order, so roughly comparable only).
+  - Dark crop 5498: ratio8 0.087 and mean|r8| 0.0013 at step 6.
+  - Normal crop 5499: within ±0.05 dB, ratio8 0.0015 at step 10.
+  - The dark crop still drifts down early in warmup. That is expected, since linear L1 under-weights it (readout note).

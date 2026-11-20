@@ -5,7 +5,7 @@
  "pull_h": 0.15,
  "backstop_h": 5.7,
  "timeouts_min": {
-  "timing": 15,
+  "timing": 10,
   "train": 305
  },
  "max_step_s": 30,

@@ -109,3 +109,5 @@ Every feature is computed by the same code in training and on real images, from 
 - **Change:** wall cap 4 h → **5 h** (`WALL "00:05:00:00"`, train timeout 305 min). Everything else is unchanged: cap 1500 steps, patience 6, same data, model and loss.
 - **Timing gate:** kept as a pathology check only, raised to 30 s/step (at 30 s, 5 h still fits 600 steps). The 20.7 s measurement already priced this run.
 - **Expected:** about 870 steps; about 9 units. **Ceiling:** (5.7 h backstop + 0.15 h pre-start) × 1.7 ≈ **10 units**.
+- **Reading note (auditor, before training):** the 5 h wall cap, not the 1500-step cap, is the expected stop. If early stopping has not fired when the wall cap hits, the readout says "stopped by wall cap at step N, patience not exhausted → possibly under-trained", whatever N is. A FAIL then reads "residual not shown to help at this budget", never "doesn't help".
+- **Sync:** the best checkpoint and metrics.csv must reach the SSD (run2/, with sidecars) before VM release; the watcher pulls all of /content/out at JOB_DONE.

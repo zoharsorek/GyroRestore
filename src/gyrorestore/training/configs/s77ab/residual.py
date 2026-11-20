@@ -20,7 +20,7 @@ from gyrorestore.training.configs.s32.base import DRUNET, RUNNER, SCHEDULER
 POOL = os.environ.get("S77W_POOL", "/Volumes/PortableSSD/Zohar Research/benchmarks/s77p-prior/pool")
 MODULE = "gyrorestore.training.lightning_modules.prl_residual_module:PrlResidualLightningModule"
 DATA = "gyrorestore.training.datasets.exact_h:ExactHCrops"
-STEPS, PER_EPOCH, WALL = 1500, 100, "00:04:00:00"  # optimizer steps (batch 1), val every 100
+STEPS, PER_EPOCH, WALL = 1500, 100, "00:05:00:00"  # optimizer steps (batch 1), val every 100
 LR, WARMUP, CLIP, PATIENCE = 2e-4, 100, 0.5, 6
 
 

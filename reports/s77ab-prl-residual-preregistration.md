@@ -103,3 +103,9 @@ Every feature is computed by the same code in training and on real images, from 
 - **Gate:** the stop rule (> 20 s) fired as written. Training was not started, and the VM was released at JOB_DONE.
 - **Outputs:** SSD `benchmarks/s77ab-residual/run/` (timing.log, job.log, with sidecars).
 - **Implication:** about 690 steps fit in 4 h. That is above the auditor's 600-step under-training line, but thin. A relaunch needs a fresh user decision.
+
+## Relaunch, option B (user, 20 Nov, verbatim): "B, go"
+
+- **Change:** wall cap 4 h → **5 h** (`WALL "00:05:00:00"`, train timeout 305 min). Everything else is unchanged: cap 1500 steps, patience 6, same data, model and loss.
+- **Timing gate:** kept as a pathology check only, raised to 30 s/step (at 30 s, 5 h still fits 600 steps). The 20.7 s measurement already priced this run.
+- **Expected:** about 870 steps; about 9 units. **Ceiling:** (5.7 h backstop + 0.15 h pre-start) × 1.7 ≈ **10 units**.

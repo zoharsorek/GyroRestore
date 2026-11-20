@@ -59,3 +59,22 @@ SSD `benchmarks/s77ad-rl-r20/`: select.json, rows.jsonl, images/ with index.html
   - A boundary optimum is not a selection. Kept as `select-grid1.json`.
 - **Change:** the grid becomes {1, 2, 3, 5, 7, 10, 20, 50}, with the same rule, tie and weak threshold. y itself (N = 0) is reported for context.
 - **If N* is again at the lower edge (1):** that is reported as "plain RL does not beat ~1 iteration on dev", and the R20 column uses N = 1 with that note.
+
+## Results (20 Nov)
+
+- **Selection (AD1 grid), dev val, 32 samples.** Mean display PSNR:
+
+  | y | N 1 | 2 | 3 | 5 | 7 | 10 | 20 | 50 |
+  |---|---|---|---|---|---|---|---|---|
+  | 22.59 | 23.00 | 23.07 | **23.09** | 23.07 | 22.98 | 22.76 | 21.82 | 19.61 |
+
+  - Context on the same samples: C8 32.93, RL5 33.15.
+  - **N* = 3** by the rule. It is labelled **weak** (20/32 order the top two the same way, below 22): N 1–7 lie within 0.11 dB of each other.
+  - Reading: on dev, plain RL with no prior gains about +0.5 dB over y before noise and ringing take over. The denoiser chains are about 10 dB higher.
+- **R20:** 20/20 scenes at N = 3, about 1 s each. Page: `benchmarks/s77ad-rl-r20/images/index.html`. Every image sidecar verifies (the §77y images and files.sha256 are copies).
+- **Visual look** (scene 033, centre 400², anecdotal, labelled):
+  - plain RL is nearly y: slightly crisper edges, with the same multi-copy text echo;
+  - PRL turns the echo into separated ghost copies;
+  - GDN is clean.
+  - So H plus a Poisson fit on its own does not undo this scene's blur. The echo is in the operator mismatch, not in the prior.
+- Nothing is tuned or chosen on R20.

@@ -1,0 +1,71 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=.88in]{geometry}
+\usepackage{amsmath,booktabs,graphicx,microtype,hyperref}
+\hypersetup{hidelinks,pdftitle={Measured-gyro residual correction for single-image deblurring},pdfauthor={Zohar Sorek}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{.45em}
+\title{Measured-gyro residual correction for single-image deblurring}
+\author{Zohar Sorek}\date{November 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A gyroscope predicts the camera-rotation component of exposure blur, while independently moving objects, clipping and sensor noise also influence the observed image. We use a gyro-derived forward model to refine an initial reconstruction from GyroDeblurNet (GDN). On all 640 released GyroBlur-Synth test frames, a bounded correction followed by three small tree ensembles improves mean PSNR from 27.276 to 27.474 dB and improves PSNR on 629 frames. On 99 real Samsung captures, a gyro-directed luminance finish improves both no-reference metrics over the unfiltered hybrid on 91 scenes. Applying the same finish to GDN gives a mixed comparison on the held-out scenes. On a separate 43-scene GimbalBlur panel, the observed photograph has higher mean PSNR and SSIM than every tested restoration. The benefit of the physical correction depends on the capture protocol and the quality criterion.
+\end{abstract}
+
+\section{From gyro inversion to residual correction}
+Inertial measurements can supply spatially varying blur kernels for handheld cameras~\cite{joshi}. GDN learns to restore an image given a measured motion field~\cite{gdn}. Earlier experiments in this project used a plug-and-play solver with a DRUNet prior. Under a controlled exposure rendered by the same operator used for inversion, that solver exceeded GDN by about 2.3 dB in the noiseless comparison. The advantage disappeared on the dataset's full camera degradation. This motivates a narrower use of the physics: identify a correction to a learned estimate where the measured exposure supports it.
+
+Let $y$ denote observed linear RGB and $x_0$ the compact GDN initializer output. Integrating rotation with camera intrinsics gives a blur operator $H$, an exposure-weighted sum of bilinear warps. On synthetic data we recover nine projective poses from the supplied motion field and reconstruct 81 exposure samples. On real captures we integrate the synchronized angular velocities using the calibrated S22 camera geometry. We compute
+\[
+ s=\frac{H^\top\!\left[M\,\operatorname{clip}(y-Hx_0,-2\sigma,2\sigma)\right]}
+ {\max(H^\top M,0.2)} .
+\]
+Here $M$ excludes invalid exposure support and near-saturated neighborhoods. We estimate $\sigma$ from wavelet detail on usable pixels. Pointwise normalization compensates for differences in backprojected support. The hybrid weights three spatial-frequency bands of $s$ according to local texture, brightness, disagreement and update direction. It retains chroma from the initializer and applies a bounded 7-input, 3-output linear RGB correction.
+\newpage
+
+\section{Two output profiles}
+\textbf{Synthetic fidelity.} Three frozen LightGBM regressors, one per channel, predict the remaining signed error against sharp linear RGB. Each uses 96 trees fitted on training crops. The features combine the initial image, smoothed detail and backprojected residuals. The predicted RGB increment is clipped to $\pm0.05$ on the unit intensity scale. At inference the initializer runs once. A native Apple-silicon timing probe gave median latencies of 436 ms for GDN and 532 ms for the single-pass hybrid with trees. The added correction therefore has a measurable runtime cost.
+
+\textbf{Real-image finish.} The pre-tree hybrid is encoded with display gamma 2.2. We estimate the principal direction of the projected camera trajectory at each location from its covariance. Two luminance updates boost detail along that direction using samples 1.5 pixels to either side. A local contrast weight reduces the update in flat regions; the total brightness change is capped at six 8-bit codes. A grid of 12 sharpening and smoothing settings was scored on 10 calibration captures using the weaker normalized gain in TOPIQ and NIQE. Pooling the 20 development scenes with those 10 selected the same setting.
+
+\section{GyroBlur evaluation}
+\textbf{Synthetic.} All methods receive the released full-recipe blurred image and measured field. We average per-frame RGB PSNR and $7\times7$ SSIM at the native $1280\times720$ resolution after 8-bit linear encoding. The test set was reused in earlier development comparisons. The shared physics and linear correction account for 0.097 dB of the gain, and the trees add 0.101 dB. The final output improves both metrics over GDN on 556/640 frames. Applying the real-image finish to that output costs 0.164 dB on average.
+\begin{center}
+\begin{tabular}{lrr}
+\toprule GyroBlur-Synth, 640 frames & PSNR (dB) $\uparrow$ & SSIM $\uparrow$ \\ \midrule
+Pretrained GDN & 27.2759 & 0.78020 \\
+Hybrid before trees & 27.3733 & 0.78409 \\
+Hybrid with RGB trees & \textbf{27.4740} & \textbf{0.78685} \\
+\bottomrule\end{tabular}
+\end{center}
+
+\textbf{Real.} We evaluate all 99 released GyroBlur-Real-S scenes using the same raw conversion and display encoding for all methods. These captures lack paired sharp references. TOPIQ uses KonIQ weights; NIQE uses MATLAB parameters. The absolute TOPIQ baseline differs from the authors' published value, so comparisons use our paired rerun.
+\begin{center}
+\begin{tabular}{llrr}
+\toprule Scenes & Output & TOPIQ $\uparrow$ & NIQE $\downarrow$ \\ \midrule
+All 99 & Pretrained GDN & 0.3238 & 4.5731 \\
+& Hybrid before sharpening & 0.3188 & 4.5559 \\
+& Hybrid with gyro-directed finish & 0.3560 & 4.2646 \\ \midrule
+Held-out 69 & GDN with the same finish & 0.3603 & 4.4312 \\
+& Hybrid with the same finish & 0.3555 & 4.2551 \\
+\bottomrule\end{tabular}
+\end{center}
+The finished hybrid improves both metrics over unfiltered GDN on 92/99 scenes. Under matched finishing on the 69 scenes excluded from filter fitting, GDN leads on mean TOPIQ and the hybrid leads on mean NIQE. The unfiltered outputs of those scenes had been evaluated previously. Neither score measures user preference or establishes that ringing has been removed.
+\newpage
+
+\section{Transfer and limits}
+On GimbalBlur~\cite{gimbal} we evaluated one aligned JPEG pair per official test scene across three phones. Among the restored outputs, the pre-tree hybrid led on PSNR at 19.306 dB, ahead of GDN at 19.112 dB. The observed photographs reached 21.393 dB and 0.63077 SSIM, exceeding the pre-tree hybrid's 0.56569 SSIM. This supports retaining the observation on this panel. On GyroVD-Syn~\cite{gyrodvd}, a separate historical control on 100 frames from 20 unseen training-split videos reproduced GDN at 28.679 dB and 0.78380 SSIM. The current hybrid has yet to be evaluated on that panel.
+
+\begin{center}
+\includegraphics[width=.85\linewidth]{../benchmarks/paired-results.png}
+\end{center}
+{\small\textbf{Figure 1.} Paired changes on identical inputs. Each histogram uses the comparator in its title. Each point in the real-image panel is one scene; the upper-right quadrant indicates improvement on both metrics. The GyroVD panel describes the historical GDN control.}
+
+\textbf{Conclusion.} The most consistent gain is the synthetic fidelity result. On real S22 captures, sharpening accounts for a substantial part of the improvement in no-reference scores. The matched-filter control and the external JPEG benchmark limit the case for a general real-camera advantage. Per-frame scores, split membership and reproduction commands accompany the \href{https://github.com/zoharsorek/thesis/tree/release/selected-pipelines}{release at commit \texttt{e36ac32}}.
+
+\begin{thebibliography}{3}\small
+\bibitem{joshi} N. Joshi, S. B. Kang, C. L. Zitnick and R. Szeliski. Image deblurring using inertial measurement sensors. SIGGRAPH, 2010.
+\bibitem{gdn} H. Yang, J. Rim, S. Lee, S.-H. Baek and S. Cho. Gyro-based neural single image deblurring. CVPR, 2025.
+\bibitem{gyrodvd} J. Rim, W. Kim, H. Lee, H. Yang, K. Wang and S. Cho. Gyro-based deep video deblurring. CVPR, 2026.
+\bibitem{gimbal} GimbalBlur. Public dataset and paired evaluation images. \url{https://huggingface.co/datasets/akiomu/GimbalBlur}.
+\end{thebibliography}
+\end{document}

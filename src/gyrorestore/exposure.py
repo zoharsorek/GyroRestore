@@ -50,13 +50,13 @@ def transpose(residual, mask, ctx):
     return total
 
 
-def update(y, init, image, geometry, weights):
-    blurred, valid, ctx = render(init, geometry)
+def update(y, init, image, geometry, weights, *, render_fn=render, transpose_fn=transpose):
+    blurred, valid, ctx = render_fn(init, geometry)
     saturated = maximum_filter(image.max(-1) >= 250, size=7, mode="constant")
     use = valid.bool() & ~torch.from_numpy(saturated).to(y.device)
     sigma = max(0.005, sparse_sigma(image.astype("f") / 255, use.cpu().numpy()))
     innovation = y - blurred
-    total = transpose(innovation.clamp(-2 * sigma, 2 * sigma), use, ctx)
+    total = transpose_fn(innovation.clamp(-2 * sigma, 2 * sigma), use, ctx)
     s = total[:3] / total[3:].clamp_min(0.2)
     mid = smooth(s, 1.25)
     low = smooth(s, 4)

@@ -3,11 +3,11 @@ import torch
 from .exposure import render, smooth, transpose
 
 
-def features(y, g, h):
-    pred, valid, ctx = render(g, h)
+def features(y, g, h, *, render_fn=render, transpose_fn=transpose):
+    pred, valid, ctx = render_fn(g, h)
     mask = valid.bool() & (y.amax(0) < 0.98)
     diff = (y - pred).clamp(-0.05, 0.05)
-    total = transpose(diff, mask, ctx)
+    total = transpose_fn(diff, mask, ctx)
     adj = total[:3] / total[3:].clamp_min(0.2)
     base = smooth(g, 2)
     a = torch.cat(

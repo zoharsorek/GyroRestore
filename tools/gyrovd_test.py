@@ -153,20 +153,29 @@ def load_scores(path, video, complete=False):
 @torch.inference_mode()
 def run(args):
     folder = args.output
+    if args.first_frame_only and not args.video:
+        raise ValueError("--first-frame-only requires an explicit --video")
     folder.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(2)
     cv2.setNumThreads(1)
-    model = Restorer(args.checkpoint)
-    official = official_model(args.gdn)
-    decode = torch.linspace(0, 1, 256, device="mps").pow(2.2)
+    if args.device == "cuda":
+        from gyrovd_cuda import CudaRestorer
+
+        model = CudaRestorer(args.checkpoint)
+    else:
+        model = Restorer(args.checkpoint)
+    official = official_model(args.gdn, args.device)
+    decode = torch.linspace(0, 1, 256, device=args.device).pow(2.2)
     runs = [args.video] if args.video else VIDEOS
     for vid in runs:
         directory = args.dataset / vid
         out = folder / (vid.split("/")[1] + ".csv")
         finished = load_scores(out, vid)
-        if len(finished) == 100:
+        if len(finished) == 100 or (args.first_frame_only and 1 in finished):
             continue
         pairs_to_score = [pair for i, pair in enumerate(pairs(directory), 1) if i not in finished]
+        if args.first_frame_only:
+            pairs_to_score = pairs_to_score[:1]
         sensor = np.loadtxt(directory / "meta_info/gyro.csv", delimiter=",")
         stamps = np.rint(sensor[:, 3]).astype("int64")
         if not (np.diff(stamps) > 0).all() or not np.isfinite(sensor).all():
@@ -188,9 +197,9 @@ def run(args):
                 i, im, ref, h, field = nxt.result()
                 if n + 1 < len(pairs_to_score):
                     nxt = pool.submit(prepare, pairs_to_score[n + 1], stamps, rates)
-                cmf = torch.from_numpy(field).to("mps")
+                cmf = torch.from_numpy(field).to(args.device)
                 y = (
-                    decode[torch.from_numpy(im).to("mps", dtype=torch.long)]
+                    decode[torch.from_numpy(im).to(args.device, dtype=torch.long)]
                     .permute(2, 0, 1)
                     .contiguous()
                 )
@@ -207,6 +216,9 @@ def run(args):
                     save(*prev)
                 prev = i, pool.submit(calc_scores, ref, outputs)
             save(*prev)
+        if args.first_frame_only:
+            print(f"Scored first frame for {vid}", flush=True)
+            continue
         load_scores(out, vid, complete=True)
         print(f"Completed {vid} (100 frames)", flush=True)
 
@@ -280,6 +292,10 @@ if __name__ == "__main__":
     a.add_argument("dataset", type=Path)
     a.add_argument("output", type=Path)
     a.add_argument("--video", choices=VIDEOS)
+    a.add_argument(
+        "--first-frame-only", action="store_true", help="Score frame 1 for backend parity checks"
+    )
+    a.add_argument("--device", choices=("mps", "cuda"), default="mps")
     a.add_argument("--gdn", type=Path, required=True)
     a.add_argument("--checkpoint", type=Path, required=True)
     summary = sub.add_parser("summarize")

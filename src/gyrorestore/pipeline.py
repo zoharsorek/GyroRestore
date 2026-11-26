@@ -34,12 +34,15 @@ class Restorer:
     def __init__(self, checkpoint):
         if not torch.backends.mps.is_available():
             raise RuntimeError("This inference backend requires an MPS-capable Mac.")
+        self._load_parameters(checkpoint, "mps")
+
+    def _load_parameters(self, checkpoint, device):
         if sha256(checkpoint) != CHECKPOINT_SHA256:
             raise ValueError("Unexpected compact initializer checkpoint checksum.")
         state = torch.load(checkpoint, map_location="cpu", weights_only=True)
         self.net = build_initializer(network(), state["ranks"])
         self.net.load_state_dict(state["initializer"])
-        self.net.eval().to("mps")
+        self.net.eval().to(device)
         self.model_dir = Path(checkpoint).parent
         self.gate = state["gate"].numpy()
         self.readout = (
@@ -52,12 +55,11 @@ class Restorer:
                     )
                 )
             )
-            .to("mps")
+            .to(device)
             .T[:, :, None, None]
         )
 
-    @cached_property
-    def forest(self):
+    def _forest_arrays(self, device):
         with np.load(
             verified_asset(
                 self.model_dir,
@@ -65,8 +67,12 @@ class Restorer:
                 "d9e332169768f55d88cce3fdb389fbf04160613572a98d616eb7f26d8e39f45e",
             )
         ) as state:
-            arrays = [torch.from_numpy(state[k]).to("mps") for k in ("nodes", "values", "roots")]
-        return torch.mps.compile_shader((HERE / "forest.metal").read_text()), arrays
+            return [torch.from_numpy(state[k]).to(device) for k in ("nodes", "values", "roots")]
+
+    @cached_property
+    def forest(self):
+        shader = torch.mps.compile_shader((HERE / "forest.metal").read_text())
+        return shader, self._forest_arrays("mps")
 
     def _hybrid(self, image, field, geometry):
         y = torch.from_numpy(np.ascontiguousarray(image)).to("mps").permute(2, 0, 1).float() / 255
@@ -76,8 +82,8 @@ class Restorer:
         initial = predict(self.net, y, field).clamp(0, 1)
         return y, initial, self._correct_initial(y, initial, image, geometry)
 
-    def _correct_initial(self, y, initial, image, geometry):
-        old, residual = update(y, initial, image, geometry, self.gate)
+    def _correct_initial(self, y, initial, image, geometry, update_fn=update):
+        old, residual = update_fn(y, initial, image, geometry, self.gate)
         change = initial - old
         luma = y.new_tensor([0.2126, 0.7152, 0.0722])[:, None, None]
         base = (old + 0.9 * (change - (change * luma).sum(0))).clamp(0, 1)

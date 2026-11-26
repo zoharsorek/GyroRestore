@@ -21,12 +21,12 @@ GDN_SHA256 = "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283"
 PAPER_CASES = {"synthetic": ("000470", "000596", "000117", "000505"), "real": ("090", "088", "027")}
 
 
-def official_model(path):
+def official_model(path, device="mps"):
     if sha256(path) != GDN_SHA256:
         raise ValueError("Expected the published GyroBlur-Synth checkpoint")
     model = network()
     model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
-    return model.eval().to("mps")
+    return model.eval().to(device)
 
 
 def linear_tensor(rgb):

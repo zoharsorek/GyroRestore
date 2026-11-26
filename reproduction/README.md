@@ -26,7 +26,7 @@ manifest="$PWD/reproduction/upstream.sha256"
 
 ## Main comparisons and figures
 
-Choose an external `OUT` directory. A full run evaluates 640 synthetic frames and 99 real scenes. Each command accepts `--cases` for a shorter run and writes a new results directory. The synthetic comparison produces linear-RGB PSNR and SSIM for GDN, the pre-tree hybrid and the selected output. The real comparison measures TOPIQ and NIQE for both methods with and without sharpening.
+Choose an external `OUT` directory. A full run evaluates 640 synthetic frames and 99 real scenes. Each command accepts `--cases` for a shorter run and writes a new results directory. The synthetic comparison produces linear-RGB PSNR and SSIM for GDN, the pre-tree hybrid and the selected output. The real comparison measures TOPIQ and NIQE for the display-encoded observation and both methods with and without sharpening.
 
 ```bash
 uv sync --frozen --python 3.12 --extra benchmark --extra raw --extra dev
@@ -42,7 +42,7 @@ mkdir -p "$OUT"
 (cd paper && tectonic main.tex && tectonic supplement.tex)
 ```
 
-The two inference commands also generate the published comparison strips for synthetic frames 000470 and 000596 and real scenes 090 and 088. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) and [timing measurements](records/native-latency.json) document the intermediate and latency comparisons. Wall time depends on hardware.
+The two inference commands also generate the published comparison strips for synthetic frames 000470, 000596, 000117 and 000505 and real scenes 090, 088 and 027. Pass `--save-real-bases` to retain the two unsharpened display images for each real scene under the real output directory. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) and [timing measurements](records/native-latency.json) document the intermediate and latency comparisons. Wall time depends on hardware.
 
 ## Controlled inversion
 
@@ -62,6 +62,14 @@ PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_e1.py" stats
 
 To reproduce the block-bootstrap intervals directly from archived per-case measurements, copy `records/s77-e1/all/rows_*.jsonl` into an empty output directory and run the same stats command there. Compare its `claims.json` with the archived file. The supplementary PSF and oracle controls use the corresponding `s77m_psf.py`, `s77mb_psf.py`, `s77o_oracle.py` and `s77ob_oracle.py` entry points and matching score records. For the eight-crop development ladder, set `LADDER_INPUTS` to the external project directory containing `forward-attribution-v1/` and `fixed-h-stage-comparison-v1/` (the SSD release bundle contains `ladder-inputs/`). Verify its contents with `records/ladder-inputs.sha256`, then run `s72_ladder.py --device mps --out "$OUT/ladder"` with the analytic import root and checkpoint variables above.
 
+To extend the original 128-frame released-field control to all 640 test frames, run the official GDN checkpoint on each full released image and field, then score its unquantized prediction on the E1 crop using the original mask and display and linear definitions. The report joins these new scores to the archived solver rows and checks agreement on the original 128. The post-hoc extension gives a mean solver-minus-GDN display PSNR of −3.3523 dB (95% gyro-window bootstrap interval −4.2764 to −2.6372, 57/640 solver wins). On the original 128 cases, the MPS rerun and original GDN scores agree to 0.00019 dB in mean display PSNR, with a maximum absolute per-frame difference of 0.0053 dB. [Complete released-field crop scores](records/s77-released-field.csv)
+
+```bash
+PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_official.py" score \
+  "$GYROBLUR_SYNTH" "$OUT/s77-official.csv" --gdn "$GDN_CHECKPOINT"
+PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_official.py" stats "$OUT/s77-official.csv"
+```
+
 ## External datasets
 
 The [benchmark guide](../benchmarks/README.md) specifies the GimbalBlur dataset revision, scene selection, GyroVD video selection and control commands. To replay GimbalBlur restorations, run:
@@ -71,3 +79,7 @@ The [benchmark guide](../benchmarks/README.md) specifies the GimbalBlur dataset 
 ```
 
 The historical GyroVD LPIPS and timing figures are archived measurements. The GyroVD release runner computes PSNR and SSIM.
+
+The complete-test trajectory interventions and rotation scaling protocol are in [trajectory-control.md](trajectory-control.md). The pre-specified [external video test](gyrovd-test.md) follows the authors' official sequence and frame list. A separate [blinded real-image comparison](real-preference.md) describes how to collect preference judgments.
+
+The main synthetic figure uses IDs 000470, 000117 and 000505 (maximum, median-nearest and minimum paired PSNR change). The real figure uses the full 99-scene matched-finish comparison and displays IDs 090 and 027. The first maximizes the TOPIQ change among joint wins. The second minimizes the sum of absolute deviations from each median change divided by its median absolute deviation. All crop coordinates are chosen from the observation as described in the runner.

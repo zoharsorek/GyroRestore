@@ -74,16 +74,15 @@ class Restorer:
 
     def _hybrid_linear(self, y, image, field, geometry):
         initial = predict(self.net, y, field).clamp(0, 1)
+        return y, initial, self._correct_initial(y, initial, image, geometry)
+
+    def _correct_initial(self, y, initial, image, geometry):
         old, residual = update(y, initial, image, geometry, self.gate)
         change = initial - old
         luma = y.new_tensor([0.2126, 0.7152, 0.0722])[:, None, None]
         base = (old + 0.9 * (change - (change * luma).sum(0))).clamp(0, 1)
         inputs = torch.cat([torch.ones_like(base[:1]), base, residual])[None]
-        return (
-            y,
-            initial,
-            (base + F.conv2d(inputs, self.readout)[0].clamp(-0.035, 0.035)).clamp(0, 1),
-        )
+        return (base + F.conv2d(inputs, self.readout)[0].clamp(-0.035, 0.035)).clamp(0, 1)
 
     @torch.inference_mode()
     def synthetic(self, image, field, *, before_trees=False):

@@ -18,7 +18,7 @@ from gyrorestore.pipeline import Restorer
 from gyrorestore.sharpen import apply, maps_from_poses
 
 GDN_SHA256 = "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283"
-PAPER_CASES = {"synthetic": ("000470", "000596"), "real": ("090", "088")}
+PAPER_CASES = {"synthetic": ("000470", "000596", "000117", "000505"), "real": ("090", "088", "027")}
 
 
 def official_model(path):
@@ -79,7 +79,8 @@ def real_arms(data, case, hybrid, gdn):
     g = predict(gdn, linear_tensor(obs), real.b6_field(meta, "mps")).clamp(0, 1)
     g = bytes_rgb(g.cpu().pow(1 / 2.2))
     base = hybrid.real(obs, meta, before_finish=True)
-    return bytes_rgb(linear_tensor(obs).cpu().pow(1 / 2.2)), {
+    observed = torch.from_numpy(obs.copy()).permute(2, 0, 1).float() / 255
+    return bytes_rgb(observed.pow(1 / 2.2)), {
         "gdn": g,
         "gdn_filtered": apply(g, maps),
         "hybrid": base,
@@ -97,7 +98,14 @@ def main():
     parser.add_argument("--gdn", type=Path, required=True)
     parser.add_argument("--metric-weights", type=Path, default=Path(torch.hub.get_dir()))
     parser.add_argument("--cases", nargs="+", help="explicit zero-padded IDs for a smoke run")
+    parser.add_argument(
+        "--save-real-bases",
+        action="store_true",
+        help="also save each scene's unsharpened display-pixel gdn.png and hybrid.png for blind comparison",
+    )
     args = parser.parse_args()
+    if args.save_real_bases and args.profile != "real":
+        parser.error("--save-real-bases requires the real profile")
     torch.set_num_threads(3)
     hybrid, gdn = Restorer(args.checkpoint), official_model(args.gdn)
     synthetic = args.profile == "synthetic"
@@ -139,7 +147,12 @@ def main():
                     ).save(args.output / f"synth-{case}.png")
             else:
                 obs, arms = real_arms(args.data, case, hybrid, gdn)
-                for method, img in arms.items():
+                if args.save_real_bases:
+                    folder = args.output / case
+                    folder.mkdir()
+                    for name in ("gdn", "hybrid"):
+                        Image.fromarray(arms[name]).save(folder / f"{name}.png")
+                for method, img in {"observed": obs, **arms}.items():
                     writer.writerow([case, groups[case], method, *measure(img)])
                 if case in PAPER_CASES[args.profile]:
                     crop_strip([obs, *arms.values()]).save(args.output / f"real-{case}.png")

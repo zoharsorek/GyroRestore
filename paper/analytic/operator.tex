@@ -1,7 +1,6 @@
-\section{Building the spatially varying operator $H$}
+\section{Blur operator for the analytic control}
 \label{sec:operator}
-This section derives $H$ from the gyro, step by step, and explains why it is spatially varying.
-Figure~\ref{fig:opsteps} summarises the steps.
+The controlled synthetic study builds $H$ from the error-free gyro samples supplied by the renderer. Figure~\ref{fig:opsteps} shows the construction. The full-frame hybrid builds its exposure operator from the released motion field as described in the main paper.
 
 \begin{figure*}[t]
 \centering
@@ -22,7 +21,7 @@ Figure~\ref{fig:opsteps} summarises the steps.
 \node[below=1mm of s, font=\scriptsize] {Steps 4--5};
 \node[below=1mm of op, font=\scriptsize] {Step 6};
 \end{tikzpicture}}
-\caption{From gyro samples to the operator. Nothing is learned or fitted; every step is a closed-form function of the gyro, the intrinsics $K$ and the exposure timestamps.}
+\caption{The analytic control constructs its operator from gyro samples, camera intrinsics $K$ and exposure timestamps. The construction has no fitted parameters.}
 \label{fig:opsteps}
 \end{figure*}
 
@@ -105,7 +104,7 @@ Substituting bilinear interpolation into~\eqref{eq:quadrature} gives a linear ma
 h_{uj} = \sum_{p=1}^{81} w_p\, \beta_j\big(q_p(u)\big).
 \label{eq:row}
 \end{equation}
-Row $u$ of $H$ is pixel $u$'s blur kernel $k_u$: non-negative, summing to 1, with at most $4 \times 81$ non-zeros along the trajectory.
+Row $u$ of $H$ is pixel $u$'s blur kernel $k_u$. Its weights are nonnegative, with at most $4 \times 81$ nonzero entries along the trajectory. They sum to one when the trajectory stays inside the image.
 The same matrix applies to each colour channel.
 Figure~\ref{fig:kernels} shows three exact rows of one training frame.
 
@@ -162,16 +161,15 @@ Figure~\ref{fig:traj} shows a TRAIN frame, chosen for visibility. On this frame,
 \label{fig:traj}
 \end{figure*}
 
-\paragraph{Why the exact operator is better.}
+\paragraph{Spatially varying and single-kernel inversion on matched renders.}
 Suppose the data are $y = Hx$, but the solver uses a convolution $C$ with the centre kernel.
-The observation then contains a residual $e = (H - C)\,x$ that the model cannot explain.
-It is not noise: we expect it to concentrate at edges, where a kernel misplaced by a few pixels misplaces the edge energy.
-The solver fits it anyway, so $e$ would be deconvolved into ghost edges and ringing.
-For the linearised data step of Section~\ref{sec:restorer}, the error injected into the estimate is $(C^{\top}C + \rho I)^{-1} C^{\top} e$, which is largest exactly at the frequencies the blur suppresses.
+At the true sharp image the discrepancy is $e = (H-C)x$. It can concentrate at edges, where a kernel displaced by a few pixels moves the predicted edge.
+With an unmasked periodic convolution and the same previous estimate, the data step in Section~\ref{sec:restorer} propagates this discrepancy as $(C^{\top}C+\rho I)^{-1} C^{\top}e$.
+For kernel response $\hat k$, the magnitude gain $|\hat k|/(|\hat k|^2+\rho)$ peaks at $|\hat k|=\sqrt{\rho}$ and vanishes at an exact null. A mismatch in the amplified band can introduce ghosts or ringing.
 The usual remedies approximate the variation instead of removing it: patch-wise convolutions with interpolated kernels~\cite{hirsch2010} carry an error that grows with patch size and roll, and projective blur models~\cite{whyte2012} have the same form as ours but must estimate the rotation from the blurred image.
 Here the rotation comes from the gyro, so $H$ models a static scene under pure rotation at every pixel, up to the 81-pose quadrature and bilinear interpolation.
 Against GyroBlur-Synth's own renderer it agrees to about 42\,dB (median), not identically; for the observations $y = Hx$ of Section~\ref{sec:results} it is exact by construction, because $y$ is made with this $H$.
-We measured what this is worth on the $384 \times 384$ crops the restorer sees (32 GyroBlur-Synth TRAIN crops from 8 scene blocks, $y = Hx$, the restorer of Section~\ref{sec:restorer} with only the operator changed).
+We measured this effect on 32 GyroBlur-Synth training crops ($384 \times 384$) from eight groups of overlapping gyro windows. We rendered $y=Hx$ and varied only the operator in the analytic solver of Section~\ref{sec:restorer}.
 The comparison operator is our earlier global PSF: one histogram of the gyro displacements pooled over a $50 \times 50$ grid within $\pm 200$\,px of the crop centre, applied as a convolution.
 On these TRAIN crops, exact $H$ beats this global PSF by 3.9\,dB display PSNR (median 4.1; 95\% block-bootstrap CI 2.7--5.2), winning on 32 of 32 crops and all 8 blocks; with Gaussian noise of $\sigma = 0.005$ the gain is the same (3.9\,dB, CI 2.6--5.2).
 Unit-pixel histogram bins recover only 0.25\,dB of it. The remaining 3.7\,dB (CI 2.5--4.9) separates per-pixel $H$ from this pooled kernel, and a second run on the same crops shows that it telescopes into three parts.
@@ -186,7 +184,6 @@ Here $y$ is rendered by the same operator the exact arm inverts, so exact $H$ ha
 This is a TRAIN-set development measurement with only 8 blocks, and it is for consistent data $y = Hx$; it says nothing about real images.
 
 \paragraph{What it costs, and where it stops being exact.}
-A convolution can be applied in $O(N \log N)$ and inverted in closed form with the FFT.
-$H$ costs $O(4PN)$ per product and must be inverted iteratively (Section~\ref{sec:restorer}).
+For periodic convolution with no mask, an FFT diagonalizes the regularized data step in $O(N \log N)$. The analytic solver uses iterative CG for the masked spatially varying operator, at a cost of $O(4PN)$ per operator product (Section~\ref{sec:restorer}).
 Exactness also rests on the model's assumptions: a static scene, pure rotation, and a linear sensor.
 Moving objects, saturation and processed noise break them, and Section~\ref{sec:why} shows that this is where the advantage is lost.

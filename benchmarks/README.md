@@ -10,17 +10,21 @@ The deployed synthetic output omits display sharpening. Applying the real finish
 
 ## GyroBlur-Real-S
 
-All 99 released S22 captures, numbered 001–100 with 083 absent. The same demosaicing, linear input and final display encoding apply to each arm. NIQE uses the MATLAB parameters (lower is better). TOPIQ-NR uses the KonIQ weights (higher is better). No sharp references are available. This is an internal paired comparison; the project's TOPIQ implementation produced different absolute scores from the GDN paper.
+The authors describe 100 S22 captures. Their downloadable scene list contains 99 folders, numbered 001–100 with 083 absent. The observed photograph and all four restoration outputs were scored on all 99. [Public release inventory](https://drive.google.com/embeddedfolderview?id=1l7TJ9qQCmLAY8FVV4t13x4rahcczw_Lz)
+
+The same demosaicing, linear input and final display encoding apply to each arm. NIQE uses the MATLAB parameters (lower is better). TOPIQ-NR uses the KonIQ weights (higher is better). No sharp references are available. This is an internal paired comparison; the project's TOPIQ implementation produced different absolute scores from the GDN paper.
 
 | Subset | Output | TOPIQ ↑ | NIQE ↓ |
 |---|---|---:|---:|
+| All 99 | Observed photograph | 0.1997 | 6.6186 |
 | All 99 | Pretrained GDN | 0.3238 | 4.5731 |
 | All 99 | Hybrid before display sharpening | 0.3188 | 4.5559 |
+| All 99 | GDN with the same gyro-directed finish | 0.3604 | 4.4285 |
 | All 99 | Selected gyro-directed hybrid | 0.3560 | 4.2646 |
-| Held-out 69 | GDN with the same gyro-directed finish | 0.3603 | 4.4312 |
-| Held-out 69 | Selected gyro-directed hybrid | 0.3555 | 4.2551 |
+| 69 excluded from finish selection | GDN with the same gyro-directed finish | 0.3603 | 4.4312 |
+| 69 excluded from finish selection | Selected gyro-directed hybrid | 0.3555 | 4.2551 |
 
-The default maximizes the frequency of improving both no-reference metrics relative to the base hybrid. It does so on 91/99 scenes. Against unfiltered pretrained GDN it improves both metrics on 92/99. On the 69 held-out scenes with matched sharpening on both methods, the hybrid has lower mean NIQE and GDN has higher mean TOPIQ. The alternative case-384 color finish achieved higher mean TOPIQ (0.3654), higher NIQE (4.4074) and 73/99 joint wins. The 69-scene split was excluded from fitting the finish; its unfiltered outputs had been evaluated previously. Matched filtered GDN scores are available for the 20 monitor and 69 held-out scenes. [Per-scene scores and split membership](gyroblur-real.csv)
+On all 99 scenes the hybrid with matched sharpening has higher TOPIQ on 21, lower NIQE on 86, and both on 16. The published method averages and paired wins can be regenerated from the stored per-scene rows. The full-release result includes 10 captures used to select the sharpening parameters and 20 used for development monitoring. The other 69 were excluded from choosing the finish and yield 10 joint wins. Those images had previously been examined without sharpening. Compared with its own unsharpened output the finished hybrid improves both metrics on 91/99, and compared with unfiltered GDN it improves both on 92/99. [Per-scene scores and use during development](gyroblur-real.csv)
 
 ## GimbalBlur
 

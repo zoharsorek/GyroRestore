@@ -5,7 +5,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-A gyroscope measures the rotational component of exposure blur. How much should a restoration algorithm trust that measurement? We compare two ways to use a spatially varying exposure operator: invert it with a denoiser prior, or use it to correct a learned estimate. Across 640 GyroBlur-Synth frames, explicit inversion leads GyroDeblurNet by 2.25 dB in crop PSNR when its own operator generates the observation. Camera noise reverses the ranking, and the solver trails by 3.36 dB on the released observations. This motivates a bounded update that reblurs a network estimate, backprojects the discrepancy and weights its spatial-frequency bands. On full-resolution released images, the update and a learned RGB readout raise mean PSNR from 27.276 to 27.474 dB, improving 629 of 640 frames. On 69 real captures held out from sharpening calibration, identically finished outputs favor the hybrid on NIQE and GyroDeblurNet on TOPIQ. The strongest evidence for the correction is paired synthetic fidelity.
+A gyroscope records camera rotation during an exposure, while the photograph also reflects sensor noise, intensity clipping and scene motion. We test when an explicit rotational blur model should drive reconstruction. Across all 640 GyroBlur-Synth test frames, an eight-stage inverse leads pretrained GyroDeblurNet by 2.34 dB in mean crop PSNR when its own operator generates the observation and both methods receive error-free motion. Its margin falls to $-0.94$ dB under a simulated camera pipeline and $-3.30$ dB on the released observations. We therefore test a more limited use of the operator: reblur a learned estimate, backproject a bounded discrepancy, and refine the result with a fitted RGB readout. On the complete full-resolution synthetic test set, PSNR rises from 27.276 to 27.474 dB, with gains on 629 of 640 frames. Holding the initializer fixed, the measured trajectory outperforms a similar-length trajectory from another frame by 0.427 dB. Exposure features add 0.097 dB over image features in a matched-budget readout. On all 99 publicly released GyroBlur-Real-S captures, applying identical sharpening to both methods favors the hybrid on NIQE and GyroDeblurNet on TOPIQ.
 \end{abstract}
 
 \section{Introduction}
@@ -13,7 +13,7 @@ Camera rotation during exposure leaves a spatially varying trace. Once the camer
 
 GyroDeblurNet (GDN)~\cite{gyrodeblurnet} learns to use a motion field together with the photograph. Its synthetic training recipe includes object motion, saturation and camera noise. This gives us a way to ask two related questions. Under which observation conditions does explicit inversion improve on the learned mapping? When the complete degradation is present, can the physical model still improve an estimate that already accounts for some of those effects?
 
-We vary the observation while holding scene content and camera rotation fixed. Explicit inversion wins when the operator and observation agree, including under mild additive Gaussian noise. The result reverses with the camera-noise model even before introducing moving objects or saturation. We then retain GDN's estimate as a starting point and use the signed reblur error to make a single bounded correction. A paired evaluation separates the increment associated with the pre-tree hybrid from the additional RGB readout. On real images, a matched sharpening control reveals how strongly the comparison depends on the evaluation metric.
+We vary the observation while holding scene content and camera rotation fixed. Explicit inversion wins when the operator and observation agree, including under mild additive Gaussian noise. The ranking reverses under a simulated camera pipeline even when the renderer omits object motion and the explicit highlight-saturation augmentation. We then retain GDN's estimate as a starting point and use the signed reblur error to make a single bounded correction. A paired evaluation separates the increment associated with the pre-tree hybrid from the additional RGB readout. On real images, a matched sharpening control reveals how strongly the comparison depends on the evaluation metric.
 
 \section{Related work}
 Inertial deblurring uses measured camera motion to constrain spatially varying blur~\cite{joshi2010}. Rotational models represent that blur with projective transformations~\cite{whyte2012}, while filter-flow methods approximate local variation~\cite{hirsch2010}. Gyro-based neural methods instead learn features from the observation and motion measurements~\cite{deepgyro,gyrodeblurnet}. GDN progressively introduces gyro error during training. Our comparison keeps the released GDN checkpoint fixed when varying the observation.
@@ -50,7 +50,7 @@ The analytic control alternates a quadratic data step and a DRUNet denoising ste
 \subsection{Bounded correction of a learned estimate}
 The hybrid starts from a compact GDN initializer $x_0$. On GyroBlur-Synth we recover nine poses from the released motion field and reconstruct 81 exposure samples. For GyroBlur-Real-S we integrate synchronized angular velocities with the S22 intrinsics. Figure~\ref{fig:hybrid} shows how the same motion provides the network input and the residual update.
 
-We form a signed discrepancy in linear RGB and normalize its backprojection by valid support:
+If the true image is $x$, write $u=y-Hx$ for the part of the observation unexplained by the rotational exposure. Then $y-Hx_0=H(x-x_0)+u$. Backprojecting the first term supplies evidence about reconstruction error. Backprojecting the second can change an already correct edge. We cannot separate these terms at inference. Instead we limit the update in linear RGB and normalize by valid support:
 \begin{align}
  r &= y-Hx_0, \\
  s &= \frac{H^\top [M\,\mathrm{clip}(r,-2\sigma,2\sigma)]}
@@ -59,7 +59,7 @@ We form a signed discrepancy in linear RGB and normalize its backprojection by v
 \end{align}
 The denominator and clipping act pointwise. We estimate $\sigma$ from wavelet detail on valid pixels, with a floor of 0.005 on unit-scale RGB. The mask excludes a neighborhood of pixels with an observed channel value of at least 250/255. Both quantities are available at inference.
 
-Two Gaussian smoothers separate $s$ into three bands. The gain for each band depends on four binary tests for local texture, brightness, disagreement and directional agreement between initial detail and the high-frequency update. This gives 16 conditions and 48 gain coefficients. The update preserves most of the initializer's chroma. A linear readout takes the corrected RGB, the three backprojected channels and a constant; each predicted increment is limited to 0.035. This produces the shared pre-tree hybrid.
+We fit the band gains on 64 training frames. Two Gaussian smoothers separate $s$ into three bands. The gain for each band depends on four binary tests for local texture, brightness, disagreement and directional agreement between initial detail and the high-frequency update. This gives 16 conditions and 48 gain coefficients. The update preserves most of the initializer's chroma. A linear readout takes the corrected RGB, the three backprojected channels and a constant; each predicted increment is limited to 0.035. This produces the shared pre-tree hybrid.
 
 \paragraph{Synthetic readout.} Three frozen LightGBM~\cite{lightgbm} regressors, each with 96 trees, predict one residual channel from training crops. Features include smoothed initial color, differences between observation and estimate, image detail and backprojected discrepancies. Each tree ensemble's output is bounded to $\pm0.05$ and added to the shared image. The initializer runs once.
 
@@ -69,9 +69,9 @@ Two Gaussian smoothers separate $s$ into three bands. The gain for each band dep
 
 \section{Experiments}
 \subsection{Controlled changes to the observation}
-We use all 640 GyroBlur-Synth test frames. Each scene provides four observations: an exact render $Hx$; that render with Gaussian noise ($\sigma=0.005$); the render with the RSBlur color and Poisson--Gaussian noise pipeline, without clipping; and the released full-recipe observation. In each case the analytic solver receives the error-free gyro. GDN receives either the exact motion field or a field perturbed with the published gyro-noise and center-shift model.
+We use all 640 GyroBlur-Synth test frames. For each frame we compare four observations: an exact render $Hx$; that render with Gaussian noise ($\sigma=0.005$); the render after RSBlur color transforms, shot and read noise, and sensor-range clipping, with the explicit highlight-saturation mask disabled; and the released full-recipe observation. In each case the analytic solver receives the error-free gyro. GDN receives either the exact motion field or a field perturbed with the published gyro-noise and center-shift model.
 
-A gyro-only rule places a $384\times384$ crop with its central $192\times192$ region inside the operator's support. We score that region in 8-bit display encoding. For the released observation GDN runs on the full image before cropping. We report mean paired crop-PSNR differences and bootstrap intervals over 13 contiguous frame groups. This is a favorable test of the solver under the exact renderer. It measures sensitivity to the observation model, distinct from the full-frame comparison below.
+A gyro-only rule places a $384\times384$ crop with its central $192\times192$ region inside the operator's support. We score that region in 8-bit display encoding. For the released observation GDN runs on the full image before cropping. We report mean paired crop-PSNR differences and bootstrap intervals over 13 groups defined by overlapping gyro sample windows. These groups capture dependence in motion sampling; their boundaries need not coincide with source-video boundaries. This is a favorable test of the solver under the exact renderer. The released GDN was trained with a fuller degradation recipe. These comparisons characterize the fixed estimators under a distribution change; the camera condition changes noise magnitude, signal dependence and color processing together.
 
 \begin{table}[t]
 \centering
@@ -90,14 +90,14 @@ Released observation & $-3.30$ & $-3.36$ & [$-4.28$, $-2.64$] \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:controlled} shows the crossover under both GDN field conventions. Against the perturbed-field comparator, explicit inversion wins on average in 12 of 13 groups for $Hx$ and all 13 groups with Gaussian noise. Camera noise reduces this to one group; on released observations all 13 favor GDN. Giving GDN the exact field changes its aggregate score by only $-0.08$ dB (95\% interval $[-0.37,0.06]$). This field intervention alone does not account for the reversal.
+Table~\ref{tab:controlled} shows the crossover under both GDN field conventions. Against the perturbed-field comparator, explicit inversion wins on average in 12 of 13 groups for $Hx$ and all 13 groups with Gaussian noise. Camera noise reduces this to one group; on released observations all 13 favor GDN. On the noise-free render, giving GDN the exact field changes its mean score by only $-0.08$ dB (95\% interval $[-0.37,0.06]$). Using GDN's actual released field on every test frame gives a solver margin of $-3.35$ dB ($[-4.28,-2.64]$) on the released observation. Changing field conventions leaves the crossover intact.
 
-A diagnostic on eight development crops adds the image-side effects in sequence. Median solver PSNR drops from 30.53 to 28.93 dB after adding object motion and frame averaging, stays at 28.93 dB after the color round trip, and falls to 22.40 dB with saturation. The corresponding GDN medians are 27.94, 29.35, 29.35 and 29.55 dB. These training crops illustrate how the least-squares update can propagate unexplained intensity into ringing. Their small number limits attribution of the test-set deficit to individual effects.
+The transition also occurs when we interpolate the same observation toward a matched render on valid support. The supplement gives this development diagnostic and its distinct scoring convention. We next test the bounded correction on the original, full-resolution benchmark frames.
 
 \input{figures/comparisons}
 \begin{figure*}[t]
 \centering\includegraphics[width=.98\textwidth]{paired-cvpr.pdf}
-\caption{\textbf{Paired changes across the evaluation sets.} Left: per-frame full-recipe synthetic PSNR differences. Right: each point compares identically sharpened outputs on one held-out real capture. The upper-right quadrant contains the ten joint wins.}
+\caption{\textbf{Paired changes across the evaluation sets.} Left: per-frame full-recipe synthetic PSNR differences. Right: each point compares identically sharpened outputs on one of the 99 released real captures. The upper-right quadrant contains the 16 joint wins.}
 \label{fig:paired}
 \end{figure*}
 \subsection{Full-recipe synthetic benchmark}
@@ -117,36 +117,39 @@ Hybrid + RGB trees & \textbf{27.4740} & \textbf{0.78685} \\
 \end{tabular}
 \end{table}
 
-The pre-tree hybrid improves on pretrained GDN by 0.097 dB, and adding the RGB trees contributes a further 0.101 dB (Tab.~\ref{tab:synth}). The complete pipeline improves PSNR on 629/640 frames and both metrics on 556/640. The pre-tree contrast includes the compact initializer, band weighting and linear readout, so it measures their combined effect. Figure~\ref{fig:synth} shows the largest gains under each metric. Applying the real-image sharpening finish to the synthetic result reduces mean PSNR by 0.164 dB. A native Apple-silicon timing probe measured median latency of 436 ms for GDN and 532 ms for the single-pass hybrid with trees.
+The pre-tree hybrid improves on pretrained GDN by 0.097 dB, and adding the RGB trees contributes a further 0.101 dB (Tab.~\ref{tab:synth}). The complete pipeline improves PSNR on 629/640 frames and both metrics on 556/640. The mean gain of the complete hybrid is positive in each of the 13 gyro-window groups. The pre-tree contrast includes the compact initializer, band weighting and linear readout, so it measures their combined effect. Figure~\ref{fig:synth} shows the largest, median-nearest and smallest PSNR changes. Applying the real-image sharpening finish to the synthetic result reduces mean PSNR by 0.164 dB. The compact initializer has 15.98M network parameters (GDN: 16.31M). With its physical update and trees, the hybrid takes 532 ms per frame on our Apple-silicon timing probe, compared with 436 ms for GDN.
 
-\subsection{Real captures and matched sharpening}
-We use all 99 released GyroBlur-Real-S captures, with identical raw conversion and display encoding across methods. There are no paired sharp targets. We report TOPIQ-NR~\cite{topiq} with KonIQ weights and the MATLAB-parameter NIQE~\cite{niqe}. The absolute TOPIQ baseline differs from the original GDN paper, so we interpret differences within our paired rerun. A grid of 12 finishing settings was evaluated on ten calibration images. Pooling those with 20 development images gave the same setting. The other 69 scenes were excluded from filter fitting; their unfiltered outputs had been evaluated previously.
+\paragraph{Does the correction need the frame's trajectory?}
+We keep the compact GDN initializer's original motion input, its output $x_0$, and every fitted parameter fixed. For the correction alone, we replace $H$ with an exposure from a different gyro-window group. The donor minimizes the absolute log ratio of projected path lengths, averaged over a $17\times11$ image grid. Each frame contributes once. The correct trajectory improves mean PSNR by 0.427 dB over the donor (95\% group-bootstrap interval $[0.330,0.504]$), with 639/640 frame wins and positive differences in all 13 groups. Its SSIM advantage is 0.01970. The donor drives the output below the unchanged initializer (27.047 versus 27.276 dB). Thus the 0.427 dB contrast includes the damage caused by using incorrect motion. The gain over leaving the initializer alone is 0.198 dB ($[0.138,0.265]$). Additional amplitude and donor-length checks appear in the supplement.
+
+\paragraph{Does the RGB readout need exposure features?}
+Starting from the same pre-tree image, we fit control trees from image features alone: smoothed color, observation-minus-initializer differences, detail and their brightness interactions. The crop IDs, signed targets, weighting and boosting budget match the exposure-feature fit. The image-feature readout reaches 27.377 dB and 0.78447 SSIM. Adding the exposure features raises these to 27.474 dB and 0.78685. The paired PSNR gain is 0.097 dB ($[0.071,0.134]$), positive on 632/640 frames. Image-feature trees applied directly to the initializer reach 27.277 dB. Both image-feature controls still start from a gyro-conditioned network.
+
+\subsection{Complete released real-camera benchmark}
+The public GyroBlur-Real-S archive contains 99 S22 captures (IDs 001--100, with 083 absent). We evaluate every released capture, with identical raw conversion, display encoding and sharpening for the matched comparison. The photographs have no paired sharp targets. NIQE uses the MATLAB parameters and TOPIQ-NR uses KonIQ weights~\cite{niqe,topiq}. Our pretrained-GDN TOPIQ baseline is 0.324, compared with 0.548 reported for S22 by Yang et al.~\cite{gyrodeblurnet}. We compare methods within our common conversion and evaluator.
 
 \begin{table}[t]
 \centering
-\caption{\textbf{GyroBlur-Real-S.} The 69-scene comparison uses the same directional sharpening on both reconstructions.}
+\caption{\textbf{GyroBlur-Real-S}, all 99 publicly released captures. Lower NIQE and higher TOPIQ are preferable.}
 \label{tab:real}
-\small
-\begin{tabular}{@{}llrr@{}}
-\toprule Scenes & Output & TOPIQ $\uparrow$ & NIQE $\downarrow$ \\
+\begin{tabular}{@{}lrr@{}}
+\toprule Output & TOPIQ $\uparrow$ & NIQE $\downarrow$ \\
 \midrule
-99 & Pretrained GDN & 0.3238 & 4.5731 \\
-   & Pre-tree hybrid & 0.3188 & 4.5559 \\
-   & Hybrid + finish & 0.3560 & 4.2646 \\
-\midrule
-69 & GDN + finish & \textbf{0.3603} & 4.4312 \\
-   & Hybrid + finish & 0.3555 & \textbf{4.2551} \\
+Observed photograph & 0.1997 & 6.6186 \\
+Pretrained GDN & 0.3238 & 4.5731 \\
+Pre-tree hybrid & 0.3188 & 4.5559 \\
+GDN + finish & \textbf{0.3604} & 4.4285 \\
+Hybrid + finish & 0.3560 & \textbf{4.2646} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The finish improves both metrics over the unfiltered hybrid on 91/99 captures. Against unfiltered GDN, the finished hybrid improves both on 92/99. Matching the finish changes the interpretation: the hybrid gives lower mean NIQE, GDN gives higher mean TOPIQ, and only 10/69 scenes improve on both (Tab.~\ref{tab:real}). Figure~\ref{fig:realresults} shows the strongest joint wins. The scores characterize two no-reference criteria; perceptual preference for the hybrid remains unmeasured.
-
+The finish improves both scores over the unfiltered hybrid on 91/99 captures. Under identical finishing, the hybrid has lower NIQE on 86/99, higher TOPIQ on 21/99 and improves both on 16/99. Its mean advantage on NIQE accompanies a mean disadvantage on TOPIQ. Ten of the 99 captures were used to select the sharpening parameters from 12 settings and 20 more were used for a development check. The full-set comparison includes these cases. On the other 69 captures the same ordering holds (supplement). The no-reference results establish a difference between the metrics' responses. A perceptual preference or reduction in ghosting requires a separate blinded comparison.
 
 \section{Discussion and conclusion}
 The median synthetic gain is 0.163 dB, with 10th and 90th percentiles of 0.056 and 0.399 dB (Fig.~\ref{fig:paired}). The controlled experiment and full-frame benchmark measure two different uses of camera motion. When the specified operator generates the data, repeated inversion can recover detail that a learned estimator suppresses. When the observation includes effects outside that model, driving the residual toward zero can turn those effects into false structure. Retaining the learned estimate and limiting how much its reblur error can change it gives a modest, frequent gain on the full synthetic benchmark.
 
-The reported synthetic gain is an improvement over a specific GDN implementation and capture recipe. The test set was revisited in development, frames share source videos, and the hybrid adds compute. On real captures, the matched-finish comparison and the absence of sharp targets limit any claim of improved fidelity. A stronger test would hold out entire acquisition sequences and compare matched initializers with measured, rotated and zero motion updates. Such an experiment would quantify how much of the remaining gain specifically requires the measured trajectory.
+The reported synthetic gain is an improvement over a specific GDN implementation and capture recipe. The test set was revisited in development, frames share source videos, and the hybrid adds compute. On real captures, the matched-finish comparison and the absence of sharp targets limit any claim of improved fidelity. The trajectory interventions keep the initializer's own motion input fixed. They address the marginal value of geometry in the correction. Establishing the value of acquiring an IMU in the first place would require a separate, comparably trained RGB-only initializer.
 
 {\small\bibliographystyle{ieeenat_fullname}\bibliography{refs}}
 \end{document}

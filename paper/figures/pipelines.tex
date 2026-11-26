@@ -1,22 +1,28 @@
 \begin{figure*}[t]
 \centering
-\begin{tikzpicture}[x=1cm,y=1cm, font=\small,
- box/.style={draw=black!70,rounded corners=2pt,align=center,text width=2.6cm,minimum height=.93cm,inner sep=3pt},
- op/.style={box,fill=blue!6}, data/.style={box,fill=black!4},
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+ box/.style={draw=black!70,rounded corners=2pt,align=center,text width=2.55cm,minimum height=.78cm,inner sep=3pt},
+ op/.style={box,fill=blue!6},data/.style={box,fill=black!4},
  arrow/.style={-{Stealth[length=1.7mm]},semithick}]
-\node[data] (in) at (0,0) {Observed RGB $y$\\Measured motion};
-\node[op] (init) at (3.65,0) {Compact GDN\\estimate $x_0$};
-\node[op] (forward) at (7.3,0) {Simulate exposure\\$\widehat y=Hx_0$};
-\node[op] (res) at (10.95,0) {Compare in RGB\\$r=y-\widehat y$};
-\node[op] (back) at (10.95,-1.8) {Mask, clip and\\backproject $r$};
-\node[op] (base) at (7.3,-1.8) {Correct $x_0$ by band;\\refine RGB};
-\node[data] (syn) at (2.5,-1.5) {Synthetic: add RGB\\tree predictions};
-\node[data] (real) at (2.5,-2.8) {Real: sharpen luma\\along gyro direction};
-\draw[arrow] (in)--(init); \draw[arrow] (init)--(forward); \draw[arrow] (forward)--(res);
-\draw[arrow] (res)--(back); \draw[arrow] (back)--(base);
-\draw[semithick] (base.west)--(5.05,-1.8);
-\draw[arrow] (5.05,-1.8)|-(syn.east); \draw[arrow] (5.05,-1.8)|-(real.east);
+\node[data] (y) at (0,0) {Observed RGB $y$};
+\node[data] (m) at (0,-1.35) {Measured motion};
+\node[op] (g) at (3.45,0) {GDN initializer\\$x_0$};
+\node[op] (h) at (3.45,-1.35) {Estimate exposure\\operator $H$};
+\node[op] (r) at (6.95,0) {Simulate exposure\\$r=y-Hx_0$};
+\node[op] (b) at (6.95,-1.35) {Mask, clip and\\backproject with $H^\top$};
+\node[op] (u) at (10.45,-1.35) {Band update of $x_0$\\Linear RGB readout};
+\node[data] (s) at (14,-.65) {Synthetic output\\RGB tree correction};
+\node[data] (real) at (14,-2.05) {S22 display output\\directional sharpening};
+\draw[arrow] (y)--(g); \draw[arrow] (m)--(h);
+\draw[arrow] (m.east) -- ++(.2,0) |- ([yshift=-.17cm]g.west);
+\draw[arrow] (y.north) -- ++(0,.46) -| (r.north);
+\draw[arrow] (g)--(r); \draw[arrow] (h)--(b); \draw[arrow] (r)--(b);
+\draw[arrow] (h.east) -- ++(.25,0) |- ([yshift=-.16cm]r.west);
+\draw[arrow] (b)--(u);
+\draw[arrow] (g.north) -- ++(0,.82) -| (u.north);
+\draw[arrow] (u.east) -- ++(.25,0) |- (s.west);
+\draw[arrow] (u.east) -- ++(.25,0) |- (real.west);
 \end{tikzpicture}
-\caption{\textbf{One measured-motion update.} The gyro supplies both the initializer's motion field and the exposure poses used by $H$ and its transpose. The discrepancy is evaluated in observation coordinates and accumulated in reconstruction coordinates. Both output profiles start from the same corrected estimate.}
+\caption{\textbf{One bounded correction.} The same motion supplies the initializer's field and the exposure model. The signed discrepancy is evaluated in the observation plane. Its backprojection supplies a correction in reconstruction coordinates. The synthetic readout also uses exposure and image features.}
 \label{fig:hybrid}
 \end{figure*}

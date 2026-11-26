@@ -30,11 +30,31 @@ def test_synthetic_scorecard():
     assert mean(selected.values()) == pytest.approx(27.47395, abs=1e-5)
 
 
+def test_released_field_solver_comparison():
+    records = ROOT / "reproduction/records"
+    with (records / "s77-released-field.csv").open() as f:
+        scores = list(csv.DictReader(f))
+    assert [int(r["frame"]) for r in scores] == list(range(1, 641))
+    assert {int(r["score_pixels"]) for r in scores} == {192 * 192}
+    assert mean(float(r["gdn_official_display"]) for r in scores) == pytest.approx(
+        23.49731, abs=1e-5
+    )
+
+
 def test_real_scorecard():
     scores = rows("gyroblur-real")
     hybrid = {r["scene"]: r for r in scores if r["method"] == "hybrid"}
     selected = {r["scene"]: r for r in scores if r["method"] == "selected"}
     assert set(selected) == set(hybrid) == {f"{i:03}" for i in range(1, 101) if i != 83}
+    filtered = {r["scene"]: r for r in scores if r["method"] == "gdn_filtered"}
+    observed = {r["scene"]: r for r in scores if r["method"] == "observed"}
+    assert observed.keys() == selected.keys()
+    assert mean(float(r["topiq"]) for r in observed.values()) == pytest.approx(0.19966, abs=1e-5)
+    assert len(scores) == 5 * len(selected)
+    assert filtered.keys() == selected.keys()
+    topiq_wins = {k for k in selected if float(selected[k]["topiq"]) > float(filtered[k]["topiq"])}
+    niqe_wins = {k for k in selected if float(selected[k]["niqe"]) < float(filtered[k]["niqe"])}
+    assert (len(topiq_wins), len(niqe_wins), len(topiq_wins & niqe_wins)) == (21, 86, 16)
     wins = [
         k
         for k, a in selected.items()

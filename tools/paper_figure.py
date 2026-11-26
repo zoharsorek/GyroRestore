@@ -17,8 +17,8 @@ def delta(ds, case, a, b, m, split=None):
 
 
 s = delta("synth", "frame", "selected", "gdn", "psnr")
-x = delta("real", "scene", "selected", "gdn_filtered", "topiq", "sealed")
-y = -delta("real", "scene", "selected", "gdn_filtered", "niqe", "sealed")
+x = delta("real", "scene", "selected", "gdn_filtered", "topiq")
+y = -delta("real", "scene", "selected", "gdn_filtered", "niqe")
 print(np.percentile(s, [10, 50, 90]), sum((x > 0) & (y > 0)))
 plt.rcParams.update({"font.size": 8, "pdf.fonttype": 42})
 fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 2.0), layout="constrained")
@@ -31,7 +31,7 @@ b.axhline(0, color=".45", lw=0.8)
 b.axvline(0, color=".45", lw=0.8)
 b.scatter(x, y, s=10, c=np.where((x > 0) & (y > 0), "#2e6972", "#706c68"))
 b.set(
-    title="Real · 69 held-out scenes, matched finish",
+    title="Real · all 99 released captures, matched finish",
     xlabel="Hybrid − GDN, TOPIQ",
     ylabel="GDN − hybrid, NIQE",
 )

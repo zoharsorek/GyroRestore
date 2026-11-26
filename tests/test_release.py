@@ -31,11 +31,6 @@ def test_frozen_finish_preserves_flat_color_and_bounds():
 
 def test_inference_assets():
     assert verified_source("model.py") and verified_source("arch_util.py")
-    assert np.load(HERE / "assets/readout.npy").shape == (7, 3)
-    with np.load(HERE / "assets/forest.npz") as forest:
-        assert forest["roots"].shape == (3 * 96,)
-        assert forest["nodes"].shape == (len(forest["values"]), 4)
-        assert forest["roots"].max() < len(forest["nodes"])
     assert (HERE / "exposure.metal").is_file() and (HERE / "forest.metal").is_file()
 
 

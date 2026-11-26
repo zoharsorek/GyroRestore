@@ -1,0 +1,73 @@
+# Reproducing the paper
+
+Run from the repository root on an Apple-silicon Mac with MPS enabled. The score tables and paired analyses also run on CPU. Use a directory outside the checkout for datasets, models and new results. The inference release evaluates frozen fitted parameters. The 320/80/80 readout split is recorded in [readout-split.json](records/readout-split.json).
+
+## Inputs
+
+1. Obtain the three-file selected model bundle from the project maintainers and set `MODEL_DIR` to its directory. Verify all three digests using the command in [MODEL.md](../MODEL.md).
+2. Download GyroBlur-Synth and the S22 GyroBlur-Real release following the [authors’ dataset instructions](https://github.com/hmyang0727/GyroDeblurNet). Set `GYROBLUR_SYNTH` to the directory containing `train/`, `test/` and the gyro text files. Set `R_RAW` to the directory of released S22 captures and `R_PREP` to a separate destination for prepared real data.
+3. For the pretrained baselines and the real quality metrics, use the files below. The last two paths are relative to the directory supplied to `--metric-weights`. Download them outside the repo and verify [upstream.sha256](upstream.sha256).
+
+```bash
+export UPSTREAM="$HOME/.cache/gyrorestore/upstream"
+mkdir -p "$UPSTREAM/checkpoints" "$UPSTREAM/pyiqa"
+manifest="$PWD/reproduction/upstream.sha256"
+(
+  set -e
+  cd "$UPSTREAM"
+  curl -fL --retry 2 -o gdn_synth_epoch300.pt https://raw.githubusercontent.com/hmyang0727/GyroDeblurNet/ff8beec5d0af6e8e132bbff1db19ce46247ce869/ckpt_gyroblur_synth_epoch_300.pt
+  curl -fL --retry 2 -o drunet_color.pth https://github.com/cszn/KAIR/releases/download/v1.0/drunet_color.pth
+  base=https://huggingface.co/chaofengc/IQA-PyTorch-Weights/resolve/main
+  curl -fL --retry 2 -o checkpoints/cfanet_nr_koniq_res50-9a73138b.pth "$base/cfanet_nr_koniq_res50-9a73138b.pth"
+  curl -fL --retry 2 -o pyiqa/niqe_matlab_params.mat "$base/niqe_matlab_params.mat"
+  shasum -a 256 -c "$manifest"
+)
+```
+
+## Main comparisons and figures
+
+Choose an external `OUT` directory. A full run evaluates 640 synthetic frames and 99 real scenes. Each command accepts `--cases` for a shorter run and writes a new results directory. The synthetic comparison produces linear-RGB PSNR and SSIM for GDN, the pre-tree hybrid and the selected output. The real comparison measures TOPIQ and NIQE for both methods with and without sharpening.
+
+```bash
+uv sync --frozen --python 3.12 --extra benchmark --extra raw --extra dev
+export S_TEST="$GYROBLUR_SYNTH/test"
+export GDN_CHECKPOINT="$UPSTREAM/gdn_synth_epoch300.pt"
+export DRUNET_CHECKPOINT="$UPSTREAM/drunet_color.pth"
+mkdir -p "$OUT"
+.venv/bin/python tools/prepare_real.py "$R_RAW" "$R_PREP"
+.venv/bin/python tools/paper_results.py synthetic "$S_TEST" "$OUT/synthetic" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gdn "$GDN_CHECKPOINT"
+.venv/bin/python tools/paper_results.py real "$R_PREP" "$OUT/real" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gdn "$GDN_CHECKPOINT" --metric-weights "$UPSTREAM"
+.venv/bin/python tools/scorecard.py
+.venv/bin/python tools/paper_figure.py
+(cd paper && tectonic main.tex && tectonic supplement.tex)
+```
+
+The two inference commands also generate the published comparison strips for synthetic frames 000470 and 000596 and real scenes 090 and 088. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) and [timing measurements](records/native-latency.json) document the intermediate and latency comparisons. Wall time depends on hardware.
+
+## Controlled inversion
+
+The original analytic solver has a separate Python import root. Set it only for the analytic commands. Use the recorded gyro-selected crop, block and shard definitions to regenerate the controlled test. Each shard resumes by case ID. The four shards together cover the 640 cases.
+
+```bash
+analytic="$PWD/reproduction/analytic"
+records="$PWD/reproduction/records"
+for part in 0 1 2 3; do
+  PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_e1.py" run \
+    --root "$GYROBLUR_SYNTH" --prep "$records/s77-e1-prep" --part "$part/4" \
+    --out "$OUT/inversion" --device mps --drunet "$DRUNET_CHECKPOINT" --gdn "$GDN_CHECKPOINT"
+done
+PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_e1.py" stats \
+  --prep "$records/s77-e1-prep" --out "$OUT/inversion"
+```
+
+To reproduce the block-bootstrap intervals directly from archived per-case measurements, copy `records/s77-e1/all/rows_*.jsonl` into an empty output directory and run the same stats command there. Compare its `claims.json` with the archived file. The supplementary PSF and oracle controls use the corresponding `s77m_psf.py`, `s77mb_psf.py`, `s77o_oracle.py` and `s77ob_oracle.py` entry points and matching score records. For the eight-crop development ladder, set `LADDER_INPUTS` to the external project directory containing `forward-attribution-v1/` and `fixed-h-stage-comparison-v1/` (the SSD release bundle contains `ladder-inputs/`). Verify its contents with `records/ladder-inputs.sha256`, then run `s72_ladder.py --device mps --out "$OUT/ladder"` with the analytic import root and checkpoint variables above.
+
+## External datasets
+
+The [benchmark guide](../benchmarks/README.md) specifies the GimbalBlur dataset revision, scene selection, GyroVD video selection and control commands. To replay GimbalBlur restorations, run:
+
+```bash
+.venv/bin/python tools/gimbal_restoration.py "$GIMBALBLUR" "$OUT/gimbal-restorations.csv" --gdn "$GDN_CHECKPOINT" --checkpoint "$MODEL_DIR/hybrid-selected.pt"
+```
+
+The historical GyroVD LPIPS and timing figures are archived measurements. The GyroVD release runner computes PSNR and SSIM.

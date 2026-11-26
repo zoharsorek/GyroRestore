@@ -1,0 +1,22 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm, font=\small,
+ box/.style={draw=black!70,rounded corners=2pt,align=center,text width=2.6cm,minimum height=.93cm,inner sep=3pt},
+ op/.style={box,fill=blue!6}, data/.style={box,fill=black!4},
+ arrow/.style={-{Stealth[length=1.7mm]},semithick}]
+\node[data] (in) at (0,0) {Observed RGB $y$\\Measured motion};
+\node[op] (init) at (3.65,0) {Compact GDN\\estimate $x_0$};
+\node[op] (forward) at (7.3,0) {Simulate exposure\\$\widehat y=Hx_0$};
+\node[op] (res) at (10.95,0) {Compare in RGB\\$r=y-\widehat y$};
+\node[op] (back) at (10.95,-1.8) {Mask, clip and\\backproject $r$};
+\node[op] (base) at (7.3,-1.8) {Correct $x_0$ by band;\\refine RGB};
+\node[data] (syn) at (2.5,-1.5) {Synthetic: add RGB\\tree predictions};
+\node[data] (real) at (2.5,-2.8) {Real: sharpen luma\\along gyro direction};
+\draw[arrow] (in)--(init); \draw[arrow] (init)--(forward); \draw[arrow] (forward)--(res);
+\draw[arrow] (res)--(back); \draw[arrow] (back)--(base);
+\draw[semithick] (base.west)--(5.05,-1.8);
+\draw[arrow] (5.05,-1.8)|-(syn.east); \draw[arrow] (5.05,-1.8)|-(real.east);
+\end{tikzpicture}
+\caption{\textbf{One measured-motion update.} The gyro supplies both the initializer's motion field and the exposure poses used by $H$ and its transpose. The discrepancy is evaluated in observation coordinates and accumulated in reconstruction coordinates. Both output profiles start from the same corrected estimate.}
+\label{fig:hybrid}
+\end{figure*}

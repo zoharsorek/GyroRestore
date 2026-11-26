@@ -1,0 +1,17 @@
+\newcommand{\colhead}[2]{\makebox[#1\linewidth]{\small\sffamily #2}}
+\begin{figure*}[t]
+\centering
+\colhead{.25}{Observation}\colhead{.25}{Pretrained GDN}\colhead{.25}{Hybrid + RGB trees}\colhead{.25}{Sharp reference}\par
+\includegraphics[width=\linewidth]{synth-000470.png}\par
+\includegraphics[width=\linewidth]{synth-000596.png}
+\caption{\textbf{GyroBlur-Synth.} Top: frame 470, the largest full-frame PSNR gain ($+0.948$ dB). The contrast between the grille slats is closer to the reference. Bottom: frame 596, the largest SSIM gain ($+0.0300$); fine foliage remains unresolved. Each row uses the same $192\!\times\!144$ crop and display encoding across methods. Scores are computed on the complete linear image.}
+\label{fig:synth}
+\end{figure*}
+\begin{figure*}[t]
+\centering
+\colhead{.2}{Observation}\colhead{.2}{GDN}\colhead{.2}{GDN + finish}\colhead{.2}{Hybrid}\colhead{.2}{Hybrid + finish}\par
+\includegraphics[width=\linewidth]{real-090.png}\par
+\includegraphics[width=\linewidth]{real-088.png}
+\caption{\textbf{GyroBlur-Real-S.} The third and fifth columns use identical sharpening. Among the ten held-out scenes improving both metrics, scene 090 (top) gives the largest TOPIQ increase ($+0.00669$, NIQE $-0.216$), and scene 088 (bottom) gives the largest NIQE decrease ($-0.317$, TOPIQ $+0.00153$). Selection uses whole-image scores; crop selection uses only texture in the observation.}
+\label{fig:realresults}
+\end{figure*}

@@ -1,0 +1,28 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\input{preamble}
+\title{\papertitle}
+\author{Zohar Sorek}
+\begin{document}
+\maketitlesupplementary
+\appendix
+\section{Controlled evaluation and uncertainty}
+\label{sec:results}
+The controlled study uses the same sharp target and error-free gyro for all four observation types. We perturb the GDN field with per-axis gyro noise and a shifted center of rotation. For the released observations we also evaluated the published field on a 128-frame subset. Under that protocol the analytic solver trails pretrained GDN by 3.1 dB. The analytic solver has access to error-free motion throughout this study.
+
+The crop-level comparison was specified before its reported run. We bootstrap contiguous video index groups and check the sign of the mean difference after dropping the largest group (32\% of frames). That exclusion changes none of the four rankings. With only 13 groups, the reported percentile intervals have limited precision. Both GDN field conventions yield the same ordering across degradation conditions.
+
+\section{Diagnosing model mismatch}
+\label{sec:why}
+In the eight-crop development ladder, adding RAW noise to the saturated observation raises the median solver PSNR from 22.40 to 23.68 dB. The estimated noise floor increases and the solver regularizes more strongly. This change therefore couples an observation perturbation to a change in regularization. A separate signal-dependent noise-map variant gains 0.48 dB on the camera-noise test (95\% interval 0.25 to 0.75 dB) but still trails GDN by 0.52 dB on average.
+
+Unsupported pixels in a controlled $Hx$ render are black. On 51 development crops, this border lowered the solver's margin over GDN by 1.9 dB without noise and 0.6 dB with Gaussian noise. The camera-noise control using the dataset noise indicated a 0.4 dB shift in the opposite direction. These diagnostics qualify the margins for the controlled renderer. The full-frame hybrid comparison uses the distributed observations.
+
+\input{analytic/examples_fig}
+\section{External controls}
+\textbf{GimbalBlur-J.} On one aligned JPEG pair from each of 43 test scenes~\cite{gimbal}, the pre-tree hybrid raised mean PSNR from 19.112 to 19.306 dB and SSIM from 0.5326 to 0.5657 over synthetic-trained GDN. The observed JPEGs scored higher than both outputs (21.393 dB, 0.6308 SSIM).
+
+\textbf{GyroVD-Syn.} A historical control on 100 frames from 20 unseen training-split videos~\cite{gyrodvd} reproduced GDN at 28.679 dB and 0.78380 SSIM. This panel has no corresponding measurement of the selected hybrid.
+\input{analytic/operator}
+\input{analytic/restorer}
+{\small\bibliographystyle{ieeenat_fullname}\bibliography{refs}}
+\end{document}

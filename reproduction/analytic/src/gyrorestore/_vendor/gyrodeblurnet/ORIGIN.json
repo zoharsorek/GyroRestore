@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/hmyang0727/GyroDeblurNet",
+  "revision": "ff8beec5d0af6e8e132bbff1db19ce46247ce869",
+  "modifications": "none; verbatim copies",
+  "terms": "No explicit repository license located. Original notices retained; no project license grant asserted for these files.",
+  "files": {
+    "model.py": "e189e154bb48307c18604ee5dbeae50b2f31fae22ab0c050f120b2e424b745d4",
+    "arch_util.py": "e1792f1a8cdb79d6fb728a52f2cc8eabb0e2700439b7e3c2a5eaa2c649873f1b",
+    "generate_camera_motion_field.py": "8475bf663fb098d6308697f03e60b67a11f5dfc79b484deaf73cb17ccd7cd161",
+    "test.py": "e8ff4c0beba0ab9cc8c681311fe8931e123c6c7b85d6283c79a0140cb680d3c3",
+    "train.py": "9d07a04da9e5adfcb10d9976d7f61437b7395a59019462c15dc806586c515b6d",
+    "README.md": "c82f63b89dc40374df4e9fe2abe61d7b6d4e285b73716f67163ae02e2263407e",
+    "real_data/test.py": "d69dfeeae01c6c7a7caba17eb1d330d884fb6379020f402f5a8b5fad6ef765f3",
+    "real_data/utils.py": "9fa3e1d2158fabcb4d0586d8f1e92d91b25d2d5509cd46850a3e5bf096efdeb5"
+  },
+  "binary_files": {
+    "RSBlur/CCM_matrix.mat": "362e2eaa4f0223e8aa005078e9863bb99dc85ba1a1d3a3537c78fcafd439897c",
+    "RSBlur/M_lin2xyz.mat": "d274a2c529f762500ed524e4d7b9faf05509f7c250c292d530b0ca9bf8d95677",
+    "RSBlur/M_xyz2lin.mat": "24292a000b4503a2c4ecad209f6b6982cf634c72a2ea90523ab31642a874740b"
+  }
+}

@@ -26,9 +26,9 @@ dev = ["pytest>=8", "ruff>=0.12"]
 where = ["src"]
 namespaces = false
 [tool.setuptools.package-data]
-gyrorestore = ["*.metal", "assets/*", "_vendor/gyrodeblurnet/*"]
+gyrorestore = ["*.metal", "_vendor/gyrodeblurnet/*"]
 [tool.ruff]
-extend-exclude = ["src/gyrorestore/_vendor"]
+extend-exclude = ["src/gyrorestore/_vendor", "reproduction/analytic"]
 line-length = 100
 [tool.pytest.ini_options]
 testpaths = ["tests"]

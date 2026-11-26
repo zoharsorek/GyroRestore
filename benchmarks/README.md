@@ -30,16 +30,18 @@ One aligned JPEG pair per official test scene, 43 scenes distributed across thre
 
 GyroVD-Syn was evaluated on 100 frames from 20 previously unseen **training-split videos**. Zero-shot published GDN led the common historical comparison at **28.6791 dB / 0.78380 SSIM / 0.3723 LPIPS**, ahead of the observed input (27.8532 / 0.76461 / 0.3762) and legacy DPIR. The later floor-adjusted DPIR reached 28.052 dB / 0.7490. These are historical controls. The selected S/R hybrid has no measured result on this 100-frame protocol. The research checkout contains the exact evaluator at `examples/v1_like_for_like.py` and the floor-adjusted run in `reports/v1-lfl-floor3/`. The GyroVD-Real archive is available locally; a completed selected-pipeline benchmark was not located. [GyroVD-Syn frame and video identifiers](gyrovd-syn.csv)
 
+See the [paper reproduction guide](../reproduction/README.md) for matched baselines, ablations, controlled inversion and figure generation.
+
 ## Fresh inference and scoring
 
 Use the camera-specific input formats described in the [README](../README.md). Both commands load the model once and write one row per frame. Supply a new CSV filename for each run.
 
 ```bash
 uv run --frozen --extra benchmark python tools/evaluate.py synthetic "$S_TEST" synthetic-run.csv \
-  --checkpoint weights/hybrid-selected.pt
+  --checkpoint "$MODEL_DIR/hybrid-selected.pt"
 
 uv run --frozen --extra benchmark python tools/evaluate.py real "$R_PREP" real-run.csv \
-  --checkpoint weights/hybrid-selected.pt --metric-weights "$HOME/.cache/torch/hub"
+  --checkpoint "$MODEL_DIR/hybrid-selected.pt" --metric-weights "$HOME/.cache/torch/hub"
 ```
 
 For real scoring the directory passed to `--metric-weights` must contain `checkpoints/cfanet_nr_koniq_res50-9a73138b.pth` and `pyiqa/niqe_matlab_params.mat`. Both use pyiqa 0.1.16 on CPU. The restoration runs on MPS.

@@ -17,6 +17,17 @@ HERE = Path(__file__).parent
 CHECKPOINT_SHA256 = "1acfbbaa197b5671b54c7941642913d67d88c649ae6253ceef20529f37f0dc4c"
 
 
+def verified_asset(directory, name, expected):
+    path = directory / name
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Missing {path}. Place the model files together as described in MODEL.md."
+        )
+    if sha256(path) != expected:
+        raise ValueError(f"Unexpected checksum for {path}")
+    return path
+
+
 class Restorer:
     """Load once per process and reuse across images on Apple silicon."""
 
@@ -29,19 +40,39 @@ class Restorer:
         self.net = build_initializer(network(), state["ranks"])
         self.net.load_state_dict(state["initializer"])
         self.net.eval().to("mps")
+        self.model_dir = Path(checkpoint).parent
         self.gate = state["gate"].numpy()
         self.readout = (
-            torch.from_numpy(np.load(HERE / "assets/readout.npy")).to("mps").T[:, :, None, None]
+            torch.from_numpy(
+                np.load(
+                    verified_asset(
+                        self.model_dir,
+                        "readout.npy",
+                        "b41f8762ca1b1fd69c635fb03b5fe8f6d23ea8d827074172d835fa4c3df09bf0",
+                    )
+                )
+            )
+            .to("mps")
+            .T[:, :, None, None]
         )
 
     @cached_property
     def forest(self):
-        with np.load(HERE / "assets/forest.npz") as state:
+        with np.load(
+            verified_asset(
+                self.model_dir,
+                "forest.npz",
+                "d9e332169768f55d88cce3fdb389fbf04160613572a98d616eb7f26d8e39f45e",
+            )
+        ) as state:
             arrays = [torch.from_numpy(state[k]).to("mps") for k in ("nodes", "values", "roots")]
         return torch.mps.compile_shader((HERE / "forest.metal").read_text()), arrays
 
     def _hybrid(self, image, field, geometry):
         y = torch.from_numpy(np.ascontiguousarray(image)).to("mps").permute(2, 0, 1).float() / 255
+        return self._hybrid_linear(y, image, field, geometry)
+
+    def _hybrid_linear(self, y, image, field, geometry):
         initial = predict(self.net, y, field).clamp(0, 1)
         old, residual = update(y, initial, image, geometry, self.gate)
         change = initial - old
@@ -55,7 +86,7 @@ class Restorer:
         )
 
     @torch.inference_mode()
-    def synthetic(self, image, field):
+    def synthetic(self, image, field, *, before_trees=False):
         """Native linear RGB uint8 + measured half-grid field -> linear RGB uint8."""
         if (
             image.dtype != np.uint8
@@ -69,10 +100,16 @@ class Restorer:
             "mps", dtype=torch.float32
         )
         y, initial, base = self._hybrid(image, field, geometry)
+        if before_trees:
+            return (base * 255).byte().permute(1, 2, 0).cpu().numpy()
+        result = self._tree_finish(y, initial, base, geometry)
+        return (result * 255).byte().permute(1, 2, 0).cpu().numpy()
+
+    def _tree_finish(self, y, initial, base, geometry):
         a = features(y, initial, geometry).contiguous()
         shader, arrays = self.forest
         correction = torch.empty_like(base, memory_format=torch.contiguous_format)
-        pixels = image.shape[0] * image.shape[1]
+        pixels = base.shape[-2] * base.shape[-1]
         shader.forest(
             a,
             *arrays,
@@ -80,11 +117,10 @@ class Restorer:
             torch.tensor(pixels, device="mps", dtype=torch.int32),
             threads=3 * pixels,
         )
-        result = (base + correction.clamp(-0.05, 0.05)).clamp(0, 1)
-        return (result * 255).byte().permute(1, 2, 0).cpu().numpy()
+        return (base + correction.clamp(-0.05, 0.05)).clamp(0, 1)
 
     @torch.inference_mode()
-    def real(self, image, metadata):
+    def real(self, image, metadata, *, before_finish=False):
         """Prepared linear S22 portrait RGB + synchronized rates -> display RGB uint8."""
         if image.dtype != np.uint8 or image.shape != (1000, 760, 3):
             raise ValueError("Expected prepared uint8 RGB of height 1000 and width 760.")
@@ -100,4 +136,6 @@ class Restorer:
         h, w, _ = real.geometry(metadata)
         _, _, base = self._hybrid(image, real.b6_field(metadata, "mps"), h.float().numpy())
         display = (base.cpu().pow(1 / 2.2) * 255).byte().permute(1, 2, 0).numpy()
+        if before_finish:
+            return display
         return apply(display, maps_from_poses(h.numpy(), w.numpy(), image.shape[:2]))

@@ -13,6 +13,13 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
+      - name: Check repository artifact policy
+        shell: bash
+        run: |
+          if git ls-files | grep -Ei '(^|/)(weights|checkpoints|__pycache__|\.venv)/|\.(pt|pth|ckpt|safetensors|onnx|tflite|whl|pyc)$|/(forest\.npz|readout\.npy)$'; then
+            echo "Store model files and build artifacts outside Git."
+            exit 1
+          fi
       - run: python -m pip install uv==0.13.5
       - run: uv sync --frozen --extra dev
       - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .

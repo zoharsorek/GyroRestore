@@ -9,7 +9,7 @@ Single-image deblurring from a linear RGB observation and measured camera motion
 | GimbalBlur · one paired JPEG per official test scene, 43 scenes | Retain the observed photograph | 21.3933 dB / 0.63077 SSIM. The strongest tested hybrid by PSNR reached 19.3059 dB / 0.56569. |
 | GyroVD-Syn · 100 frames, 20 unseen training-split videos | Published GDN baseline on the historical comparison | 28.6791 dB / 0.78380 SSIM. Transfer of the current hybrid remains unmeasured on this panel. |
 
-[Read the paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
+[Reproduce the paper](reproduction/README.md) · [Read the paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
 
 The packaged inference commands implement the two GyroBlur profiles. [Benchmark protocols, controls and per-frame evidence](benchmarks/README.md).
 
@@ -29,13 +29,13 @@ uv sync --frozen --python 3.12
 uv run --frozen gyrorestore --help
 ```
 
-Place the project checkpoint in `weights/hybrid-selected.pt` or supply its location with `--checkpoint`. The loader verifies SHA-256 before inference. The linear coefficients and packed LightGBM trees ship with the package. [Checkpoint provenance and local setup](MODEL.md).
+Set `MODEL_DIR` to the external directory containing the three released model files. The loader verifies each file before use. [Checkpoint provenance and local setup](MODEL.md).
 
 ```bash
-uv run --frozen gyrorestore --checkpoint weights/hybrid-selected.pt synthetic \
+uv run --frozen gyrorestore --checkpoint "$MODEL_DIR/hybrid-selected.pt" synthetic \
   "$S_TEST/avg_blur/000384.png" "$S_TEST/camera_motion_field/000384.npy" restored-s.png
 
-uv run --frozen gyrorestore --checkpoint weights/hybrid-selected.pt real \
+uv run --frozen gyrorestore --checkpoint "$MODEL_DIR/hybrid-selected.pt" real \
   "$R_PREP/002.png" "$R_PREP/002.json" restored-r.png
 ```
 

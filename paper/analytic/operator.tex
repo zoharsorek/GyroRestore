@@ -113,7 +113,7 @@ Figure~\ref{fig:kernels} shows three exact rows of one training frame.
 \begin{tikzpicture}
 \input{analytic/operator_kernels}
 \end{tikzpicture}
-\caption{Exact kernels $k_u$ (rows of $H$, Equation~\ref{eq:row}) at the top-left corner, the centre and the bottom-right corner of TRAIN frame 10101 ($41 \times 41$-pixel windows, darker = larger weight). The three kernels differ in length and shape: no single kernel describes the frame.}
+\caption{Rows of $H$ at three locations in training frame 10101, shown in $41\times41$-pixel windows. The off-centre locations lie about 60 pixels from their nearest frame edges. Darkness shows weight relative to each kernel's own maximum.}
 \label{fig:kernels}
 \end{figure}
 
@@ -148,7 +148,7 @@ The rest depend on the pixel:
 \item \textbf{Perspective} terms $\bar x^2/f$ and $\bar x \bar y / f$ stretch yaw and pitch towards the edges: at $\bar x = \pm 640$, a yaw moves pixels $9\%$ further than at the centre, and adds a vertical component of up to $\theta_y \times 108$\,px in the corners.
 \end{itemize}
 Along a real trajectory these terms change direction over time, so the kernel varies in length, curvature and orientation across the frame.
-Figure~\ref{fig:traj} shows a TRAIN frame, chosen for visibility. On this frame, the blur path is 35\,px long at the centre and ranges from 23 to 52\,px across the full frame, and each path differs from the centre one by up to 9\,px. Within a $384^2$ crop the variation is smaller.
+Figure~\ref{fig:traj} shows a training frame chosen for visibility. The path is 35\,px long at the centre and ranges from 23 to 52\,px across 15 sampled locations. After centring each path, the largest deviation from the centre path along either coordinate is 9\,px.
 
 \begin{figure*}[t]
 \centering
@@ -157,7 +157,7 @@ Figure~\ref{fig:traj} shows a TRAIN frame, chosen for visibility. On this frame,
 \node[font=\small] at (3,4.0) {(a) spatially varying (exact $H$)};
 \node[font=\small] at (9.6,4.0) {(b) spatially invariant (centre kernel everywhere)};
 \end{tikzpicture}
-\caption{Blur trajectories $q_p(u)$ of TRAIN frame 10101 at 15 pixels across the full $1280 \times 720$ frame (dots), magnified $\times 2.6$ for visibility. (a) Exact: length and shape change across the frame (23--52\,px; up to 9\,px from the centre path). (b) What a convolution model assumes: the centre trajectory copied everywhere. The frame was chosen for visibility: among every 25th TRAIN frame, the one with the largest corner-versus-centre difference and a centre path of at most 40\,px.}
+\caption{Blur trajectories at 15 sampled pixels (dots) in $1280\times720$ training frame 10101, magnified $2.6\times$. (a) The spatial operator traces each pixel separately. (b) A convolution copies the centre trajectory to every pixel. We selected the frame with the largest corner-to-centre path difference among every 25th training frame with a centre path of at most 40\,px.}
 \label{fig:traj}
 \end{figure*}
 
@@ -186,4 +186,4 @@ This is a TRAIN-set development measurement with only 8 blocks, and it is for co
 \paragraph{What it costs, and where it stops being exact.}
 For periodic convolution with no mask, an FFT diagonalizes the regularized data step in $O(N \log N)$. The analytic solver uses iterative CG for the masked spatially varying operator, at a cost of $O(4PN)$ per operator product (Section~\ref{sec:restorer}).
 Exactness also rests on the model's assumptions: a static scene, pure rotation, and a linear sensor.
-Moving objects, saturation and processed noise break them, and Section~\ref{sec:why} shows that this is where the advantage is lost.
+Moving objects and clipping can violate the forward model. The complete controlled test shows that adding the camera pipeline reverses the solver's mean advantage, and Section~\ref{sec:why} examines possible contributions.

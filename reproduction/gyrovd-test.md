@@ -1,0 +1,22 @@
+# External paired video test
+
+Protocol fixed on 26 November 2026 before scoring any GyroVD-Syn test reconstruction. The selected project models were fitted on GyroBlur-Synth. Earlier GyroVD work used a separate development panel from the authors’ training split.
+
+## Population and endpoint
+
+Evaluate the official GyroVD-Syn test list of 77 videos. Record all 100 captures in each sequence. The primary comparison follows the authors’ evaluator, frames 3–98 of each sequence (7,392 total). Summarize all 7,700 as a secondary endpoint. Analyze paired full-image RGB PSNR and SSIM, including the observed frame as a baseline. Primary incremental comparison is the frozen synthetic-profile hybrid with trees versus the official pretrained GyroBlur-Synth GDN. Also report the pre-tree ablation. Report percentile intervals by resampling complete videos. As a secondary analysis use the authors’ small, medium and large blur tertiles on the official scored frames. No test-specific adaptation or model selection.
+
+## Model and data conventions
+
+Each method sees only the current blurred image and its exposure gyro. The single-frame setup measures transfer to a video benchmark. Use the authors’ portrait rotation, exposure start and end timestamps, Android intrinsics and IMU axes. Integrate angular velocities as piecewise constant at their observed timestamps and project through the intrinsics (81 exposure samples). Both GDN and the compact initializer receive the field from nine equally spaced poses of that same exposure. Neither uses neighboring photographs, multi-frame flow or the sharp image. Apply the fixed gamma-2.2 wrapper from the prior GyroVD transfer protocol to the display-encoded inputs/outputs. Evaluate the published GDN and project checkpoints in distinct forward passes. The target remains the original 8-bit image after rotation. Compute frame RGB PSNR in unit-range display RGB and 7×7 uniform-window channel-mean SSIM, matching the documented evaluator. The adapter uses the pose integral over each actual gyro interval without extrapolating missing exposure coverage; a coverage error halts the run and requires investigation.
+
+The test archive is `GyroVD_Syn_test.tar.gz` at dataset revision `874aec86a97efea6bfc4346af80ff799b1f23dbf`, SHA-256 `e6bb93cb4bbdb5557f20c5800e05ee3166e90a0110f6416759c99ac4ddf6dc0d`. See the [dataset](https://huggingface.co/datasets/rimchang/GyroDVD/tree/874aec86a97efea6bfc4346af80ff799b1f23dbf), [official evaluation code](https://github.com/rimchang/GyroDVD/blob/bdf3da525254adf52d11444cb2aef4980204c0fc/evaluation/eval_Syn/evaluate_GyroVD_Syn.py) and [camera conventions](https://github.com/rimchang/GyroDVD/blob/bdf3da525254adf52d11444cb2aef4980204c0fc/inference_GyroVDSyn.py).
+
+Run from the release checkout with the benchmark dependencies installed. Save per-video CSVs on fast local storage and point the first argument at the extracted test directory.
+
+```bash
+.venv/bin/python tools/gyrovd_test.py run "$GYROVD_TEST" "$OUT/gyrovd-test" \
+  --gdn "$GDN_CHECKPOINT" --checkpoint "$MODEL_DIR/hybrid-selected.pt"
+curl -fL -o "$OUT/gyrovd-test-blur.txt" https://raw.githubusercontent.com/rimchang/GyroDVD/bdf3da525254adf52d11444cb2aef4980204c0fc/datalist/statistics/GyroVD_Syn_test_blur_size.txt
+.venv/bin/python tools/gyrovd_test.py summarize "$OUT/gyrovd-test" --blur-sizes "$OUT/gyrovd-test-blur.txt"
+```

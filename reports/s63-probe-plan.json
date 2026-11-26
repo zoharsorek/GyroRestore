@@ -1,9 +1,0 @@
-{
-  "probes": 24,
-  "seed_offset": 63000,
-  "distribution": "independent Rademacher \u00b11 pixels",
-  "metric": "mean squared operator difference per valid output pixel; unbiased estimate of masked Frobenius norm squared divided by valid pixel count",
-  "pairing": "same probe images across every arm and run for a given development case",
-  "reference": "label-corrected R1 with nominal exposure masses",
-  "limitation": "Monte Carlo operator metric, not restoration quality; not a real-data oracle"
-}

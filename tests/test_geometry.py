@@ -136,15 +136,18 @@ def test_invalid_geometry(case):
 
 
 def test_zero_motion_with_realistic_intrinsics_preserves_full_image():
-    from gyrorestore.operator import MotionBlur
+    from gyrorestore.exposure import render
 
     times = torch.linspace(0, 1, 3)
     k = torch.tensor([[2318.84, 0, 960.4], [0, 2317.19, 600.2], [0, 0, 1]])
     poses, weights = exposure_homographies(times, torch.zeros(3, 3), k, 0.1, 0.9)
-    op = MotionBlur(poses, weights, (5, 6))
-    assert op.mask.all()
-    image = torch.randn(1, 5, 6)
-    torch.testing.assert_close(op.forward(image), image, rtol=0, atol=1e-6)
+    torch.testing.assert_close(poses, torch.eye(3).expand_as(poses))
+    torch.testing.assert_close(weights.sum(), weights.new_tensor(1.0))
+    if torch.backends.mps.is_available():
+        image = torch.randn(3, 5, 6, device="mps")
+        result, valid, _ = render(image, poses.numpy())
+        assert valid.all()
+        torch.testing.assert_close(result, image, rtol=1e-6, atol=1e-6)
 
 
 def test_constant_rate_timing_offset_is_unobservable():

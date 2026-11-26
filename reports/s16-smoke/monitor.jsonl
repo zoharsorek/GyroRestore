@@ -1,4 +1,0 @@
-{"step": 1175, "monitor_s/psnr": 23.884917825570277, "monitor_s/ssim": 0.6875903563727878, "monitor_r/reblur": 0.03427423257380724, "monitor_r/niqe": 4.970210045047652, "monitor_r/topiq": 0.23888061791658402}
-{"step": 2350, "monitor_s/psnr": 23.925619740173797, "monitor_s/ssim": 0.6886976403036436, "monitor_r/reblur": 0.032722583040595055, "monitor_r/niqe": 5.160395512039941, "monitor_r/topiq": 0.23875176012516022}
-{"step": 3525, "monitor_s/psnr": 23.942895097588003, "monitor_s/ssim": 0.6890848107889431, "monitor_r/reblur": 0.0330533392727375, "monitor_r/niqe": 4.954161246984211, "monitor_r/topiq": 0.2387255072593689}
-{"step": 4700, "monitor_s/psnr": 23.94015306654942, "monitor_s/ssim": 0.6894473589603909, "monitor_r/reblur": 0.032905869744718076, "monitor_r/niqe": 4.819424277470401, "monitor_r/topiq": 0.23840593844652175}

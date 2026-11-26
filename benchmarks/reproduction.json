@@ -1,0 +1,66 @@
+{
+  "gyroblur-synth": {
+    "method": "selected",
+    "frames": 640,
+    "metrics": {
+      "psnr": {
+        "mean": 27.47395156337474,
+        "mean_delta": -7.437016159017595e-08,
+        "max_absolute_delta": 1.3494918388090582e-05
+      },
+      "ssim": {
+        "mean": 0.7868475432390392,
+        "mean_delta": -1.5471684942838097e-08,
+        "max_absolute_delta": 8.785943244049577e-07
+      }
+    }
+  },
+  "gyroblur-real": {
+    "method": "selected",
+    "frames": 99,
+    "metrics": {
+      "topiq": {
+        "mean": 0.35597265218243457,
+        "mean_delta": 2.576847269077494e-07,
+        "max_absolute_delta": 2.205371856689453e-05
+      },
+      "niqe": {
+        "mean": 4.2645382370626965,
+        "mean_delta": -3.299269089502125e-05,
+        "max_absolute_delta": 0.0036977656786465474
+      }
+    }
+  },
+  "gimbalblur": {
+    "method": "blurry",
+    "frames": 43,
+    "metrics": {
+      "psnr": {
+        "mean": 21.393259739781072,
+        "mean_delta": 0.0,
+        "max_absolute_delta": 0.0
+      },
+      "ssim": {
+        "mean": 0.6307659060667423,
+        "mean_delta": 0.0,
+        "max_absolute_delta": 0.0
+      }
+    }
+  },
+  "gyrovd-syn": {
+    "method": "gdn",
+    "frames": 100,
+    "metrics": {
+      "psnr": {
+        "mean": 28.678829167148972,
+        "mean_delta": -0.00029154777853310774,
+        "max_absolute_delta": 0.0037354962402140757
+      },
+      "ssim": {
+        "mean": 0.7837976278,
+        "mean_delta": -6.7584581253077315e-06,
+        "max_absolute_delta": 0.00018775247726443567
+      }
+    }
+  }
+}

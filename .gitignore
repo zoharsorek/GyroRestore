@@ -1,38 +1,10 @@
 .venv/
-.venv-research/
-__pycache__/
-*.py[cod]
+weights/
+dist/
+build/
 *.egg-info/
+*.py[cod]
+__pycache__/
 .pytest_cache/
 .ruff_cache/
-.coverage*
-coverage.json
-htmlcov/
-build/
-dist/
-runs/
 .DS_Store
-._*
-.env
-.env.*
-!.env.example
-
-# Original private research material and unlicensed historical code stay local.
-/background/
-/version_0/
-/THESIS_PROJECT_PLAN.md
-
-# Acquisition data and model artifacts are referenced, never silently committed.
-*.pt
-*.pth
-*.tif
-*.tiff
-*.avi
-*.npy
-*.npz
-
-# Public benchmark release fetched locally; never committed.
-/data
-
-# Repo holds code only; figures stay local.
-*.png

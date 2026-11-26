@@ -1,0 +1,68 @@
+"""Guard against dropped examples, split drift and comparisons across unmatched scene IDs."""
+
+import csv
+import os
+from pathlib import Path
+from statistics import mean
+
+import numpy as np
+import pytest
+import torch
+from PIL import Image
+
+from gyrorestore.pipeline import Restorer
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def rows(dataset):
+    with (ROOT / "benchmarks" / f"{dataset}.csv").open() as f:
+        return list(csv.DictReader(f))
+
+
+def test_synthetic_scorecard():
+    scores = rows("gyroblur-synth")
+    selected = {r["frame"]: float(r["psnr"]) for r in scores if r["method"] == "selected"}
+    gdn = {r["frame"]: float(r["psnr"]) for r in scores if r["method"] == "gdn"}
+    assert len(scores) == 1280
+    assert selected.keys() == gdn.keys() == {f"{i:06}" for i in range(1, 641)}
+    assert sum(selected[k] > gdn[k] for k in selected) == 629
+    assert mean(selected.values()) == pytest.approx(27.47395, abs=1e-5)
+
+
+def test_real_scorecard():
+    scores = rows("gyroblur-real")
+    hybrid = {r["scene"]: r for r in scores if r["method"] == "hybrid"}
+    selected = {r["scene"]: r for r in scores if r["method"] == "selected"}
+    assert set(selected) == set(hybrid) == {f"{i:03}" for i in range(1, 101) if i != 83}
+    wins = [
+        k
+        for k, a in selected.items()
+        if float(a["topiq"]) > float(hybrid[k]["topiq"])
+        and float(a["niqe"]) < float(hybrid[k]["niqe"])
+    ]
+    assert len(wins) == 91
+    assert sum(selected[k]["split"] == "sealed" for k in wins) == 63
+
+
+@pytest.mark.parametrize(
+    "dataset,method,expected,count",
+    [("gimbalblur", "blurry", 21.39326, 43), ("gyrovd-syn", "gdn", 28.67912, 100)],
+)
+def test_external_panel(dataset, method, expected, count):
+    panel = [r for r in rows(dataset) if r["method"] == method]
+    assert len(panel) == count
+    assert mean(float(r["psnr"]) for r in panel) == pytest.approx(expected, abs=1e-5)
+
+
+def test_native_synthetic_prediction():
+    data = os.getenv("S_TEST")
+    weights = os.getenv("GYRORESTORE_CHECKPOINT")
+    if not (data and weights and torch.backends.mps.is_available()):
+        pytest.skip("Set S_TEST and GYRORESTORE_CHECKPOINT on an MPS host")
+    directory = Path(data)
+    y = np.array(Image.open(directory / "avg_blur/000384.png"))
+    gt = np.array(Image.open(directory / "sharp/000384.png"))
+    pred = Restorer(weights).synthetic(y, np.load(directory / "camera_motion_field/000384.npy"))
+    psnr = -10 * np.log10(np.mean(((pred.astype("d") - gt) / 255) ** 2))
+    assert psnr == pytest.approx(30.0825, abs=0.001)

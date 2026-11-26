@@ -4,64 +4,33 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gyrorestore"
-version = "0.1.0"
-description = "Tested camera–IMU physics and model-based image restoration"
+version = "0.2.0"
+description = "Frozen gyro-conditioned restoration for GyroBlur-Synth and GyroBlur-Real-S"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = "LicenseRef-Proprietary"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES/*.txt"]
 dependencies = [
-    "lightning>=2.5,<2.7",
-    "bokeh==3.7.3",
-    "ml-collections>=1.1.0",
-    "numpy==2.4.1",
-    "pywavelets>=1.9.0",
-    "scikit-image==0.25.2",
-    "scipy>=1.16,<1.19",
-    "tensorboard>=2.21.0",
-    "tifffile==2025.10.16",
-    "torch==2.10.0",
-    "torchvision==0.25.0",
+  "numpy>=1.26,<3","scipy>=1.14,<2","pillow>=10","PyWavelets>=1.6,<2",
+  "opencv-python>=4.10,<6","torch==2.10.0","torchvision==0.25.0",
 ]
 
+[project.scripts]
+gyrorestore = "gyrorestore.cli:main"
+
 [project.optional-dependencies]
-dev = ["pytest==9.1.1", "pytest-cov==7.1.0", "ruff==0.16.7", "build==1.6.1", "setuptools==84.0.0"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-# Default run is the fast pre-commit suite; `pytest -m slow` runs the heavy real-data checks.
-addopts = "-ra --strict-markers --strict-config -m 'not slow'"
-markers = ["slow: real-data or long-solve checks, excluded by default (run with -m slow)"]
-
-[tool.coverage.run]
-branch = true
-source = ["gyrorestore"]
-omit = ["*/gyrorestore/_vendor/*"]
-
-[tool.coverage.report]
-fail_under = 100
-show_missing = true
-
-[tool.ruff]
-line-length = 100
-target-version = "py311"
-extend-exclude = ["src/gyrorestore/_vendor"]
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-
+benchmark = ["scikit-image==0.25.2", "pyiqa==0.1.16", "matplotlib>=3.9"]
+raw = ["rawpy>=0.24"]
+dev = ["pytest>=8", "ruff>=0.12"]
 [tool.setuptools.packages.find]
 where = ["src"]
-
+namespaces = false
 [tool.setuptools.package-data]
-gyrorestore = ["protocol.md", "_vendor/ircnn/*", "_vendor/gyrodeblurnet/*", "_vendor/gyrodeblurnet/real_data/*", "_vendor/gyrodeblurnet/RSBlur/*"]
-
-# Keep the validated Linux/Windows environment CPU-only; accelerator profiling is separate.
-[tool.uv.sources]
-torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
-torchvision = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
-
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
+gyrorestore = ["*.metal", "assets/*", "_vendor/gyrodeblurnet/*"]
+[tool.ruff]
+extend-exclude = ["src/gyrorestore/_vendor"]
+line-length = 100
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

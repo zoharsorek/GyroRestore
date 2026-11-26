@@ -1,1 +1,1 @@
-"""Independent, tested physical operators for IMU-assisted restoration."""
+"""Gyro-conditioned single-image restoration."""

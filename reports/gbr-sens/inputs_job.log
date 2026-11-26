@@ -1,70 +1,0 @@
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 472.1/472.1 kB 26.8 MB/s eta 0:00:00
-SCENES 20 fetched in 57 s
-VERS 0.1.16 0.27.1 5.0.0 2.11.0+cpu
-Downloading: "https://huggingface.co/chaofengc/IQA-PyTorch-Weights/resolve/main/niqe_matlab_params.mat" to /root/.cache/torch/hub/pyiqa/niqe_matlab_params.mat
-
-  0%|          | 0.00/8.15k [00:00<?, ?B/s]100%|██████████| 8.15k/8.15k [00:00<00:00, 27.4MB/s]
-Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-Downloading: "https://huggingface.co/chaofengc/IQA-PyTorch-Weights/resolve/main/cfanet_nr_koniq_res50-9a73138b.pth" to /root/.cache/torch/hub/pyiqa/cfanet_nr_koniq_res50-9a73138b.pth
-
-  0%|          | 0.00/173M [00:00<?, ?B/s]  0%|          | 128k/173M [00:00<19:54, 152kB/s]  0%|          | 768k/173M [00:00<02:52, 1.05MB/s]  2%|▏         | 3.25M/173M [00:01<00:33, 5.24MB/s]  5%|▌         | 9.50M/173M [00:01<00:10, 16.6MB/s]  9%|▉         | 16.2M/173M [00:01<00:05, 27.5MB/s] 13%|█▎        | 23.0M/173M [00:01<00:04, 35.9MB/s] 17%|█▋        | 29.6M/173M [00:01<00:03, 42.9MB/s] 21%|██        | 36.4M/173M [00:01<00:03, 47.6MB/s] 25%|██▍       | 43.1M/173M [00:01<00:02, 52.1MB/s] 29%|██▉       | 49.9M/173M [00:01<00:02, 54.3MB/s] 33%|███▎      | 56.5M/173M [00:01<00:02, 56.6MB/s] 37%|███▋      | 63.2M/173M [00:02<00:02, 57.4MB/s] 41%|████      | 70.0M/173M [00:02<00:01, 59.4MB/s] 44%|████▍     | 76.8M/173M [00:02<00:01, 59.3MB/s] 48%|████▊     | 83.4M/173M [00:02<00:01, 60.2MB/s] 52%|█████▏    | 90.1M/173M [00:02<00:01, 60.0MB/s] 56%|█████▌    | 96.9M/173M [00:02<00:01, 61.1MB/s] 60%|█████▉    | 104M/173M [00:02<00:01, 60.6MB/s]  64%|██████▍   | 110M/173M [00:02<00:01, 61.6MB/s] 68%|██████▊   | 117M/173M [00:03<00:00, 60.5MB/s] 72%|███████▏  | 124M/173M [00:03<00:00, 61.7MB/s] 76%|███████▌  | 130M/173M [00:03<00:00, 60.8MB/s] 79%|███████▉  | 137M/173M [00:03<00:00, 61.9MB/s] 83%|████████▎ | 144M/173M [00:03<00:00, 61.0MB/s] 87%|████████▋ | 151M/173M [00:03<00:00, 61.6MB/s] 91%|█████████ | 157M/173M [00:03<00:00, 60.9MB/s] 95%|█████████▍| 164M/173M [00:03<00:00, 61.7MB/s] 99%|█████████▉| 171M/173M [00:03<00:00, 61.0MB/s]100%|██████████| 173M/173M [00:03<00:00, 45.7MB/s]
-Loading pretrained model CFANet from /root/.cache/torch/hub/pyiqa/cfanet_nr_koniq_res50-9a73138b.pth
-INPUTS 0.1.16 ['003', '016', '017', '019', '023', '026', '029', '036', '041', '051', '055', '056', '061', '067', '071', '074', '077', '078', '093', '097']
-INPUT 003
-INPUT 016
-INPUT 017
-INPUT 019
-INPUT 023
-INPUT 026
-INPUT 029
-INPUT 036
-INPUT 041
-INPUT 051
-INPUT 055
-INPUT 056
-INPUT 061
-INPUT 067
-INPUT 071
-INPUT 074
-INPUT 077
-INPUT 078
-INPUT 093
-INPUT 097
-{
- "scenes": 20,
- "means": {
-  "raw8": {
-   "small": {
-    "topiq_nr": 0.18238174058496953,
-    "niqe_matlab": 6.729621312938763
-   },
-   "full": {
-    "topiq_nr": 0.2649541810154915,
-    "niqe_matlab": 4.4636258293397155
-   }
-  },
-  "srgb8": {
-   "small": {
-    "topiq_nr": 0.1780843075364828,
-    "niqe_matlab": 6.768988965604803
-   },
-   "full": {
-    "topiq_nr": 0.23700395375490188,
-    "niqe_matlab": 4.454161778270413
-   }
-  },
-  "srgb-gamma": {
-   "small": {
-    "topiq_nr": 0.17579799927771092,
-    "niqe_matlab": 6.7672054910878385
-   },
-   "full": {
-    "topiq_nr": 0.22675557285547257,
-    "niqe_matlab": 4.509619945663909
-   }
-  }
- },
- "go": [],
- "verdict": "CLOSE A9"
-}
-JOB_DONE

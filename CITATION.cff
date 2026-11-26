@@ -6,5 +6,5 @@ authors:
   - family-names: Sorek
     given-names: Zohar
 repository-code: "https://github.com/zoharsorek/thesis"
-version: 0.1.0
-abstract: "Research software for integrating published gyro motion construction with non-blind restoration and prospective validation. No benchmark improvement is claimed."
+version: 0.2.0
+abstract: "Frozen measured-gyro hybrid restoration and per-frame benchmark evidence for synthetic and real single-image deblurring."

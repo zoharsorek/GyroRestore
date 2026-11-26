@@ -8,8 +8,6 @@ copies. Original copyright and attribution notices remain in those files,
 including Megvii and BasicSR notices in arch_util.py. No repository-level license
 text was located at the pinned revision. This notice records provenance; it does
 not assert or create a license grant. GyroRestore's original-code rights statement
-does not relicense these files. Weights and datasets are not redistributed here.
+does not relicense these files. The upstream checkpoint and datasets are kept outside the package.
 
-Runtime adaptations (outside these files): starting index, intrinsics/grid,
-calibrated exposure resampling, local module imports, CPU/MPS placement and
-fixed-ID evaluation. See docs/licensing.md and docs/PROGRESS.md.
+Project adaptations and checkpoint provenance are documented in MODEL.md.

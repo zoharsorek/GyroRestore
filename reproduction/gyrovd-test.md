@@ -20,3 +20,7 @@ Run from the release checkout with the benchmark dependencies installed. Save pe
 curl -fL -o "$OUT/gyrovd-test-blur.txt" https://raw.githubusercontent.com/rimchang/GyroDVD/bdf3da525254adf52d11444cb2aef4980204c0fc/datalist/statistics/GyroVD_Syn_test_blur_size.txt
 .venv/bin/python tools/gyrovd_test.py summarize "$OUT/gyrovd-test" --blur-sizes "$OUT/gyrovd-test-blur.txt"
 ```
+
+## Resuming on CUDA
+
+On 26 November the existing MPS run was selected for migration to Colab. The transfer uses the same frozen models, native image resolution, exposure geometry, quantization and per-frame metrics. Before adopting CUDA scores, repeat the first completed Mac sequence, 0419/VID_20250419_163412, in a separate parity directory. Retain the original Mac rows in the scientific results. Check all 100 frame IDs and all four outputs with `tools/gyrovd_parity.py mac.csv cuda.csv`. For every restored output, require maximum absolute PSNR/SSIM drift within 0.02 dB / 0.0005 and absolute mean signed drift within 0.002 dB / 0.0001. Observed images are unchanged; allow only evaluator roundoff in their scores. Use float32 inference on both devices and disable CUDA TF32 and automatic mixed precision. The parity overlap contributes only once to the final results. Split production work at complete-video boundaries and preserve per-video device provenance.

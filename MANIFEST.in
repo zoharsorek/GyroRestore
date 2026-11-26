@@ -1,6 +1,6 @@
 include MODEL.md CITATION.cff uv.lock
 recursive-include benchmarks *.md *.csv *.json *.png
-recursive-include tools *.py
+recursive-include tools *.py *.html
 recursive-include tests *.py
 global-exclude *.py[cod]
 recursive-include reproduction *.md *.py *.json *.jsonl *.csv *.txt *.sha256 *.mat

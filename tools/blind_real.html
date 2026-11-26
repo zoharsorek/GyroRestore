@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Blinded restoration comparison</title>
+<style>
+body{font:16px system-ui,sans-serif;margin:1.4rem auto;max-width:1200px;padding:0 1rem;color:#172026}
+h1{font-size:1.4rem}button,select{font:inherit;margin:.2rem;padding:.3rem .6rem}
+main{display:flex;gap:.65rem}figure{flex:1;min-width:0;margin:0}figcaption{font-weight:bold}
+img{display:block;width:100%;height:auto}label{display:inline-block;margin:.4rem .8rem .4rem 0}
+</style>
+<h1>Blinded restoration comparison</h1>
+<p>Compare the same photograph on both sides. Look for doubled edges, halos and loss of natural detail. Choose Tie if you cannot distinguish the two. Click either image to view it at native size.</p>
+<nav><button id="prev">Previous</button><span id="counter"></span><button id="next">Next</button></nav>
+<main><figure><figcaption>A</figcaption><a target="_blank"><img alt="Candidate A"></a></figure><figure><figcaption>B</figcaption><a target="_blank"><img alt="Candidate B"></a></figure></main>
+<label>Overall preference <select id="overall"></select></label>
+<label>Fewer doubled edges or halos <select id="ghost"></select></label>
+<button id="download">Export ratings</button><span id="status" role="status"></span>
+<script>
+const packet='PACKET_ID', n=99, answers={}, fields=['overall','ghost'];
+let i=1;
+try {Object.assign(answers,JSON.parse(localStorage.getItem(packet)||'{}'));}catch{}
+function message(s){document.getElementById('status').textContent=s;}
+function show(){
+ document.getElementById('counter').textContent='Pair '+i+' of '+n;
+ document.querySelectorAll('figure').forEach((fig,j)=>{
+  const url=String(i).padStart(3,'0')+'AB'[j]+'.png';
+  fig.querySelector('a').href=url;fig.querySelector('img').src=url;
+ });
+ for(const f of fields){document.getElementById(f).value=answers[i]?.[f]||'';}
+ document.getElementById('prev').disabled=i===1; document.getElementById('next').disabled=i===n;
+ message(Object.values(answers).filter(r=>r.overall&&r.ghost).length+' complete');
+}
+for(const f of fields){
+ const s=document.getElementById(f);
+ for(const v of ['', 'A','B','Tie'])s.add(new Option(v||'Choose',v));
+ s.onchange=()=>{(answers[i]||={})[f]=s.value; show();
+ try{localStorage.setItem(packet,JSON.stringify(answers));}catch{message('Browser storage unavailable. Export before closing.');}};
+}
+document.getElementById('next').onclick=()=>{i++;show();};
+document.getElementById('prev').onclick=()=>{i--;show();};
+document.getElementById('download').onclick=()=>{
+ const lines=['packet,pair,overall,ghost'];
+ for(let j=1;j<=n;j++){lines.push([packet,j,answers[j]?.overall||'',answers[j]?.ghost||''].join(','));}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));
+ a.download='ratings-'+packet+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};show();
+</script></html>

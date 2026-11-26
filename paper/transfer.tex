@@ -1,5 +1,5 @@
 \subsection{Transfer to the GyroVD-Syn test set}
-We froze both single-frame restorers before this transfer evaluation and supplied the same current frame and exposure gyro to both. The Pixel~9~Pro~XL data use the published camera intrinsics and IMU axes~\cite{gyrodvd}. We rotated the images to portrait, linearized the inputs with a power of 2.2, and scored the display-encoded outputs against the released sharp frames. Following the authors' evaluation, we included frames 3--98 in each of 77 test videos.
+GyroVD-Syn synthesizes blur from high-speed Pixel~9~Pro~XL video with recorded gyro~\cite{gyrodvd}. Both restorers use only the current frame and its exposure gyro. We froze the GyroBlur-Synth weights and reused the camera geometry and gamma-2.2 conversion checked on separate GyroVD training videos. We score display RGB on frames 3--98 of each of the 77 test videos. Rim et al.~\cite{gyrodvd} report 32.34~dB for GDN trained on GyroVD-Syn itself.
 
 \begin{table}[t]
 \centering
@@ -16,4 +16,4 @@ Hybrid + RGB trees & 27.773 & 0.75315 \\
 \end{tabular}
 \end{table}
 
-The prespecified primary pipeline, including the RGB trees, changed mean PSNR by +0.146~dB and SSIM by +0.00213 relative to GDN (Tab.~\ref{tab:gyrovdtransfer}). The 95\% paired interval for PSNR, resampling full videos, was $[+0.110,+0.183]$~dB. Its PSNR was higher in 5,337 of 7,392 frames and in 67 of 77 video means. The paired SSIM interval was $[+0.00099,+0.00337]$, with higher SSIM in 4,233 frames and 47 video means. The prespecified pre-tree ablation gained 0.229~dB over GDN (95\% video-bootstrap interval $[0.198,0.261]$), with higher mean PSNR in 76 of 77 videos. Its SSIM gain was 0.00549. Adding the trees improved PSNR on GyroBlur-Synth but reduced it by 0.083~dB here. Rim et al.~\cite{gyrodvd} report 32.34~dB and 0.8458 SSIM for GDN trained on GyroVD-Syn. Our comparison evaluates transfer without target-dataset fitting or neighboring video frames.
+The prespecified primary pipeline (hybrid with RGB trees) gains 0.146~dB over pretrained GDN, with a paired 95\% interval of $[0.110,0.183]$~dB from resampling whole videos (Tab.~\ref{tab:gyrovdtransfer}). Its gains are 0.363, 0.043 and 0.031~dB in the small-, medium- and large-blur thirds, respectively. The prespecified pre-tree ablation gains 0.229~dB ($[0.198,0.261]$), improving mean PSNR in 76 of 77 videos. Adding the trees raises mean PSNR by 0.101~dB on GyroBlur-Synth and lowers it by 0.083~dB here.

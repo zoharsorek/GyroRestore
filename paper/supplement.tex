@@ -46,6 +46,9 @@ Hybrid + finish & 0.3555 & 4.2551 \\
 \end{tabular}
 \end{table}
 
+\section{GyroVD-Syn transfer checks}
+On the 7,392 official frames, the frozen hybrid with RGB trees improved mean PSNR in 67 of 77 videos and mean SSIM in 47. Its SSIM gain was 0.00213 (95\% video-bootstrap interval $[0.00099,0.00337]$). Before the trees, mean SSIM rose by 0.00549 ($[0.00442,0.00664]$), with gains in 72 videos. Each blur-magnitude third in the main paper contains 2,464 frames, grouped by the published motion statistic derived from optical flow between sharp frames~\cite{gyrodvd}. Including the four boundary frames per video brings the total to 7,700 and gives PSNR gains of 0.146~dB with the trees and 0.230~dB before them.
+
 \section{Diagnosing model mismatch}
 \label{sec:why}
 The role of alignment can also be seen by varying it continuously. In a development experiment we interpolated from a full-recipe observation to $Hx$ on supported pixels and gave each estimator the same interpolated input. On 80 validation crops, the inverse's mean linear-PSNR margin over GDN moved from $-5.27$ dB at the original observation, through $-1.52$ dB at 75\% interpolation, to $+0.23$ dB at the matched endpoint. The margin improved on 77 crops between endpoints. This diagnostic uses a measured operator and linear scoring. The controlled test in the main paper uses error-free motion and display scoring on the complete test set.

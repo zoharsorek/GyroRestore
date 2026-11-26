@@ -26,12 +26,12 @@ a.hist(s, bins=27, color="#2e6972")
 a.axvline(0, color="black", lw=0.8)
 a.axvline(s.mean(), color="#984714", lw=1.5, ls="--", label=f"Mean {s.mean():+.3f} dB")
 a.legend(frameon=False, fontsize=7)
-a.set(title="Synthetic · 640 frames", xlabel="Hybrid − GDN, PSNR (dB)", ylabel="Frames")
+a.set(title="GyroBlur-Synth · 640 frames", xlabel="Hybrid − GDN, PSNR (dB)", ylabel="Frames")
 b.axhline(0, color=".45", lw=0.8)
 b.axvline(0, color=".45", lw=0.8)
 b.scatter(x, y, s=10, c=np.where((x > 0) & (y > 0), "#2e6972", "#706c68"))
 b.set(
-    title="Real · all 99 released captures, matched finish",
+    title="S22 · 99 captures, matched finish",
     xlabel="Hybrid − GDN, TOPIQ",
     ylabel="GDN − hybrid, NIQE",
 )

@@ -34,6 +34,7 @@ The restorer runs 8 stages of the pair, starting from $z_0 = y$, and returns $z_
 
 \begin{figure*}[t]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[node distance=5mm, box/.style={draw, rounded corners=2pt, align=center, font=\small, inner sep=4pt, minimum height=14mm}, ar/.style={-{Stealth[length=2mm]}}]
 \node[font=\small] (y) {$y$};
 \node[box, right=of y, fill=black!6] (cg) {\textbf{data step} (CG)\\$(H^{\top}MH + \rho_k I)\,x = H^{\top}My + \rho_k z_{k-1}$\\warm start $z_{k-1}$, $\le 1500$ iter., $\text{rtol}\ 10^{-6}$};
@@ -52,7 +53,7 @@ The restorer runs 8 stages of the pair, starting from $z_0 = y$, and returns $z_
 \node[font=\scriptsize, align=center, above=2mm of dru] (ss) {$\sigma_k$ from the schedule, $\sigma_u$ via the gamma Jacobian};
 \draw[ar] (ss) -- (dru);
 \node[font=\scriptsize, align=center, below=1mm of y] {$z_0 = y$\\$\hat\sigma$ from $y$};
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Eight-stage analytic control. The data step fits $Hx$ to $y$ on retained pixels and penalizes departure from $z_{k-1}$ with weight $\rho_k$. Each prior step applies the released DRUNet to the display-encoded estimate.}
 \label{fig:loop}
 \end{figure*}

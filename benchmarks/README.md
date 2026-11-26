@@ -32,7 +32,9 @@ One aligned JPEG pair per official test scene, 43 scenes distributed across thre
 
 ## GyroVD
 
-GyroVD-Syn was evaluated on 100 frames from 20 previously unseen **training-split videos**. Zero-shot published GDN led the common historical comparison at **28.6791 dB / 0.78380 SSIM / 0.3723 LPIPS**, ahead of the observed input (27.8532 / 0.76461 / 0.3762) and legacy DPIR. The later floor-adjusted DPIR reached 28.052 dB / 0.7490. These are historical controls. The selected S/R hybrid has no measured result on this 100-frame protocol. The research checkout contains the exact evaluator at `examples/v1_like_for_like.py` and the floor-adjusted run in `reports/v1-lfl-floor3/`. The GyroVD-Real archive is available locally; a completed selected-pipeline benchmark was not located. [GyroVD-Syn frame and video identifiers](gyrovd-syn.csv)
+On the full official GyroVD-Syn test, the frozen synthetic pipeline gained 0.146 dB over source-trained GDN. The pre-tree ablation gained 0.229 dB. Scores cover 7,392 official frames across 77 test videos, with uncertainty estimated by resampling videos. [Protocol](../reproduction/gyrovd-test.md) · [Per-frame scores](gyrovd-test.csv) · [Paired results](../reproduction/records/gyrovd-test-summary.json)
+
+A separate historical study evaluated GyroVD-Syn on 100 frames from 20 previously unseen **training-split videos**. Zero-shot published GDN led the common historical comparison at **28.6791 dB / 0.78380 SSIM / 0.3723 LPIPS**, ahead of the observed input (27.8532 / 0.76461 / 0.3762) and legacy DPIR. The later floor-adjusted DPIR reached 28.052 dB / 0.7490. These are historical controls. The selected S/R hybrid has no measured result on this 100-frame protocol. The research checkout contains the exact evaluator at `examples/v1_like_for_like.py` and the floor-adjusted run in `reports/v1-lfl-floor3/`. The GyroVD-Real archive is available locally; a completed selected-pipeline benchmark was not located. [GyroVD-Syn frame and video identifiers](gyrovd-syn.csv)
 
 See the [paper reproduction guide](../reproduction/README.md) for matched baselines, ablations, controlled inversion and figure generation.
 

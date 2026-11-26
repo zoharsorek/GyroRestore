@@ -7,7 +7,7 @@ Single-image deblurring from a linear RGB observation and measured camera motion
 | GyroBlur-Synth · 640 official full-recipe test frames | Hybrid + three frozen RGB LightGBM models | 27.4740 dB / 0.78685 SSIM. Higher PSNR than pretrained GDN on 629/640 frames (+0.1980 dB mean). |
 | GyroBlur-Real-S · all 99 released scenes | Hybrid + two gyro-directed luminance sharpening steps | TOPIQ 0.3560 / NIQE 4.2646. With identical sharpening, GDN reaches 0.3604 / 4.4285. The hybrid improves NIQE on 86/99 scenes, TOPIQ on 21/99 and both on 16/99. |
 | GimbalBlur · one paired JPEG per official test scene, 43 scenes | Retain the observed photograph | 21.3933 dB / 0.63077 SSIM. The strongest tested hybrid by PSNR reached 19.3059 dB / 0.56569. |
-| GyroVD-Syn · 100 frames, 20 unseen training-split videos | Published GDN baseline on the historical comparison | 28.6791 dB / 0.78380 SSIM. Transfer of the current hybrid remains unmeasured on this panel. |
+| GyroVD-Syn · 7,392 official frames from all 77 test videos | Frozen synthetic pipeline | 27.773 dB / 0.75315 SSIM (+0.146 dB over pretrained GDN). The prespecified pre-tree ablation gains 0.229 dB. |
 
 [Reproduce the paper](reproduction/README.md) · [Read the paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
 

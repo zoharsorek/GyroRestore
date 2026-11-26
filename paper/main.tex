@@ -56,13 +56,13 @@ The finished hybrid improves both metrics over unfiltered GDN on 92/99 scenes. U
 On GimbalBlur~\cite{gimbal} we evaluated one aligned JPEG pair per official test scene across three phones. Among the restored outputs, the pre-tree hybrid led on PSNR at 19.306 dB, ahead of GDN at 19.112 dB. The observed photographs reached 21.393 dB and 0.63077 SSIM, exceeding the pre-tree hybrid's 0.56569 SSIM. This supports retaining the observation on this panel. On GyroVD-Syn~\cite{gyrodvd}, a separate historical control on 100 frames from 20 unseen training-split videos reproduced GDN at 28.679 dB and 0.78380 SSIM. The current hybrid has yet to be evaluated on that panel.
 
 \begin{center}
-\includegraphics[width=.85\linewidth]{../benchmarks/paired-results.png}
+\includegraphics[width=.78\linewidth]{../benchmarks/paired-results.png}
 \end{center}
 {\small\textbf{Figure 1.} Paired changes on identical inputs. Each histogram uses the comparator in its title. Each point in the real-image panel is one scene; the upper-right quadrant indicates improvement on both metrics. The GyroVD panel describes the historical GDN control.}
 
 \textbf{Conclusion.} The most consistent gain is the synthetic fidelity result. On real S22 captures, sharpening accounts for a substantial part of the improvement in no-reference scores. The matched-filter control and the external JPEG benchmark limit the case for a general real-camera advantage. Per-frame scores, split membership and reproduction commands accompany the \href{https://github.com/zoharsorek/thesis/tree/release/selected-pipelines}{release at commit \texttt{e36ac32}}.
 
-\begin{thebibliography}{3}\small
+\begin{thebibliography}{4}\small\setlength{\itemsep}{0pt}
 \bibitem{joshi} N. Joshi, S. B. Kang, C. L. Zitnick and R. Szeliski. Image deblurring using inertial measurement sensors. SIGGRAPH, 2010.
 \bibitem{gdn} H. Yang, J. Rim, S. Lee, S.-H. Baek and S. Cho. Gyro-based neural single image deblurring. CVPR, 2025.
 \bibitem{gyrodvd} J. Rim, W. Kim, H. Lee, H. Yang, K. Wang and S. Cho. Gyro-based deep video deblurring. CVPR, 2026.

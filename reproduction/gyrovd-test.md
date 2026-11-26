@@ -15,6 +15,7 @@ The test archive is `GyroVD_Syn_test.tar.gz` at dataset revision `874aec86a97efe
 Run from the release checkout with the benchmark dependencies installed. Save per-video CSVs on fast local storage and point the first argument at the extracted test directory.
 
 ```bash
+export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 .venv/bin/python tools/gyrovd_test.py run "$GYROVD_TEST" "$OUT/gyrovd-test" \
   --gdn "$GDN_CHECKPOINT" --checkpoint "$MODEL_DIR/hybrid-selected.pt"
 curl -fL -o "$OUT/gyrovd-test-blur.txt" https://raw.githubusercontent.com/rimchang/GyroDVD/bdf3da525254adf52d11444cb2aef4980204c0fc/datalist/statistics/GyroVD_Syn_test_blur_size.txt
@@ -24,3 +25,17 @@ curl -fL -o "$OUT/gyrovd-test-blur.txt" https://raw.githubusercontent.com/rimcha
 ## Resuming on CUDA
 
 On 26 November the existing MPS run was selected for migration to Colab. The transfer uses the same frozen models, native image resolution, exposure geometry, quantization and per-frame metrics. Before adopting CUDA scores, repeat the first completed Mac sequence, 0419/VID_20250419_163412, in a separate parity directory. Retain the original Mac rows in the scientific results. Check all 100 frame IDs and all four outputs with `tools/gyrovd_parity.py mac.csv cuda.csv`. For every restored output, require maximum absolute PSNR/SSIM drift within 0.02 dB / 0.0005 and absolute mean signed drift within 0.002 dB / 0.0001. Observed images are unchanged; allow only evaluator roundoff in their scores. Use float32 inference on both devices and disable CUDA TF32 and automatic mixed precision. The parity overlap contributes only once to the final results. Split production work at complete-video boundaries and preserve per-video device provenance.
+
+On the Colab GPU runtime, use CUDA-enabled PyTorch and CuPy with a matching CUDA runtime. Put `hybrid-selected.pt`, `readout.npy` and `forest.npz` together in `$MODEL_DIR`. Set `$GDN_CHECKPOINT` to the official GDN checkpoint. The evaluator checks all four file hashes when it loads them. From the repository root, run the parity sequence and compare its CSV to the completed Mac copy.
+
+```bash
+export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
+sequence=0419/VID_20250419_163412
+python tools/gyrovd_test.py run "$GYROVD_TEST" "$OUT/cuda-parity" \
+  --video "$sequence" --device cuda --gdn "$GDN_CHECKPOINT" \
+  --checkpoint "$MODEL_DIR/hybrid-selected.pt"
+python tools/gyrovd_parity.py "$MAC_SCORES/${sequence##*/}.csv" \
+  "$OUT/cuda-parity/${sequence##*/}.csv"
+```
+
+After parity passes, copy the completed Mac CSVs into the production output directory on Colab. Run the same `run` command against that directory with `--device cuda` and omit `--video` to evaluate the outstanding test sequences. The runner validates existing rows, skips completed frames, and flushes scores after each new frame. Copy each completed CSV to persistent storage. Run `summarize` against the combined directory after all 77 videos finish.

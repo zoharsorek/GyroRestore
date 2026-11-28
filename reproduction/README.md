@@ -80,6 +80,6 @@ The [benchmark guide](../benchmarks/README.md) specifies the GimbalBlur dataset 
 
 The historical GyroVD LPIPS and timing figures are archived measurements. The GyroVD release runner computes PSNR and SSIM.
 
-The complete-test trajectory interventions and rotation scaling protocol are in [trajectory-control.md](trajectory-control.md). The pre-specified [external video test](gyrovd-test.md) follows the authors' official sequence and frame list. A separate [blinded real-image comparison](real-preference.md) describes how to collect preference judgments.
+The complete-test trajectory interventions and rotation scaling protocol are in [trajectory-control.md](trajectory-control.md). The [single-gain control](scalar-control.md) fits one backprojection gain on the original readout crops and tests it on both complete paired benchmarks. The pre-specified [external video test](gyrovd-test.md) follows the authors' official sequence and frame list. A separate [blinded real-image comparison](real-preference.md) describes how to collect preference judgments.
 
 The main synthetic figure uses IDs 000470, 000117 and 000505 (maximum, median-nearest and minimum paired PSNR change). The real figure uses the full 99-scene matched-finish comparison and displays IDs 090 and 027. The first maximizes the TOPIQ change among joint wins. The second minimizes the sum of absolute deviations from each median change divided by its median absolute deviation. All crop coordinates are chosen from the observation as described in the runner.

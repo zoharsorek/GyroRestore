@@ -21,7 +21,7 @@ The controlled synthetic study builds $H$ from the error-free gyro samples suppl
 \node[below=1mm of s, font=\scriptsize] {Steps 4--5};
 \node[below=1mm of op, font=\scriptsize] {Step 6};
 \end{tikzpicture}}
-\caption{The analytic control constructs its operator from gyro samples, camera intrinsics $K$ and exposure timestamps. The construction has no fitted parameters.}
+\caption{Constructing the rotational blur operator from gyro measurements. The camera calibration matrix $K$ projects each orientation into the image plane. Averaging the sharp pixels along each projected path predicts one blurred pixel ($Hx$). Sending a residual back along that path applies the transpose ($H^\top r$).}
 \label{fig:opsteps}
 \end{figure*}
 
@@ -30,8 +30,8 @@ A pinhole camera with intrinsics
 \begin{equation}
 K = \begin{pmatrix} f_x & 0 & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{pmatrix}
 \end{equation}
-maps a point $X$ in camera coordinates to the pixel $\tilde u \sim K X$, in homogeneous coordinates; $\pi(\cdot)$ divides by the third component.
-For GyroBlur-Synth, $f_x = 2139.0$, $f_y = 2133.8$, $(c_x, c_y) = (640, 360)$, on a $1280 \times 720$ frame.
+maps a point $X$ in camera coordinates to the pixel $\tilde u \sim K X$, in homogeneous coordinates, where proportional vectors denote the same pixel. The projection $\pi(\cdot)$ divides by the third component.
+Here $f_x,f_y$ are focal lengths in pixels and $(c_x,c_y)$ is the principal point. For GyroBlur-Synth, $f_x = 2139.0$, $f_y = 2133.8$, $(c_x, c_y) = (640, 360)$, on a $1280 \times 720$ frame.
 If the camera only rotates, by $R(t)$ relative to a reference time $t_0$, a static scene point seen at $\tilde u$ at time $t$ was seen at
 \begin{equation}
 \tilde u_0 \sim K\, R(t)^{\top} K^{-1}\, \tilde u
@@ -70,7 +70,7 @@ Each $q_p(u)$ is a sub-pixel position, so $x$ is read there by bilinear interpol
 \begin{equation}
 x(q) = \sum_{j \in \mathcal{N}(q)} \beta_j(q)\, x_j,
 \end{equation}
-where $\mathcal{N}(q)$ are the four pixels around $q$. With $\delta_x, \delta_y \in [0,1)$ the fractional offsets, $\beta = (1-\delta_x)(1-\delta_y),\ \delta_x(1-\delta_y),\ (1-\delta_x)\delta_y,\ \delta_x\delta_y$.
+where $\mathcal{N}(q)$ contains the four pixels around $q$. With $\delta_x, \delta_y \in [0,1)$ the fractional offsets, $\beta = (1-\delta_x)(1-\delta_y),\ \delta_x(1-\delta_y),\ (1-\delta_x)\delta_y,\ \delta_x\delta_y$.
 
 \begin{figure}[t]
 \centering
@@ -113,7 +113,7 @@ Figure~\ref{fig:kernels} shows three exact rows of one training frame.
 \begin{tikzpicture}
 \input{analytic/operator_kernels}
 \end{tikzpicture}
-\caption{Rows of $H$ at three locations in training frame 10101, shown in $41\times41$-pixel windows. The off-centre locations lie about 60 pixels from their nearest frame edges. Darkness shows weight relative to each kernel's own maximum.}
+\caption{Local blur kernels in GyroBlur-Synth training frame 10101. Each $41\times41$ window shows how sharp pixels contribute to one blurred pixel (one row of $H$). The labels give column and row positions in the full frame. The off-centre locations lie about 60 pixels from their nearest frame edges. Darkness shows weight relative to each kernel's own maximum.}
 \label{fig:kernels}
 \end{figure}
 
@@ -157,7 +157,7 @@ Figure~\ref{fig:traj} shows a training frame chosen for visibility. The path is 
 \node[font=\small] at (3,4.0) {(a) spatially varying (exact $H$)};
 \node[font=\small] at (9.6,4.0) {(b) spatially invariant (centre kernel everywhere)};
 \end{tikzpicture}
-\caption{Blur trajectories at 15 sampled pixels (dots) in $1280\times720$ training frame 10101, magnified $2.6\times$. (a) The spatial operator traces each pixel separately. (b) A convolution copies the centre trajectory to every pixel. We selected the frame with the largest corner-to-centre path difference among every 25th training frame with a centre path of at most 40\,px.}
+\caption{Blur trajectories at 15 sampled pixels (dots) in GyroBlur-Synth training frame 10101 ($1280\times720$ pixels), magnified $2.6\times$. (a) The spatial operator traces each pixel separately. (b) A convolution copies the centre trajectory to every pixel. We selected the frame with the largest corner-to-centre path difference among every 25th training frame with a centre path of at most 40\,px.}
 \label{fig:traj}
 \end{figure*}
 
@@ -168,22 +168,9 @@ With an unmasked periodic convolution and the same previous estimate, the data s
 For kernel response $\hat k$, the magnitude gain $|\hat k|/(|\hat k|^2+\rho)$ peaks at $|\hat k|=\sqrt{\rho}$ and vanishes at an exact null. A mismatch in the amplified band can introduce ghosts or ringing.
 The usual remedies approximate the variation instead of removing it: patch-wise convolutions with interpolated kernels~\cite{hirsch2010} carry an error that grows with patch size and roll, and projective blur models~\cite{whyte2012} have the same form as ours but must estimate the rotation from the blurred image.
 Here the rotation comes from the gyro, so $H$ models a static scene under pure rotation at every pixel, up to the 81-pose quadrature and bilinear interpolation.
-Against GyroBlur-Synth's own renderer it agrees to about 42\,dB (median), not identically; for the observations $y = Hx$ of Section~\ref{sec:results} it is exact by construction, because $y$ is made with this $H$.
-We measured this effect on 32 GyroBlur-Synth training crops ($384 \times 384$) from eight groups of overlapping gyro windows. We rendered $y=Hx$ and varied only the operator in the analytic solver of Section~\ref{sec:restorer}.
-The comparison operator is our earlier global PSF: one histogram of the gyro displacements pooled over a $50 \times 50$ grid within $\pm 200$\,px of the crop centre, applied as a convolution.
-On these TRAIN crops, exact $H$ beats this global PSF by 3.9\,dB display PSNR (median 4.1; 95\% block-bootstrap CI 2.7--5.2), winning on 32 of 32 crops and all 8 blocks; with Gaussian noise of $\sigma = 0.005$ the gain is the same (3.9\,dB, CI 2.6--5.2).
-Unit-pixel histogram bins recover only 0.25\,dB of it. The remaining 3.7\,dB (CI 2.5--4.9) separates per-pixel $H$ from this pooled kernel, and a second run on the same crops shows that it telescopes into three parts.
-Spatial variation alone (of $H$ across the $384^2$ crop, scored in its central $192^2$), exact $H$ against $H$'s own kernel at the crop centre (bilinear, so it equals $H$ at the centre pixel), is worth 2.0\,dB (median 1.6; CI 1.3--2.8; 31 of 32 crops, all 8 blocks).
-Pooling the kernel over $\pm 200$\,px instead of taking the centre one costs another 1.7\,dB (CI 1.1--2.3; 28 of 32 crops, all 8 blocks), although the two kernels' L2 model residuals are almost equal (0.065 and 0.064), so the residual does not predict the restoration cost.
-Sub-pixel placement, bilinear against nearest-bin, is not measurable at this $n$ ($-0.02$\,dB, CI $-0.15$ to $+0.12$).
-The noisy rung gives the same split (2.0, 1.6 and 0.05\,dB).
-We had predicted a median of +2 to +5\,dB for spatial variation (after a one-crop smoke on a crop outside the set); the measured median, 1.6\,dB, falls below that range.
-The gap is large for a small variation: within a crop, the trajectories differ from the centre one by at most 3.0\,px (median over crops) on a 59\,px path, and the PSF's model residual is 6.5\% of the blur itself; across crops, the gain correlates with both (0.57 and 0.52, $n = 32$, descriptive only).
-We had predicted +0.3 to +2\,dB (0 to +1\,dB with noise); the measured gap exceeds both.
-Here $y$ is rendered by the same operator the exact arm inverts, so exact $H$ has no model error: 3.9\,dB is the cost of the global PSF's error relative to a perfect model, not a prediction for data from another renderer (with GyroBlur-Synth's renderer, $H$ itself agrees only to about 42\,dB, as above).
-This is a TRAIN-set development measurement with only 8 blocks, and it is for consistent data $y = Hx$; it says nothing about real images.
+For the controlled observations $y=Hx$ in Section~\ref{sec:results}, the same discrete $H$ generates the observation and defines the solver's data step.
 
 \paragraph{What it costs, and where it stops being exact.}
-For periodic convolution with no mask, an FFT diagonalizes the regularized data step in $O(N \log N)$. The analytic solver uses iterative CG for the masked spatially varying operator, at a cost of $O(4PN)$ per operator product (Section~\ref{sec:restorer}).
+For periodic convolution with no mask, a fast Fourier transform diagonalizes the regularized data step in $O(N \log N)$. The analytic solver uses conjugate gradients for the masked spatially varying operator, at a cost of $O(4PN)$ per operator product (Section~\ref{sec:restorer}).
 Exactness also rests on the model's assumptions: a static scene, pure rotation, and a linear sensor.
-Moving objects and clipping can violate the forward model. The complete controlled test shows that adding the camera pipeline reverses the solver's mean advantage, and Section~\ref{sec:why} examines possible contributions.
+Moving objects and clipping can violate the forward model. Adding the simulated camera pipeline reverses the solver's mean advantage in the complete controlled test.

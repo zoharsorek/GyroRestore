@@ -15,7 +15,7 @@ def main():
     parser.add_argument("visuals", type=Path, help="scalar_source.py test output visuals directory")
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    labels = ["Observation", "GDN initializer", "Single gain", "Pre-tree hybrid", "Sharp target"]
+    labels = ["Observation", "GyroDeblurNet", "Single gain", "Hybrid core", "Sharp reference"]
     cases = (117, 384, 505)
     fig, axes = plt.subplots(len(cases), len(labels), figsize=(10.5, 5.2), layout="constrained")
     for row, case in enumerate(cases):

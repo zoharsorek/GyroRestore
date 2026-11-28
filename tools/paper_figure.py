@@ -31,7 +31,7 @@ b.axhline(0, color=".45", lw=0.8)
 b.axvline(0, color=".45", lw=0.8)
 b.scatter(x, y, s=10, c=np.where((x > 0) & (y > 0), "#2e6972", "#706c68"))
 b.set(
-    title="S22 · 99 captures, matched finish",
+    title="Samsung Galaxy S22 · 99 captures",
     xlabel="Hybrid − GDN, TOPIQ",
     ylabel="GDN − hybrid, NIQE",
 )

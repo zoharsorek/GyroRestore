@@ -23,7 +23,7 @@
       reblur/6.96/{Reblur $Hx_0$},
       residual/10.16/{Signed residual $r$},
       correction/12.82/{Normalized update $s$},
-      core/16.02/{Pre-tree hybrid}}
+      core/16.02/{Hybrid core}}
   {
     \node[methodtile] (\id) at (\x,-1.77)
         {\includegraphics[width=2.18cm]{figures/method/\id.png}};
@@ -43,18 +43,18 @@
   \node[anchor=east,inner sep=0pt,font=\sffamily\scriptsize] at (2.23,-4.10) {$+$};
   \node[methodexpr] at (2.67,-3.78) {$r$ range $\pm0.10$};
   \node[methodexpr] at (2.67,-4.12) {$s$ range $\pm0.02$};
-  \node[methodexpr] at (5.86,-3.56) {\textbf{Pre-tree update}};
-  \node[methodexpr] at (5.86,-3.93) {Weight $s$ by frequency band, retain chroma};
-  \node[methodexpr] at (5.86,-4.28) {and apply a fitted linear RGB readout to refine $x_0$.};
+  \node[methodexpr] at (5.86,-3.56) {\textbf{Hybrid core}};
+  \node[methodexpr] at (5.86,-3.93) {Weight detail in $s$ at three spatial scales};
+  \node[methodexpr] at (5.86,-4.28) {and adjust the color channels of $x_0$.};
 
   \coordinate (split) at (16.02,-3.22);
   \draw[methodInk,line width=.65pt] (core-label.south) -- (split);
   \draw[methodflow] (split) -- (13.12,-3.22) -- (13.12,-3.54);
   \draw[methodflow] (split) -- (16.02,-3.54);
   \fill[methodInk] (split) circle[radius=1.05pt];
-  \node[methodoutlet] at (13.12,-3.65) {{\bfseries Synthetic}\\RGB trees};
-  \node[methodoutlet] at (16.02,-3.65) {{\bfseries Real S22}\\Directional sharpening};
+  \node[methodoutlet] at (13.12,-3.65) {{\bfseries Synthetic}\\Color-channel trees};
+  \node[methodoutlet] at (16.02,-3.65) {{\bfseries Real photographs}\\Directional sharpening};
 \end{tikzpicture}
-\caption{\textbf{One bounded correction to GDN.} The same crop of GyroBlur-Synth frame 117 is shown at each step. The residual $r$ is evaluated at sensor pixels. Backprojection through the measured motion (Eq.~\ref{eq:correction}) turns its fine speckle into the directional structure visible in $s$ at sharp-image coordinates. Gray denotes zero in both signed maps. The other four images use identical display encoding. The RGB trees also receive image and exposure features.}
+\caption{\textbf{One bounded correction to GyroDeblurNet (GDN).} On the same crop of GyroBlur-Synth frame 117, $H$ reblurs GDN's estimate and $r$ measures the discrepancy at sensor pixels. The transpose $H^\top$ sends that discrepancy back along the camera motion. The signed maps show speckle in $r$ and directional structure in the normalized update $s$ (Eq.~\ref{eq:correction}). Gray means zero. The other four panels share one display encoding. The hybrid core is the common reconstruction before the branches. On synthetic images, decision trees use image and exposure features to adjust each color channel.}
 \label{fig:hybrid}
 \end{figure*}

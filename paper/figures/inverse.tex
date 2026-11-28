@@ -15,11 +15,11 @@
        at (-2.03,-.04) {{\bfseries Masked data step}\\[-1pt]
        {\footnotesize CG with $H$ and $H^\top$}};
   \node[invstep,draw=methodLearned,fill=methodLearned!5!white] (invprior)
-       at (2.03,-.04) {{\bfseries Frozen DRUNet}\\[-1pt]
+       at (2.03,-.04) {{\bfseries DRUNet denoiser}\\[-1pt]
        {\footnotesize Denoise in display RGB}};
 
   \node[anchor=south,align=center,inner sep=0pt] (invstart)
-       at (-2.03,1.14) {Observed $y$ and gyro\\[-1pt]{\footnotesize Build $H,M$ and set $z_0=y$.}};
+       at (-2.03,1.14) {Blurry image $y$ and gyroscope data\\[-1pt]{\footnotesize Build $H,M$ and set $z_0=y$.}};
   \draw[invflow] (invstart.south) -- (invdata.north);
   \draw[invflow] (invdata.east) -- node[above,inner ysep=2pt] {$x_k$} (invprior.west);
   \coordinate (invbranch) at (2.03,-.94);
@@ -31,7 +31,6 @@
   \draw[invflow] (invbranch) -- (invout.north);
   \fill[methodInk] (invbranch) circle[radius=1.05pt];
 \end{tikzpicture}
-\caption{\textbf{Eight-stage analytic control.} The data step uses conjugate
-gradients (CG) to fit $Hx$ to $y$ on supported, unsaturated pixels while staying close to the previous estimate. The denoised image returns to linear RGB before the next data step.}
+\caption{\textbf{Eight-stage inversion from measured motion.} The gyro-derived operator $H$ predicts blur. The mask $M$ retains pixels with complete paths and excludes neighborhoods of clipped highlights. Conjugate gradients (CG) fits the predicted exposure to the observation. The pretrained DRUNet removes noise from that estimate. Its output returns to linear RGB for the next stage.}
 \label{fig:inverse}
 \end{figure}

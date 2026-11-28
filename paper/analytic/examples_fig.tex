@@ -1,15 +1,14 @@
 \begin{figure*}[t]
 \centering
-\begin{subfigure}[t]{0.56\textwidth}
-\includegraphics[width=\linewidth]{stest}
-\caption{Synthetic test crops, central $192\times192$ region. For each condition we show the frame closest to the median PSNR difference between the eight-stage analytic solver (labeled \emph{ours}) and perturbed-field \gdn{}. Their respective display PSNRs are 22.90 and 20.79 dB for frame 559 ($y=Hx$), 25.03 and 25.72 dB for frame 276 (camera noise), and 26.64 and 29.23 dB for frame 71 (released observation). For visibility, all four tiles of frame 71 use $4\times$ display gain after scoring. Regenerating these examples on CPU reproduced each score within 0.001 dB.}
-\label{fig:stest}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\textwidth}
-\includegraphics[width=\linewidth]{real}
-\caption{Two hand-picked crops from the R20 phone development set. The eight-stage analytic solver (\emph{ours}) leaves double edges and ringing on scene 002. In an earlier three-way development review with randomized method labels, one observer preferred this solver on 2 of 19 rated scenes, including scene 028.}
-\label{fig:real}
-\end{subfigure}
-\caption{Examples from the analytic control. The matched-render crop shows sharper foliage after explicit inversion. In the camera-noise crop, streaks around the characters are more visible in the analytic result.}
+\begin{minipage}{.70\textwidth}
+\centering
+\makebox[.25\linewidth]{\small\sffamily Observation}%
+\makebox[.25\linewidth]{\small\sffamily Eight-stage solver}%
+\makebox[.25\linewidth]{\small\sffamily GyroDeblurNet}%
+\makebox[.25\linewidth]{\small\sffamily Sharp reference}\par
+% Clip the archived montage's raster labels. The scientific image tiles are intact.
+\includegraphics[trim=215bp 4bp 4bp 28bp,clip,width=\linewidth]{stest}
+\end{minipage}
+\caption{\textbf{How the observation changes the result of inversion.} Each row shows the central $192\times192$ pixels of the frame nearest the median PSNR difference across all 640 GyroBlur-Synth test frames for that condition. GyroDeblurNet receives the perturbed motion field. From top to bottom, the inputs are the exact rotation-only render (frame 559), the render with simulated camera noise (276), and the released blurry image (71). Explicit inversion separates the foliage in the first row and leaves streaks around the characters in the second. All four images in the last row use fourfold display gain after scoring.}
 \label{fig:examples}
 \end{figure*}

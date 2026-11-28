@@ -5,14 +5,14 @@
 \includegraphics[width=\linewidth]{synth-000470.png}\par
 \includegraphics[width=\linewidth]{synth-000117.png}\par
 \includegraphics[width=\linewidth]{synth-000505.png}
-\caption{\textbf{GyroBlur-Synth.} Top: frame 470, the largest full-frame PSNR gain ($+0.948$ dB). The contrast between the grille slats is closer to the reference. Middle: frame 117, nearest the median paired PSNR change ($+0.164$ dB; ties broken by ID). Bottom: frame 505, the largest PSNR loss ($-0.044$ dB). Each row uses the same $192\!\times\!144$ crop and display encoding across methods. Scores are computed on the complete linear image.}
+\caption{\textbf{Restoration on the complete GyroBlur-Synth test.} Across all 640 frames, the rows illustrate the largest gain (frame 470), the change nearest the median (117, ties broken by frame number), and the largest loss (505). Each change is the hybrid with color-channel decision trees minus pretrained GyroDeblurNet (GDN) in full-frame peak signal-to-noise ratio. In frame 470 the hybrid brings the contrast between grille slats closer to the sharp reference. Each row shows the same $192\times144$ crop across methods, with identical display encoding.}
 \label{fig:synth}
 \end{figure*}
 \begin{figure*}[t]
 \centering
-\colhead{.2}{Observation}\colhead{.2}{GDN}\colhead{.2}{GDN + finish}\colhead{.2}{Hybrid}\colhead{.2}{Hybrid + finish}\par
+\colhead{.2}{Observation}\colhead{.2}{GDN}\colhead{.2}{GDN + sharpening}\colhead{.2}{Hybrid core}\colhead{.2}{Core + sharpening}\par
 \includegraphics[width=\linewidth]{real-090.png}\par
-\includegraphics[width=\linewidth]{real-027.png}
-\caption{\textbf{GyroBlur-Real-S.} The third and fifth columns use identical sharpening. Top: scene 090, largest TOPIQ increase among the 16 joint wins ($+0.00669$, NIQE $-0.216$). Bottom: scene 027, closest to the full-set median paired change across both metrics (TOPIQ $-0.00345$, NIQE $-0.181$). We select the representative scene by summed absolute deviations scaled by each metric's median absolute deviation. Texture in the observation determines each crop.}
+\includegraphics[width=\linewidth]{real-032.png}
+\caption{\textbf{Real photographs from GyroBlur-Real-S.} The third and fifth columns apply the same directional sharpening to GyroDeblurNet (GDN) and the hybrid core. Higher TOPIQ (predicted quality) and lower NIQE (departure from natural-image statistics) favor the hybrid. Scene 090 (top) has the largest TOPIQ gain among the 16 photographs improving on both measures. Scene 032 (bottom) illustrates the more typical trade-off. Excluding calibration and development photographs from the illustration, it is closest to the median paired changes over all 99 photographs, using each metric's median absolute deviation to scale the distance. Texture in the blurry image determines each crop.}
 \label{fig:realresults}
 \end{figure*}

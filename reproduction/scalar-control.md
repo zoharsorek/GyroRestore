@@ -12,9 +12,11 @@ Report per-frame means of PSNR and SSIM. The two planned paired contrasts are sc
 
 The [frozen gain record](records/scalar-gain.json) includes both pooled sufficient statistics and all 640 training-crop contributions. The fitted gain is 0.18882962590955546. The scalar gives each sampled channel value equal weight. The hybrid’s linear readout uses inverse crop-MSE weighting. Their test contrast therefore includes the fitting and weighting choices.
 
+On all 640 GyroBlur-Synth test frames, the scalar gains 0.02470 dB over the initializer (95% gyro-window bootstrap interval 0.01526 to 0.03642). The pre-tree hybrid gains a further 0.07273 dB (0.04728 to 0.09412). The corresponding mean SSIM gains are 0.000829 and 0.003059. [Paired source scores](../benchmarks/scalar-gyroblur.csv)
+
 ## Reproduction
 
-Run from the release checkout with its benchmark dependencies, CUDA-enabled PyTorch, CuPy and zstd. Set `S_DATA` to the GyroBlur-Synth root, `PAIR_DATA` to the archived source training pairs with their retimed poses, and `V_DATA` to the extracted GyroVD-Syn test set. The selected model directory must include the assets documented in MODEL.md. Keep the generated shards and fit outside the checkout.
+Run from the release checkout with its benchmark dependencies, CUDA-enabled PyTorch, CuPy and zstd. Set `S_DATA` to the GyroBlur-Synth root, `PAIR_DATA` to the archived source training pairs with their retimed poses, and `V_DATA` to the extracted GyroVD-Syn test set. The selected model directory must include the assets documented in MODEL.md. Keep the generated shards and fit outside the checkout. To evaluate with the released gain, copy `reproduction/records/scalar-gain.json` to `$OUT/fit/gain.json` after creating the directories and skip both fit commands. This path requires only the two test datasets and frozen model assets. The archived source training pairs are needed only to refit the gain.
 
 ```sh
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"

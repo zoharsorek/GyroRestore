@@ -32,6 +32,19 @@ Donor, rescaled length & 27.0411 & 0.76696 \\
 \end{table}
 
 The frozen correction was fitted with measured trajectories. Perturbing the same trajectories in the initializer would test a different sensitivity. The image-feature controls match the training sample and boosting budgets. Historical training features for the full exposure-feature trees used the official GDN forward pass, while the image-feature trees used the algebraically reduced initializer. At evaluation all these controls use the same compact initializer.
+\section{Single-gain backprojection}
+We compare the shared hybrid with one scalar step from the same initializer, $\mathrm{clip}(x_0+\alpha s,0,1)$, where $s$ is the masked, clipped, support-normalized direction in the paper. We fixed the protocol after the primary experiments and before fitting the scalar. We used both original readout crops from each of the 320 training frames and the same sampling grid (4,423,680 RGB channel values). In linear RGB, the nonnegative least-squares solution before clipping is
+\[
+\alpha=\max\!\left(0,\frac{\sum_i s_i(x_i-x_{0,i})}{\sum_i s_i^2}\right).
+\]
+Equal weighting gives $\alpha=0.18883$, reducing pooled training MSE by 0.23\% before output clipping. The pre-tree hybrid also uses fitted band gains, chroma retention and an inverse-crop-error-weighted RGB readout. The paired contrast measures their combined effect relative to this scalar fit. Figure~\ref{fig:single-gain} shows three paired examples. Both branches share the same initializer output and backprojection on every test frame.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.86\textwidth]{scalar-examples.png}
+\caption{\textbf{Applying the same backprojection with a single gain or the pre-tree hybrid.} We fixed the three GyroBlur-Synth frame IDs before scoring this control and chose the crop in each from the observation's gradients. All columns use the same display encoding. The restorations are visually similar at this scale. On frame 505 (bottom), PSNR falls from 27.85~dB for GDN to 27.79 with the scalar and 27.77 with the pre-tree hybrid.}
+\label{fig:single-gain}
+\end{figure*}
+
 \section{Real-image calibration split}
 Table~\ref{tab:sens} gives the split sensitivity check for the complete-set comparison in the paper. The 69 scenes had been evaluated before the finish was fitted. Under the matched finish, 62/69 favor the hybrid on NIQE, 13/69 on TOPIQ and 10/69 on both.
 \begin{table}[h]

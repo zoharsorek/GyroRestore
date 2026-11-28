@@ -63,7 +63,7 @@ We fit the band gains on 64 training frames. Two Gaussian smoothers separate $s$
 
 \paragraph{Synthetic readout.} Three frozen LightGBM~\cite{lightgbm} regressors, each with 96 trees, predict one residual channel from training crops. Features include smoothed initial color, differences between observation and estimate, image detail and backprojected discrepancies. Each tree ensemble's output is bounded to $\pm0.05$ and added to the shared image. The initializer runs once.
 
-\paragraph{Fitting the readouts.} We use 320 synthetic training frames. The linear readout fits a ridge-regularized regression on two aligned $256^2$ crops per frame, sampling every fourth pixel along each axis in the central $192^2$ region. The trees use one crop per frame and predict the signed difference between the sharp target and the pre-tree hybrid. Inverse crop-error weights limit the influence of high-error crops. Boosting uses at most 15 leaves per tree, learning rate 0.05 and at least 400 samples per leaf.
+\paragraph{Fitting the readouts.} We use 320 synthetic training frames. The linear readout fits a ridge regression weighted by inverse crop MSE on two aligned $256^2$ crops per frame, sampling every fourth pixel along each axis in the central $192^2$ region. The trees use one crop per frame and predict the signed difference between the sharp target and the pre-tree hybrid. Inverse crop-error weights limit the influence of high-error crops. Boosting uses at most 15 leaves per tree, learning rate 0.05 and at least 400 samples per leaf.
 
 \paragraph{Real-image finish.} After gamma-2.2 display encoding, we estimate the dominant local motion direction from the covariance of the projected poses. We sample luminance 1.5 pixels to either side along this direction and boost the central detail twice. Local contrast controls the strength, and the total change is limited to six display codes. We also apply this finish directly to pretrained GDN as a control.
 
@@ -111,13 +111,14 @@ Both methods receive the released blurred frame and measured field. We evaluate 
 \toprule Output & PSNR $\uparrow$ & SSIM $\uparrow$ \\
 \midrule
 Pretrained GDN & 27.2759 & 0.78020 \\
+Single-gain correction & 27.3006 & 0.78103 \\
 Pre-tree hybrid & 27.3733 & 0.78409 \\
 Hybrid + RGB trees & \textbf{27.4740} & \textbf{0.78685} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The pre-tree hybrid improves on pretrained GDN by 0.097 dB, and adding the RGB trees contributes a further 0.101 dB (Tab.~\ref{tab:synth}). The complete pipeline improves PSNR on 629/640 frames and both metrics on 556/640. The mean gain of the complete hybrid is positive in each of the 13 gyro-window groups. The pre-tree contrast includes the backprojection, band weighting and linear readout. Figure~\ref{fig:synth} shows the largest, median-nearest and smallest PSNR changes. Applying the real-image sharpening finish to the synthetic result reduces mean PSNR by 0.164 dB. The compact initializer has 15.98M network parameters (GDN: 16.31M). With its physical update and trees, the hybrid takes 532 ms per frame on our Apple-silicon timing probe, compared with 436 ms for GDN.
+The pre-tree hybrid improves on pretrained GDN by 0.097 dB, and adding the RGB trees contributes a further 0.101 dB (Tab.~\ref{tab:synth}). The complete pipeline improves PSNR on 629/640 frames and both metrics on 556/640. The mean gain of the complete hybrid is positive in each of the 13 gyro-window groups. A single gain fitted on the same training crops ($\alpha=0.189$) improves on GDN by 0.025~dB. The pre-tree hybrid gains a further 0.073~dB (95\% interval $[0.047,0.094]$), with 619/640 frame wins. Figure~\ref{fig:synth} shows the largest, median-nearest and smallest PSNR changes. Applying the real-image sharpening finish to the synthetic result reduces mean PSNR by 0.164 dB. The compact initializer has 15.98M network parameters (GDN: 16.31M). With its physical update and trees, the hybrid takes 532 ms per frame on our Apple-silicon timing probe, compared with 436 ms for GDN.
 
 \paragraph{Does the correction need the frame's trajectory?}
 We fix $x_0$, its original motion input and all fitted parameters. For the correction alone, we replace $H$ with a trajectory from a different gyro-window group, choosing the nearest mean projected path length in log space on a $17\times11$ grid. The correct trajectory improves PSNR by 0.427~dB over the donor (95\% group-bootstrap interval $[0.330,0.504]$), winning on 639/640 frames and in all 13 groups. This contrast includes the damage from using incorrect motion. The donor scores 27.047~dB, the unchanged initializer 27.276~dB and the complete hybrid 27.474~dB. The gain over the initializer is 0.198~dB ($[0.138,0.265]$). Length-rescaled donors give a similar result (supplement).

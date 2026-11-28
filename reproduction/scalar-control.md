@@ -9,3 +9,21 @@ Use the 320 source training IDs in records/readout-split.json and both historica
 Evaluate the initializer, scalar arm and frozen pre-tree arm on the same inputs in a single forward pass. Use the native 8-bit linear RGB benchmark convention on all 640 GyroBlur-Synth test frames. On GyroVD-Syn use the existing gamma wrapper, camera adapter and display-RGB scorer. Score the official 7,392 frames (3–98 of each of 77 videos) and all 7,700 frames for sensitivity. These are the two complete paired test sets. The S22 captures have no paired targets.
 
 Report per-frame means of PSNR and SSIM. The two planned paired contrasts are scalar minus initializer and pre-tree minus scalar. Report higher-score frame counts, and percentile intervals from 10,000 resamples of entire gyro-window groups on GyroBlur-Synth or entire videos on GyroVD-Syn (NumPy default RNG seed 0). Preserve the frame-weighted mean under resampling. Validate replayed initializer and pre-tree means and per-frame scores against the original benchmark before interpreting the contrasts. Report both contrasts even if either change is zero or negative. Keep trained weights, preprocessing and gain fixed throughout both tests.
+
+## Reproduction
+
+Run from the release checkout with its benchmark dependencies, CUDA-enabled PyTorch, CuPy and zstd. Set `S_DATA` to the GyroBlur-Synth root, `PAIR_DATA` to the archived source training pairs with their retimed poses, and `V_DATA` to the extracted GyroVD-Syn test set. The selected model directory must include the assets documented in MODEL.md. Keep the generated shards and fit outside the checkout.
+
+```sh
+export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
+mkdir -p "$OUT/shards" "$OUT/inputs" "$OUT/fit"
+python tools/scalar_source_prepare.py fit "$S_DATA" "$OUT/shards" --pairs "$PAIR_DATA"
+python tools/scalar_source_prepare.py test "$S_DATA" "$OUT/shards"
+for shard in "$OUT"/shards/*.tar.zst; do tar --zstd -xf "$shard" -C "$OUT/inputs"; done
+python tools/scalar_source.py fit "$OUT/inputs" "$OUT/fit/gain.json" --checkpoint "$MODEL_DIR/hybrid-selected.pt"
+python tools/scalar_source.py test "$OUT/inputs" "$OUT/source" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gain "$OUT/fit/gain.json" --save-frame 117 384 505
+python tools/scalar_gyrovd.py run "$V_DATA" "$OUT/video" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --fit "$OUT/fit/gain.json"
+awk 'FNR == 1 && NR != 1 {next} {print}' "$OUT"/video/VID_*.csv > "$OUT/scalar-gyrovd.csv"
+python tools/scalar_statistics.py "$OUT/fit/gain.json" "$OUT/source/scores.csv" "$OUT/scalar-gyrovd.csv" > "$OUT/scalar-summary.json"
+python tools/scalar_figure.py "$S_DATA/test" "$OUT/source/visuals" "$OUT/scalar-examples.png"
+```

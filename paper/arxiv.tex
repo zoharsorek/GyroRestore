@@ -1,0 +1,27 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[textwidth=6.875in,textheight=8.875in,columnsep=.3125in,top=1in]{geometry}
+\usepackage{times}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{\thesection.}{.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{.5em}{}
+\setlength{\bibsep}{2pt plus 1pt minus 1pt}
+\newcommand{\editiontext}[2]{#1}
+\input{manuscript-preamble}
+\hypersetup{pdftitle={\papertitle},pdfauthor={\paperauthor},bookmarksnumbered=true}
+\title{\bfseries\Large\papertitle}
+\author{\paperauthor}
+\date{}
+\begin{document}
+\raggedbottom
+\maketitle
+\input{article-body}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+{\small\bibliographystyle{ieeenat_fullname}\bibliography{refs}}
+\clearpage
+\appendix
+\twocolumn[{\centering\pdfbookmark[0]{Appendices}{appendices}\Large\bfseries Appendices\par\vspace{1em}}]
+\input{appendices}
+\end{document}

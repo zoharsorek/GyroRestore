@@ -1,4 +1,4 @@
-\subsection{Transfer to the GyroVD-Syn test set}
+\subsection{Transfer to the GyroVD-Syn test set}\label{sec:transfer}
 GyroVD-Syn synthesizes blur from high-speed Pixel~9~Pro~XL video with recorded gyro~\cite{gyrodvd}. Both restorers use only the current frame and its exposure gyro. We froze the GyroBlur-Synth weights and reused the camera geometry and gamma-2.2 conversion checked on separate GyroVD training videos. We score display RGB on frames 3--98 of each of the 77 test videos. Rim et al.~\cite{gyrodvd} report 32.34~dB for GDN trained on GyroVD-Syn itself.
 
 \begin{table}[t]
@@ -16,4 +16,4 @@ Hybrid + RGB trees & 27.773 & 0.75315 \\
 \end{tabular}
 \end{table}
 
-The prespecified primary pipeline (hybrid with RGB trees) gains 0.146~dB over pretrained GDN, with a paired 95\% interval of $[0.110,0.183]$~dB from resampling whole videos (Tab.~\ref{tab:gyrovdtransfer}). Its gains are 0.363, 0.043 and 0.031~dB in the small-, medium- and large-blur thirds, respectively. The prespecified pre-tree ablation gains 0.229~dB ($[0.198,0.261]$), improving mean PSNR in 76 of 77 videos. Adding the trees raises mean PSNR by 0.101~dB on GyroBlur-Synth and lowers it by 0.083~dB here.
+The prespecified primary pipeline (hybrid with RGB trees) gains 0.146~dB over pretrained GDN, with a paired 95\% interval of $[0.110,0.183]$~dB from resampling whole videos (Tab.~\ref{tab:gyrovdtransfer}). Its gains are 0.363, 0.043 and 0.031~dB in the small-, medium- and large-blur thirds, respectively. The prespecified pre-tree ablation gains 0.229~dB ($[0.198,0.261]$), improving mean PSNR in 76 of 77 videos. Adding the trees raises mean PSNR by 0.101~dB on GyroBlur-Synth and lowers it by 0.083~dB here.\editiontext{ Appendix~\ref{app:transfer} reports SSIM and the all-frame sensitivity check.}{}

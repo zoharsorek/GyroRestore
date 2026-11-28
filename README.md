@@ -9,7 +9,7 @@ Single-image deblurring from a linear RGB observation and measured camera motion
 | GimbalBlur · one paired JPEG per official test scene, 43 scenes | Retain the observed photograph | 21.3933 dB / 0.63077 SSIM. The strongest tested hybrid by PSNR reached 19.3059 dB / 0.56569. |
 | GyroVD-Syn · 7,392 official frames from all 77 test videos | Frozen synthetic pipeline | 27.773 dB / 0.75315 SSIM (+0.146 dB over pretrained GDN). The prespecified pre-tree ablation gains 0.229 dB. |
 
-[Reproduce the paper](reproduction/README.md) · [Read the paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
+[Preprint with appendices (PDF)](paper/arxiv.pdf) · [Preprint source](paper/arxiv.tex) · [Main paper](paper/main.pdf) · [Supplement](paper/supplement.pdf) · [Reproduction guide](reproduction/README.md)
 
 The packaged inference commands implement the two GyroBlur profiles. [Benchmark protocols, controls and per-frame evidence](benchmarks/README.md).
 

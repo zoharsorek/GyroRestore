@@ -39,8 +39,10 @@ mkdir -p "$OUT"
 .venv/bin/python tools/paper_results.py real "$R_PREP" "$OUT/real" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gdn "$GDN_CHECKPOINT" --metric-weights "$UPSTREAM"
 .venv/bin/python tools/scorecard.py
 .venv/bin/python tools/paper_figure.py
-(cd paper && tectonic main.tex && tectonic supplement.tex)
+(cd paper && tectonic main.tex && tectonic supplement.tex && tectonic arxiv.tex)
 ```
+
+The combined preprint uses `paper/arxiv.tex`. Its main text and lettered appendices share their sources with the separate review PDFs. To build a portable source archive with a generated bibliography and verify it by recompiling in an empty directory, run `python3 tools/package_arxiv.py "$OUT/arxiv-source.tar.gz"`.
 
 The two inference commands also generate the published comparison strips for synthetic frames 000470, 000596, 000117 and 000505 and real scenes 090, 088 and 027. Pass `--save-real-bases` to retain the two unsharpened display images for each real scene under the real output directory. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) and [timing measurements](records/native-latency.json) document the intermediate and latency comparisons. Wall time depends on hardware.
 

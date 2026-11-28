@@ -1,77 +1,10 @@
 \documentclass[10pt,twocolumn,letterpaper]{article}
 \input{preamble}
 \title{\papertitle}
-\author{Zohar Sorek}
+\author{\paperauthor}
 \begin{document}
 \maketitlesupplementary
 \appendix
-\section{Controlled evaluation and uncertainty}
-\label{sec:results}
-The controlled study uses the same sharp target and error-free gyro for all four observation types. We perturb the GDN field with per-axis gyro noise and a shifted center of rotation. We extended the original 128-frame published-field check to all 640 test frames, applying the original crop and scoring mask to full-frame official GDN predictions. Mean crop display PSNR is 20.145 for the analytic solver and 23.497 for GDN, a paired difference of $-3.352$ dB (95\% group-bootstrap interval $[-4.276,-2.637]$). The solver wins 57/640 frames and zero of 13 gyro-window groups. On the original 128 cases, the old and new GDN measurements agree to within 0.006 dB per frame. The analytic solver has access to error-free motion throughout this study.
-
-The crop-level comparison was specified before its reported run. We bootstrap groups of overlapping gyro windows and check the sign of the mean difference after dropping the largest group (32\% of frames). That exclusion changes none of the four rankings. With only 13 groups, the reported percentile intervals have limited precision. Both GDN field conventions yield the same ordering across degradation conditions.
-
-\section{Motion interventions on the full synthetic test}
-The 640-frame donor assignment uses only motion fields. Donors can be reused: the nearest-length rule selects 115 distinct donors, so intervals conditioned on this assignment do not capture all cross-frame dependence. Median absolute relative length mismatch is 0.70\%, and the 95th percentile is 27.8\%. As a sensitivity check we rescale each donor's rotation amplitudes to match the recipient's mean projected path length. This preserves the correct trajectory's advantage (0.433 dB, 639/640 wins). The sensitivity check was added after inspecting lengths and one frame's numerical parity, before reviewing aggregate scores.
-
-\begin{table}[h]
-\centering
-\caption{\textbf{Perturbing only the correction.} Full-resolution GyroBlur-Synth, all 640 test frames. Multipliers scale rotation angles around the reference pose. At $0\times$ the correction still runs with an identity operator. Bypassing the correction entirely gives the initializer output.}
-\begin{tabular}{lrr}
-\toprule Correction motion & PSNR & SSIM \\
-\midrule
-Correction bypassed & 27.2759 & 0.78020 \\
-Identity ($0\times$) & 25.8799 & 0.67742 \\
-Measured, $0.5\times$ & 27.0619 & 0.77049 \\
-Measured, $1\times$ & 27.4740 & 0.78685 \\
-Measured, $1.5\times$ & 27.2464 & 0.77576 \\
-Donor, nearest length & 27.0473 & 0.76715 \\
-Donor, rescaled length & 27.0411 & 0.76696 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The frozen correction was fitted with measured trajectories. Perturbing the same trajectories in the initializer would test a different sensitivity. The image-feature controls match the training sample and boosting budgets. Historical training features for the full exposure-feature trees used the official GDN forward pass, while the image-feature trees used the algebraically reduced initializer. At evaluation all these controls use the same compact initializer.
-\section{Single-gain backprojection}
-We compare the shared hybrid with one scalar step from the same initializer, $\mathrm{clip}(x_0+\alpha s,0,1)$, where $s$ is the masked, clipped, support-normalized direction in the paper. We fixed the protocol after the primary experiments and before fitting the scalar. We used both original readout crops from each of the 320 training frames and the same sampling grid (4,423,680 RGB channel values). In linear RGB, the nonnegative least-squares solution before clipping is
-\[
-\alpha=\max\!\left(0,\frac{\sum_i s_i(x_i-x_{0,i})}{\sum_i s_i^2}\right).
-\]
-Equal weighting gives $\alpha=0.18883$, reducing pooled training MSE by 0.23\% before output clipping. The pre-tree hybrid also uses fitted band gains, chroma retention and an inverse-crop-error-weighted RGB readout. The paired contrast measures their combined effect relative to this scalar fit. Figure~\ref{fig:single-gain} shows three paired examples. Both branches share the same initializer output and backprojection on every test frame.
-
-\begin{figure*}[t]
-\centering\includegraphics[width=.86\textwidth]{scalar-examples.png}
-\caption{\textbf{Applying the same backprojection with a single gain or the pre-tree hybrid.} We fixed the three GyroBlur-Synth frame IDs before scoring this control and chose the crop in each from the observation's gradients. All columns use the same display encoding. The restorations are visually similar at this scale. On frame 505 (bottom), PSNR falls from 27.85~dB for GDN to 27.79 with the scalar and 27.77 with the pre-tree hybrid.}
-\label{fig:single-gain}
-\end{figure*}
-
-\section{Real-image calibration split}
-Table~\ref{tab:sens} gives the split sensitivity check for the complete-set comparison in the paper. The 69 scenes had been evaluated before the finish was fitted. Under the matched finish, 62/69 favor the hybrid on NIQE, 13/69 on TOPIQ and 10/69 on both.
-\begin{table}[h]
-\centering
-\caption{\textbf{GyroBlur-Real-S calibration sensitivity.} The 69 captures exclude ten filter-calibration and twenty development cases.}
-\label{tab:sens}\begin{tabular}{lrr}
-\toprule Output & TOPIQ $\uparrow$ & NIQE $\downarrow$ \\
-\midrule
-GDN + finish & 0.3603 & 4.4312 \\
-Hybrid + finish & 0.3555 & 4.2551 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{GyroVD-Syn transfer checks}
-On the 7,392 official frames, the frozen hybrid with RGB trees improved mean PSNR in 67 of 77 videos and mean SSIM in 47. Its SSIM gain was 0.00213 (95\% video-bootstrap interval $[0.00099,0.00337]$). Before the trees, mean SSIM rose by 0.00549 ($[0.00442,0.00664]$), with gains in 72 videos. Each blur-magnitude third in the main paper contains 2,464 frames, grouped by the published motion statistic derived from optical flow between sharp frames~\cite{gyrodvd}. Including the four boundary frames per video brings the total to 7,700 and gives PSNR gains of 0.146~dB with the trees and 0.230~dB before them.
-
-\section{Diagnosing model mismatch}
-\label{sec:why}
-The role of alignment can also be seen by varying it continuously. In a development experiment we interpolated from a full-recipe observation to $Hx$ on supported pixels and gave each estimator the same interpolated input. On 80 validation crops, the inverse's mean linear-PSNR margin over GDN moved from $-5.27$ dB at the original observation, through $-1.52$ dB at 75\% interpolation, to $+0.23$ dB at the matched endpoint. The margin improved on 77 crops between endpoints. This diagnostic uses a measured operator and linear scoring. The controlled test in the main paper uses error-free motion and display scoring on the complete test set.
-
-In a controlled training-split ablation, changing only the forward model from a bilinear center PSF to the exact spatial operator raises mean PSNR by 2.00 dB on 32 matched-render crops, with 31 wins. This isolates spatial variation for this renderer and solver. In the eight-crop development ladder, adding RAW noise to the saturated observation raises the median solver PSNR from 22.40 to 23.68 dB. The estimated noise floor increases and the solver regularizes more strongly. This change therefore couples an observation perturbation to a change in regularization. A separate signal-dependent noise-map variant gains 0.48 dB on the camera-noise test (95\% interval 0.25 to 0.75 dB) but still trails GDN by 0.52 dB on average.
-
-Unsupported pixels in a controlled $Hx$ render are black. On 51 development crops, this border lowered the solver's margin over GDN by 1.9 dB without noise and 0.6 dB with Gaussian noise. The camera-noise control using the dataset noise indicated a 0.4 dB shift in the opposite direction. These diagnostics qualify the margins for the controlled renderer. The full-frame hybrid comparison uses the distributed observations.
-
-\input{analytic/examples_fig}
-\input{analytic/operator}
-\input{analytic/restorer}
+\input{appendices}
 {\small\bibliographystyle{ieeenat_fullname}\bibliography{refs}}
 \end{document}

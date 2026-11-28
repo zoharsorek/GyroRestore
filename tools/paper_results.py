@@ -41,10 +41,10 @@ def display(rgb):
     return np.rint(255 * (rgb / 255) ** (1 / 2.2)).astype("uint8")
 
 
-def crop_strip(images):
-    # Select texture on the observation only. No method output or GT enters the selection.
-    h, w = images[0].shape[:2]
-    dy, dx = np.gradient(images[0].astype(float).mean(-1))
+def texture_crop(observation):
+    """Select the native (left, top, width, height) crop using displayed observation gradients."""
+    h, w = observation.shape[:2]
+    dy, dx = np.gradient(observation.astype(float).mean(-1))
     strength = np.minimum(np.hypot(dx, dy), 24)
     n = 192
     _, top, left = max(
@@ -52,9 +52,15 @@ def crop_strip(images):
         for t in range(64, h - n - 63, 48)
         for col in range(64, w - n - 63, 48)
     )
-    strip = Image.new("RGB", (n * len(images) + 4 * (len(images) - 1), 144), "white")
+    return left, top + 24, n, 144
+
+
+def crop_strip(images):
+    left, top, width, height = texture_crop(images[0])
+    strip = Image.new("RGB", (width * len(images) + 4 * (len(images) - 1), height), "white")
     for j, rgb in enumerate(images):
-        strip.paste(Image.fromarray(rgb[top + 24 : top + 168, left : left + n]), (j * (n + 4), 0))
+        tile = Image.fromarray(rgb[top : top + height, left : left + width])
+        strip.paste(tile, (j * (width + 4), 0))
     return strip
 
 

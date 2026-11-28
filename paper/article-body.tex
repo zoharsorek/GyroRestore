@@ -3,7 +3,7 @@ We study non-blind single-image deblurring with a spatially varying blur operato
 \end{abstract}
 
 \section{Introduction}
-Camera rotation during exposure leaves a spatially varying trace. Once the camera intrinsics and trajectory are known, a sharp image can be warped through those poses to predict the blurred observation. The reverse operation is harder. Moving objects follow trajectories of their own, clipped highlights lose intensity information, and sensor noise depends on signal level. Enforcing agreement with an incomplete image-formation model can therefore create ringing or duplicate edges.
+Projecting camera rotation onto the image plane predicts how a scene point blurs during exposure. Linton et al.~\cite{linton2026mtf} tested this prediction on a slanted-edge target during one flight. Accounting for the camera's static response and calibrating the predicted blur extent improved agreement with contrast loss measured on held-out frames. In natural scenes, object motion, clipping and signal-dependent noise introduce further discrepancies. Enforcing an incomplete exposure model can produce ringing or double edges.
 
 GyroDeblurNet (GDN)~\cite{gyrodeblurnet} takes the photograph and its motion field as inputs and achieved the highest PSNR (27.28~dB) in the original GyroBlur-Synth comparison. Its synthetic training recipe includes object motion, saturation and camera noise. This gives us a way to ask two related questions. Under which observation conditions does explicit inversion improve on the learned mapping? When the complete degradation is present, can the physical model still improve an estimate that already accounts for some of those effects?
 

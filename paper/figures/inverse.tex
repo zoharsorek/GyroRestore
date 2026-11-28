@@ -1,0 +1,37 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    x=1cm,y=1cm,font=\sffamily\small,text=methodInk,
+    invstep/.style={rounded corners=2pt,align=center,minimum width=3.04cm,
+                    minimum height=.88cm,inner sep=2.5pt,line width=.65pt},
+    invflow/.style={draw=methodInk,line width=.65pt,-{Stealth[length=1.65mm]}},
+    invnote/.style={fill=methodPaper,inner xsep=3pt,inner ysep=.8pt,
+                    font=\sffamily\footnotesize}]
+  \draw[draw=methodRule,fill=methodPaper,rounded corners=3pt,line width=.5pt]
+       (-3.84,-1.24) rectangle (3.84,.90);
+  \node[anchor=north east,inner sep=0pt,font=\sffamily\footnotesize\bfseries]
+       at (3.64,.76) {Stage $k=1,\ldots,8$};
+  \node[invstep,draw=methodPhysics,fill=methodPhysics!5!white] (invdata)
+       at (-2.03,-.04) {{\bfseries Masked data step}\\[-1pt]
+       {\footnotesize CG with $H$ and $H^\top$}};
+  \node[invstep,draw=methodLearned,fill=methodLearned!5!white] (invprior)
+       at (2.03,-.04) {{\bfseries Frozen DRUNet}\\[-1pt]
+       {\footnotesize Denoise in display RGB}};
+
+  \node[anchor=south,align=center,inner sep=0pt] (invstart)
+       at (-2.03,1.14) {Observed $y$ and gyro\\[-1pt]{\footnotesize Build $H,M$ and set $z_0=y$.}};
+  \draw[invflow] (invstart.south) -- (invdata.north);
+  \draw[invflow] (invdata.east) -- node[above,inner ysep=2pt] {$x_k$} (invprior.west);
+  \coordinate (invbranch) at (2.03,-.94);
+  \draw[draw=methodInk,line width=.65pt] (invprior.south) -- (invbranch);
+  \draw[invflow] (invbranch) -- node[invnote] {$z_k$ to next stage if $k<8$}
+       (-2.03,-.94) -- (invdata.south);
+  \node[anchor=north,inner sep=0pt] (invout)
+       at (2.03,-1.58) {Restored image $\hat{x}=z_8$};
+  \draw[invflow] (invbranch) -- (invout.north);
+  \fill[methodInk] (invbranch) circle[radius=1.05pt];
+\end{tikzpicture}
+\caption{\textbf{Eight-stage analytic control.} The data step uses conjugate
+gradients (CG) to fit $Hx$ to $y$ on supported, unsaturated pixels while staying close to the previous estimate. The denoised image returns to linear RGB before the next data step.}
+\label{fig:inverse}
+\end{figure}

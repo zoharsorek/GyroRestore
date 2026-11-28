@@ -14,6 +14,8 @@ The [frozen gain record](records/scalar-gain.json) includes both pooled sufficie
 
 On all 640 GyroBlur-Synth test frames, the scalar gains 0.02470 dB over the initializer (95% gyro-window bootstrap interval 0.01526 to 0.03642). The pre-tree hybrid gains a further 0.07273 dB (0.04728 to 0.09412). The corresponding mean SSIM gains are 0.000829 and 0.003059. [Paired source scores](../benchmarks/scalar-gyroblur.csv)
 
+On all 7,392 official GyroVD-Syn test frames, the scalar minus initializer contrast is +0.10835 dB (95% video-bootstrap interval +0.09797 to +0.11971) and +0.001900 SSIM (+0.001453 to +0.002406). Pre-tree minus scalar is +0.12040 dB (95% video-bootstrap interval +0.10012 to +0.14181) and +0.003594 SSIM (+0.002901 to +0.004317). The [paired external scores](../benchmarks/scalar-gyrovd.csv) also include frames 1, 2, 99 and 100 of every video for the all-frame sensitivity check. The [complete summary](records/scalar-summary.json) includes frame and group win counts, clustered intervals, baseline replay discrepancies and SHA-256 digests.
+
 ## Reproduction
 
 Run from the release checkout with its benchmark dependencies, CUDA-enabled PyTorch, CuPy and zstd. Set `S_DATA` to the GyroBlur-Synth root, `PAIR_DATA` to the archived source training pairs with their retimed poses, and `V_DATA` to the extracted GyroVD-Syn test set. The selected model directory must include the assets documented in MODEL.md. Keep the generated shards and fit outside the checkout. To evaluate with the released gain, copy `reproduction/records/scalar-gain.json` to `$OUT/fit/gain.json` after creating the directories and skip both fit commands. This path requires only the two test datasets and frozen model assets. The archived source training pairs are needed only to refit the gain.
@@ -30,4 +32,11 @@ python tools/scalar_gyrovd.py run "$V_DATA" "$OUT/video" --checkpoint "$MODEL_DI
 awk 'FNR == 1 && NR != 1 {next} {print}' "$OUT"/video/VID_*.csv > "$OUT/scalar-gyrovd.csv"
 python tools/scalar_statistics.py "$OUT/fit/gain.json" "$OUT/source/scores.csv" "$OUT/scalar-gyrovd.csv" > "$OUT/scalar-summary.json"
 python tools/scalar_figure.py "$S_DATA/test" "$OUT/source/visuals" "$OUT/scalar-examples.png"
+```
+
+To regenerate the six registered images in the hybrid method diagram, run the following on the same prepared source data. The extractor replays frame 117 on CUDA, selects the crop from the observed photograph and verifies the two endpoint images against the scalar run. The renderer uses one display gamma for image intensities, and maps zero to neutral gray in the signed RGB residual and update.
+
+```sh
+python tools/method_trace.py "$OUT/inputs" "$OUT/method-trace" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --visuals "$OUT/source/visuals"
+python tools/method_figure.py "$OUT/method-trace/frame-000117.npz" paper/figures/method
 ```

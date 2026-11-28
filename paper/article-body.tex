@@ -23,21 +23,7 @@ For a sharp linear RGB image $x$, let $R_p$ denote a camera rotation relative to
 \end{equation}
 Each forward warp gathers four bilinear samples. Its transpose distributes the residual to those same pixels with the same weights. The implementation evaluates these products directly without storing a dense blur matrix. In the controlled synthetic study, we integrate the error-free gyro and use 81 exposure poses\editiontext{ (Appendix~\ref{sec:operator})}{}.
 
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[font=\small, box/.style={draw,rounded corners=2pt,align=center,text width=2.75cm,minimum height=.80cm},arr/.style={-{Stealth},semithick}]
-\node[box] (obs) at (0,0) {Observation $y$\\Exposure operator $H$};
-\node[box] (cg) at (4,0) {Masked data step\\Conjugate gradients};
-\node[box] (den) at (4,-1.6) {Prior step\\DRUNet};
-\node[box] (est) at (0,-1.6) {Final estimate\\after eight stages};
-\draw[arr] (obs)--(cg);
-\draw[arr] (cg.east) -- ++(.32,0) |- (den.east);
-\draw[arr] (den.north) -- node[right,font=\scriptsize]{next stage} (cg.south);
-\draw[arr] (den)--(est);
-\end{tikzpicture}
-\caption{\textbf{Analytic control.} Each data step enforces the masked exposure model. The denoiser supplies the next iterate.}
-\label{fig:inverse}
-\end{figure}
+\input{figures/inverse}
 The analytic control alternates a quadratic data step and a DRUNet denoising step~\cite{dpir} (Fig.~\ref{fig:inverse}). At stage $k$, conjugate gradients approximately minimizes $\|M(Hx-y)\|_2^2+\rho_k\|x-z_{k-1}\|_2^2$. The mask $M$ excludes unsupported samples and near-saturated neighborhoods. DRUNet operates in display encoding. A wavelet estimate of noise in the observation sets the final denoising level. We use eight stages for every controlled observation condition\editiontext{ (Appendix~\ref{sec:restorer})}{}.
 
 \input{figures/pipelines}
@@ -146,4 +132,4 @@ Under identical sharpening, the hybrid improves NIQE on 86/99 captures, TOPIQ on
 \section{Discussion and conclusion}
 For the two estimators tested here, matching the renderer to the inverse favors repeated data fitting. The simulated camera pipeline reverses that ranking even with error-free motion. This experiment changes noise, color processing and clipping together. It identifies a change in estimator ranking across conditions, while the contribution of each camera effect remains open.
 
-The trajectory swap shows that the correction uses frame-specific motion even after GDN has processed the same gyro. On the second camera dataset the core hybrid improves mean PSNR in 76 of 77 videos, while the trees trained on GyroBlur-Synth reduce that gain. The transfer comparison measures the band gains and linear readout together with the backprojection. GyroBlur-Synth was revisited during development, and the full hybrid costs more time per frame than GDN. On real S22 photographs the two quality metrics disagree, so perceptual improvement remains an open question.
+The trajectory swap shows that the correction uses frame-specific motion even after GDN has processed the same gyro. On the second camera dataset the core hybrid improves mean PSNR in 76 of 77 videos, while the trees trained on GyroBlur-Synth reduce that gain. On this transfer test, one global backprojection gain changes PSNR by $+0.108$~dB over GDN. The pre-tree hybrid changes it by a further $+0.120$~dB. GyroBlur-Synth was revisited during development, and the full hybrid costs more time per frame than GDN. On real S22 photographs the two quality metrics disagree, so perceptual improvement remains an open question.

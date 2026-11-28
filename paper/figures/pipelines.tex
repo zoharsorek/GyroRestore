@@ -1,28 +1,60 @@
 \begin{figure*}[t]
 \centering
-\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
- box/.style={draw=black!70,rounded corners=2pt,align=center,text width=2.55cm,minimum height=.78cm,inner sep=3pt},
- op/.style={box,fill=blue!6},data/.style={box,fill=black!4},
- arrow/.style={-{Stealth[length=1.7mm]},semithick}]
-\node[data] (y) at (0,0) {Observed RGB $y$};
-\node[data] (m) at (0,-1.35) {Measured motion};
-\node[op] (g) at (3.45,0) {GDN initializer\\$x_0$};
-\node[op] (h) at (3.45,-1.35) {Estimate exposure\\operator $H$};
-\node[op] (r) at (6.95,0) {Simulate exposure\\$r=y-Hx_0$};
-\node[op] (b) at (6.95,-1.35) {Mask, clip and\\backproject with $H^\top$};
-\node[op] (u) at (10.45,-1.35) {Band update of $x_0$\\Linear RGB readout};
-\node[data] (s) at (14,-.65) {Synthetic output\\RGB tree correction};
-\node[data] (real) at (14,-2.05) {S22 display output\\directional sharpening};
-\draw[arrow] (y)--(g); \draw[arrow] (m)--(h);
-\draw[arrow] (m.east) -- ++(.2,0) |- ([yshift=-.17cm]g.west);
-\draw[arrow] (y.north) -- ++(0,.46) -| (r.north);
-\draw[arrow] (g)--(r); \draw[arrow] (h)--(b); \draw[arrow] (r)--(b);
-\draw[arrow] (h.east) -- ++(.25,0) |- ([yshift=-.16cm]r.west);
-\draw[arrow] (b)--(u);
-\draw[arrow] (g.north) -- ++(0,.82) -| (u.north);
-\draw[arrow] (u.east) -- ++(.25,0) |- (s.west);
-\draw[arrow] (u.east) -- ++(.25,0) |- (real.west);
+\begin{tikzpicture}[x=1cm,y=1cm,text=methodInk,font=\sffamily\small,
+    methodtitle/.style={anchor=west,inner sep=0pt,font=\sffamily\bfseries\small},
+    methodexpr/.style={anchor=west,inner sep=0pt,font=\sffamily\footnotesize},
+    methodtile/.style={draw=methodRule,line width=.35pt,inner sep=0pt,outer sep=0pt},
+    methodlabel/.style={anchor=north,align=center,inner sep=0pt,font=\sffamily\footnotesize},
+    methodflow/.style={draw=methodInk,line width=.65pt,-{Stealth[length=1.55mm]}},
+    methodoutlet/.style={anchor=north,align=center,inner sep=0pt,font=\sffamily\footnotesize}]
+  % Each pair shows a distinct operation on the same registered crop.
+  \foreach \x/\tone in {0/methodLearned,5.86/methodPhysics,11.72/methodLearned}
+    \draw[\tone,line width=1pt] (\x,.15) -- ++(5.41,0);
+  \node[methodtitle] at (0,-.17) {Initialize the sharp image};
+  \node[methodtitle] at (5.86,-.17) {Predict and compare exposures};
+  \node[methodtitle] at (11.72,-.17) {Correct the sharp estimate};
+  \node[methodexpr] at (0,-.59) {$x_0=\mathrm{GDN}(y,\,\text{gyro motion field})$};
+  \node[methodexpr] at (5.86,-.59) {$r=y-Hx_0$, \quad $H$ from 81 gyro poses};
+  \node[methodexpr] at (11.72,-.59) {Mask and clip $r$, then backproject with $H^\top$.};
+
+  \foreach \id/\x/\desc in {
+      observed/1.10/{Observation $y$},
+      initializer/4.30/{GDN estimate $x_0$},
+      reblur/6.96/{Reblur $Hx_0$},
+      residual/10.16/{Signed residual $r$},
+      correction/12.82/{Normalized update $s$},
+      core/16.02/{Pre-tree hybrid}}
+  {
+    \node[methodtile] (\id) at (\x,-1.77)
+        {\includegraphics[width=2.18cm]{figures/method/\id.png}};
+    \node[methodlabel] (\id-label) at (\x,-2.73) {\desc};
+  }
+  \foreach \src/\dst/\op in {observed/initializer/{GDN},initializer/reblur/{$H$},
+       reblur/residual/{$y-\cdot$},residual/correction/{$H^\top$},correction/core/{update}}
+    \draw[methodflow,shorten <=1.5pt,shorten >=1.5pt]
+      (\src.east) -- node[above=1.2pt,inner sep=0pt,font=\sffamily\scriptsize] {\op} (\dst.west);
+
+  % The two signed tensors have different displayed ranges. State both in linear RGB.
+  \node[methodexpr] at (0,-3.41) {Signed RGB display, per channel};
+  \shade[left color=black,right color=white,draw=methodRule,line width=.35pt]
+       (0,-3.92) rectangle (2.23,-3.73);
+  \node[anchor=west,inner sep=0pt,font=\sffamily\scriptsize] at (0,-4.10) {$-$};
+  \node[inner sep=0pt,font=\sffamily\scriptsize] at (1.115,-4.10) {$0$};
+  \node[anchor=east,inner sep=0pt,font=\sffamily\scriptsize] at (2.23,-4.10) {$+$};
+  \node[methodexpr] at (2.67,-3.78) {$r$ range $\pm0.10$};
+  \node[methodexpr] at (2.67,-4.12) {$s$ range $\pm0.02$};
+  \node[methodexpr] at (5.86,-3.56) {\textbf{Pre-tree update}};
+  \node[methodexpr] at (5.86,-3.93) {Weight $s$ by frequency band, retain chroma};
+  \node[methodexpr] at (5.86,-4.28) {and apply a fitted linear RGB readout to refine $x_0$.};
+
+  \coordinate (split) at (16.02,-3.22);
+  \draw[methodInk,line width=.65pt] (core-label.south) -- (split);
+  \draw[methodflow] (split) -- (13.12,-3.22) -- (13.12,-3.54);
+  \draw[methodflow] (split) -- (16.02,-3.54);
+  \fill[methodInk] (split) circle[radius=1.05pt];
+  \node[methodoutlet] at (13.12,-3.65) {{\bfseries Synthetic}\\RGB trees};
+  \node[methodoutlet] at (16.02,-3.65) {{\bfseries Real S22}\\Directional sharpening};
 \end{tikzpicture}
-\caption{\textbf{One bounded correction.} The same motion supplies the initializer's field and the exposure model. The signed discrepancy is evaluated in the observation plane. Its backprojection supplies a correction in reconstruction coordinates. The synthetic readout also uses exposure and image features.}
+\caption{\textbf{One bounded correction to GDN.} The same crop of GyroBlur-Synth frame 117 is shown at each step. The residual $r$ is evaluated at sensor pixels. Backprojection through the measured motion (Eq.~\ref{eq:correction}) turns its fine speckle into the directional structure visible in $s$ at sharp-image coordinates. Gray denotes zero in both signed maps. The other four images use identical display encoding. The RGB trees also receive image and exposure features.}
 \label{fig:hybrid}
 \end{figure*}

@@ -32,7 +32,25 @@ We compare the shared hybrid with one scalar step from the same initializer, $\m
 \[
 \alpha=\max\!\left(0,\frac{\sum_i s_i(x_i-x_{0,i})}{\sum_i s_i^2}\right).
 \]
-Equal weighting gives $\alpha=0.18883$, reducing pooled training MSE by 0.23\% before output clipping. The pre-tree hybrid also uses fitted band gains, chroma retention and an inverse-crop-error-weighted RGB readout. The paired contrast measures their combined effect relative to this scalar fit. Figure~\ref{fig:single-gain} shows three paired examples. Both branches share the same initializer output and backprojection on every test frame.
+Equal weighting gives $\alpha=0.18883$, reducing pooled training MSE by 0.23\% before output clipping. The pre-tree hybrid also uses fitted band gains, chroma retention and an inverse-crop-error-weighted RGB readout. The paired contrast measures their combined effect relative to this scalar fit. Figure~\ref{fig:single-gain} shows three paired examples. Both branches share the same initializer output and backprojection on every test frame. Table~\ref{tab:single-gain} gives both planned contrasts.
+\begin{table}[t]
+\centering
+\caption{\textbf{Single-gain control.} Mean paired differences and 95\% percentile intervals from 10,000 resamples of the 13 source gyro-window groups or 77 transfer videos. GyroBlur-Synth uses 640 linear-RGB frames and GyroVD-Syn uses 7,392 display-RGB frames.}
+\label{tab:single-gain}
+\footnotesize\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule Contrast & $\Delta$PSNR (dB) & $10^3\Delta$SSIM \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{GyroBlur-Synth}} \\
+Scalar $-$ initializer & $+0.025$ [$0.015,0.036$] & $+0.83$ [$0.48,1.24$] \\
+Pre-tree $-$ scalar & $+0.073$ [$0.047,0.094$] & $+3.06$ [$2.06,4.00$] \\
+\multicolumn{3}{@{}l}{\emph{GyroVD-Syn}} \\
+Scalar $-$ initializer & $+0.108$ [$0.098,0.120$] & $+1.90$ [$1.45,2.41$] \\
+Pre-tree $-$ scalar & $+0.120$ [$0.100,0.142$] & $+3.59$ [$2.90,4.32$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 
 \begin{figure*}[t]
 \centering\includegraphics[width=.86\textwidth]{scalar-examples.png}

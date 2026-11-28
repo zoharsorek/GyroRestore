@@ -84,6 +84,9 @@ class Restorer:
 
     def _correct_initial(self, y, initial, image, geometry, update_fn=update):
         old, residual = update_fn(y, initial, image, geometry, self.gate)
+        return self._apply_readout(y, initial, old, residual)
+
+    def _apply_readout(self, y, initial, old, residual):
         change = initial - old
         luma = y.new_tensor([0.2126, 0.7152, 0.0722])[:, None, None]
         base = (old + 0.9 * (change - (change * luma).sum(0))).clamp(0, 1)

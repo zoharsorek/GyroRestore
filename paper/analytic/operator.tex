@@ -1,6 +1,6 @@
 \section{Blur operator for the analytic control}
 \label{sec:operator}
-The controlled synthetic study builds $H$ from the error-free gyro samples supplied by the renderer. Figure~\ref{fig:opsteps} shows the construction. The full-frame hybrid builds its exposure operator from the released motion field as described in \editiontext{Section~\ref{sec:hybrid}}{the main paper}.
+The controlled synthetic study builds $H$ from the error-free gyro samples supplied by the renderer. Figure~\ref{fig:opsteps} shows the construction. On GyroBlur-Synth, the full-frame hybrid reconstructs exposure poses from the released motion field as described in \editiontext{Section~\ref{sec:geometry}}{the main paper}.
 
 \begin{figure*}[t]
 \centering
@@ -166,7 +166,7 @@ Suppose the data are $y = Hx$, but the solver uses a convolution $C$ with the ce
 At the true sharp image the discrepancy is $e = (H-C)x$. It can concentrate at edges, where a kernel displaced by a few pixels moves the predicted edge.
 With an unmasked periodic convolution and the same previous estimate, the data step in Section~\ref{sec:restorer} propagates this discrepancy as $(C^{\top}C+\rho I)^{-1} C^{\top}e$.
 For kernel response $\hat k$, the magnitude gain $|\hat k|/(|\hat k|^2+\rho)$ peaks at $|\hat k|=\sqrt{\rho}$ and vanishes at an exact null. A mismatch in the amplified band can introduce ghosts or ringing.
-The usual remedies approximate the variation instead of removing it: patch-wise convolutions with interpolated kernels~\cite{hirsch2010} carry an error that grows with patch size and roll, and projective blur models~\cite{whyte2012} have the same form as ours but must estimate the rotation from the blurred image.
+Whyte et al.~\cite{whyte2012} use projective warps to describe this variation and estimate the rotation from the photograph.
 Here the rotation comes from the gyro, so $H$ models a static scene under pure rotation at every pixel, up to the 81-pose quadrature and bilinear interpolation.
 For the controlled observations $y=Hx$ in Section~\ref{sec:results}, the same discrete $H$ generates the observation and defines the solver's data step.
 

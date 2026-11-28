@@ -6,7 +6,6 @@ Single-image deblurring from a linear RGB observation and measured camera motion
 |---|---|---|
 | GyroBlur-Synth · 640 official full-recipe test frames | Hybrid + three frozen RGB LightGBM models | 27.4740 dB / 0.78685 SSIM. Higher PSNR than pretrained GDN on 629/640 frames (+0.1980 dB mean). |
 | GyroBlur-Real-S · all 99 released scenes | Hybrid + two gyro-directed luminance sharpening steps | TOPIQ 0.3560 / NIQE 4.2646. With identical sharpening, GDN reaches 0.3604 / 4.4285. The hybrid improves NIQE on 86/99 scenes, TOPIQ on 21/99 and both on 16/99. |
-| GimbalBlur · one paired JPEG per official test scene, 43 scenes | Retain the observed photograph | 21.3933 dB / 0.63077 SSIM. The strongest tested hybrid by PSNR reached 19.3059 dB / 0.56569. |
 | GyroVD-Syn · 7,392 official frames from all 77 test videos | Frozen synthetic pipeline | 27.773 dB / 0.75315 SSIM (+0.146 dB over pretrained GDN). The prespecified pre-tree ablation gains 0.229 dB. |
 
 [Preprint with appendices (PDF)](paper/arxiv.pdf) · [Preprint source](paper/arxiv.tex) · [Main paper](paper/main.pdf) · [Supplement](paper/supplement.pdf) · [Reproduction guide](reproduction/README.md)
@@ -15,7 +14,7 @@ The packaged inference commands implement the two GyroBlur profiles. [Benchmark 
 
 ## How restoration works
 
-The initializer produces a first sharp estimate. The camera model simulates its exposure and compares the prediction with the observation. The hybrid backprojects a bounded discrepancy through the gyro trajectory, retains chroma and applies a fitted linear RGB correction.
+The initializer produces a first sharp estimate. The camera model simulates its exposure and compares the prediction with the observation. The hybrid backprojects a bounded discrepancy through the gyro trajectory. The shared correction fits 48 frequency-band gains and 21 linear color coefficients. Both profiles use the released backbone weights.
 
 - **Synthetic** uses the released motion field to recover the calibrated 81-pose exposure. Three 96-tree models predict the final bounded RGB residual. Output is linear 8-bit RGB in the benchmark convention.
 - **Real** uses synchronized S22 gyro samples for both the GDN field and the exposure operator. A local motion direction derived from the pose covariance guides two sharpening steps on display luminance. Output uses the benchmark's gamma-2.2 display encoding.

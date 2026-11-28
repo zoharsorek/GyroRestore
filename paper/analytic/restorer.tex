@@ -1,6 +1,6 @@
 \section{Eight-stage solver for the analytic control}
 \label{sec:restorer}
-The controlled study restores $x$ directly from $y$ using $H$ and frozen DRUNet. Figure~\ref{fig:loop} shows the eight-stage loop, and Figure~\ref{alg:restorer} gives its pseudocode. The full-frame hybrid instead starts from the GDN estimate.
+Our adaptation of DPIR~\cite{dpir} restores $x$ directly from $y$ using $H$ and frozen DRUNet. Figure~\ref{fig:loop} shows the eight-stage loop, and Figure~\ref{alg:restorer} gives its pseudocode. The full-frame hybrid instead starts from the GDN estimate.
 
 \paragraph{The problem.}
 On the pixels retained by $M$ (Section~\ref{sec:operator}), our noise model assumes $y = Hx + n$, with Gaussian noise $n \sim \mathcal N(0, \sigma^2 I)$ in linear light.
@@ -17,7 +17,7 @@ The same holds for our $H$, with its small singular values in place of the small
 
 \paragraph{Half-quadratic splitting.}
 We use a learned denoiser as the prior, which has no explicit $\phi$.
-Half-quadratic splitting (HQS) makes that possible~\cite{venkatakrishnan2013,dpir}.
+Plug-and-play priors decouple the data and denoising steps~\cite{venkatakrishnan2013}. We use the half-quadratic splitting (HQS) formulation of DPIR~\cite{dpir}.
 It introduces an auxiliary image $z$ and alternates between the two terms of~\eqref{eq:map}, coupled by a penalty $\tfrac{\mu}{2}\|x - z\|^2$:
 \begin{align}
 x_k &= \arg\min_x \frac{1}{2\sigma^2}\|M(Hx-y)\|^2 + \frac{\mu_k}{2}\|x - z_{k-1}\|^2, \label{eq:xstep}\\
@@ -39,7 +39,7 @@ The restorer runs 8 stages of the pair, starting from $z_0 = y$, and returns $z_
 \node[font=\small] (y) {$y$};
 \node[box, right=of y, fill=black!6] (cg) {\textbf{data step} (CG)\\$(H^{\top}MH + \rho_k I)\,x = H^{\top}My + \rho_k z_{k-1}$\\start at $z_{k-1}$, relative tolerance $10^{-6}$};
 \node[box, right=10mm of cg] (enc) {encode\\$u = \max(x_k,10^{-3})^{1/2.2}$};
-\node[box, right=of enc, fill=black!6] (dru) {\textbf{prior step}\\DRUNet\\$\mathcal D(u;\ \sigma_u)$};
+\node[box, right=of enc, fill=black!6] (dru) {\textbf{prior step}\\\frozenmark{} DRUNet\\$\mathcal D(u;\ \sigma_u)$};
 \node[box, right=of dru] (dec) {decode\\$z_k = \mathcal D^{\,2.2}$};
 \node[font=\small, right=12mm of dec] (out) {$\hat x = z_8$};
 \draw[ar] (y) -- (cg);
@@ -129,7 +129,7 @@ We evaluate this at each pixel's channel-mean brightness, cap it at DRUNet's tra
 \end{figure}
 
 \paragraph{The schedule.}
-The denoiser levels fall log-uniformly from $\sigma_1 = 49/255$ to the noise level, $\sigma_8 = \sigma$:
+We use the eight stages and penalty schedule of the authors' \href{https://github.com/cszn/DPIR/blob/15bca3fcc1f3cc51a1f99ccf027691e278c19354/main_dpir_deblur.py}{DPIR deblurring implementation}~\cite{dpir}. The denoiser levels fall log-uniformly from $\sigma_1 = 49/255$ to the noise level, $\sigma_8 = \sigma$:
 \begin{equation}
 \sigma_k = \sigma_1 \Big(\frac{\sigma}{\sigma_1}\Big)^{\frac{k-1}{7}}, \qquad \rho_k = 0.23\, \frac{\sigma^2}{\sigma_k^2}.
 \end{equation}

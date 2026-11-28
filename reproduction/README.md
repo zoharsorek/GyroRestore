@@ -44,7 +44,12 @@ mkdir -p "$OUT"
 
 The combined preprint uses `paper/arxiv.tex`. Its main text and lettered appendices share their sources with the separate review PDFs. To build a portable source archive with a generated bibliography and verify it by recompiling in an empty directory, run `.venv/bin/python tools/package_arxiv.py "$OUT/arxiv-source.tar.gz"`.
 
-The two inference commands also generate the published comparison strips for synthetic frames 000470, 000596, 000117 and 000505 and real scenes 090, 088 and 027. Pass `--save-real-bases` to retain the two unsharpened display images for each real scene under the real output directory. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) and [timing measurements](records/native-latency.json) document the intermediate and latency comparisons. Wall time depends on hardware.
+The two inference commands also generate the published comparison strips for synthetic frames 000470, 000596, 000117 and 000505 and real scenes 090, 088 and 032. Pass `--save-real-bases` to retain the two unsharpened display images for each real scene under the real output directory. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) document the intermediate comparisons. For the published latency measurement, run the command below on Apple silicon. Inputs are resident in host memory before timing. Both methods produce a host RGB image, with GPU synchronization before and after each forward pass. The runner warms both methods, balances their order over all 640 frames, and computes PSNR outside the timed interval. On the M4 Pro (macOS 26.6.2, PyTorch 2.10.0), the medians were 469.0 ms for GDN and 571.5 ms for the hybrid with trees. The rerun reproduced 629 frame wins and the archived mean PSNR to within 0.000001 dB for each method. [Per-frame timings and PSNR](records/gyroblur-synth-latency.csv)
+
+~~~bash
+OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 .venv/bin/python tools/time_synthetic.py "$S_TEST" "$OUT/latency.csv" --gdn "$GDN_CHECKPOINT" --checkpoint "$MODEL_DIR/hybrid-selected.pt"
+~~~
+
 
 ## Controlled inversion
 
@@ -84,4 +89,4 @@ The historical GyroVD LPIPS and timing figures are archived measurements. The Gy
 
 The complete-test trajectory interventions and rotation scaling protocol are in [trajectory-control.md](trajectory-control.md). The [single-gain control](scalar-control.md) fits one backprojection gain on the original readout crops and tests it on both complete paired benchmarks. The pre-specified [external video test](gyrovd-test.md) follows the authors' official sequence and frame list. A separate [blinded real-image comparison](real-preference.md) describes how to collect preference judgments.
 
-The main synthetic figure uses IDs 000470, 000117 and 000505 (maximum, median-nearest and minimum paired PSNR change). The real figure uses the full 99-scene matched-finish comparison and displays IDs 090 and 027. The first maximizes the TOPIQ change among joint wins. The second minimizes the sum of absolute deviations from each median change divided by its median absolute deviation. All crop coordinates are chosen from the observation as described in the runner.
+The main synthetic figure uses IDs 000470, 000117 and 000505 (maximum, median-nearest and minimum paired PSNR change). The real figure uses the full 99-scene matched-finish comparison and displays IDs 090 and 032. The first maximizes the TOPIQ change among joint wins. Among scenes outside the calibration and development groups, the second minimizes the sum of absolute deviations from each median change divided by its median absolute deviation. All crop coordinates are chosen from the observation as described in the runner.

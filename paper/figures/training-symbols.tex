@@ -1,0 +1,20 @@
+% Vector symbols keep the status of a module legible in print and independent of emoji fonts.
+\definecolor{frozenBlue}{HTML}{176185}
+\definecolor{fittedRed}{HTML}{AA431D}
+\DeclareRobustCommand{\frozenmark}{\tikz[sharp corners,x=.87ex,y=.87ex,baseline=-.16ex]{
+  \foreach \a in {0,60,...,300}{
+    \draw[frozenBlue,line width=.50pt,line cap=round,rotate=\a]
+      (0,0)--(0,.95) (-.26,.58)--(0,.35)--(.26,.58);
+  }}}
+\DeclareRobustCommand{\fitmark}{\tikz[sharp corners,x=1ex,y=1ex,baseline=-.16ex]{
+  \fill[fittedRed] (0,-.73) .. controls (-.83,-.54) and (-.74,.11) .. (-.38,.52)
+    .. controls (-.40,.16) and (-.24,.12) .. (-.18,.11)
+    .. controls (.05,.39) and (.10,.66) .. (.06,1.00)
+    .. controls (.73,.44) and (.89,-.37) .. (.30,-.66)
+    .. controls (.16,-.73) and (.07,-.75) .. (0,-.73) -- cycle;
+  \fill[white] (.03,-.47) .. controls (-.16,-.38) and (-.18,-.19) .. (.04,.05)
+    .. controls (.05,-.14) and (.22,-.14) .. (.23,-.29)
+    .. controls (.23,-.42) and (.12,-.47) .. (.03,-.47) -- cycle;}}
+\newcommand{\statuskey}{{\sffamily\footnotesize
+  \frozenmark{} Frozen pretrained weights\qquad \fitmark{} Fitted in this study\qquad
+  Unmarked blocks use fixed operations}}

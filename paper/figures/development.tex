@@ -1,0 +1,63 @@
+\begingroup
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,text=methodInk,font=\sffamily\footnotesize,
+  rowname/.style={anchor=west,font=\sffamily\bfseries\footnotesize,inner sep=0pt},
+  trialbox/.style={draw=methodRule,fill=methodPaper,rounded corners=2pt,minimum height=.71cm,
+               text width=3.35cm,align=center,inner sep=2pt,line width=.52pt},
+  patharrow/.style={draw=methodInk,line width=.6pt,-{Stealth[length=1.35mm]}}]
+  \newcommand{\trialpath}[5]{
+    \node[rowname] at (0,#1) {#2};
+    \node[trialbox] (trialA) at (6.13,#1) {#3};
+    \node[trialbox] (trialB) at (10.59,#1) {#4};
+    \node[trialbox] (trialC) at (15.05,#1) {#5};
+    \draw[patharrow] (trialA.east)--(trialB.west);
+    \draw[patharrow] (trialB.east)--(trialC.west);}
+  \trialpath{0}{Learn the motion model}
+    {\fitmark{} Pose/weight predictor}
+    {CG with predicted $H$\\and \frozenmark{} DRUNet}
+    {\fitmark{} Image refiner}
+  \trialpath{-.90}{Adapt the denoiser}
+    {Observation and $H$}
+    {CG or penalized\\Richardson--Lucy}
+    {\fitmark{} Fine-tuned DRUNet\\inside the stage loop}
+  \trialpath{-1.80}{Change the stage prior}
+    {Observation and $H$}
+    {Penalized Richardson--Lucy}
+    {\frozenmark{} DRUNet, \frozenmark{} SCUNet\\or \frozenmark{} GDN}
+  \trialpath{-2.70}{Correct the observation}
+    {\fitmark{} RGB correction from\\image and motion}
+    {Add correction to $y$\\and run the solver}
+    {\frozenmark{} DRUNet or\\\fitmark{} small smoother}
+  \trialpath{-3.60}{Learn a local correction}
+    {Corrected image and\\local blur descriptors}
+    {\fitmark{} Per-cell RGB trees}
+    {Correct $y$ and run\\the restoration stage}
+  \trialpath{-4.50}{Correct the solver output}
+    {Model-based estimate\\and reblur discrepancy}
+    {\fitmark{} Residual image head}
+    {Add predicted RGB\\correction to estimate}
+  \trialpath{-5.40}{Fuse two sharp estimates}
+    {Physics estimate and\\\frozenmark{} Restormer estimate}
+    {\fitmark{} Spatial blend weight}
+    {Weighted combination\\of the two images}
+  \trialpath{-6.30}{Reblur a learned estimate}
+    {\frozenmark{} GDN estimate $x_0$}
+    {Use $Hx_0$ as the\\solver observation}
+    {Richardson--Lucy step\\and \frozenmark{} DRUNet}
+  \trialpath{-7.20}{Correct the network input}
+    {\fitmark{} Gyro calibration and\\local kernel encoding}
+    {\fitmark{} Motion-field residual}
+    {\frozenmark{} GDN with the\\corrected field}
+  \trialpath{-8.10}{Adapt the network layers}
+    {Native motion field or\\\fitmark{} corrected field}
+    {\fitmark{} GDN gyro layers and\\sampling offsets}
+    {\frozenmark{} Remaining GDN\\image layers}
+  \trialpath{-9.00}{Condition a frozen network}
+    {\fitmark{} Local kernel encoding}
+    {\fitmark{} Motion and decoder\\feature adapters}
+    {\frozenmark{} GDN backbone\\with these adapters}
+\end{tikzpicture}\\[2pt]
+\statuskey
+\captionof{figure}{\textbf{Where learning entered exploratory architectures.} Read each row left to right. The fine-tuned denoiser shares its weights across stages. The blind denoiser SCUNet was tried at the last stage and at every stage. The pre-solver corrector was fitted alone against a signed RGB target and also jointly with a small convolutional smoother. A local variant fitted trees over blur cells. The reblur trial feeds the predicted exposure into penalized Richardson--Lucy and DRUNet. The reported hybrid retains the actual photograph when forming $y-Hx_0$.}
+\label{fig:development}
+\par\endgroup

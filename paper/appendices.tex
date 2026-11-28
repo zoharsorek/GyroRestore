@@ -66,3 +66,16 @@ On the 7,392 official frames, the frozen hybrid with RGB trees improved mean PSN
 
 \input{analytic/operator}
 \input{analytic/restorer}
+
+\clearpage
+\twocolumn[{%
+\begin{minipage}{\textwidth}
+\section{Alternative restoration architectures}\label{app:development}
+\input{figures/development}
+\end{minipage}\par\vspace{.9em}
+}]
+Figure~\ref{fig:development} records the principal architectures explored during development. A flame identifies a component fitted in its own trial, including regression and tree fitting. A snowflake identifies an externally pretrained component held fixed in that trial. For the benchmark methods, all fitted parameters stay fixed at evaluation.
+
+The solver trials included conjugate gradients and a penalized form of the Richardson--Lucy iteration~\cite{richardson1972,lucy1974}. We tried fine-tuning the shared DRUNet~\cite{dpir} and substituting pretrained SCUNet~\cite{scunet} or GDN~\cite{gyrodeblurnet} as a stage prior. Other trials learned exposure weights, denoising strengths or a residual after a restoration stage. A two-estimate fusion used the motion-deblurring weights of Restormer~\cite{restormer}. We also tested learned corrections to GDN's input motion field, adapters that modulated its internal features, and partial fine-tuning of its gyro layers and deformable sampling offsets. These development trials are diagrammed by architecture. The quantitative comparisons use the complete releases.
+
+For pre-solver correction, the target was $y_{\rm gyro}-y_{\rm full}$ in linear RGB. Adding the target itself to $y_{\rm full}$ gives the gyro-only observation by construction. The learned version had access only to the observed image and measured motion at inference. Joint fitting also supervised the final restored image against the sharp target. A separate trial reblurred the GDN estimate and inverted the resulting exposure. In the reported hybrid, the measured photograph enters the residual directly.

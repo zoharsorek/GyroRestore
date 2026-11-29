@@ -12,6 +12,14 @@ Single-image deblurring from a linear RGB observation and measured camera motion
 
 The packaged inference commands implement the two GyroBlur profiles. [Benchmark protocols, controls and per-frame evidence](benchmarks/README.md).
 
+## Public datasets
+
+| Dataset | Split used in the paper | Official download |
+|---|---|---|
+| GyroBlur-Synth | Source fitting uses the training split. Evaluation uses all 640 full-recipe test frames. | [GyroDeblurNet authors’ release](https://drive.google.com/drive/folders/1Bv-A2biucSXWS8EwwoLVzREDcwoDrjzi) |
+| GyroBlur-Real-S | All 99 released Samsung Galaxy S22 scenes, with raw observations and synchronized gyro measurements. | [GyroDeblurNet authors’ release](https://drive.google.com/drive/folders/1l7TJ9qQCmLAY8FVV4t13x4rahcczw_Lz) |
+| GyroVD-Syn | Official synthetic test split, frames 3–98 of each of 77 videos (7,392 scored frames). | [GyroVD_Syn_test.tar.gz on Hugging Face](https://huggingface.co/datasets/rimchang/GyroDVD/blob/874aec86a97efea6bfc4346af80ff799b1f23dbf/GyroVD_Syn_test.tar.gz) |
+
 ## Reproduce the main results
 
 From a fresh checkout, run the following with Python 3 to recompute the complete-test means from the published per-frame scores. This takes no model downloads or GPU.
@@ -40,7 +48,7 @@ uv sync --frozen --python 3.12
 uv run --frozen gyrorestore --help
 ```
 
-Set `MODEL_DIR` to the external directory containing the three released model files. The loader verifies each file before use. [Checkpoint provenance and local setup](MODEL.md).
+Set `MODEL_DIR` to the external directory containing the three released model files. The loader verifies each file before use. [Checkpoint provenance and setup](MODEL.md).
 
 ```bash
 uv run --frozen gyrorestore --checkpoint "$MODEL_DIR/hybrid-selected.pt" synthetic \

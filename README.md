@@ -1,5 +1,7 @@
 # GyroRestore
 
+[Preprint with appendices (PDF)](paper/arxiv.pdf) · [Preprint source](paper/arxiv.tex) · [Main text (review copy)](paper/main.pdf) · [Supplement](paper/supplement.pdf) · [Reproduction guide](reproduction/README.md)
+
 Single-image deblurring from a linear RGB observation and measured camera motion. Two inference profiles share a compact GyroDeblurNet initializer and a spatially varying blur operator. The profile selects the output appropriate for the camera and evaluation objective.
 
 | Dataset and scope | Selected output | Selection evidence |
@@ -8,9 +10,19 @@ Single-image deblurring from a linear RGB observation and measured camera motion
 | GyroBlur-Real-S · all 99 released scenes | Hybrid + two gyro-directed luminance sharpening steps | TOPIQ 0.3560 / NIQE 4.2644. With identical sharpening, GDN reaches 0.3604 / 4.4285. The hybrid improves NIQE on 87/99 scenes, TOPIQ on 22/99 and both on 17/99. |
 | GyroVD-Syn · 7,392 official frames from all 77 test videos | Frozen synthetic pipeline | 27.773 dB / 0.75315 SSIM (+0.146 dB over pretrained GDN). The prespecified pre-tree ablation gains 0.229 dB. |
 
-[Preprint with appendices (PDF)](paper/arxiv.pdf) · [Preprint source](paper/arxiv.tex) · [Main paper](paper/main.pdf) · [Supplement](paper/supplement.pdf) · [Reproduction guide](reproduction/README.md)
-
 The packaged inference commands implement the two GyroBlur profiles. [Benchmark protocols, controls and per-frame evidence](benchmarks/README.md).
+
+## Reproduce the main results
+
+From a fresh checkout, run the following with Python 3 to recompute the complete-test means from the published per-frame scores. This takes no model downloads or GPU.
+
+```bash
+git clone https://github.com/zoharsorek/thesis.git
+cd thesis
+python3 tools/scorecard.py
+```
+
+For fresh reconstructions, the [reproduction guide](reproduction/README.md) covers the controlled inversion experiment and both GyroBlur comparisons. The [video transfer protocol](reproduction/gyrovd-test.md) covers all 77 videos. These runs require the original datasets and checkpoints. The selected hybrid weights and two fitted readouts are available by [request to the maintainers](https://github.com/zoharsorek/thesis/issues/new). See [model access and checksums](MODEL.md).
 
 ## How restoration works
 
@@ -53,7 +65,7 @@ uv run --frozen --extra dev ruff format --check .
 python tools/scorecard.py
 ```
 
-See the [benchmark reproduction commands](benchmarks/README.md) for fresh end-to-end scoring. The full research checkout and experimental history are on the local `main` branch. This release branch is `release/selected-pipelines`.
+See the [benchmark reproduction commands](benchmarks/README.md) for fresh end-to-end scoring.
 
 ## Attribution
 

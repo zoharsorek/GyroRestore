@@ -28,13 +28,29 @@ def read_groups(dataset, id_field, split=None):
     return groups
 
 
+def report_video_test():
+    with (BENCHMARKS / "gyrovd-test.csv").open() as f:
+        rows = [row for row in csv.DictReader(f) if row["official"] == "1"]
+    print("gyrovd-test", "official", "psnr", "ssim", sep="\t")
+    for arm in ("observed", "gdn", "hybrid", "trees"):
+        values = [mean(float(row[f"{arm}_{m}"]) for row in rows) for m in ("psnr", "ssim")]
+        print(arm, len(rows), *(f"{v:.5f}" for v in values), sep="\t")
+
+
 def main():
     for dataset, identifier, metrics in PROTOCOLS:
         for split in [None, "sealed"] if dataset == "gyroblur-real" else [None]:
-            print(dataset, split or "all", *metrics, sep="\t")
+            print(
+                dataset,
+                split or ("development" if dataset == "gyrovd-syn" else "all"),
+                *metrics,
+                sep="\t",
+            )
             for arm, rows in read_groups(dataset, identifier, split).items():
                 means = [mean(float(r[m]) for r in rows.values()) for m in metrics]
                 print(arm, len(rows), *(f"{v:.5f}" for v in means), sep="\t")
+
+    report_video_test()
 
 
 if __name__ == "__main__":

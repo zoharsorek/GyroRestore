@@ -26,13 +26,14 @@ manifest="$PWD/reproduction/upstream.sha256"
 
 ## Main comparisons and figures
 
-Choose an external `OUT` directory. A full run evaluates 640 synthetic frames and 99 real scenes. Each command accepts `--cases` for a shorter run and writes a new results directory. The synthetic comparison produces linear-RGB PSNR and SSIM for GDN, the pre-tree hybrid and the selected output. The real comparison measures TOPIQ and NIQE for the display-encoded observation and both methods with and without sharpening.
+Choose an external `OUT` directory. A full run evaluates 640 synthetic frames and 99 real scenes. Each command accepts `--cases` for a shorter run and writes a new results directory. For a one-case check, append `--cases 000384` to the synthetic command or `--cases 002` to the real command. The synthetic comparison produces linear-RGB PSNR and SSIM for GDN, the pre-tree hybrid and the selected output. The real comparison measures TOPIQ and NIQE for the display-encoded observation and both methods with and without sharpening.
 
 ```bash
 uv sync --frozen --python 3.12 --extra benchmark --extra raw --extra dev
 export S_TEST="$GYROBLUR_SYNTH/test"
 export GDN_CHECKPOINT="$UPSTREAM/gdn_synth_epoch300.pt"
 export DRUNET_CHECKPOINT="$UPSTREAM/drunet_color.pth"
+export OUT="$HOME/gyrorestore-results"
 mkdir -p "$OUT"
 .venv/bin/python tools/prepare_real.py "$R_RAW" "$R_PREP"
 .venv/bin/python tools/paper_results.py synthetic "$S_TEST" "$OUT/synthetic" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gdn "$GDN_CHECKPOINT"

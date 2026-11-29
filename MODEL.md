@@ -8,10 +8,10 @@
 | Synthetic residual | Three frozen 96-tree LightGBM ensembles fitted to raw RGB targets. `forest.npz` stores split nodes, thresholds, leaves and roots for native Metal inference. |
 | Real finish | Two gyro-directed display-luma steps, sharpening strength 1.0, displacement 1.5 pixels, total change capped at six display codes. Selected on 10 real calibration captures and confirmed with the pooled 30 development captures. |
 
-The three fitted files live together outside the source tree. Set `MODEL_DIR` to the directory containing the release bundle. The project copy on the research SSD is available at the path below. Independent users need a copy from the project maintainers. A public release URL has yet to be assigned.
+[Request the three selected model files from the maintainers](https://github.com/zoharsorek/thesis/issues/new). Once you have the files, put them together in a directory outside the checkout. From the repository root, verify their checksums:
 
 ```bash
-export MODEL_DIR="/Volumes/PortableSSD/Zohar Research/benchmarks/gyrorestore-selected-v1"
+export MODEL_DIR="/path/to/gyrorestore-selected-v1"
 manifest="$PWD/reproduction/models.sha256"
 (cd "$MODEL_DIR" && shasum -a 256 -c "$manifest")
 ```

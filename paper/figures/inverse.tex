@@ -30,11 +30,11 @@
     \fill[methodInk] (6.30,.49) circle[radius=1pt];
     \node[geom] (matrix) at (6.30,-1.64) {\bfseries Blur operator $H$\\[-1pt]
         \footnotesize one weighted kernel per pixel};
-    \draw[invflow] (paths.south) -- node[right,font=\sffamily\scriptsize,inner sep=1.5pt]
+    \draw[invflow] (paths.south) -- node[right=2pt,font=\sffamily\footnotesize,inner sep=1pt]
         {weighted sum} (matrix.north);
     \draw[invflow,dashed] (field.south) -- (1.76,-1.64) --
-        node[above,yshift=2pt,font=\sffamily\scriptsize,inner sep=1pt,align=center]
-           {decode nine poses} (matrix.west);
+        node[above,yshift=2pt,font=\sffamily\footnotesize,inner sep=1pt,align=center]
+           {9 poses} (matrix.west);
   \end{scope}
   \begin{scope}[shift={(12.82,-.10)}]
   \draw[draw=methodRule,fill=methodPaper,rounded corners=3pt,line width=.5pt]
@@ -54,7 +54,7 @@
   \draw[invflow] (invdata.east) -- node[above,inner ysep=2pt] {$x_k$} (invprior.west);
   \coordinate (invbranch) at (2.03,-.94);
   \draw[draw=methodInk,line width=.65pt] (invprior.south) -- (invbranch);
-  \draw[invflow] (invbranch) -- node[invnote] {$z_k$ to next stage if $k<8$}
+  \draw[invflow] (invbranch) -- node[invnote] {$z_k$ if $k<8$}
        (-2.03,-.94) -- (invdata.south);
   \node[anchor=north,inner sep=0pt] (invout)
        at (2.03,-1.58) {Restored image $\hat{x}=z_8$};
@@ -72,6 +72,6 @@
     \input{analytic/operator_kernels}
   \end{scope}
 \end{tikzpicture}
-\caption{\textbf{From raw gyro to an eight-stage reconstruction.} (A) The motion field describes where sharp-image points travel. To predict a blurry image, $H$ instead samples the sharp image along inverse paths. The dashed route reconstructs the exposure when only the released synthetic field is available. (B) Each stage fits the exposure inside mask $M$ using conjugate gradients (CG), then denoises the result. The snowflake marks the same frozen DRUNet at all eight stages. (C) Each $41\times41$ window shows the sampling weights at the indicated pixel in GyroBlur-Synth training frame 10101, scaled to its own maximum. GDN denotes GyroDeblurNet.}
+\caption{\textbf{From raw gyro to an eight-stage reconstruction.} (A) The motion field describes where sharp-image points travel. To predict a blurry image, $H$ instead samples the sharp image along inverse paths. The dashed route decodes nine poses to reconstruct the exposure when only the released synthetic field is available. (B) Each stage fits the exposure inside mask $M$ using conjugate gradients (CG), then denoises the result. The snowflake marks the same frozen DRUNet at all eight stages. (C) Each $41\times41$ window shows the sampling weights at the indicated pixel in GyroBlur-Synth training frame 10101, scaled to its own maximum. GDN denotes GyroDeblurNet.}
 \label{fig:inverse}
 \end{figure*}

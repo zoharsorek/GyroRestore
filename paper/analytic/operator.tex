@@ -87,11 +87,12 @@ where $\mathcal{N}(q)$ contains the four pixels around $q$. With $\delta_x, \del
   \fill[red!70!black] (\x,\y) circle (2pt);
   \draw[red!70!black, -{Stealth[length=1.5mm]}] (\x,\y) -- ($(\x,\y)!0.75!(3.6,2.35)$);
 }
-\node[red!70!black, font=\scriptsize, anchor=north] at (3,2) {$x_{j_1}$};
-\node[red!70!black, font=\scriptsize, anchor=north] at (4,2) {$x_{j_2}$};
-\node[font=\scriptsize, anchor=west] at (3.65,2.25) {$q_p(u)$};
-\node[font=\scriptsize, anchor=east] at (0.25,0.6) {$q_1(u)$};
-\node[font=\scriptsize, anchor=west] at (5.85,3.4) {$q_{81}(u)$};
+\node[red!70!black, font=\footnotesize, anchor=north] at (3,1.93) {$x_{j_1}$};
+\node[red!70!black, font=\footnotesize, anchor=north] at (4,2) {$x_{j_2}$};
+\draw[red!70!black,thin] (3.6,2.35) -- (4.45,2.18) -- (4.72,2.18);
+\node[font=\footnotesize, anchor=west,inner sep=2pt] at (4.72,2.18) {$q_p(u)$};
+\node[font=\footnotesize, anchor=east] at (0.25,0.6) {$q_1(u)$};
+\node[font=\footnotesize, anchor=west] at (5.85,3.4) {$q_{81}(u)$};
 \node[font=\small, anchor=north west, align=left] at (-0.2,-0.3) {gather ($Hx$): each $q_p$ reads $\sum_j \beta_j x_j$, weighted by $w_p$\\ scatter ($H^{\top}r$): $r_u\,w_p\,\beta_j$ is added back to each $x_j$};
 \end{tikzpicture}
 \caption{One output pixel $u$ (Step 4). Its trajectory (open circles: poses, every eighth drawn) crosses the sharp image's pixel grid (grey). At each pose the four surrounding pixels are read with bilinear weights $\beta$. The union of these footprints, weighted by $w_p$, is the pixel's blur kernel.}

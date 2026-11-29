@@ -46,13 +46,13 @@ The restorer runs 8 stages of the pair, starting from $z_0 = y$, and returns $z_
 \draw[ar] (cg) -- node[above, font=\small] {$x_k$} (enc);
 \draw[ar] (enc) -- (dru);
 \draw[ar] (dru) -- (dec);
-\draw[ar] (dec) -- node[above, font=\scriptsize, pos=0.4] {after $k{=}8$} (out);
+\draw[ar] (dec) -- node[above=2pt, font=\small, inner sep=1pt] {$k=8$} (out);
 \draw[ar] (dec.south) -- ++(0,-6mm) -| node[pos=0.25, below, font=\small] {$z_k$, \quad $k \leftarrow k+1$} (cg.south);
-\node[font=\scriptsize, align=center, above=2mm of cg] (hh) {$H$, $H^{\top}$ (gather/scatter), mask $M$};
+\node[font=\footnotesize, align=center, above=3mm of cg] (hh) {$H$, $H^{\top}$ and mask $M$};
 \draw[ar] (hh) -- (cg);
-\node[font=\scriptsize, align=center, above=2mm of dru] (ss) {$\sigma_k$ from the schedule, $\sigma_u$ from the slope of the gamma curve};
+\node[font=\footnotesize, align=center, above=3mm of dru] (ss) {Gamma-adjusted noise $\sigma_u$};
 \draw[ar] (ss) -- (dru);
-\node[font=\scriptsize, align=center, below=1mm of y] {$z_0 = y$\\$\hat\sigma$ from $y$};
+\node[font=\footnotesize, align=center, below=1mm of y] {$z_0 = y$\\$\hat\sigma$ from $y$};
 \end{tikzpicture}}
 \caption{Eight-stage inversion. Conjugate gradients (CG) fits the blurred prediction $Hx$ to the observed $y$ inside mask $M$. The weight $\rho_k$ sets how closely the fit follows the previous denoised image $z_{k-1}$. DRUNet, the pretrained denoiser, operates in display encoding. Its noise input $\sigma_u$ accounts for how the gamma curve changes noise magnitude.}
 \label{fig:loop}

@@ -19,10 +19,10 @@
 
   \foreach \id/\x/\desc in {
       observed/1.10/{Observation $y$},
-      initializer/4.30/{GDN estimate $x_0$},
-      reblur/6.96/{Reblur $Hx_0$},
-      residual/10.16/{Signed residual $r$},
-      correction/12.82/{Normalized update $s$},
+      initializer/4.20/{GDN estimate $x_0$},
+      reblur/7.04/{Reblur $Hx_0$},
+      residual/10.08/{Signed residual $r$},
+      correction/12.92/{Normalized update $s$},
       core/16.02/{Hybrid core}}
   {
     \node[methodtile] (\id) at (\x,-1.77)
@@ -30,9 +30,9 @@
     \node[methodlabel] (\id-label) at (\x,-2.73) {\desc};
   }
   \foreach \src/\dst/\op in {observed/initializer/{GDN},initializer/reblur/{$H$},
-       reblur/residual/{$y-\cdot$},residual/correction/{$H^\top$},correction/core/{update}}
+       reblur/residual/{$r$},residual/correction/{$H^\top$},correction/core/{apply}}
     \draw[methodflow,shorten <=1.5pt,shorten >=1.5pt]
-      (\src.east) -- node[above=1.2pt,inner sep=0pt,font=\sffamily\scriptsize] {\op} (\dst.west);
+      (\src.east) -- node[above=2pt,inner sep=0pt,font=\sffamily\footnotesize] {\op} (\dst.west);
 
   % The two signed tensors have different displayed ranges. State both in linear RGB.
   \node[methodexpr] at (0,-3.41) {Signed RGB display, per channel};

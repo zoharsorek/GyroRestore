@@ -65,14 +65,14 @@ def test_real_scorecard():
     assert sum(selected[k]["split"] == "sealed" for k in wins) == 64
 
 
-@pytest.mark.parametrize(
-    "dataset,method,expected,count",
-    [("gimbalblur", "blurry", 21.39326, 43), ("gyrovd-syn", "gdn", 28.67912, 100)],
-)
-def test_external_panel(dataset, method, expected, count):
-    panel = [r for r in rows(dataset) if r["method"] == method]
-    assert len(panel) == count
-    assert mean(float(r["psnr"]) for r in panel) == pytest.approx(expected, abs=1e-5)
+def test_official_video_test():
+    panel = [r for r in rows("gyrovd-test") if r["official"] == "1"]
+    ids = {(r["video"], int(r["frame"])) for r in panel}
+    videos = (ROOT / "reproduction/records/gyrovd-test-videos.txt").read_text().splitlines()
+    assert len(panel) == 7392
+    assert ids == {(v, i) for v in videos for i in range(3, 99)}
+    gain = mean(float(r["trees_psnr"]) - float(r["gdn_psnr"]) for r in panel)
+    assert gain == pytest.approx(0.145686, abs=1e-6)
 
 
 def test_native_synthetic_prediction():

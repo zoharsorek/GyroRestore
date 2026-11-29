@@ -11,8 +11,6 @@ from scorecard import read_groups
 PANELS = [
     ("synthetic", "gyroblur-synth", "frame", "selected", ["psnr", "ssim"]),
     ("real", "gyroblur-real", "scene", "selected", ["topiq", "niqe"]),
-    ("gimbalblur", "gimbalblur", "scene", "blurry", ["psnr", "ssim"]),
-    ("gyrovd", "gyrovd-syn", "frame", "gdn", ["psnr", "ssim"]),
 ]
 
 
@@ -21,7 +19,7 @@ def main():
     parser.add_argument(
         "runs",
         type=Path,
-        help="directory containing synthetic.csv, real.csv, gimbalblur.csv and gyrovd.csv",
+        help="directory containing synthetic.csv and real.csv",
     )
     args = parser.parse_args()
     result = {}

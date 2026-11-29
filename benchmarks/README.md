@@ -12,6 +12,8 @@ The deployed synthetic output omits display sharpening. Applying the real finish
 
 The [GyroDeblurNet audit](../reproduction/gdn-gyro-audit.md) reports full-test sensitivity to a common perturbed gyro input and locates reconstruction error in the released saturation-synthesis regions.
 
+On the 640 synthetic test frames, the core gains PSNR on 615 and gains TOPIQ on 136 of those 615. PSNR uses quantized linear RGB against the target. TOPIQ uses gamma-2.2 display RGB, truncated to eight bits after encoding. The scorecard recomputes the paired count. [Per-frame GDN and core scores](gyroblur-synth-topiq.csv)
+
 ## GyroBlur-Real-S
 
 The authors describe 100 S22 captures. Their downloadable scene list contains 99 folders, numbered 001–100 with 083 absent. The observed photograph and all four restoration outputs were scored on all 99. [Public release inventory](https://drive.google.com/embeddedfolderview?id=1l7TJ9qQCmLAY8FVV4t13x4rahcczw_Lz)
@@ -39,22 +41,14 @@ See the [paper reproduction guide](../reproduction/README.md) for matched baseli
 Use the camera-specific input formats described in the [README](../README.md). Both commands load the model once and write one row per frame. Supply a new CSV filename for each run.
 
 ```bash
-uv run --frozen --extra benchmark python tools/evaluate.py synthetic "$S_TEST" synthetic-run.csv \
+uv run --frozen --extra benchmark python tools/evaluate.py synthetic "$S_TEST" synthetic.csv \
   --checkpoint "$MODEL_DIR/hybrid-selected.pt"
 
-uv run --frozen --extra benchmark python tools/evaluate.py real "$R_PREP" real-run.csv \
+uv run --frozen --extra benchmark python tools/evaluate.py real "$R_PREP" real.csv \
   --checkpoint "$MODEL_DIR/hybrid-selected.pt" --metric-weights "$HOME/.cache/torch/hub"
 ```
 
 For real scoring the directory passed to `--metric-weights` must contain `checkpoints/cfanet_nr_koniq_res50-9a73138b.pth` and `pyiqa/niqe_matlab_params.mat`. Both use pyiqa 0.1.16 on CPU. The restoration runs on MPS.
-
-The archived GimbalBlur check used one aligned JPEG pair per official test scene across three phones (43 pairs), dataset revision `d3130a159fcebe897847d5bc52451c8c10107f2f` and evaluator revision `9d794bcd6b6821d89e4b8d91c7e0a133d2442ead`. The historical GyroVD check used 100 frames from 20 training-split videos. The GyroVD runner computes PSNR and SSIM. Its archived LPIPS values come from the original A100 evaluation. [GimbalBlur records](gimbalblur.csv) · [GyroVD development records](gyrovd-syn.csv)
-
-```bash
-uv run --frozen python tools/gimbalblur.py "$GIMBALBLUR" gimbal-run.csv
-uv run --frozen --extra benchmark python tools/gyrovd.py "$GYROVD_SYN_TRAIN" gyrovd-run.csv \
-  --checkpoint "$GDN_WEIGHTS/gdn_synth_epoch300.pt"
-```
 
 ## Paired results
 
@@ -62,4 +56,4 @@ The source-test distribution includes all 640 synthetic frames. The matched-shar
 
 ## Release verification
 
-The release verification includes both the GyroBlur benchmarks and the archived development checks. Synthetic mean PSNR agreed with the research record to within 0.000001 dB. The independent real-camera inference path differed by 0.00000030 in mean TOPIQ and 0.0000503 in mean NIQE. GimbalBlur scores matched exactly. The GyroVD-Syn control was originally measured on an A100; rerunning on MPS gave a mean difference of −0.00029 dB. See the [complete counts and maximum per-frame differences](reproduction.json). To regenerate that JSON, place the four new CSVs under the names printed by `python tools/verify_runs.py --help` and pass their directory to that script.
+Compare fresh scores from the two commands above with the archived per-frame values. Name the files `synthetic.csv` and `real.csv` and run `python3 tools/verify_runs.py DIRECTORY`. The [reference verification](reproduction.json) reports counts and numerical differences for both tests.

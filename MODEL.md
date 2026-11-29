@@ -18,6 +18,6 @@ manifest="$PWD/reproduction/models.sha256"
 
 The authors' official synthetic checkpoint has a different architecture state and checksum. Its SHA-256 is `2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283`.
 
-The project retains its original rights statement; upstream terms are recorded in the [third-party notice](THIRD_PARTY_NOTICES/GyroDeblurNet.txt). Dataset access and author attribution are documented by the respective projects. [GyroDeblurNet](https://github.com/hmyang0727/GyroDeblurNet) · [GyroVD](https://github.com/rimchang/GyroDVD) · [GimbalBlur](https://huggingface.co/datasets/akiomu/GimbalBlur).
+The project retains its original rights statement; upstream terms are recorded in the [third-party notice](THIRD_PARTY_NOTICES/GyroDeblurNet.txt). Dataset access and author attribution are documented by the respective projects. [GyroDeblurNet](https://github.com/hmyang0727/GyroDeblurNet) · [GyroVD](https://github.com/rimchang/GyroDVD).
 
 For the packed tree export, the SHA-256 digests of the three LightGBM source models, ordered R, G, B, are `25e77eb148c485390595b5e9db4e9f1257a7c210a17378faa00de84f6b0491a5`, `bf5b848dae634fdfa3b010df4b20c9f5e94932f77c359355e2d2e7cace5bd9d9` and `6ea198f9defbe8f897cf3e485cc1dfc1f87bf6442b487e3b27c2dde187278874`. Thresholds are stored at float32 precision, rounded downward when necessary to preserve LightGBM's split decision on float32 inputs.

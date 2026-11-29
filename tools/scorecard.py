@@ -9,8 +9,6 @@ BENCHMARKS = Path(__file__).resolve().parents[1] / "benchmarks"
 PROTOCOLS = [
     ("gyroblur-synth", "frame", ["psnr", "ssim"]),
     ("gyroblur-real", "scene", ["topiq", "niqe"]),
-    ("gimbalblur", "scene", ["psnr", "ssim"]),
-    ("gyrovd-syn", "frame", ["psnr", "ssim", "lpips"]),
 ]
 
 
@@ -42,7 +40,7 @@ def main():
         for split in [None, "sealed"] if dataset == "gyroblur-real" else [None]:
             print(
                 dataset,
-                split or ("development" if dataset == "gyrovd-syn" else "all"),
+                split or "all",
                 *metrics,
                 sep="\t",
             )
@@ -50,6 +48,12 @@ def main():
                 means = [mean(float(r[m]) for r in rows.values()) for m in metrics]
                 print(arm, len(rows), *(f"{v:.5f}" for v in means), sep="\t")
 
+    scores = read_groups("gyroblur-synth-topiq", "frame")
+    core, gdn = scores["hybrid"], scores["gdn"]
+    assert core.keys() == gdn.keys() == {f"{i:06}" for i in range(1, 641)}
+    wins = [i for i in core if float(core[i]["psnr"]) > float(gdn[i]["psnr"])]
+    both = sum(float(core[i]["topiq"]) > float(gdn[i]["topiq"]) for i in wins)
+    print(f"GyroBlur-Synth: core improves TOPIQ on {both} of {len(wins)} PSNR wins")
     report_video_test()
 
 

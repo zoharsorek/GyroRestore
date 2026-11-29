@@ -38,6 +38,8 @@ mkdir -p "$OUT"
 .venv/bin/python tools/prepare_real.py "$R_RAW" "$R_PREP"
 .venv/bin/python tools/paper_results.py synthetic "$S_TEST" "$OUT/synthetic" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gdn "$GDN_CHECKPOINT"
 .venv/bin/python tools/paper_results.py real "$R_PREP" "$OUT/real" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gdn "$GDN_CHECKPOINT" --metric-weights "$UPSTREAM"
+# Synthetic PSNR/TOPIQ agreement in the real-results discussion
+.venv/bin/python tools/paper_results.py synthetic-agreement "$S_TEST" "$OUT/synthetic-agreement" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --metric-weights "$UPSTREAM"
 .venv/bin/python tools/scorecard.py
 .venv/bin/python tools/paper_figure.py
 (cd paper && tectonic main.tex)
@@ -45,7 +47,7 @@ mkdir -p "$OUT"
 
 The paper and its appendices compile together from `paper/main.tex`. To use Overleaf, upload the contents of `paper/` and select `main.tex` as the main document. To build a portable source archive with a generated bibliography and verify it by recompiling in an empty directory, run `.venv/bin/python tools/package_arxiv.py "$OUT/arxiv-source.tar.gz"`.
 
-The two inference commands also generate the published comparison strips for synthetic frames 000470, 000596, 000117 and 000505 and real scenes 090, 088 and 032. Pass `--save-real-bases` to retain the two unsharpened display images for each real scene under the real output directory. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) document the intermediate comparisons. For the published latency measurement, run the command below on Apple silicon. Inputs are resident in host memory before timing. Both methods produce a host RGB image, with GPU synchronization before and after each forward pass. The runner warms both methods, balances their order over all 640 frames, and computes PSNR outside the timed interval. On the M4 Pro (macOS 26.6.2, PyTorch 2.10.0), the medians were 469.0 ms for GDN and 571.5 ms for the hybrid with trees. The rerun reproduced 629 frame wins and the archived mean PSNR to within 0.000001 dB for each method. [Per-frame timings and PSNR](records/gyroblur-synth-latency.csv)
+The two inference commands also generate the published comparison strips for synthetic frames 000470, 000117 and 000505 and real scenes 090 and 032. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) document the intermediate comparisons. For the published latency measurement, run the command below on Apple silicon. Inputs are resident in host memory before timing. Both methods produce a host RGB image, with GPU synchronization before and after each forward pass. The runner warms both methods, balances their order over all 640 frames, and computes PSNR outside the timed interval. On the M4 Pro (macOS 26.6.2, PyTorch 2.10.0), the medians were 469.0 ms for GDN and 571.5 ms for the hybrid with trees. The rerun reproduced 629 frame wins and the archived mean PSNR to within 0.000001 dB for each method. [Per-frame timings and PSNR](records/gyroblur-synth-latency.csv)
 
 ~~~bash
 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 .venv/bin/python tools/time_synthetic.py "$S_TEST" "$OUT/latency.csv" --gdn "$GDN_CHECKPOINT" --checkpoint "$MODEL_DIR/hybrid-selected.pt"
@@ -68,7 +70,7 @@ PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_e1.py" stats
   --prep "$records/s77-e1-prep" --out "$OUT/inversion"
 ```
 
-To reproduce the block-bootstrap intervals directly from archived per-case measurements, copy `records/s77-e1/all/rows_*.jsonl` into an empty output directory and run the same stats command there. Compare its `claims.json` with the archived file. The supplementary PSF and oracle controls use the corresponding `s77m_psf.py`, `s77mb_psf.py`, `s77o_oracle.py` and `s77ob_oracle.py` entry points and matching score records. For the eight-crop development ladder, set `LADDER_INPUTS` to the external project directory containing `forward-attribution-v1/` and `fixed-h-stage-comparison-v1/`. Verify its contents with `records/ladder-inputs.sha256`, then run `s72_ladder.py --device mps --out "$OUT/ladder"` with the analytic import root and checkpoint variables above.
+To reproduce the block-bootstrap intervals directly from archived per-case measurements, copy `records/s77-e1/all/rows_*.jsonl` into an empty output directory and run the same stats command there. Compare its `claims.json` with the archived file.
 
 To extend the original 128-frame released-field control to all 640 test frames, run the official GDN checkpoint on each full released image and field, then score its unquantized prediction on the E1 crop using the original mask and display and linear definitions. The report joins these new scores to the archived solver rows and checks agreement on the original 128. The post-hoc extension gives a mean solver-minus-GDN display PSNR of −3.3523 dB (95% gyro-window bootstrap interval −4.2764 to −2.6372, 57/640 solver wins). On the original 128 cases, the MPS rerun and original GDN scores agree to 0.00019 dB in mean display PSNR, with a maximum absolute per-frame difference of 0.0053 dB. [Complete released-field crop scores](records/s77-released-field.csv)
 
@@ -78,16 +80,8 @@ PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_official.py"
 PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_official.py" stats "$OUT/s77-official.csv"
 ```
 
-## External datasets
+## Transfer and controls
 
-The [benchmark guide](../benchmarks/README.md) specifies the GimbalBlur dataset revision, scene selection, GyroVD video selection and control commands. To replay GimbalBlur restorations, run:
-
-```bash
-.venv/bin/python tools/gimbal_restoration.py "$GIMBALBLUR" "$OUT/gimbal-restorations.csv" --gdn "$GDN_CHECKPOINT" --checkpoint "$MODEL_DIR/hybrid-selected.pt"
-```
-
-The historical GyroVD LPIPS and timing figures are archived measurements. The GyroVD release runner computes PSNR and SSIM.
-
-The complete-test trajectory interventions and rotation scaling protocol are in [trajectory-control.md](trajectory-control.md). The [single-gain control](scalar-control.md) fits one backprojection gain on the original readout crops and tests it on both complete paired benchmarks. The pre-specified [external video test](gyrovd-test.md) follows the authors' official sequence and frame list. A separate [blinded real-image comparison](real-preference.md) describes how to collect preference judgments.
+The complete-test trajectory interventions and rotation scaling protocol are in [trajectory-control.md](trajectory-control.md). The [single-gain control](scalar-control.md) fits one backprojection gain on the original readout crops and tests it on both complete paired benchmarks. The pre-specified [external video test](gyrovd-test.md) follows the authors' official sequence and frame list.
 
 The main synthetic figure uses IDs 000470, 000117 and 000505 (maximum, median-nearest and minimum paired PSNR change). The real figure uses the full 99-scene matched-finish comparison and displays IDs 090 and 032. The first maximizes the TOPIQ change among joint wins. Among scenes outside the calibration and development groups, the second minimizes the sum of absolute deviations from each median change divided by its median absolute deviation. All crop coordinates are chosen from the observation as described in the runner.

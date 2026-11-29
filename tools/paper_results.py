@@ -14,11 +14,11 @@ from skimage.metrics import structural_similarity
 
 from gyrorestore import real
 from gyrorestore.initializer import network, predict, sha256
-from gyrorestore.pipeline import Restorer
+from gyrorestore.pipeline import Restorer, synthetic_geometry
 from gyrorestore.sharpen import apply, maps_from_poses
 
 GDN_SHA256 = "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283"
-PAPER_CASES = {"synthetic": ("000470", "000596", "000117", "000505"), "real": ("090", "088", "032")}
+PAPER_CASES = {"synthetic": ("000470", "000117", "000505"), "real": ("090", "032")}
 
 
 def official_model(path, device="mps"):
@@ -77,6 +77,41 @@ def synth_arms(data, case, hybrid, gdn):
     return obs, ref, values
 
 
+def synthetic_agreement(args, model):
+    """Replay the paper's paired PSNR/TOPIQ check on GDN and the 69-coefficient core."""
+    import pyiqa
+
+    topiq = pyiqa.create_metric(
+        "topiq_nr",
+        device="cpu",
+        backbone_pretrain=False,
+        pretrained_model_path=str(
+            args.metric_weights / "checkpoints/cfanet_nr_koniq_res50-9a73138b.pth"
+        ),
+    )
+    cases = [f"{i:06}" for i in range(1, 641)]
+    chosen = args.cases or cases
+    if set(chosen) - set(cases) or len(chosen) != len(set(chosen)):
+        raise ValueError("Unknown or duplicate synthetic frame")
+    args.output.mkdir(parents=True, exist_ok=False)
+    with (args.output / "scores.csv").open("w") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["frame", "method", "psnr", "topiq"])
+        for case in chosen:
+            obs = read_rgb(args.data / "avg_blur" / (case + ".png"))
+            target = read_rgb(args.data / "sharp" / (case + ".png"))
+            field = np.load(args.data / "camera_motion_field" / (case + ".npy"))
+            cmf = torch.from_numpy(field).permute(2, 0, 1).to("mps", torch.float32)
+            _, initial, core = model._hybrid(obs, cmf, synthetic_geometry(field))
+            for method, estimate in (("gdn", initial), ("hybrid", core)):
+                linear = bytes_rgb(estimate)
+                error = (linear.astype(float) - target) / 255
+                display_rgb = (estimate.clamp(0, 1).pow(1 / 2.2) * 255).byte().cpu()
+                quality = float(topiq(display_rgb[None].float() / 255))
+                writer.writerow([case, method, -10 * np.log10(np.mean(error**2)), quality])
+            stream.flush()
+
+
 def real_arms(data, case, hybrid, gdn):
     obs = read_rgb(data / (case + ".png"))
     meta = json.loads((data / (case + ".json")).read_text())
@@ -97,22 +132,22 @@ def real_arms(data, case, hybrid, gdn):
 @torch.inference_mode()
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", choices=PAPER_CASES)
+    parser.add_argument("profile", choices=[*PAPER_CASES, "synthetic-agreement"])
     parser.add_argument("data", type=Path)
     parser.add_argument("output", type=Path, help="new directory for scores.csv and paper crops")
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--gdn", type=Path, required=True)
+    parser.add_argument(
+        "--gdn", type=Path, help="official GDN weights for the synthetic and real comparisons"
+    )
     parser.add_argument("--metric-weights", type=Path, default=Path(torch.hub.get_dir()))
     parser.add_argument("--cases", nargs="+", help="explicit zero-padded IDs for a smoke run")
-    parser.add_argument(
-        "--save-real-bases",
-        action="store_true",
-        help="also save each scene's unsharpened display-pixel gdn.png and hybrid.png for blind comparison",
-    )
     args = parser.parse_args()
-    if args.save_real_bases and args.profile != "real":
-        parser.error("--save-real-bases requires the real profile")
     torch.set_num_threads(3)
+    if args.profile == "synthetic-agreement":
+        synthetic_agreement(args, Restorer(args.checkpoint))
+        return
+    if args.gdn is None:
+        parser.error("--gdn is required for the synthetic and real comparisons")
     hybrid, gdn = Restorer(args.checkpoint), official_model(args.gdn)
     synthetic = args.profile == "synthetic"
     groups = {}
@@ -153,11 +188,6 @@ def main():
                     ).save(args.output / f"synth-{case}.png")
             else:
                 obs, arms = real_arms(args.data, case, hybrid, gdn)
-                if args.save_real_bases:
-                    folder = args.output / case
-                    folder.mkdir()
-                    for name in ("gdn", "hybrid"):
-                        Image.fromarray(arms[name]).save(folder / f"{name}.png")
                 for method, img in {"observed": obs, **arms}.items():
                     writer.writerow([case, groups[case], method, *measure(img)])
                 if case in PAPER_CASES[args.profile]:

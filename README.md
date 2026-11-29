@@ -10,7 +10,16 @@ GyroRestore performs single-image deblurring from a linear RGB observation and m
 | GyroBlur-Real-S · all 99 released scenes | Hybrid + two gyro-directed luminance sharpening steps | TOPIQ 0.3560 / NIQE 4.2644. With identical sharpening, GDN reaches 0.3604 / 4.4285. The hybrid improves NIQE on 87/99 scenes, TOPIQ on 22/99 and both on 17/99. |
 | GyroVD-Syn · 7,392 official frames from all 77 test videos | Frozen synthetic pipeline | 27.773 dB / 0.75315 SSIM (+0.146 dB over pretrained GDN). The prespecified pre-tree ablation gains 0.229 dB. |
 
-The packaged inference commands implement the two GyroBlur profiles. [Benchmark protocols, controls and per-frame evidence](benchmarks/README.md).
+## Experiment guide
+
+| Paper experiment | Reproduction instructions |
+|---|---|
+| Eight-stage inversion on matched and full-recipe observations | [Controlled inversion on 640 crops](reproduction/README.md#controlled-inversion) |
+| Frozen hybrid on synthetic frames and real photographs | [Full-frame inference, scores and figures](reproduction/README.md#main-comparisons-and-figures) |
+| Transfer to a second camera dataset | [GyroVD-Syn official video test](reproduction/gyrovd-test.md) |
+| Ablations and diagnostic controls | [Trajectory swaps](reproduction/trajectory-control.md), [single fitted gain](reproduction/scalar-control.md), [gyro perturbations](reproduction/gdn-gyro-audit.md), [real exposure timing](reproduction/real-shutter.md) |
+
+The [benchmark records](benchmarks/README.md) contain the per-frame evidence used in the paper.
 
 ## Public datasets
 
@@ -30,7 +39,7 @@ cd GyroRestore
 python3 tools/scorecard.py
 ```
 
-For fresh reconstructions, the [reproduction guide](reproduction/README.md) covers the controlled inversion experiment and both GyroBlur comparisons. The [video transfer protocol](reproduction/gyrovd-test.md) covers all 77 videos. These runs require the original datasets and checkpoints. The selected hybrid weights and two fitted readouts are available by [request to the maintainers](https://github.com/zoharsorek/GyroRestore/issues/new). See [model access and checksums](MODEL.md).
+Fresh reconstruction uses the public datasets above and the frozen model bundle. The selected hybrid weights and two fitted readouts are available by [request to the maintainers](https://github.com/zoharsorek/GyroRestore/issues/new). See [model access and checksums](MODEL.md).
 
 ## How restoration works
 

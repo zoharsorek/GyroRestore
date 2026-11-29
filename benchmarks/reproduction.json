@@ -30,37 +30,5 @@
         "max_absolute_delta": 0.004308640437481248
       }
     }
-  },
-  "gimbalblur": {
-    "method": "blurry",
-    "frames": 43,
-    "metrics": {
-      "psnr": {
-        "mean": 21.393259739781072,
-        "mean_delta": 0.0,
-        "max_absolute_delta": 0.0
-      },
-      "ssim": {
-        "mean": 0.6307659060667423,
-        "mean_delta": 0.0,
-        "max_absolute_delta": 0.0
-      }
-    }
-  },
-  "gyrovd-syn": {
-    "method": "gdn",
-    "frames": 100,
-    "metrics": {
-      "psnr": {
-        "mean": 28.678829167148972,
-        "mean_delta": -0.00029154777853310774,
-        "max_absolute_delta": 0.0037354962402140757
-      },
-      "ssim": {
-        "mean": 0.7837976278,
-        "mean_delta": -6.7584581253077315e-06,
-        "max_absolute_delta": 0.00018775247726443567
-      }
-    }
   }
 }

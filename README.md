@@ -1,6 +1,6 @@
 # When Should a Deblurrer Invert a Gyro-Derived Blur Model?
 
-[Preprint with appendices (PDF)](paper/arxiv.pdf) · [Preprint source](paper/arxiv.tex) · [Main text (review copy)](paper/main.pdf) · [Supplement](paper/supplement.pdf) · [Reproduction guide](reproduction/README.md)
+[Paper with appendices (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex) · [Reproduction guide](reproduction/README.md)
 
 GyroRestore performs single-image deblurring from a linear RGB observation and measured camera motion. Two inference profiles share a compact GyroDeblurNet initializer and a spatially varying blur operator. The profile selects the output appropriate for the camera and evaluation objective.
 

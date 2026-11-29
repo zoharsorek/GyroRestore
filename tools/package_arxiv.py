@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 PAPER = Path(__file__).resolve().parents[1] / "paper"
-ENTRY = "arxiv.tex"
+ENTRY = "main.tex"
 
 
 def build(source, output, epoch):
@@ -34,7 +34,7 @@ def build(source, output, epoch):
         env={**os.environ, "SOURCE_DATE_EPOCH": epoch},
         check=True,
     )
-    log = (output / "arxiv.log").read_text()
+    log = (output / "main.log").read_text()
     if re.search(r"(?:Citation|Reference).*undefined|undefined (?:references|citations)", log):
         raise ValueError("Unresolved references in the final TeX pass")
     return rules
@@ -54,7 +54,7 @@ def sources(rules):
             if "\\documentclass" in source.read_text():
                 raise ValueError(f"Second manuscript entry point: {relative}")
         files[relative] = source
-    files[Path("arxiv.bbl")] = rules.parent / "arxiv.bbl"
+    files[Path("main.bbl")] = rules.parent / "main.bbl"
     return files
 
 
@@ -78,7 +78,7 @@ def package(destination):
             tar.extractall(extracted, filter="data")
         rebuilt = work / "rebuilt"
         build(extracted, rebuilt, epoch)
-        if (original / "arxiv.pdf").read_bytes() != (rebuilt / "arxiv.pdf").read_bytes():
+        if (original / "main.pdf").read_bytes() != (rebuilt / "main.pdf").read_bytes():
             raise ValueError("The extracted source produced a different PDF")
         destination.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=destination.parent) as stage:

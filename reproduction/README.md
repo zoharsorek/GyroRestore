@@ -40,10 +40,10 @@ mkdir -p "$OUT"
 .venv/bin/python tools/paper_results.py real "$R_PREP" "$OUT/real" --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gdn "$GDN_CHECKPOINT" --metric-weights "$UPSTREAM"
 .venv/bin/python tools/scorecard.py
 .venv/bin/python tools/paper_figure.py
-(cd paper && tectonic main.tex && tectonic supplement.tex && tectonic arxiv.tex)
+(cd paper && tectonic main.tex)
 ```
 
-The combined preprint uses `paper/arxiv.tex`. Its main text and lettered appendices share their sources with the separate review PDFs. To build a portable source archive with a generated bibliography and verify it by recompiling in an empty directory, run `.venv/bin/python tools/package_arxiv.py "$OUT/arxiv-source.tar.gz"`.
+The paper and its appendices compile together from `paper/main.tex`. To use Overleaf, upload the contents of `paper/` and select `main.tex` as the main document. To build a portable source archive with a generated bibliography and verify it by recompiling in an empty directory, run `.venv/bin/python tools/package_arxiv.py "$OUT/arxiv-source.tar.gz"`.
 
 The two inference commands also generate the published comparison strips for synthetic frames 000470, 000596, 000117 and 000505 and real scenes 090, 088 and 032. Pass `--save-real-bases` to retain the two unsharpened display images for each real scene under the real output directory. The scorecard and paired plot read the reference CSVs in `benchmarks/`. The [synthetic ablation scores](records/synthetic-ablations.csv) document the intermediate comparisons. For the published latency measurement, run the command below on Apple silicon. Inputs are resident in host memory before timing. Both methods produce a host RGB image, with GPU synchronization before and after each forward pass. The runner warms both methods, balances their order over all 640 frames, and computes PSNR outside the timed interval. On the M4 Pro (macOS 26.6.2, PyTorch 2.10.0), the medians were 469.0 ms for GDN and 571.5 ms for the hybrid with trees. The rerun reproduced 629 frame wins and the archived mean PSNR to within 0.000001 dB for each method. [Per-frame timings and PSNR](records/gyroblur-synth-latency.csv)
 

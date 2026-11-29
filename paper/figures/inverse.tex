@@ -69,7 +69,7 @@
     sharp neighbors. Darker cells carry more exposure weight.\\
     Applying $H$ takes their weighted sum in each RGB channel.};
   \begin{scope}[shift={(9.90,-3.90)},scale=.78]
-    \input{analytic/operator_kernels}
+    \input{figures/operator_kernels}
   \end{scope}
 \end{tikzpicture}
 \caption{\textbf{From raw gyro to an eight-stage reconstruction.} (A) The motion field describes where sharp-image points travel. To predict a blurry image, $H$ instead samples the sharp image along inverse paths. The dashed route decodes nine poses to reconstruct the exposure when only the released synthetic field is available. (B) Each stage fits the exposure inside mask $M$ using conjugate gradients (CG), then denoises the result. The snowflake marks the same frozen DRUNet at all eight stages. (C) Each $41\times41$ window shows the sampling weights at the indicated pixel in GyroBlur-Synth training frame 10101, scaled to its own maximum. GDN denotes GyroDeblurNet.}

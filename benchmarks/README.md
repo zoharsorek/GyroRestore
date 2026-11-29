@@ -10,21 +10,23 @@ Median native inference latency on an Apple M4 Pro was 469 ms for the original G
 
 The deployed synthetic output omits display sharpening. Applying the real finish to the synthetic winner reduced mean PSNR by 0.164 dB. A synthetic-only smoothing fit added 0.00013 dB, below the precision used for model selection.
 
+The [GyroDeblurNet audit](../reproduction/gdn-gyro-audit.md) reports full-test sensitivity to a common perturbed gyro input and locates reconstruction error in the released saturation-synthesis regions.
+
 ## GyroBlur-Real-S
 
 The authors describe 100 S22 captures. Their downloadable scene list contains 99 folders, numbered 001–100 with 083 absent. The observed photograph and all four restoration outputs were scored on all 99. [Public release inventory](https://drive.google.com/embeddedfolderview?id=1l7TJ9qQCmLAY8FVV4t13x4rahcczw_Lz)
 
-The same demosaicing, linear input and final display encoding apply to each arm. NIQE uses the MATLAB parameters (lower is better). TOPIQ-NR uses the KonIQ weights (higher is better). No sharp references are available. This is an internal paired comparison; the project's TOPIQ implementation produced different absolute scores from the GDN paper.
+The same demosaicing, linear input and final display encoding apply to each arm. NIQE uses the MATLAB parameters (lower is better). TOPIQ-NR uses the KonIQ weights (higher is better). No sharp references are available. The published GDN baseline is 4.47 NIQE and 0.548 TOPIQ. Our common evaluator gives 4.5727 and 0.3238, so the paired differences apply to this conversion and scoring setup.
 
 | Output on all 99 captures | TOPIQ ↑ | NIQE ↓ |
 |---|---:|---:|
 | Observed photograph | 0.1997 | 6.6186 |
-| Pretrained GDN | 0.3238 | 4.5731 |
-| Hybrid before display sharpening | 0.3188 | 4.5559 |
+| Pretrained GDN | 0.3238 | 4.5727 |
+| Hybrid before display sharpening | 0.3188 | 4.5568 |
 | GDN with the same gyro-directed finish | 0.3604 | 4.4285 |
-| Selected gyro-directed hybrid | 0.3560 | 4.2646 |
+| Selected gyro-directed hybrid | 0.3560 | 4.2644 |
 
-On all 99 scenes the hybrid with matched sharpening has higher TOPIQ on 21, lower NIQE on 86, and both on 16. The published method averages and paired wins can be regenerated from the stored per-scene rows. The full-release result includes 10 captures used to select the sharpening parameters and 20 used for development monitoring. Compared with its own unsharpened output the finished hybrid improves both metrics on 91/99, and compared with unfiltered GDN it improves both on 92/99. [Per-scene scores and use during development](gyroblur-real.csv)
+On all 99 scenes the hybrid with matched sharpening has higher TOPIQ on 22, lower NIQE on 87, and both on 17. The published method averages and paired wins can be regenerated from the stored per-scene rows. The full-release result includes 10 captures used to select the sharpening parameters and 20 used for development monitoring. Compared with its own unsharpened output the finished hybrid improves both metrics on 92/99, and compared with unfiltered GDN it improves both on 91/99. [Per-scene scores and use during development](gyroblur-real.csv)
 
 ## GyroVD
 
@@ -60,4 +62,4 @@ The source-test distribution includes all 640 synthetic frames. The matched-shar
 
 ## Release verification
 
-The release verification includes both the GyroBlur benchmarks and the archived development checks. Synthetic mean PSNR agreed with the research record to within 0.000001 dB. Real mean TOPIQ differed by 0.00000026 and mean NIQE by 0.000033. GimbalBlur scores matched exactly. The GyroVD-Syn control was originally measured on an A100; rerunning on MPS gave a mean difference of −0.00029 dB. See the [complete counts and maximum per-frame differences](reproduction.json). To regenerate that JSON, place the four new CSVs under the names printed by `python tools/verify_runs.py --help` and pass their directory to that script.
+The release verification includes both the GyroBlur benchmarks and the archived development checks. Synthetic mean PSNR agreed with the research record to within 0.000001 dB. The independent real-camera inference path differed by 0.00000030 in mean TOPIQ and 0.0000503 in mean NIQE. GimbalBlur scores matched exactly. The GyroVD-Syn control was originally measured on an A100; rerunning on MPS gave a mean difference of −0.00029 dB. See the [complete counts and maximum per-frame differences](reproduction.json). To regenerate that JSON, place the four new CSVs under the names printed by `python tools/verify_runs.py --help` and pass their directory to that script.

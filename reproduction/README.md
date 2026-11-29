@@ -1,6 +1,6 @@
 # Reproducing the paper
 
-Run from the repository root on an Apple-silicon Mac with MPS enabled. The score tables and paired analyses also run on CPU. Use a directory outside the checkout for datasets, models and new results. The inference release evaluates frozen fitted parameters. The 320/80/80 readout split is recorded in [readout-split.json](records/readout-split.json).
+Run from the repository root on an Apple-silicon Mac with MPS enabled. The score tables and paired analyses also run on CPU. Use a directory outside the checkout for datasets, models and new results. The inference release evaluates frozen fitted parameters. The [GyroDeblurNet protocol audit](gdn-gyro-audit.md) documents the source comparison, the authors’ robustness experiments and our shared-input sensitivity test. The 320/80/80 readout split is recorded in [readout-split.json](records/readout-split.json).
 
 ## Inputs
 

@@ -4,6 +4,19 @@ import pytest
 import torch
 
 from gyrorestore.geometry import exposure_homographies, pose_count, rotation_vector
+from gyrorestore.real import _gdn_angles
+
+
+def test_real_gdn_preserves_time_precision_during_rate_integration():
+    # The official model uses float32 rates and float64 time before computing sin/cos.
+    times = [952632402381621 + i * 4757501 for i in range(11)]
+    rate = [0.22136213, -0.37117672, -0.08704823]
+    angles = _gdn_angles({"times_ns": times, "raw_rates": [rate] * len(times)})
+    camera_rate = torch.tensor([-rate[0], rate[1], -rate[2]], dtype=torch.float32).double()
+    expected = camera_rate * (4757501 * 1.25 * 1e-9)
+    torch.testing.assert_close(
+        torch.stack(angles), expected[:, None].expand(-1, 10), rtol=1e-14, atol=0
+    )
 
 
 def inputs():

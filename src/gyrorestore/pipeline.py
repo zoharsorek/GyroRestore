@@ -28,6 +28,12 @@ def verified_asset(directory, name, expected):
     return path
 
 
+def synthetic_geometry(field):
+    """Decode the eight supplied motion vectors into the fixed 81-pose exposure path."""
+    nine = np.linalg.inv(verified_points(field))
+    return poses.retime(poses.corrected(np.repeat(nine, 10, axis=0)[:81])[0]).astype("f")
+
+
 class Restorer:
     """Load once per process and reuse across images on Apple silicon."""
 
@@ -102,8 +108,7 @@ class Restorer:
             or field.shape != (360, 640, 16)
         ):
             raise ValueError("Expected uint8 RGB 720×1280 and a 360×640×16 motion field.")
-        nine = np.linalg.inv(verified_points(field))
-        geometry = poses.retime(poses.corrected(np.repeat(nine, 10, axis=0)[:81])[0]).astype("f")
+        geometry = synthetic_geometry(field)
         field = torch.from_numpy(np.ascontiguousarray(field.transpose(2, 0, 1))).to(
             "mps", dtype=torch.float32
         )

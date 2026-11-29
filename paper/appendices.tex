@@ -27,7 +27,30 @@ Donor, rescaled length & 27.0411 & 0.76696 \\
 \end{tabular}
 \end{table}
 
-The frozen correction was fitted with measured trajectories. Perturbing the same trajectories in the initializer would test a different sensitivity. The two decision-tree comparisons use the same training crops and tree budget. We extracted training features with official GDN for the trees that use exposure information and with the algebraically reduced GDN for the image-only trees. At evaluation both use the same compact GDN.
+The frozen correction was fitted with measured trajectories. The two decision-tree comparisons use the same training crops and tree budget. We extracted training features with official GDN for the trees that use exposure information and with the algebraically reduced GDN for the image-only trees. At evaluation both use the same compact GDN.
+
+\paragraph{Changing the motion input to both methods.}
+Yang et al.\ varied sensor noise and rotation-center errors separately (supplementary Tables S2--S3 of~\cite{gyrodeblurnet}). We construct corresponding inputs with the released field generator. All 640 observations retain the released camera and object distortions. Using their held-out rate stream, window indices and eight-vector generator, we create a clean field, a field with independent per-sample noise at twenty times the published per-axis standard deviations (unchanged means), and a field with independent horizontal and vertical center offsets uniform on $[-1000,1000]$ pixels. Each perturbed field is the only motion input to both methods. The hybrid starts from the exact GDN output used for the comparison. It retains its trained gains and its original $\pm500$-pixel center-estimation bound. The unperturbed field is a synthetic control. The ordinary benchmark uses the released, already perturbed field.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Changing the field shared by GDN and the hybrid.} All 640 full-recipe frames in each row. Entries are mean full-frame PSNR (dB) / SSIM. The final column is the paired PSNR gain of the hybrid with trees.}
+\label{tab:gyro-audit}
+\footnotesize\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule Field & GDN & Hybrid + trees & Gain (dB) \\
+\midrule
+Clean & 27.784 / 0.7930 & 27.969 / 0.7990 & +0.186 \\
+Rate noise ($20\sigma$) & 27.659 / 0.7905 & 27.814 / 0.7956 & +0.155 \\
+Center shift & 26.080 / 0.7471 & 26.256 / 0.7534 & +0.176 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 95\% motion-group intervals for the three gains in Table~\ref{tab:gyro-audit} are $[0.126, 0.254]$, $[0.097, 0.225]$ and $[0.132, 0.238]$~dB, respectively. With the clean field, using 81 integration poses instead of nine on the same decoded path changes the tree output's mean PSNR by +0.137~dB ($[0.104, 0.183]$). GDN still receives eight displacement vectors in both cases. Yang et al.\ report GDN means of 27.44, 27.30 and 26.71~dB. Our clean-field GDN score differs by 0.34~dB even before sampling perturbations. The exact supplementary fields are unavailable. The reported gains compare methods within the same generated field. From clean motion to center error, GDN drops 1.70~dB and the hybrid drops 1.71~dB. The bounded correction retains its incremental gain while both estimates suffer from the common input error.
+
+\paragraph{Error at synthesized highlights.} On the original released fields, we classify output coordinates after inference using the simulator's highlight-synthesis map. A pixel is marked if any channel has positive weight. The marked locations cover 4.03\% of test pixels across all 640 frames. Summing squared RGB error within each region before converting to dB, the core gains +0.062~dB on marked locations and +0.106~dB elsewhere. With trees the corresponding gains are +0.089 and +0.206~dB. The map describes the blur simulator in sensor coordinates. This spatial comparison does not isolate the causal effect of saturation.
+
 \section{Single-gain backprojection}
 \label{app:scalar}
 We compare the shared hybrid with one scalar step from the same initializer, $\mathrm{clip}(x_0+\alpha s,0,1)$, where $x_0$ is GDN's estimate and $s$ is the clipped exposure residual backprojected to sharp-image pixels and normalized by the support each receives\editiontext{ (Eq.~\ref{eq:correction})}{}. We fixed the protocol after the primary experiments and before fitting the scalar. We used both original readout crops from each of the 320 training frames and the same sampling grid (4,423,680 RGB channel values). In linear RGB, the nonnegative least-squares solution before clipping is
@@ -60,9 +83,18 @@ Core $-$ single gain & $+0.120$ [$0.100,0.142$] & $+3.59$ [$2.90,4.32$] \\
 \label{fig:single-gain}
 \end{figure*}
 
-\section{GyroVD-Syn transfer checks}
+\section{Transfer and real-camera checks}
 \label{app:transfer}
 On the 7,392 official frames, the frozen hybrid with RGB trees improved mean PSNR in 67 of 77 videos and mean SSIM in 47. Its SSIM gain was 0.00213 (95\% video-bootstrap interval $[0.00099,0.00337]$). Before the trees, mean SSIM rose by 0.00549 ($[0.00442,0.00664]$), with gains in 72 videos. Including the four boundary frames per video brings the total to 7,700 and gives PSNR gains of 0.146~dB with the trees and 0.230~dB before them.
+
+\paragraph{Real-camera shutter convention.}
+For each of the 99 Galaxy S22 captures, the released loader takes the gyro sample nearest the image timestamp and ten subsequent intervals. We compare this convention with eleven rate samples linearly interpolated over the metadata shutter interval, treating the image timestamp as exposure start. Every recording brackets both endpoints. GDN, the hybrid operator and the common sharpening rule all use the same resampled motion. We assume a single exposure clock across the frame and fit no timing offset. This is a diagnostic on an examined dataset. Under the published window the unsharpened core reduces the masked Huber loss in 99/99 captures, by a median of 6.23\%. Under the metadata window it reduces the loss in 99/99, by a median of 5.52\%. We score each arm with the same mask and twice the same estimated noise standard deviation as its Huber threshold. Figure~\ref{fig:real-reblur} shows the original-window cases. Under matched sharpening, re-timing changes the hybrid-minus-GDN differences from $-0.0044$ to $-0.0045$ for TOPIQ and from $-0.1641$ to $-0.1542$ for NIQE.
+
+\begin{figure}[tb]
+\centering\includegraphics[width=\linewidth]{real-reblur.pdf}
+\caption{\textbf{Does closer agreement with the gyro model coincide with higher TOPIQ?} Each point is one of 99 real photographs under the published motion convention, before sharpening. Moving right means a smaller masked Huber error between the observed image and the hybrid core's simulated exposure, relative to GDN. Moving up means a higher TOPIQ prediction. Both restorations are reblurred with the same trajectory.}
+\label{fig:real-reblur}
+\end{figure}
 
 \input{analytic/operator}
 \input{analytic/restorer}

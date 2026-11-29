@@ -54,15 +54,15 @@ def test_real_scorecard():
     assert filtered.keys() == selected.keys()
     topiq_wins = {k for k in selected if float(selected[k]["topiq"]) > float(filtered[k]["topiq"])}
     niqe_wins = {k for k in selected if float(selected[k]["niqe"]) < float(filtered[k]["niqe"])}
-    assert (len(topiq_wins), len(niqe_wins), len(topiq_wins & niqe_wins)) == (21, 86, 16)
+    assert (len(topiq_wins), len(niqe_wins), len(topiq_wins & niqe_wins)) == (22, 87, 17)
     wins = [
         k
         for k, a in selected.items()
         if float(a["topiq"]) > float(hybrid[k]["topiq"])
         and float(a["niqe"]) < float(hybrid[k]["niqe"])
     ]
-    assert len(wins) == 91
-    assert sum(selected[k]["split"] == "sealed" for k in wins) == 63
+    assert len(wins) == 92
+    assert sum(selected[k]["split"] == "sealed" for k in wins) == 64
 
 
 @pytest.mark.parametrize(

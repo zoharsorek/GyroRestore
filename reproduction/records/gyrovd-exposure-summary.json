@@ -1,0 +1,26 @@
+{
+  "frames": 7392,
+  "videos": 77,
+  "duration_ms_min_median_max": [
+    25.253932,
+    42.1881505,
+    62.685473
+  ],
+  "longer_than_source_50ms": 2016,
+  "up_to_50ms": {
+    "frames": 5376,
+    "videos": 56,
+    "mean_core_tree_psnr_gains_db": [
+      0.26911536440386824,
+      0.1854289498540734
+    ]
+  },
+  "over_50ms": {
+    "frames": 2016,
+    "videos": 21,
+    "mean_core_tree_psnr_gains_db": [
+      0.12111939482454896,
+      0.039704473277146456
+    ]
+  }
+}

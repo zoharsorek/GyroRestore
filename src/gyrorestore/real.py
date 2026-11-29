@@ -9,15 +9,22 @@ K_S22 = np.array([[3182.5918, 0, 1458.68721], [0, 3179.29832, 2114.25739], [0, 0
 AXES = np.diag([1.0, -1.0, -1.0])
 
 
-def b6_field(meta, device):
-    """real_data/test.py's CMF, ported line by line (CPU float32, then moved)."""
+def _gdn_angles(meta):
+    """Time-scale the S22 rate samples from which GDN selects eight angular increments."""
     t = torch.tensor(meta["times_ns"], dtype=torch.float64)
     raw = torch.tensor(meta["raw_rates"], dtype=torch.float32)
     x, y, z = -raw[:, 0], raw[:, 1], -raw[:, 2]
-    k = torch.tensor(K_S22, dtype=torch.float32)
     index = torch.tensor([0, 2, 4, 6, 8, 0, 2, 4, 6, 8])
-    coeff = ((t[1:] - t[:-1]) * (10 / 8) * 1e-9).float()
-    ax, ay, az = ((v[:-1] + (v[1:] - v[:-1]) / 8 * index) * coeff for v in (x, y, z))
+    # The upstream real-camera script evaluates the time-scaled angles in float64.
+    # Its rotation matrices, projected coordinates and network inputs are float32.
+    coeff = (t[1:] - t[:-1]) * (10 / 8) * 1e-9
+    return tuple((v[:-1] + (v[1:] - v[:-1]) / 8 * index) * coeff for v in (x, y, z))
+
+
+def b6_field(meta, device):
+    """The released real-camera GDN field, computed on CPU and moved to the caller's device."""
+    ax, ay, az = _gdn_angles(meta)
+    k = torch.tensor(K_S22, dtype=torch.float32)
 
     def rotations(a, b, c):
         def pick(f, v):

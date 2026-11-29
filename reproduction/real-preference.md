@@ -4,7 +4,7 @@ This supplementary study requires independent human ratings. Metric comparisons 
 
 Each packet independently randomizes trial order and approximately balances left/right positioning. Preserve the answer key separately. Give each reader the anonymous packet only, keep readers unaware of earlier results, and collect responses before opening the key. An ordinary desktop browser can open the index locally; each image links to the native 760 × 1000 display rendering. Readers may answer A, B or Tie for overall preference and for fewer doubled edges or halos. A tie and an unanswered question have different meanings. No worker or reader identifiers are needed.
 
-Generate the paired prediction archive with the real benchmark runner in [the reproduction guide](README.md), adding `--save-real-bases`. Then run the following for each reader, substituting distinct new paths. The paper release bundle on the SSD also has a prepared first packet under the parallel benchmark directory `gyrorestore-paper-controls-v1/real99-reader-01/`.
+Generate the paired prediction archive with the real benchmark runner in [the reproduction guide](README.md), adding `--save-real-bases`. Then run the following for each reader, substituting distinct new paths. The paper release bundle on the SSD also has a prepared first packet under the parallel benchmark directory `gyrorestore-gdn-gyro-audit-v1/real99-reader-01/`.
 
 ```bash
 .venv/bin/python tools/blind_real.py "$OUT/real" "$R_PREP" "$OUT/reader-01" "$OUT/private-01.json"

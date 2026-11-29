@@ -5,6 +5,6 @@ title: "GyroRestore: gyro-guided model-based image restoration"
 authors:
   - family-names: Sorek
     given-names: Zohar
-repository-code: "https://github.com/zoharsorek/thesis"
+repository-code: "https://github.com/zoharsorek/GyroRestore"
 version: 0.2.0
 abstract: "Frozen measured-gyro hybrid restoration and per-frame benchmark evidence for synthetic and real single-image deblurring."

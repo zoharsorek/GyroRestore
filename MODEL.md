@@ -8,7 +8,7 @@
 | Synthetic residual | Three frozen 96-tree LightGBM ensembles fitted to raw RGB targets. `forest.npz` stores split nodes, thresholds, leaves and roots for native Metal inference. |
 | Real finish | Two gyro-directed display-luma steps, sharpening strength 1.0, displacement 1.5 pixels, total change capped at six display codes. Selected on 10 real calibration captures and confirmed with the pooled 30 development captures. |
 
-[Request the three selected model files from the maintainers](https://github.com/zoharsorek/thesis/issues/new). Once you have the files, put them together in a directory outside the checkout. From the repository root, verify their checksums:
+[Request the three selected model files from the maintainers](https://github.com/zoharsorek/GyroRestore/issues/new). Once you have the files, put them together in a directory outside the checkout. From the repository root, verify their checksums:
 
 ```bash
 export MODEL_DIR="/path/to/gyrorestore-selected-v1"

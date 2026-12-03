@@ -50,7 +50,7 @@ The initializer produces a first sharp estimate. The camera model simulates its 
 
 ## Run one frame
 
-The inference backend uses Apple silicon, Metal and PyTorch 2.10. From this checkout, install the locked environment with Python 3.12 and uv.
+The synthetic command selects the accelerated field decoder on CUDA and the Metal backend on Apple silicon. On NVIDIA machines, install a CUDA-enabled PyTorch build and CuPy matching the CUDA runtime. The real-image command uses Metal. From this checkout, install the locked environment with Python 3.12 and uv.
 
 ```bash
 uv sync --frozen --python 3.12
@@ -67,7 +67,7 @@ uv run --frozen gyrorestore --checkpoint "$MODEL_DIR/hybrid-selected.pt" real \
   "$R_PREP/002.png" "$R_PREP/002.json" restored-r.png
 ```
 
-Set `S_TEST` to the official GyroBlur-Synth test directory and `R_PREP` to the prepared real dataset directory. Synthetic input is 1280 × 720 linear RGB with a 640 × 360 × 16 float motion field (width × height × channels). Real input is 760 × 1000 linear RGB with 11 timestamps in nanoseconds and angular velocities in radians per second. To prepare the S22 captures from the authors' DNG release:
+For the synthetic core without the optional RGB trees, append `--core-only` to the synthetic command. Set `S_TEST` to the official GyroBlur-Synth test directory and `R_PREP` to the prepared real dataset directory. Synthetic input is 1280 × 720 linear RGB with a 640 × 360 × 16 float motion field (width × height × channels). Real input is 760 × 1000 linear RGB with 11 timestamps in nanoseconds and angular velocities in radians per second. To prepare the S22 captures from the authors' DNG release:
 
 ```bash
 uv run --frozen --extra raw python tools/prepare_real.py "$R_RAW" "$R_PREP"

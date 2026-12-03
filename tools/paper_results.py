@@ -14,7 +14,7 @@ from skimage.metrics import structural_similarity
 
 from gyrorestore import real
 from gyrorestore.initializer import network, predict, sha256
-from gyrorestore.pipeline import Restorer, synthetic_geometry
+from gyrorestore.pipeline import Restorer, load_restorer, synthetic_geometry
 from gyrorestore.sharpen import apply, maps_from_poses
 
 GDN_SHA256 = "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283"
@@ -29,8 +29,8 @@ def official_model(path, device="mps"):
     return model.eval().to(device)
 
 
-def linear_tensor(rgb):
-    return torch.from_numpy(rgb.copy()).to("mps").permute(2, 0, 1).float() / 255
+def linear_tensor(rgb, device="mps"):
+    return torch.from_numpy(rgb.copy()).to(device).permute(2, 0, 1).float() / 255
 
 
 def bytes_rgb(tensor):
@@ -68,9 +68,10 @@ def synth_arms(data, case, hybrid, gdn):
     obs = read_rgb(data / "avg_blur" / (case + ".png"))
     ref = read_rgb(data / "sharp" / (case + ".png"))
     field = np.load(data / "camera_motion_field" / (case + ".npy"))
-    cmf = torch.from_numpy(field).permute(2, 0, 1).float().to("mps")
+    device = next(gdn.parameters()).device
+    cmf = torch.from_numpy(field).permute(2, 0, 1).float().to(device)
     values = {
-        "gdn": bytes_rgb(predict(gdn, linear_tensor(obs), cmf)),
+        "gdn": bytes_rgb(predict(gdn, linear_tensor(obs, device), cmf)),
         "hybrid": hybrid.synthetic(obs, field, before_trees=True),
         "selected": hybrid.synthetic(obs, field),
     }
@@ -153,7 +154,8 @@ def main():
         return
     if args.gdn is None:
         parser.error("--gdn is required for the synthetic and real comparisons")
-    hybrid, gdn = Restorer(args.checkpoint), official_model(args.gdn)
+    hybrid = load_restorer(args.checkpoint, args.profile)
+    gdn = official_model(args.gdn, device=next(hybrid.net.parameters()).device)
     synthetic = args.profile == "synthetic"
     groups = {}
     if synthetic:

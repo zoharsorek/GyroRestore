@@ -1,6 +1,6 @@
 # Reproducing the paper
 
-Run from the repository root on an Apple-silicon Mac with MPS enabled. The score tables and paired analyses also run on CPU. Use a directory outside the checkout for datasets, models and new results. The inference release evaluates frozen fitted parameters. The [GyroDeblurNet protocol audit](gdn-gyro-audit.md) documents the source comparison, the authors’ robustness experiments and our shared-input sensitivity test. The 320/80/80 readout split is recorded in [readout-split.json](records/readout-split.json).
+Run from the repository root. Synthetic inference supports CUDA and MPS. The real-image inference profile requires MPS. The score tables and paired analyses also run on CPU. Use a directory outside the checkout for datasets, models and new results. The inference release evaluates frozen fitted parameters. The [GyroDeblurNet protocol audit](gdn-gyro-audit.md) documents the source comparison, the authors’ robustness experiments and our shared-input sensitivity test. The 320/80/80 readout split is recorded in [readout-split.json](records/readout-split.json).
 
 ## Inputs
 
@@ -105,3 +105,20 @@ PYTHONPATH=reproduction/analytic/src python reproduction/analytic/examples/s77_e
 ```
 
 The [T4 wall times](records/t4-latency.csv) are milliseconds per image with the official GDN implementation shared across all three arms. Compute the arithmetic mean and median within each dataset and method. The real-image timings precede directional sharpening.
+
+### Profiling the synthetic core on a T4
+
+The [stage timings and output checks](records/t4-core-profile.csv) use native GyroBlur-Synth test frames 20, 60, …, 620. The two end-to-end repeats rotate the order of GDN, the original core and the experimental decoder. A separate instrumented pass synchronizes CUDA at stage boundaries. The residual timing category includes mask construction, transfers, normalization, gain selection and instrumentation overhead. Stage measurements and end-to-end comparisons are averaged separately.
+
+Run on CUDA with CuPy, PyWavelets, OpenCV and scikit-image, using the same three core model files as the full-frame evaluator. The fast path fits on the original CPU sampling grid and checks every half-resolution field location in double precision on the GPU. Cases near or above the tolerance go through the original CPU verifier. The runner checks equality of the recovered homographies, rejects a corrupted field and compares 8-bit RGB output, PSNR and SSIM against both the original and an original repeat. The verified decoder is the default for synthetic inference on CUDA.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=3 PYTHONPATH=src python tools/profile_synthetic_cuda.py \
+  "$GYROBLUR_SYNTH/test" "$MODEL_DIR/hybrid-selected.pt" "$GDN_CHECKPOINT" "$OUT/t4-core-profile.csv"
+```
+
+The [complete paired T4 comparison](records/t4-core-full640.csv) includes all 640 GyroBlur-Synth test frames in release order. Both arms run the same official eight-vector GDN and the same core weights. Original-first and fast-first frames alternate, with a warm-up for each arm and CUDA synchronization at both timing boundaries. Each frame is timed once per arm. The first T4 session contributed 584 paired frames and the second contributed the remaining 56 after a fresh warm-up. Both arms for each frame were measured on the same device. File loading, metric computation and output comparison take place outside those boundaries. The measured wall time includes the CPU-to-GPU input transfers, GDN, the 81-pose correction and the return of an 8-bit image. PSNR and SSIM use the released sharp linear RGB targets. The `same_poses` column compares all 81 projection matrices byte for byte. The `changed` and `max_level` columns describe per-channel differences in the final uint8 images.
+
+[Diagnostic replay records](records/t4-core-replay.json) cover all cases with an output-channel change above one 8-bit level, a PSNR change of at least 0.0001 dB or an SSIM change of at least 0.000001. The replay checks the two decoders give identical residuals, masks, poses and weights entering the CUDA transpose. It then reuses the original transpose sum for the fast path and checks exact output equality. Eight original-core passes on the same initial estimate quantify variation from CUDA atomic accumulation.
+
+To reproduce the complete comparison, add `--full` to the profiling command and provide a new output CSV path.

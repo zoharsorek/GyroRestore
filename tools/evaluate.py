@@ -9,7 +9,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from gyrorestore.pipeline import Restorer
+from gyrorestore.pipeline import load_restorer
 
 
 def read_rgb(path):
@@ -51,9 +51,14 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--metric-weights", type=Path, default=Path(torch.hub.get_dir()))
+    parser.add_argument(
+        "--core-only", action="store_true", help="Score the synthetic core before RGB trees."
+    )
     args = parser.parse_args()
+    if args.core_only and args.profile != "synthetic":
+        parser.error("--core-only applies to synthetic images.")
     torch.set_num_threads(3)
-    model = Restorer(args.checkpoint)
+    model = load_restorer(args.checkpoint, args.profile)
     if args.profile == "real":
         scene_ids = [f"{i:03}" for i in range(1, 101) if i != 83]
         score = real_metrics(args.metric_weights)
@@ -78,6 +83,7 @@ def main():
                 result = model.synthetic(
                     read_rgb(args.data / "avg_blur" / stem),
                     np.load(args.data / "camera_motion_field" / (scene + ".npy")),
+                    before_trees=args.core_only,
                 )
                 ref = read_rgb(args.data / "sharp" / stem)
                 err = (result.astype(np.float64) - ref) / 255

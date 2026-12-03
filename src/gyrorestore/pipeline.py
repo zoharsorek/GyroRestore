@@ -152,3 +152,12 @@ class Restorer:
         if before_finish:
             return display
         return apply(display, maps_from_poses(h.numpy(), w.numpy(), image.shape[:2]))
+
+
+def load_restorer(checkpoint, profile):
+    """Use verified CUDA geometry for synthetic images on NVIDIA systems."""
+    if profile == "synthetic" and torch.cuda.is_available():
+        from .cuda import CudaRestorer
+
+        return CudaRestorer(checkpoint)
+    return Restorer(checkpoint)

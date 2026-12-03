@@ -26,7 +26,7 @@ manifest="$PWD/reproduction/upstream.sha256"
 
 ## Main comparisons and figures
 
-Choose an external `OUT` directory. A full run evaluates 640 synthetic frames and 99 real scenes. Each command accepts `--cases` for a shorter run and writes a new results directory. For a one-case check, append `--cases 000384` to the synthetic command or `--cases 002` to the real command. The synthetic comparison produces linear-RGB PSNR and SSIM for GDN, the pre-tree hybrid and the selected output. The real comparison measures TOPIQ and NIQE for the display-encoded observation and both methods with and without sharpening.
+Choose an external `OUT` directory. A full run evaluates 640 synthetic frames and 99 real scenes. Each command accepts `--cases` for a shorter run and writes a new results directory. For a one-case check, append `--cases 000384` to the synthetic command or `--cases 002` to the real command. The synthetic comparison produces linear-RGB PSNR and SSIM for GDN, the pre-tree hybrid and the selected output. The real comparison measures TOPIQ and NIQE for the display-encoded observation and five restored outputs: GDN, the core, the core with LightGBM, and the identically sharpened GDN and core.
 
 ```bash
 uv sync --frozen --python 3.12 --extra benchmark --extra raw --extra dev
@@ -84,4 +84,24 @@ PYTHONPATH="$analytic/src" .venv/bin/python "$analytic/examples/s77_official.py"
 
 The complete-test trajectory interventions and rotation scaling protocol are in [trajectory-control.md](trajectory-control.md). The [single-gain control](scalar-control.md) fits one backprojection gain on the original readout crops and tests it on both complete paired benchmarks. The pre-specified [external video test](gyrovd-test.md) follows the authors' official sequence and frame list.
 
-The main synthetic figure uses IDs 000470, 000117 and 000505 (maximum, median-nearest and minimum paired PSNR change). The real figure uses the full 99-scene matched-finish comparison and displays IDs 090 and 032. The first maximizes the TOPIQ change among joint wins. Among scenes outside the calibration and development groups, the second minimizes the sum of absolute deviations from each median change divided by its median absolute deviation. All crop coordinates are chosen from the observation as described in the runner.
+The main synthetic figure uses IDs 000470, 000117 and 000505 (maximum, median-nearest and minimum paired PSNR change). The real figure uses the full 99-scene matched-finish comparison and displays IDs 090, 032 and 100. The first maximizes the TOPIQ change among joint wins. Among scenes outside the calibration and development groups, the second minimizes the sum of absolute deviations from each median change divided by its median absolute deviation. The third has the largest TOPIQ loss among sealed scenes where both metrics favor sharpened GDN. All crop coordinates are chosen from the observation as described in the runner.
+
+### Isolating the core and matching the inversion inputs
+
+The color-only control fits a bounded affine RGB update to the frozen initializer on the same two 256-pixel crops from each of the 320 readout-training frames used for the global gain. It uses the readout's inverse-MSE crop weighting, 0.005 ridge penalty, interior pixel sampling and 0.035 per-channel bound. The length-matched donor control keeps the initializer output and all 69 coefficients fixed and replaces only the correction trajectory before the trees. The full-test [core control scores](../benchmarks/core-controls.csv) join by frame to [scalar and measured-core scores](../benchmarks/scalar-gyroblur.csv). Use the 13 block labels in [the donor manifest](records/trajectory-donors.csv) for paired intervals (10,000 whole-group draws, seed 0, frame-weighted mean).
+
+Use the unpacked lossless fit and test inputs described in [the scalar protocol](scalar-control.md). The first command uses MPS. The second uses CUDA and expects the official checkpoint named `synthetic.pth` alongside the frozen core files. Its final column uses the dataset's released motion field.
+
+```bash
+PYTHONPATH=src python tools/color_control.py "$INPUTS/train" "$MODEL_DIR/hybrid-selected.pt" "$OUT/color.json"
+PYTHONPATH=src python tools/reviewer_controls.py "$INPUTS/test" "$MODEL_DIR" reproduction/records "$OUT/color.json" "$OUT/core-controls"
+```
+
+The [archived equal-crop GDN scores](records/equal-crop-fields.csv) cover all 640 frames. For the exact and simulated-perturbed fields in the inversion table, the following command runs only GDN on the original solver input crops. Both methods receive the same 384 × 384 image and are scored on its central 192 × 192 pixels. The archived support masks retain all 36,864 pixels for each frame. Pair the GDN scores by frame ID with the original solver's `std.ours.disp` in `records/s77-e1/all/rows_*.jsonl`.
+
+```bash
+PYTHONPATH=reproduction/analytic/src python reproduction/analytic/examples/s77_equal_crop.py \
+  "$GYROBLUR_SYNTH" "$GYROBLUR_SYNTH/test" reproduction/records "$GDN_CHECKPOINT" "$OUT/equal-crop" --device cuda
+```
+
+The [T4 wall times](records/t4-latency.csv) are milliseconds per image with the official GDN implementation shared across all three arms. Compute the arithmetic mean and median within each dataset and method. The real-image timings precede directional sharpening.

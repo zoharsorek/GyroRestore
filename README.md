@@ -1,6 +1,6 @@
-# When Should a Deblurrer Invert a Gyro-Derived Blur Model?
+# Gyro-Guided Residual Correction for Single-Image Deblurring
 
-[Paper with appendices (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex) · [Reproduction guide](reproduction/README.md)
+[Full paper (PDF)](paper/main.pdf) · [Short paper (PDF)](paper/main_short.pdf) · [LaTeX source](paper/main.tex) · [Reproduction guide](reproduction/README.md)
 
 GyroRestore performs single-image deblurring from a linear RGB observation and measured camera motion. Two inference profiles share a compact GyroDeblurNet initializer and a spatially varying blur operator. The profile selects the output appropriate for the camera and evaluation objective.
 
@@ -17,7 +17,7 @@ GyroRestore performs single-image deblurring from a linear RGB observation and m
 | Eight-stage inversion on matched and full-recipe observations | [Controlled inversion on 640 crops](reproduction/README.md#controlled-inversion) |
 | Frozen hybrid on synthetic frames and real photographs | [Full-frame inference, scores and figures](reproduction/README.md#main-comparisons-and-figures) |
 | Transfer to a second camera dataset | [GyroVD-Syn official video test](reproduction/gyrovd-test.md) |
-| Ablations and diagnostic controls | [Trajectory swaps](reproduction/trajectory-control.md), [single fitted gain](reproduction/scalar-control.md), [gyro perturbations](reproduction/gdn-gyro-audit.md), [real exposure timing](reproduction/real-shutter.md) |
+| Ablations and diagnostic controls | [Core controls, equal-crop inversion and timings](reproduction/README.md#isolating-the-core-and-matching-the-inversion-inputs), [trajectory swaps](reproduction/trajectory-control.md), [single fitted gain](reproduction/scalar-control.md), [gyro perturbations](reproduction/gdn-gyro-audit.md), [real exposure timing](reproduction/real-shutter.md) |
 
 The [benchmark records](benchmarks/README.md) contain the per-frame evidence used in the paper.
 

@@ -1,0 +1,33 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,text=methodInk,font=\sffamily\small,
+  vlearned/.style={draw=methodLearned,fill=methodLearned!5,rounded corners=2pt},
+  block/.style={draw=methodPhysics,fill=methodPhysics!4,rounded corners=2pt},
+  voutput/.style={draw=methodRule,rounded corners=2pt,fill=white},
+  box/.style={align=center,inner sep=3pt,minimum height=.78cm,line width=.6pt},
+  link/.style={draw=methodInk,line width=.65pt,-{Stealth[length=1.5mm]}}]
+  \node[box,vlearned,minimum width=2.95cm] (gdn) at (1.60,0)
+    {{\bfseries \frozenmark{} GDN}\\[-1pt]\footnotesize image $y$ and field $F$};
+  \node[box,voutput,minimum width=3.65cm] (gsharp) at (6.04,1.12)
+    {{\bfseries Directional sharpening}\\[-1pt]\footnotesize real-photo baseline};
+  \node[box,block,minimum width=3.65cm] (back) at (6.04,0)
+    {{\bfseries Bounded backprojection}\\[-1pt]\footnotesize $s$ from $y$, $x_0$, $H$ and $H^\top$};
+  \draw[link] (gdn.east)--node[below=2pt,font=\footnotesize,inner sep=1pt]{$x_0$}(back.west);
+  \draw[link] (3.58,0)|-(gsharp.west);
+  \fill[methodInk] (3.58,0) circle (1pt);
+  \node[box,vlearned,minimum width=3.57cm] (core) at (10.60,0)
+    {{\bfseries \fitmark{} Hybrid core}\\[-1pt]\footnotesize 48 gains + 21 color weights};
+  \draw[link] (back.east)--(core.west);
+  \node[box,voutput,minimum width=3.56cm] (exp) at (15.12,1.12)
+    {{\bfseries \fitmark{} Core + LightGBM}\\[-1pt]\footnotesize image + exposure features};
+  \node[box,voutput,minimum width=3.56cm] (csharp) at (15.12,-1.12)
+    {{\bfseries Directional sharpening}\\[-1pt]\footnotesize real-photo hybrid};
+  \draw[methodInk,line width=.65pt] (core.east)--(12.87,0);
+  \draw[link] (12.87,0)|-(exp.west);
+  \draw[link] (12.87,0)|-(csharp.west);
+  \fill[methodInk] (12.87,0) circle (1pt);
+\end{tikzpicture}\\[2pt]
+\statuskey
+\caption{\textbf{Architectures compared on complete releases.} The frozen GDN output $x_0$ is the baseline. The hybrid core produces a complete restoration. The optional LightGBM readout adds a correction from 96 trees per color channel. The two real-photo branches apply the same sharpening with settings chosen during development.}
+\label{fig:variants}
+\end{figure*}

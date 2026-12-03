@@ -22,8 +22,6 @@ from gyrorestore import hprime
 from gyrorestore.recipe import interp, so3_exp
 from gyrorestore.recipe_head import BOUND, SD, RecipeHead
 
-from ._vendor.psistar.set_pooling import PMA
-from ._vendor.psistar.set_transformer import SAB
 
 EXT = 10  # gyro samples added per side: 10 × 4.7577 ms = 47.6 ms ≥ 3·ŝ_max = 46.5 ms
 S_MAX = 3.0  # ŝ cap in SD(t_d) units: 3 × 5.168 ms = 15.5 ms (019 §33 B1)
@@ -129,6 +127,9 @@ class KernelSetEncoder(nn.Module):
     def __init__(self, dim: int = 32, heads: int = 2, seeds: int = 4, out: int = 64,
                  freqs: int = 16, scale: float = 0.1, seed: int = 0) -> None:  # fmt: skip
         """freqs: 2-D Gaussian Fourier frequencies (cycles/px, std `scale`; fixed, seeded)."""
+        from ._vendor.psistar.set_pooling import PMA
+        from ._vendor.psistar.set_transformer import SAB
+
         super().__init__()
         gen = torch.Generator().manual_seed(seed)
         self.register_buffer("omega", torch.randn(freqs, 2, generator=gen) * scale)

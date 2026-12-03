@@ -1,5 +1,6 @@
 \begin{figure*}[t]
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[x=1cm,y=1cm,text=methodInk,font=\sffamily\small,
     methodtitle/.style={anchor=west,inner sep=0pt,font=\sffamily\bfseries\small},
     methodexpr/.style={anchor=west,inner sep=0pt,font=\sffamily\footnotesize},
@@ -34,27 +35,25 @@
     \draw[methodflow,shorten <=1.5pt,shorten >=1.5pt]
       (\src.east) -- node[above=2pt,inner sep=0pt,font=\sffamily\footnotesize] {\op} (\dst.west);
 
-  % The two signed tensors have different displayed ranges. State both in linear RGB.
-  \node[methodexpr] at (0,-3.41) {Signed RGB display, per channel};
-  \shade[left color=black,right color=white,draw=methodRule,line width=.35pt]
-       (0,-3.92) rectangle (2.23,-3.73);
-  \node[anchor=west,inner sep=0pt,font=\sffamily\scriptsize] at (0,-4.10) {$-$};
-  \node[inner sep=0pt,font=\sffamily\scriptsize] at (1.115,-4.10) {$0$};
-  \node[anchor=east,inner sep=0pt,font=\sffamily\scriptsize] at (2.23,-4.10) {$+$};
-  \node[methodexpr] at (2.67,-3.78) {$r$ range $\pm0.10$};
-  \node[methodexpr] at (2.67,-4.12) {$s$ range $\pm0.02$};
+  \node[anchor=north,inner sep=0pt] at (observed-label.south)
+       {\includegraphics[width=3.12cm]{figures/method/gyro-117.pdf}};
   \node[methodexpr] at (5.86,-3.56) {\textbf{\fitmark{} Hybrid core}};
   \node[methodexpr] at (5.86,-3.93) {Weight detail in $s$ at three spatial scales};
   \node[methodexpr] at (5.86,-4.28) {and adjust the color channels of $x_0$.};
 
+  \node[methodexpr] at (5.86,-4.96) {Signed RGB display (gray = zero)};
+  \shade[left color=black,right color=white,draw=methodRule,line width=.35pt]
+       (5.86,-5.35) rectangle (7.40,-5.18);
+  \node[methodexpr] at (7.60,-5.27) {$r:\ \pm0.10$};
+  \node[methodexpr] at (9.26,-5.27) {$s:\ \pm0.02$};
   \coordinate (split) at (16.02,-3.22);
   \draw[methodInk,line width=.65pt] (core-label.south) -- (split);
   \draw[methodflow] (split) -- (13.12,-3.22) -- (13.12,-3.54);
   \draw[methodflow] (split) -- (16.02,-3.54);
   \fill[methodInk] (split) circle[radius=1.05pt];
-  \node[methodoutlet] at (13.12,-3.65) {{\bfseries Synthetic}\\\fitmark{} RGB trees};
-  \node[methodoutlet] at (16.02,-3.65) {{\bfseries Real photographs}\\Directional sharpening};
-\end{tikzpicture}
-\caption{\textbf{One bounded correction to GyroDeblurNet (GDN).} On the same crop of GyroBlur-Synth frame 117, $H$ reblurs GDN's estimate and $r$ measures the discrepancy at sensor pixels. The transpose $H^\top$ sends that discrepancy back along the camera motion. The signed maps show speckle in $r$ and directional structure in the normalized update $s$ (Eq.~\ref{eq:correction}). Gray means zero. The other four panels share one display encoding. The snowflake marks frozen GDN. Flames mark fitted band gains, linear color coefficients and the optional color-channel trees. The real-image branch uses gyro-directed sharpening with settings selected during development.}
+  \node[methodoutlet] at (13.12,-3.65) {{\bfseries Core + LightGBM}\\\fitmark{} RGB correction};
+  \node[methodoutlet] at (16.02,-3.65) {{\bfseries Core + sharpening}\\Real photographs};
+\end{tikzpicture}}
+\caption{\textbf{One bounded correction to GyroDeblurNet (GDN).} On the same crop of GyroBlur-Synth frame 117, $H$ reblurs GDN's estimate and $r$ measures the discrepancy at sensor pixels. The transpose $H^\top$ sends that discrepancy back along the camera motion. The signed maps show speckle in $r$ and directional structure in the normalized update $s$ (Eq.~\ref{eq:correction}). The plot beneath the observation shows the 11 recorded angular-rate samples on each gyro axis during this frame's exposure. These reference rates precede the synthetic perturbations in the released motion field used for restoration. Gray means zero. The other four panels share one display encoding. The snowflake marks frozen GDN. Flames mark fitted band gains, linear color coefficients and the optional color-channel trees. The core is itself an output. We evaluate the optional LightGBM correction on both synthetic benchmarks and on real photographs. The separate sharpening branch acts directly on the core.}
 \label{fig:hybrid}
 \end{figure*}

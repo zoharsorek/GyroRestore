@@ -1,7 +1,7 @@
 \newcommand{\colhead}[2]{\makebox[#1\linewidth]{\small\sffamily #2}}
 \begin{figure*}[t]
 \centering
-\colhead{.25}{Observation}\colhead{.25}{Pretrained GDN}\colhead{.25}{Hybrid + RGB trees}\colhead{.25}{Sharp reference}\par
+\colhead{.2}{Observation}\colhead{.2}{Pretrained GDN}\colhead{.2}{Hybrid core}\colhead{.2}{Core + LightGBM}\colhead{.2}{Sharp reference}\par
 \includegraphics[width=\linewidth]{synth-000470.png}\par
 \includegraphics[width=\linewidth]{synth-000117.png}\par
 \includegraphics[width=\linewidth]{synth-000505.png}
@@ -10,9 +10,10 @@
 \end{figure*}
 \begin{figure*}[t]
 \centering
-\colhead{.2}{Observation}\colhead{.2}{GDN}\colhead{.2}{GDN + sharpening}\colhead{.2}{Hybrid core}\colhead{.2}{Core + sharpening}\par
+\colhead{.166}{Observation}\colhead{.166}{GDN}\colhead{.166}{Hybrid core}\colhead{.166}{Core + LightGBM}\colhead{.166}{GDN + sharpen.}\colhead{.166}{Core + sharpen.}\par
 \includegraphics[width=\linewidth]{real-090.png}\par
-\includegraphics[width=\linewidth]{real-032.png}
-\caption{\textbf{Real photographs from GyroBlur-Real-S.} The third and fifth columns apply the same directional sharpening to GyroDeblurNet (GDN) and the hybrid core. We select examples using the paired change in TOPIQ (higher is better) and NIQE (lower is better) between the two sharpened outputs. Scene 090 (top) has the largest TOPIQ gain among the 17 photographs improving on both measures. Scene 032 (bottom) illustrates the more typical trade-off. Excluding calibration and development photographs from the illustration, it is closest to the median paired changes over all 99 photographs, using each metric's median absolute deviation to scale the distance. Texture in the blurry image determines each crop.}
+\includegraphics[width=\linewidth]{real-032.png}\par
+\includegraphics[width=\linewidth]{real-100.png}
+\caption{\textbf{Real photographs from GyroBlur-Real-S.} Columns two through four compare pretrained GDN, the hybrid core, and the core with LightGBM before sharpening. The last two columns apply identical directional sharpening to GDN and the core. We select examples using the paired change in TOPIQ (higher is better) and NIQE (lower is better) between the two sharpened outputs. Scene 090 (top) has the largest TOPIQ gain among the 17 photographs improving on both measures. Scene 032 (middle) illustrates the more typical trade-off. Excluding calibration and development photographs from the illustration, it is closest to the median paired changes over all 99 photographs, using each metric's median absolute deviation to scale the distance. Scene 100 (bottom) has the largest TOPIQ decrease among previously uninspected photographs on which both scores worsen ($-0.011$ TOPIQ, $+0.050$ NIQE). Residual smear is visible above the lettering in both reconstructions. Texture in the observation determines each crop.}
 \label{fig:realresults}
 \end{figure*}

@@ -50,7 +50,10 @@ def test_real_scorecard():
     observed = {r["scene"]: r for r in scores if r["method"] == "observed"}
     assert observed.keys() == selected.keys()
     assert mean(float(r["topiq"]) for r in observed.values()) == pytest.approx(0.19966, abs=1e-5)
-    assert len(scores) == 5 * len(selected)
+    trees = {r["scene"]: r for r in scores if r["method"] == "trees"}
+    assert trees.keys() == selected.keys()
+    assert mean(float(r["topiq"]) for r in trees.values()) == pytest.approx(0.30940153, abs=1e-6)
+    assert len(scores) == 6 * len(selected)
     assert filtered.keys() == selected.keys()
     topiq_wins = {k for k in selected if float(selected[k]["topiq"]) > float(filtered[k]["topiq"])}
     niqe_wins = {k for k in selected if float(selected[k]["niqe"]) < float(filtered[k]["niqe"])}

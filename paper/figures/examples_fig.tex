@@ -6,9 +6,15 @@
 \makebox[.25\linewidth]{\small\sffamily Eight-stage solver}%
 \makebox[.25\linewidth]{\small\sffamily GyroDeblurNet}%
 \makebox[.25\linewidth]{\small\sffamily Sharp reference}\par
-% Clip the archived montage's raster labels. The scientific image tiles are intact.
-\includegraphics[trim=215bp 4bp 4bp 28bp,clip,width=\linewidth]{stest}
+\begin{tikzpicture}
+\node[inner sep=0pt,outer sep=0pt] (tiles) {\includegraphics[width=\linewidth]{stest}};
+\begin{scope}[overlay,font=\sffamily\footnotesize,align=right,anchor=east]
+\node at ($(tiles.north west)!0.164!(tiles.south west)$) {Rotation only\kern3pt};
+\node at ($(tiles.north west)!0.5!(tiles.south west)$) {Rotation +\kern3pt\\camera processing\kern3pt\\and sensor noise\kern3pt};
+\node at ($(tiles.north west)!0.836!(tiles.south west)$) {Full simulation\kern3pt};
+\end{scope}
+\end{tikzpicture}
 \end{minipage}
-\caption{\textbf{How the observation changes the result of inversion.} Each row shows the central $192\times192$ pixels of the frame nearest the median PSNR difference across all 640 GyroBlur-Synth test frames for that condition. GyroDeblurNet receives the perturbed motion field. From top to bottom, the inputs are the exact rotation-only render (frame 559), the render with simulated camera noise (276), and the released blurry image (71). Explicit inversion separates the foliage in the first row and leaves streaks around the characters in the second. All four images in the last row use fourfold display gain after scoring.}
+\caption{\textbf{How the observation changes the result of inversion.} Each row shows a different test frame and observation model. Top (559): camera rotation alone produces $y=Hx$. Middle (112): the rotation-blurred image passes through color transforms, shot and read noise, and sensor-range clipping. Bottom (617): the released GyroBlur-Synth simulation also includes independently moving objects and synthesized highlight saturation. The solver receives the generating trajectory and GDN receives a perturbed motion field in every row. The released-image example shows the original full-frame GDN prediction cropped for display. All columns share the same display region and gain within each row. Frame 559 is nearest its condition's median solver-minus-GDN PSNR difference; the other two examples were selected for legibility among the 45 nearest their respective medians.}
 \label{fig:examples}
 \end{figure*}

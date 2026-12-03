@@ -18,7 +18,7 @@ from gyrorestore.pipeline import Restorer, synthetic_geometry
 from gyrorestore.sharpen import apply, maps_from_poses
 
 GDN_SHA256 = "2583f2069cd0c0b0e66268b0b7200180c14a32f930a41094160a7c01e8440283"
-PAPER_CASES = {"synthetic": ("000470", "000117", "000505"), "real": ("090", "032")}
+PAPER_CASES = {"synthetic": ("000470", "000117", "000505"), "real": ("090", "032", "100")}
 
 
 def official_model(path, device="mps"):
@@ -117,14 +117,19 @@ def real_arms(data, case, hybrid, gdn):
     meta = json.loads((data / (case + ".json")).read_text())
     h, w, _ = real.geometry(meta)
     maps = maps_from_poses(h.numpy(), w.numpy(), obs.shape[:2])
-    g = predict(gdn, linear_tensor(obs), real.b6_field(meta, "mps")).clamp(0, 1)
+    field = real.b6_field(meta, "mps")
+    g = predict(gdn, linear_tensor(obs), field).clamp(0, 1)
     g = bytes_rgb(g.cpu().pow(1 / 2.2))
-    base = hybrid.real(obs, meta, before_finish=True)
+    geometry = h.float().numpy()
+    y, initial, core = hybrid._hybrid(obs, field, geometry)
+    trees = hybrid._tree_finish(y, initial, core, geometry)
+    base = bytes_rgb(core.cpu().pow(1 / 2.2))
     observed = torch.from_numpy(obs.copy()).permute(2, 0, 1).float() / 255
     return bytes_rgb(observed.pow(1 / 2.2)), {
         "gdn": g,
         "gdn_filtered": apply(g, maps),
         "hybrid": base,
+        "trees": bytes_rgb(trees.cpu().pow(1 / 2.2)),
         "selected": apply(base, maps),
     }
 
@@ -184,14 +189,20 @@ def main():
                     )
                 if case in PAPER_CASES[args.profile]:
                     crop_strip(
-                        [display(im) for im in (obs, arms["gdn"], arms["selected"], ref)]
+                        [
+                            display(im)
+                            for im in (obs, arms["gdn"], arms["hybrid"], arms["selected"], ref)
+                        ]
                     ).save(args.output / f"synth-{case}.png")
             else:
                 obs, arms = real_arms(args.data, case, hybrid, gdn)
                 for method, img in {"observed": obs, **arms}.items():
                     writer.writerow([case, groups[case], method, *measure(img)])
                 if case in PAPER_CASES[args.profile]:
-                    crop_strip([obs, *arms.values()]).save(args.output / f"real-{case}.png")
+                    order = ("gdn", "hybrid", "trees", "gdn_filtered", "selected")
+                    crop_strip([obs, *(arms[method] for method in order)]).save(
+                        args.output / f"real-{case}.png"
+                    )
             file.flush()
 
 

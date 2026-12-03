@@ -16,7 +16,7 @@ On the 640 synthetic test frames, the core gains PSNR on 615 and gains TOPIQ on 
 
 ## GyroBlur-Real-S
 
-The authors describe 100 S22 captures. Their downloadable scene list contains 99 folders, numbered 001–100 with 083 absent. The observed photograph and all four restoration outputs were scored on all 99. [Public release inventory](https://drive.google.com/embeddedfolderview?id=1l7TJ9qQCmLAY8FVV4t13x4rahcczw_Lz)
+The authors describe 100 S22 captures. Their downloadable scene list contains 99 folders, numbered 001–100 with 083 absent. The observed photograph and all five restoration outputs were scored on all 99. [Public release inventory](https://drive.google.com/embeddedfolderview?id=1l7TJ9qQCmLAY8FVV4t13x4rahcczw_Lz)
 
 The same demosaicing, linear input and final display encoding apply to each arm. NIQE uses the MATLAB parameters (lower is better). TOPIQ-NR uses the KonIQ weights (higher is better). No sharp references are available. The published GDN baseline is 4.47 NIQE and 0.548 TOPIQ. Our common evaluator gives 4.5727 and 0.3238, so the paired differences apply to this conversion and scoring setup.
 
@@ -25,6 +25,7 @@ The same demosaicing, linear input and final display encoding apply to each arm.
 | Observed photograph | 0.1997 | 6.6186 |
 | Pretrained GDN | 0.3238 | 4.5727 |
 | Hybrid before display sharpening | 0.3188 | 4.5568 |
+| Hybrid core + LightGBM | 0.3094 | 4.5549 |
 | GDN with the same gyro-directed finish | 0.3604 | 4.4285 |
 | Selected gyro-directed hybrid | 0.3560 | 4.2644 |
 

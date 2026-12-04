@@ -6,9 +6,9 @@ GyroRestore performs single-image deblurring from a linear RGB observation and m
 
 | Dataset and scope | Selected output | Selection evidence |
 |---|---|---|
-| GyroBlur-Synth · 640 official full-recipe test frames | Hybrid + three frozen RGB LightGBM models | 27.4740 dB / 0.78685 SSIM. Higher PSNR than pretrained GDN on 629/640 frames (+0.1980 dB mean). |
-| GyroBlur-Real-S · all 99 released scenes | Hybrid + two gyro-directed luminance sharpening steps | TOPIQ 0.3560 / NIQE 4.2644. With identical sharpening, GDN reaches 0.3604 / 4.4285. The hybrid improves NIQE on 87/99 scenes, TOPIQ on 22/99 and both on 17/99. |
-| GyroVD-Syn · 7,392 official frames from all 77 test videos | Frozen synthetic pipeline | 27.773 dB / 0.75315 SSIM (+0.146 dB over pretrained GDN). The prespecified pre-tree ablation gains 0.229 dB. |
+| GyroBlur-Synth · 640 official full-recipe test frames | Hybrid core + three frozen RGB LightGBM models | 27.4740 dB / 0.78685 SSIM. Higher PSNR than pretrained GDN on 629/640 frames (+0.1980 dB mean). |
+| GyroBlur-Real-S · all 99 released scenes | Hybrid core + two gyro-directed luminance sharpening steps | TOPIQ 0.3560 / NIQE 4.2644. With identical sharpening, GDN reaches 0.3604 / 4.4285. The hybrid improves NIQE on 87/99 scenes, TOPIQ on 22/99 and both on 17/99. |
+| GyroVD-Syn · 7,392 official frames from all 77 test videos | Hybrid core + the same RGB trees | 27.773 dB / 0.75315 SSIM (+0.146 dB over pretrained GDN). The core alone gains 0.229 dB. |
 
 ## Experiment guide
 
@@ -16,8 +16,9 @@ GyroRestore performs single-image deblurring from a linear RGB observation and m
 |---|---|
 | Eight-stage inversion on matched and full-recipe observations | [Controlled inversion on 640 crops](reproduction/README.md#controlled-inversion) |
 | Frozen hybrid on synthetic frames and real photographs | [Full-frame inference, scores and figures](reproduction/README.md#main-comparisons-and-figures) |
+| Inference time on one T4, all 640 GyroBlur-Synth test frames | [Reproduce the three-way timing](reproduction/README.md#three-way-timing-on-one-t4) · [Per-frame measurements](reproduction/records/t4-fast-three-way.csv) |
 | Transfer to a second camera dataset | [GyroVD-Syn official video test](reproduction/gyrovd-test.md) |
-| Ablations and diagnostic controls | [Core controls, equal-crop inversion and timings](reproduction/README.md#isolating-the-core-and-matching-the-inversion-inputs), [trajectory swaps](reproduction/trajectory-control.md), [single fitted gain](reproduction/scalar-control.md), [gyro perturbations](reproduction/gdn-gyro-audit.md), [real exposure timing](reproduction/real-shutter.md) |
+| Ablations and diagnostic controls | [Core controls and equal-crop inversion](reproduction/README.md#isolating-the-core-and-matching-the-inversion-inputs), [trajectory swaps](reproduction/trajectory-control.md), [single fitted gain](reproduction/scalar-control.md), [gyro perturbations](reproduction/gdn-gyro-audit.md), [real exposure timing](reproduction/real-shutter.md) |
 
 The [benchmark records](benchmarks/README.md) contain the per-frame evidence used in the paper.
 
@@ -43,14 +44,14 @@ Fresh reconstruction uses the public datasets above and the frozen model bundle.
 
 ## How restoration works
 
-The initializer produces a first sharp estimate. The camera model simulates its exposure and compares the prediction with the observation. The hybrid backprojects a bounded discrepancy through the gyro trajectory. The shared correction fits 48 frequency-band gains and 21 linear color coefficients. Both profiles use the released backbone weights.
+The initializer produces a first sharp estimate. The camera model simulates its exposure and compares the prediction with the observation. The hybrid backprojects a bounded discrepancy through the gyro trajectory. The hybrid core uses 48 frequency-band gains and 21 linear color coefficients. Both profiles use the released backbone weights.
 
 - **Synthetic** uses the released motion field to recover the calibrated 81-pose exposure. Three 96-tree models predict the final bounded RGB residual. Output is linear 8-bit RGB in the benchmark convention.
 - **Real** uses synchronized S22 gyro samples for both the GDN field and the exposure operator. A local motion direction derived from the pose covariance guides two sharpening steps on display luminance. Output uses the benchmark's gamma-2.2 display encoding.
 
 ## Run one frame
 
-The synthetic command selects the accelerated field decoder on CUDA and the Metal backend on Apple silicon. On NVIDIA machines, install a CUDA-enabled PyTorch build and CuPy matching the CUDA runtime. The real-image command uses Metal. From this checkout, install the locked environment with Python 3.12 and uv.
+The synthetic command selects the CUDA field decoder and the Metal backend on Apple silicon. On NVIDIA machines, install a CUDA-enabled PyTorch build and CuPy matching the CUDA runtime. The real-image command uses Metal. From this checkout, install the locked environment with Python 3.12 and uv.
 
 ```bash
 uv sync --frozen --python 3.12

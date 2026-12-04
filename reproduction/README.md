@@ -104,7 +104,17 @@ PYTHONPATH=reproduction/analytic/src python reproduction/analytic/examples/s77_e
   "$GYROBLUR_SYNTH" "$GYROBLUR_SYNTH/test" reproduction/records "$GDN_CHECKPOINT" "$OUT/equal-crop" --device cuda
 ```
 
-The [T4 wall times](records/t4-latency.csv) are milliseconds per image with the official GDN implementation shared across all three arms. Compute the arithmetic mean and median within each dataset and method. The real-image timings precede directional sharpening.
+The [earlier T4 wall times with the original synthetic decoder](records/t4-latency.csv) are milliseconds per image with the official GDN implementation shared across all three arms. Compute the arithmetic mean and median within each dataset and method. The real-image timings precede directional sharpening.
+
+### Timing the current synthetic pipeline on a T4
+
+The [paired timing record](records/t4-fast-three-way.csv) gives end-to-end milliseconds for pretrained GDN, GDN with the default CUDA core, and GDN with the core and RGB trees on every GyroBlur-Synth test frame. All three use the same official GDN on one T4. Each method receives one warm-up frame. Execution cycles through the six possible orders. Average each timing column over all 640 rows. Subtract adjacent means to obtain the overhead of each addition.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=3 PYTHONPATH=src python tools/time_synthetic_cuda.py \
+  "$GYROBLUR_SYNTH/test" "$OUT/t4-fast-three-way.csv" \
+  --checkpoint "$MODEL_DIR/hybrid-selected.pt" --gdn "$GDN_CHECKPOINT"
+```
 
 ### Profiling the synthetic core on a T4
 

@@ -7,7 +7,7 @@
   box/.style={align=center,inner sep=3pt,minimum height=.78cm,line width=.6pt},
   link/.style={draw=methodInk,line width=.65pt,-{Stealth[length=1.5mm]}}]
   \node[box,vlearned,minimum width=2.95cm] (gdn) at (1.60,0)
-    {{\bfseries \frozenmark{} GDN}\\[-1pt]\footnotesize image $y$ and field $F$};
+    {{\bfseries \frozenmark{} Pretrained GDN}\\[-1pt]\footnotesize image $y$ and field $F$};
   \node[box,voutput,minimum width=3.65cm] (gsharp) at (6.04,1.12)
     {{\bfseries Directional sharpening}\\[-1pt]\footnotesize real-photo control};
   \node[box,block,minimum width=3.65cm] (back) at (6.04,0)
@@ -19,7 +19,7 @@
   \fill[methodInk] (3.58,0) circle (1pt);
   \draw[link] (back.south)--(scalar.north);
   \node[box,vlearned,minimum width=3.57cm] (core) at (10.60,0)
-    {{\bfseries \fitmark{} Hybrid core}\\[-1pt]\footnotesize 48 gains + 21 color weights};
+    {{\bfseries \fitmark{} Hybrid core (Ours)}\\[-1pt]\footnotesize 48 gains + 21 color weights};
   \draw[link] (back.east)--(core.west);
   \node[box,voutput,minimum width=3.56cm] (exp) at (15.12,1.12)
     {{\bfseries \fitmark{} Core + LightGBM}\\[-1pt]\footnotesize image + exposure features};

@@ -38,15 +38,20 @@
 \raggedbottom
 \maketitle
 \begin{abstract}
-Gyroscope measurements and camera intrinsics describe how camera rotation spreads light across an image during exposure. We ask when this spatially varying blur operator can improve non-blind single-image deblurring. We first compare an eight-stage model-based solver with pretrained GyroDeblurNet (GDN), which takes a blurry image and its gyro-derived motion field as inputs. On rotation-only images generated with the operator used for inversion, the solver leads GDN by 2.34~dB in mean peak signal-to-noise ratio (PSNR) on crops from all 640 GyroBlur-Synth test frames. On corresponding released observations with object motion, saturation and camera noise, GDN leads by 3.31~dB. This reversal motivates a hybrid approach. We reblur GDN's reconstruction, compare the predicted exposure with the observation, and backproject a bounded residual to correct the sharp estimate. The core uses 69 fitted coefficients to weight the correction by spatial frequency and adjust color. Three optional LightGBM regressors predict the remaining RGB errors. For our main model, we keep GDN frozen and fit the correction and regressors on 360 distinct GyroBlur-Synth training frames (6.5\% of the 5,500 available pairs). On the complete GyroBlur-Synth test set, the core improves mean PSNR over GDN by 0.097~dB, rising to 0.198~dB with LightGBM. On GyroVD-Syn, the prespecified comparison tested the core with LightGBM against the same frozen GDN without refitting. It gained 0.146~dB across 7,392 test frames. The core alone transferred better, gaining 0.229~dB overall and improving mean PSNR in 76 of 77 videos. On all 99 released GyroBlur-Real-S photographs, reblurring the core's output agrees more closely with the observation. Two no-reference metrics favor different outputs under identical sharpening, leaving perceptual fidelity on real photographs unresolved. Code and scores are available at \paperrepo.
+Gyroscope measurements and camera intrinsics define a spatially varying blur operator that describes how camera rotation spreads light across an image during exposure. We ask when this operator improves single-image deblurring. Our first restorer uses the spatially varying operator in a conjugate-gradient solver, alternating data fitting with pretrained denoising. On crops from all 640 GyroBlur-Synth test frames, the restorer outperforms GyroDeblurNet (GDN), a leading gyro-guided deblurring network, by 2.34~dB in mean peak signal-to-noise ratio (PSNR) when the same operator generates the blur and is used for restoration. The ranking reverses under simulated camera processing. On the corresponding released images, which include sensor noise, moving objects and highlight saturation, GDN leads by 3.31~dB.
+
+This dependence on alignment between the blur model and the observation motivates a hybrid that adds a small physics-based correction to frozen GDN. GDN first estimates a sharp image from the blurry observation and its gyro-derived motion field. We reblur that estimate, compare the predicted exposure with the observation, and backproject a bounded residual to correct the sharp estimate. The correction uses 69 fitted coefficients to weight the update by spatial frequency and adjust color. Three optional LightGBM regressors predict the remaining RGB errors. For our main model, we fit these additions on 360 distinct GyroBlur-Synth training frames (6.5\% of the 5,500 available pairs). On the complete GyroBlur-Synth test set, the correction improves mean PSNR over GDN by 0.097~dB, rising to 0.198~dB with LightGBM. On GyroVD-Syn, the prespecified model with LightGBM gains 0.146~dB over the same frozen GDN without refitting. The correction alone transfers better, gaining 0.229~dB across 7,392 test frames and improving mean PSNR in 76 of 77 videos.
+
+On all 99 Samsung Galaxy S22 photographs in the GyroBlur-Real-S test set, reblurring the hybrid core's reconstruction with the measured camera motion predicts the observed photograph more accurately than reblurring GDN's reconstruction, reducing masked Huber error by a median of 6.23\%. The hybrid thus improves restoration fidelity on both synthetic benchmarks and agreement with the measured exposure on real photographs. Whether the real reconstructions also look better remains open: the dataset has no sharp references, and after identical gyro-guided directional sharpening, the two no-reference metrics disagree, with NIQE favoring the hybrid and TOPIQ favoring GDN. Code and scores are available at \paperrepo.
 \end{abstract}
 
 \section{Introduction}
 For a static scene under camera rotation, the gyroscope measures how the camera turns during the exposure. Together with the camera intrinsics, these measurements define a blur operator $H$ that varies across the image. Applying $H$ to a sharp estimate predicts the exposure it would produce. A difference from the observed photograph can come from an error in the estimate, but also from a moving object, a clipped highlight or sensor noise. Even with an accurate trajectory, feeding the entire difference back into the reconstruction can introduce a false edge.
 
-GyroDeblurNet (GDN)~\cite{gyrodeblurnet} takes a blurry photograph and a field of gyro-derived pixel displacements as inputs. To determine how to use the gyro after GDN, we first hold the sharp target and trajectory fixed and vary how the observation is formed. An eight-stage solver leads on rotation-only renders; GDN leads once the simulated camera pipeline is applied. This motivates the bounded correction in Fig.~\ref{fig:hybrid}. We reblur GDN's estimate with the spatially varying operator, backproject the discrepancy with the observation and weight the update with 69 fitted coefficients. On the held-out GyroVD-Syn benchmark, this \emph{hybrid core} improves mean PSNR over the same frozen checkpoint in 76 of 77 videos. Optional color-channel regressors improve fidelity further on GyroBlur-Synth, where they were fitted, and reduce the gain on GyroVD-Syn.
+GyroDeblurNet (GDN)~\cite{gyrodeblurnet} takes a blurry photograph and a field of gyro-derived pixel displacements as inputs. To determine how to use the gyro after GDN, we first hold the sharp target and trajectory fixed and vary how the observation is formed. The eight-stage solver (Fig.~\ref{fig:inverse}) leads on rotation-only renders (Fig.~\ref{fig:examples}); GDN leads once the simulated camera pipeline is applied. This motivates a bounded correction. We reblur GDN's estimate with the spatially varying operator, backproject the discrepancy with the observation and weight the update with 69 fitted coefficients. On the held-out GyroVD-Syn benchmark, this \emph{hybrid core} improves mean PSNR over the same frozen checkpoint in 76 of 77 videos. Optional color-channel regressors improve fidelity further on GyroBlur-Synth, where they were fitted, and reduce the gain on GyroVD-Syn.
 
-\input{figures/pipelines}
+\input{figures/inverse}
+\input{figures/examples_fig}
 \section{Related work}
 Sawchuk~\cite{sawchuk1972} analyzed position-dependent motion blur and its restoration in 1972. Joshi et al.~\cite{joshi2010} used gyroscopes and accelerometers to estimate six-degree-of-freedom camera motion and compute a blur kernel at each pixel. Whyte et al.~\cite{whyte2012} described rotation blur as an integral over projective warps. In 2016, Hu et al.~\cite{hu2016} used the blurry smartphone image to refine inertial estimates. Mustaniemi et al.~\cite{deepgyro} introduced gyro-derived blur maps into a neural deblurrer. GDN~\cite{gyrodeblurnet} uses image features to refine gyro features and predict deformable sampling offsets. It trains on 14,600 GyroBlur-Synth images, moving from clean to perturbed motion during the first 100 of 300 epochs. Its non-blind comparison also included methods using overlapping patch kernels. We use the measured motion a second time, to render the network's estimate and backproject the discrepancy with a per-pixel operator.
 
@@ -54,7 +59,7 @@ Plug-and-play restoration~\cite{venkatakrishnan2013,dpir} separates a data-fitti
 
 \section{Restoration with measured motion}
 \subsection{From gyro rates to a motion field and a blur operator}\label{sec:geometry}
-A gyro reports angular velocity at discrete times. We synchronize those times with the exposure, express the rates in camera axes, and integrate relative to mid-exposure. Over an interval $\Delta t_i$, the calibrated angular rate $\boldsymbol{\omega}_i$ gives a small rotation vector $\boldsymbol{\omega}_i\Delta t_i$ in radians. Composing these increments gives the orientation trajectory. Write $R(t)$ for the rotation from the reference camera to the camera at time $t$, $K$ for its intrinsics, $\tilde u=(u_x,u_y,1)^\top$ for a pixel in homogeneous coordinates, and $\pi$ for division by the last coordinate. For a static scene under pure rotation, the reference pixel appears at $a_j(u)=\pi(KR(t_j)K^{-1}\tilde u)$ at pose $j$~\cite{whyte2012}. Depth cancels from this projection.
+A gyro reports angular velocity at discrete times. We synchronize those times with the exposure, express the rates in camera axes, and integrate relative to mid-exposure. Over an interval $\Delta t_i$, the calibrated angular rate $\boldsymbol{\omega}_i$ gives a small rotation vector $\boldsymbol{\omega}_i\Delta t_i$ in radians. Composing these increments gives the orientation trajectory. Write $R(t)$ for the rotation from the reference camera to the camera at time $t$, $K$ for its intrinsics, $\tilde u=(u_x,u_y,1)^\top$ for a pixel in homogeneous coordinates, and $\pi$ for division by the last coordinate. For a static scene under pure rotation, the reference pixel appears at $a_j(u)=\pi(KR(t_j)K^{-1}\tilde u)$ at pose $j$~\cite{whyte2012}. Depth cancels from this projection. Figure~\ref{fig:inverse} shows how the projected paths determine the operator used for inversion.
 
 \paragraph{What the network receives.} GDN's camera motion field~\cite{gyrodeblurnet} stores $F_j(u)=a_{j+1}(u)-a_j(u)$ for eight consecutive segments of a nine-pose path. Each segment has horizontal and vertical components. The 16 channels are sampled on a half-resolution grid and expressed in full-resolution pixels. The field records where scene points travel. Predicting an intensity at a sensor pixel requires sampling along the inverse motion.
 
@@ -64,11 +69,10 @@ A gyro reports angular velocity at discrete times. We synchronize those times wi
  (Hx)_u=\sum_v H_{uv}\,x_v .
  \label{eq:H}
 \end{equation}
-One row of $H$ is the local blur kernel at one sensor pixel. A different pixel follows a different path. To apply $H$, we gather sharp RGB values along each path in linear light. To apply $H^\top$, we distribute each residual to the same neighbors with the same weights. Both operations use the poses directly and share their weights across color channels.
+One row of $H$ is the local blur kernel at one sensor pixel. Although all pixels share one homography at each pose, their relative sampling offsets $q_p(u)-u$ generally differ. To apply $H$, we gather sharp RGB values along each path in linear light. To apply $H^\top$, we distribute each residual to the same neighbors with the same weights. Both operations use the poses directly and share their weights across color channels.
 
-\paragraph{Where the poses come from.} For the controlled GyroBlur-Synth renders we integrate 11 error-free rate samples over ten intervals, taking eight substeps per interval for 81 poses. For the released synthetic images, both methods receive the supplied motion field. We sum its displacements relative to the middle pose, fit nine homographies, and check their reprojection against the supplied field to within 0.001 pixel. We invert the homographies, fit the apparent rotation center, project the motion onto rotations, and reconstruct 81 exposure poses using the renderer's integration rule. To fill in the unobserved motion, we assume equally spaced rate samples and minimize the sum of squared second differences of the rates subject to the recovered increments. Motion between the field samples is therefore an estimate. For real photographs and the video transfer test, both methods have synchronized rates directly. The real-camera operator adapts its pose count to the projected path length. The transfer operator samples 81 poses and supplies nine of them, in the opposite mapping direction, to form GDN's field. Appendix~\ref{sec:operator} gives the discrete construction.
+\paragraph{Where the poses come from.} For the controlled GyroBlur-Synth renders we integrate 11 error-free rate samples over ten intervals, taking eight substeps per interval for 81 poses. In the full-frame GyroBlur-Synth comparison, GDN and the hybrid receive the supplied motion field. We sum its displacements relative to the middle pose, fit nine homographies, and check their reprojection against the supplied field to within 0.001 pixel. We invert the homographies, fit the apparent rotation center, project the motion onto rotations, and reconstruct 81 exposure poses using the renderer's integration rule. To fill in the unobserved motion, we assume equally spaced rate samples and minimize the sum of squared second differences of the rates subject to the recovered increments. Motion between the field samples is therefore an estimate. For real photographs and the video transfer test, both methods have synchronized rates directly. The real-camera operator adapts its pose count to the projected path length. The transfer operator samples 81 poses and supplies nine of them, in the opposite mapping direction, to form GDN's field. Appendix~\ref{sec:operator} gives the discrete construction.
 
-\input{figures/inverse}
 \subsection{Eight-stage analytic restorer}\label{sec:analytic-main}
 We adapt the half-quadratic splitting scheme of Zhang et al.\ (DPIR)~\cite{dpir}. Their released deblurring configuration alternates data fitting and the same pretrained DRUNet denoiser for eight stages, with geometrically decreasing denoising levels. Their uniform circular-blur data step admits a Fourier solution. Our spatially varying $H$ and binary mask $M$ require a different solve. At each outer stage $k$, conjugate gradients (CG) approximately minimizes
 \begin{equation}
@@ -77,6 +81,32 @@ We adapt the half-quadratic splitting scheme of Zhang et al.\ (DPIR)~\cite{dpir}
 \end{equation}
 The mask excludes incomplete paths and near-saturated neighborhoods. We gamma-encode the CG estimate ($\gamma=2.2$), denoise in display RGB with frozen DRUNet, and return to linear light to obtain $z_k$. The eighth denoised image is the output (Fig.~\ref{fig:inverse}). A wavelet noise estimate sets the final denoising level. All controlled conditions use the same solver and weights. Appendix~\ref{sec:restorer} gives the schedule and CG stopping rule.
 
+\subsection{Controlled changes to the observation}
+We use all 640 GyroBlur-Synth test frames. The first observation is the exact rotation-only render $Hx$. The second adds Gaussian noise ($\sigma=0.005$). For the third, the RSBlur camera simulator~\cite{rsblur} applies color transforms, shot and read noise, and sensor-range clipping with the explicit highlight-saturation mask disabled. The fourth is the dataset's released blurry image, which also includes object motion and highlight saturation. In each case the analytic solver receives the error-free gyro. GDN receives either the exact motion field or a field perturbed with the published gyro-noise and center-shift model.
+
+Using only gyro motion, we place a $384\times384$ crop so that the motion paths of its central $192\times192$ pixels stay inside the crop. We score the central region after gamma-2.2 encoding and 8-bit quantization. Both methods receive the identical crop in all four conditions. For the released observation we reran GDN with each crop's motion field and retained the original solver scores. We report mean paired crop-PSNR differences and 95\% confidence intervals obtained by resampling 13 groups of frames with overlapping gyroscope records. These groups capture dependence in motion sampling; their boundaries need not coincide with source-video boundaries. The rotation-only condition is a matched-operator reference: the same discrete $H$ generates the data and enters the solver. GDN was trained with the complete camera simulation. The camera-noise condition changes noise magnitude, its dependence on brightness, and color processing together.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Controlled inversion.} Mean crop PSNR gain (dB) of the adapted eight-stage solver over pretrained GyroDeblurNet (GDN), across all 640 test frames. $Hx$ uses only rotation. The solver always receives the generating motion. Each column gives the mean paired difference and its 95\% interval from resampling motion groups.}
+\label{tab:controlled}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule Observation & Exact GDN field & Perturbed GDN field \\
+\midrule
+$Hx$ & $+2.34\;[1.00, 3.66]$ & $+2.25\;[1.01, 3.39]$ \\
+$Hx$ + Gaussian & $+1.61\;[0.73, 2.60]$ & $+1.53\;[0.75, 2.31]$ \\
+Camera pipeline & $-0.94\;[-1.52, -0.27]$ & $-1.00\;[-1.52, -0.47]$ \\
+Released image & $-3.31\;[-4.23, -2.62]$ & $-3.38\;[-4.28, -2.68]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:controlled} shows that the ranking already reverses when the camera pipeline is applied to the rotation-only render, before object motion enters the comparison. Against the perturbed-field comparator, explicit inversion wins on average in 12 of 13 groups for $Hx$ and all 13 groups with Gaussian noise. Camera noise reduces this to one group; on released observations all 13 favor GDN. On the noise-free render, giving GDN the exact field changes its mean score by only $-0.08$ dB (95\% interval $[-0.37,0.06]$). Using GDN's actual released field on the same input crop gives a solver margin of $-3.38$ dB ($[-4.28,-2.68]$) on the released observation. Changing field conventions leaves the crossover intact. Appendix~\ref{sec:results} gives the uncertainty checks.
+
+This reversal motivates a bounded correction to the GDN estimate. Appendix~\ref{app:development} diagrams the alternative restoration architectures explored during development.
+
+\input{figures/pipelines}
 \subsection{Bounded correction of a learned estimate}\label{sec:hybrid}
 The initializer $x_0$ uses the published GDN weights. At inference we evaluate its duplicate gyro branch once and retain only the central convolution weights on globally pooled $1\times1$ features. Both reductions preserve the network function in exact arithmetic. Figure~\ref{fig:hybrid} follows one frame through the physical correction. Figure~\ref{fig:variants} shows how the tested readouts share that computation.
 
@@ -101,37 +131,12 @@ We freeze all GDN weights and fit the band gains on 64 synthetic training frames
 \input{figures/comparisons}
 \begin{figure*}[t]
 \centering\includegraphics[width=.98\textwidth]{paired-cvpr.pdf}
-\caption{\textbf{How often does the hybrid improve on GyroDeblurNet (GDN)?} Left, each of the 640 synthetic frames contributes one peak signal-to-noise ratio (PSNR) difference. Positive values favor the hybrid with color-channel trees. Right, each point compares the core and GDN on one of the 99 real photographs after identical sharpening. Moving right means higher predicted quality (TOPIQ), and moving up means a smaller departure from natural-image statistics (lower NIQE). Both scores favor the hybrid for the 17 points in the upper-right quadrant.}
+\caption{\textbf{How often does the hybrid improve on GyroDeblurNet (GDN)?} The hybrid (Ours) starts from pretrained GDN. Left, each of the 640 synthetic frames contributes one peak signal-to-noise ratio (PSNR) difference. Positive values favor the hybrid with color-channel trees. Right, each point compares the core and GDN on one of the 99 real photographs after identical sharpening. Moving right means higher predicted quality (TOPIQ), and moving up means a smaller departure from natural-image statistics (lower NIQE). Both scores favor the hybrid for the 17 points in the upper-right quadrant.}
 \label{fig:paired}
 \end{figure*}
 
-\section{Experiments}
+\section{Full-frame experiments}
 We report results on complete public releases. GyroBlur-Synth (640 test images) and GyroBlur-Real-S (99 photographs) were examined during development. GyroVD-Syn provides the held-out transfer test. We fixed the model and primary scoring protocol before evaluating any of its 77 test videos.
-\subsection{Controlled changes to the observation}
-We use all 640 GyroBlur-Synth test frames. The first observation is the exact rotation-only render $Hx$. The second adds Gaussian noise ($\sigma=0.005$). For the third, the RSBlur camera simulator~\cite{rsblur} applies color transforms, shot and read noise, and sensor-range clipping with the explicit highlight-saturation mask disabled. The fourth is the dataset's released blurry image, which also includes object motion and highlight saturation. In each case the analytic solver receives the error-free gyro. GDN receives either the exact motion field or a field perturbed with the published gyro-noise and center-shift model.
-
-Using only gyro motion, we place a $384\times384$ crop so that the motion paths of its central $192\times192$ pixels stay inside the crop. We score the central region after gamma-2.2 encoding and 8-bit quantization. Both methods receive the identical crop in all four conditions. For the released observation we reran GDN with each crop's motion field and retained the original solver scores. We report mean paired crop-PSNR differences and 95\% confidence intervals obtained by resampling 13 groups of frames with overlapping gyroscope records. These groups capture dependence in motion sampling; their boundaries need not coincide with source-video boundaries. The rotation-only condition is a matched-operator reference: the same discrete $H$ generates the data and enters the solver. GDN was trained with the complete camera simulation. The camera-noise condition changes noise magnitude, its dependence on brightness, and color processing together.
-
-\begin{table}[t]
-\centering
-\caption{\textbf{Controlled inversion.} Mean crop PSNR gain (dB) of the eight-stage solver over GyroDeblurNet (GDN), across all 640 test frames. $Hx$ uses only rotation. The solver always receives the generating motion. Each column gives the mean paired difference and its 95\% interval from resampling motion groups.}
-\label{tab:controlled}
-\footnotesize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lrr@{}}
-\toprule Observation & Exact GDN field & Perturbed GDN field \\
-\midrule
-$Hx$ & $+2.34\;[1.00, 3.66]$ & $+2.25\;[1.01, 3.39]$ \\
-$Hx$ + Gaussian & $+1.61\;[0.73, 2.60]$ & $+1.53\;[0.75, 2.31]$ \\
-Camera pipeline & $-0.94\;[-1.52, -0.27]$ & $-1.00\;[-1.52, -0.47]$ \\
-Released image & $-3.31\;[-4.23, -2.62]$ & $-3.38\;[-4.28, -2.68]$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Table~\ref{tab:controlled} shows that the ranking already reverses when the camera pipeline is applied to the rotation-only render, before object motion enters the comparison. Against the perturbed-field comparator, explicit inversion wins on average in 12 of 13 groups for $Hx$ and all 13 groups with Gaussian noise. Camera noise reduces this to one group; on released observations all 13 favor GDN. On the noise-free render, giving GDN the exact field changes its mean score by only $-0.08$ dB (95\% interval $[-0.37,0.06]$). Using GDN's actual released field on the same input crop gives a solver margin of $-3.38$ dB ($[-4.28,-2.68]$) on the released observation. Changing field conventions leaves the crossover intact. Appendix~\ref{sec:results} gives the uncertainty checks.
-
-We next evaluate the hybrid on the released full-resolution images. Appendix~\ref{app:development} diagrams the alternative restoration architectures explored during development.
-
 \subsection{Complete GyroBlur-Synth test set}
 Both methods receive the released blurred frame and the same motion field, which includes simulated gyro noise and rotation-center error~\cite{gyrodeblurnet}. Neither receives the generating motion, foreground labels or synthetic saturation mask. We evaluate the entire $1280\times720$ linear RGB image after 8-bit output quantization, averaging per-frame RGB PSNR and the structural similarity index (SSIM)~\cite{ssim} measured in $7\times7$ windows. Higher values of either metric indicate closer agreement with the sharp reference. The crop experiment above measures display-RGB fidelity in an interior region. The full-frame experiment measures linear-RGB fidelity over the entire image.
 
@@ -146,8 +151,8 @@ Pretrained GDN & 27.2759 & 0.78020 \\
 Color only & 27.2763 & 0.78028 \\
 Single-gain correction & 27.3006 & 0.78103 \\
 Core, length-matched donor & 27.1696 & 0.77340 \\
-Hybrid core & 27.3733 & 0.78409 \\
-Hybrid + RGB trees & \textbf{27.4740} & \textbf{0.78685} \\
+Hybrid core (Ours) & 27.3733 & 0.78409 \\
+Hybrid + RGB trees (Ours) & \textbf{27.4740} & \textbf{0.78685} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -179,10 +184,10 @@ Yang et al.\ report 100 Samsung Galaxy S22 photographs. We evaluate all 99 in th
 \midrule
 Observed photograph & 0.1997 & 6.6186 \\
 Pretrained GDN & 0.3238 & 4.5727 \\
-Hybrid core & 0.3188 & 4.5568 \\
-Core + LightGBM & 0.3094 & 4.5549 \\
+Hybrid core (Ours) & 0.3188 & 4.5568 \\
+Core + LightGBM (Ours) & 0.3094 & 4.5549 \\
 GDN + sharpening & \textbf{0.3604} & 4.4285 \\
-Hybrid + sharpening & 0.3560 & \textbf{4.2644} \\
+Hybrid + sharpening (Ours) & 0.3560 & \textbf{4.2644} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -211,8 +216,8 @@ To test transfer across cameras, we use GyroVD-Syn, a synthetic video deblurring
 Observed & 25.254 & 0.54088 \\
 Pretrained GDN & 27.627 & 0.75102 \\
 Single-gain correction & 27.735 & 0.75292 \\
-Hybrid core & \textbf{27.856} & \textbf{0.75652} \\
-Hybrid + RGB trees & 27.773 & 0.75315 \\
+Hybrid core (Ours) & \textbf{27.856} & \textbf{0.75652} \\
+Hybrid + RGB trees (Ours) & 27.773 & 0.75315 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -245,7 +250,6 @@ The eight-stage solver uses the renderer's error-free gyroscope trajectory for a
 
 The crop locations and scoring regions were fixed before the original comparison. Matching GDN's input extent on released observations was a subsequent protocol check. We resample whole groups of overlapping gyroscope records because frames sharing a record have correlated motion. The largest group accounts for 32\% of frames. With only 13 groups, the reported percentile intervals have limited precision. Both GDN field conventions yield the same ordering across degradation conditions.
 
-\input{figures/examples_fig}
 
 \section{Motion interventions on the full synthetic test}
 \label{app:motion}
@@ -253,7 +257,7 @@ For each test frame, we replace its trajectory with one from another frame with 
 
 \begin{table}[h]
 \centering
-\caption{\textbf{Perturbing only the correction.} Full-resolution GyroBlur-Synth, all 640 test frames. The GDN estimate is fixed. Multipliers scale rotation about the reference pose. At $0\times$ the correction assumes zero motion. Bypassing it returns GDN. Donor rows use another frame's trajectory. Higher peak signal-to-noise ratio (PSNR) and structural similarity (SSIM) indicate closer agreement with the sharp reference.}
+\caption{\textbf{Perturbing only the correction.} Full-resolution GyroBlur-Synth, all 640 test frames. The hybrid (Ours) uses a fixed pretrained GDN estimate. Multipliers scale rotation about the reference pose. At $0\times$ the correction assumes zero motion. Bypassing it returns GDN. Donor rows use another frame's trajectory. Higher peak signal-to-noise ratio (PSNR) and structural similarity (SSIM) indicate closer agreement with the sharp reference.}
 \begin{tabular}{lrr}
 \toprule Correction motion & PSNR & SSIM \\
 \midrule
@@ -279,7 +283,7 @@ Yang et al.\ varied sensor noise and rotation-center errors separately (suppleme
 \label{tab:gyro-audit}
 \footnotesize\setlength{\tabcolsep}{2.3pt}
 \begin{tabular}{@{}lrrr@{}}
-\toprule Field & GDN & Hybrid + trees & Gain (dB) \\
+\toprule Field & GDN & Hybrid + trees (Ours) & Gain (dB) \\
 \midrule
 Clean & 27.784 / 0.7930 & 27.969 / 0.7990 & +0.186 \\
 Rate noise ($20\sigma$) & 27.659 / 0.7905 & 27.814 / 0.7956 & +0.155 \\
@@ -301,7 +305,7 @@ We compare the shared hybrid with one scalar step from the same initializer, $\m
 Equal weighting gives $\alpha=0.18883$, the single gain used in all tests. The hybrid core also uses fitted weights for three spatial frequency bands, preserves much of the initial color, and fits a linear color adjustment weighted by inverse crop error. The paired contrast measures their combined effect relative to this scalar fit. Figure~\ref{fig:single-gain} shows three paired examples. Both branches share the same initializer output and backprojection on every test frame. Table~\ref{tab:single-gain} gives both planned contrasts.
 \begin{table}[t]
 \centering
-\caption{\textbf{Single-gain control.} Mean paired differences and 95\% percentile intervals from 10,000 resamples of the 13 source gyro-window groups or 77 transfer videos. GyroBlur-Synth uses 640 linear-RGB frames and GyroVD-Syn uses 7,392 display-RGB frames. Differences are relative to the second method in each row. SSIM differences are shown in thousandths.}
+\caption{\textbf{Single-gain control.} The core (Ours) and the single-gain control share the pretrained GDN baseline. Mean paired differences and 95\% percentile intervals from 10,000 resamples of the 13 source gyro-window groups or 77 transfer videos. GyroBlur-Synth uses 640 linear-RGB frames and GyroVD-Syn uses 7,392 display-RGB frames. Differences are relative to the second method in each row. SSIM differences are shown in thousandths.}
 \label{tab:single-gain}
 \footnotesize\setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}lrr@{}}
@@ -320,7 +324,7 @@ Core $-$ single gain & $+0.120$ [$0.100,0.142$] & $+3.59$ [$2.90,4.32$] \\
 
 \begin{figure*}[t]
 \centering\includegraphics[width=.86\textwidth]{scalar-examples.png}
-\caption{\textbf{Two ways to correct the same GyroDeblurNet estimate.} The single-gain method scales the backprojected residual by one number. The hybrid core weights detail at different spatial scales and adjusts the color channels. The rows show crops from frames 117, 384 and 505 of the 640-frame GyroBlur-Synth test. We fixed these frame numbers before scoring this control and chose each crop using edges in the observation. All images use the same display encoding.}
+\caption{\textbf{Two ways to correct the same GyroDeblurNet estimate.} The single-gain control and the hybrid core (Ours) share the pretrained GDN baseline. The control scales the backprojected residual by one number. The hybrid core weights detail at different spatial scales and adjusts the color channels. The rows show crops from frames 117, 384 and 505 of the 640-frame GyroBlur-Synth test. We fixed these frame numbers before scoring this control and chose each crop using edges in the observation. All images use the same display encoding.}
 \label{fig:single-gain}
 \end{figure*}
 
@@ -333,7 +337,7 @@ For each of the 99 Galaxy S22 captures, the released loader takes the gyro sampl
 
 \begin{figure}[tb]
 \centering\includegraphics[width=\linewidth]{real-reblur.pdf}
-\caption{\textbf{Does closer agreement with the gyro model coincide with higher TOPIQ?} Each point is one of 99 real photographs under the published motion convention, before sharpening. Moving right means a smaller masked Huber error between the observed image and the hybrid core's simulated exposure, relative to GDN. Moving up means a higher TOPIQ prediction. Both restorations are reblurred with the same trajectory.}
+\caption{\textbf{Does closer agreement with the gyro model coincide with higher TOPIQ?} Each point is one of 99 real photographs under the published motion convention, before sharpening. Moving right means a smaller masked Huber error between the observed image and the simulated exposure of the hybrid core (Ours), relative to GDN. Moving up means a higher TOPIQ prediction. Both restorations are reblurred with the same trajectory.}
 \label{fig:real-reblur}
 \end{figure}
 
@@ -515,7 +519,7 @@ Exactness also rests on the model's assumptions: a static scene, pure rotation, 
 Moving objects and clipping can violate the forward model. Adding the simulated camera pipeline reverses the solver's mean advantage in the complete controlled test.
 \section{Eight-stage solver for the analytic control}
 \label{sec:restorer}
-Our adaptation of DPIR~\cite{dpir} restores $x$ directly from $y$ using $H$ and frozen DRUNet. Figure~\ref{fig:loop} shows the eight-stage loop, and Figure~\ref{alg:restorer} gives its pseudocode. The full-frame hybrid instead starts from the GDN estimate.
+Our adaptation of DPIR~\cite{dpir} restores $x$ directly from $y$ using $H$ and frozen DRUNet. Figure~\ref{fig:inverse} shows the eight-stage loop, and Figure~\ref{alg:restorer} gives its pseudocode. The full-frame hybrid instead starts from the GDN estimate.
 
 \paragraph{The problem.}
 On the pixels retained by $M$ (Section~\ref{sec:operator}), our noise model assumes $y = Hx + n$, with Gaussian noise $n \sim \mathcal N(0, \sigma^2 I)$ in linear light.
@@ -546,32 +550,6 @@ Multiplying~\eqref{eq:xstep} by $\sigma^2$ and substituting $\mu_k = \lambda/\si
 \end{equation}
 following Zhang et al.'s deep plug-and-play image restoration method~\cite{dpir}.
 The restorer runs 8 stages of the pair, starting from $z_0 = y$, and returns $z_8$.
-
-\begin{figure*}[t]
-\centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[node distance=5mm, box/.style={draw, rounded corners=2pt, align=center, font=\small, inner sep=4pt, minimum height=14mm}, ar/.style={-{Stealth[length=2mm]}}]
-\node[font=\small] (y) {$y$};
-\node[box, right=of y, fill=black!6] (cg) {\textbf{data step} (CG)\\$(H^{\top}MH + \rho_k I)\,x = H^{\top}My + \rho_k z_{k-1}$\\start at $z_{k-1}$, relative tolerance $10^{-6}$};
-\node[box, right=10mm of cg] (enc) {encode\\$u = \max(x_k,10^{-3})^{1/2.2}$};
-\node[box, right=of enc, fill=black!6] (dru) {\textbf{prior step}\\\frozenmark{} DRUNet\\$\mathcal D(u;\ \sigma_u)$};
-\node[box, right=of dru] (dec) {decode\\$z_k = \mathcal D^{\,2.2}$};
-\node[font=\small, right=12mm of dec] (out) {$\hat x = z_8$};
-\draw[ar] (y) -- (cg);
-\draw[ar] (cg) -- node[above, font=\small] {$x_k$} (enc);
-\draw[ar] (enc) -- (dru);
-\draw[ar] (dru) -- (dec);
-\draw[ar] (dec) -- node[above=2pt, font=\small, inner sep=1pt] {$k=8$} (out);
-\draw[ar] (dec.south) -- ++(0,-6mm) -| node[pos=0.25, below, font=\small] {$z_k$, \quad $k \leftarrow k+1$} (cg.south);
-\node[font=\footnotesize, align=center, above=3mm of cg] (hh) {$H$, $H^{\top}$ and mask $M$};
-\draw[ar] (hh) -- (cg);
-\node[font=\footnotesize, align=center, above=3mm of dru] (ss) {Gamma-adjusted noise $\sigma_u$};
-\draw[ar] (ss) -- (dru);
-\node[font=\footnotesize, align=center, below=1mm of y] {$z_0 = y$\\$\hat\sigma$ from $y$};
-\end{tikzpicture}}
-\caption{Eight-stage inversion. Conjugate gradients (CG) fits the blurred prediction $Hx$ to the observed $y$ inside mask $M$. The weight $\rho_k$ sets how closely the fit follows the previous denoised image $z_{k-1}$. DRUNet, the pretrained denoiser, operates in display encoding. Its noise input $\sigma_u$ accounts for how the gamma curve changes noise magnitude.}
-\label{fig:loop}
-\end{figure*}
 
 \paragraph{Using the blur operator in the data step.}
 Setting the gradient of~\eqref{eq:xstep} to zero, and using $M^{\top}M = M$ for a binary mask, gives the normal equations

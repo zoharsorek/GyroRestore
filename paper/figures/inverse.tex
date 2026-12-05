@@ -10,31 +10,27 @@
   \draw[methodPhysics,line width=1pt] (0,2.30)--(8.05,2.30);
   \draw[methodLearned,line width=1pt] (8.68,2.30)--(16.87,2.30);
   \node[anchor=west,inner sep=0pt,font=\sffamily\small\bfseries] at (0,2.03)
-    {A. From measured rotation to image formation};
+    {A. Construct the spatially varying blur operator};
   \node[anchor=west,inner sep=0pt,font=\sffamily\small\bfseries] at (8.68,2.03)
     {B. Restore the image with the measured operator};
   \begin{scope}[every node/.append style={align=center}]
     \tikzset{geom/.style={invstep,minimum width=3.38cm,minimum height=.73cm,
                          fill=methodPhysics!4!white,draw=methodPhysics}}
-    \node[geom] (rates) at (1.76,1.16) {\bfseries Angular rates and times\\[-1pt]
-        \footnotesize camera axes and calibration};
-    \node[geom] (rots) at (6.30,1.16) {\bfseries Camera rotations\\[-1pt]
-        \footnotesize mid-exposure reference};
-    \draw[invflow] (rates)--(rots);
-    \node[geom] (field) at (1.76,-.24) {\bfseries Motion field $F$\\[-1pt]
-        \footnotesize eight 2D vectors for GDN};
-    \node[geom] (paths) at (6.30,-.24) {\bfseries Inverse pixel paths\\[-1pt]
-        \footnotesize sensor to sharp image};
-    \draw[invflow] (rots.south) -- (paths.north);
-    \draw[invflow] (6.30,.49) -| (field.north);
-    \fill[methodInk] (6.30,.49) circle[radius=1pt];
-    \node[geom] (matrix) at (6.30,-1.64) {\bfseries Blur operator $H$\\[-1pt]
-        \footnotesize one weighted kernel per pixel};
-    \draw[invflow] (paths.south) -- node[right=2pt,font=\sffamily\footnotesize,inner sep=1pt]
-        {weighted sum} (matrix.north);
-    \draw[invflow,dashed] (field.south) -- (1.76,-1.64) --
-        node[above,yshift=2pt,font=\sffamily\footnotesize,inner sep=1pt,align=center]
-           {$9\!\to\!81$ poses} (matrix.west);
+    \node[geom] (rates) at (1.76,1.05) {\bfseries Gyro samples\\[-1pt]
+        \footnotesize angular rates and timestamps};
+    \node[geom] (rots) at (6.30,1.05) {\bfseries Camera rotations $R_p$\\[-1pt]
+        \footnotesize integrate rates over time};
+    \draw[invflow] (rates.east)--(rots.west);
+    \node[geom] (paths) at (1.76,-1.14) {\bfseries Image-plane warp $W_p$\\[-1pt]
+        \footnotesize one homography for all pixels};
+    \draw[invflow] (rots.south) -- (6.30,-.06) --
+      node[above,font=\sffamily\footnotesize] {Pose homography $K R_p^\top K^{-1}$}
+      (1.76,-.06) -- (paths.north);
+    \node[geom] (matrix) at (6.30,-1.14) {\bfseries Blur operator $H$\\[-1pt]
+        \footnotesize $H=\sum_p w_p W_p$};
+    \draw[invflow] (paths.east)--(matrix.west);
+    \node[font=\sffamily\footnotesize] at (4.02,-1.90)
+      {Displacements vary by pixel, producing position-dependent blur.};
   \end{scope}
   \begin{scope}[shift={(12.82,-.10)}]
   \draw[draw=methodRule,fill=methodPaper,rounded corners=3pt,line width=.5pt]
@@ -49,7 +45,7 @@
        {\footnotesize Denoise in display RGB}};
 
   \node[anchor=south,align=center,inner sep=0pt] (invstart)
-       at (-2.03,1.14) {Blurry image $y$ and gyro\\[-1pt]{\footnotesize Build $H,M$ and set $z_0=y$.}};
+       at (-2.03,1.14) {Blurry image $y$\\[-1pt]{\footnotesize Mask $M$, initial estimate $z_0=y$.}};
   \draw[invflow] (invstart.south) -- (invdata.north);
   \draw[invflow] (invdata.east) -- node[above,inner ysep=2pt] {$x_k$} (invprior.west);
   \coordinate (invbranch) at (2.03,-.94);
@@ -61,6 +57,7 @@
   \draw[invflow] (invbranch) -- (invout.north);
   \fill[methodInk] (invbranch) circle[radius=1.05pt];
   \end{scope}
+  \draw[invflow] (matrix.east) -- (8.54,-1.14) |- (invdata.west);
   \draw[methodRule,line width=.45pt] (0,-2.25)--(16.87,-2.25);
   \node[anchor=north west,inner sep=0pt,font=\sffamily\small\bfseries] at (0,-2.53)
     {C. Three rows of one blur matrix};
@@ -72,6 +69,6 @@
     \input{figures/operator_kernels}
   \end{scope}
 \end{tikzpicture}
-\caption{\textbf{From raw gyro to an eight-stage reconstruction.} (A) The motion field describes where sharp-image points travel. To predict a blurry image, $H$ instead samples the sharp image along inverse paths. The dashed route recovers nine poses and estimates 81 exposure samples when only the released synthetic field is available. (B) Each stage fits the exposure inside mask $M$ using conjugate gradients (CG), then denoises the result. The snowflake marks the same frozen DRUNet at all eight stages. (C) Each $41\times41$ window shows the sampling weights at the indicated pixel in GyroBlur-Synth training frame 10101, scaled to its own maximum. GDN denotes GyroDeblurNet.}
+\caption{\textbf{From raw gyro to an eight-stage reconstruction.} (A) Gyro integration gives one camera rotation $R_p$ per pose. With camera intrinsics $K$, each pose defines one sampling homography for the entire image~\cite{whyte2012}. It maps each sensor pixel $u$ to a location $q_p(u)$ in the sharp image. The displacement $q_p(u)-u$ generally varies with $u$, so pixels trace different paths relative to their starting positions. Averaging bilinear samples along each path with exposure weights $w_p$ gives a blur kernel that varies across the image, as illustrated in (C). (B) We adapt the eight-stage schedule and frozen DRUNet denoiser of Zhang et al.~\cite{dpir}. Conjugate gradients (CG) fits the observed exposure using the spatially varying operator $H$, its transpose and mask $M$. Each stage denoises in display RGB and returns to linear light. (C) The three kernels show rows of $H$ at different pixels of GyroBlur-Synth training frame 10101. Each $41\times41$ window is scaled to its own maximum.}
 \label{fig:inverse}
 \end{figure*}

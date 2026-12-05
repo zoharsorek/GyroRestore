@@ -3,8 +3,8 @@
 \begin{minipage}{.70\textwidth}
 \centering
 \makebox[.25\linewidth]{\small\sffamily Observation}%
-\makebox[.25\linewidth]{\small\sffamily Eight-stage solver}%
-\makebox[.25\linewidth]{\small\sffamily GyroDeblurNet}%
+\makebox[.25\linewidth]{\small\sffamily Adapted solver}%
+\makebox[.25\linewidth]{\small\sffamily Pretrained GDN}%
 \makebox[.25\linewidth]{\small\sffamily Sharp reference}\par
 \begin{tikzpicture}
 \node[inner sep=0pt,outer sep=0pt] (tiles) {\includegraphics[width=\linewidth]{stest}};
@@ -15,6 +15,6 @@
 \end{scope}
 \end{tikzpicture}
 \end{minipage}
-\caption{\textbf{How the observation changes the result of inversion.} Each row shows a different test frame and observation model. Top (559): camera rotation alone produces $y=Hx$. Middle (112): the rotation-blurred image passes through color transforms, shot and read noise, and sensor-range clipping. Bottom (617): the released GyroBlur-Synth simulation also includes independently moving objects and synthesized highlight saturation. The solver receives the generating trajectory and GDN receives a perturbed motion field in every row. The released-image example shows the original full-frame GDN prediction cropped for display. All columns share the same display region and gain within each row. Frame 559 is nearest its condition's median solver-minus-GDN PSNR difference; the other two examples were selected for legibility among the 45 nearest their respective medians.}
+\caption{\textbf{How the observation changes the result of inversion.} Each row shows a different test frame and observation model. Top (559): camera rotation alone produces $y=Hx$. Middle (112): the rotation-blurred image passes through color transforms, shot and read noise, and sensor-range clipping. Bottom (617): the released GyroBlur-Synth simulation also includes independently moving objects and synthesized highlight saturation. The solver receives the generating trajectory and GDN receives a perturbed motion field in every row. In every row, both methods receive the same $384\times384$ observation crop. All columns show its central $192\times192$ scoring region at the same gain within each row. Frame 559 is nearest its condition's median solver-minus-GDN PSNR difference; the other two frames were retained from the original median-based selection for legibility.}
 \label{fig:examples}
 \end{figure*}

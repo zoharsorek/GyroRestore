@@ -1,7 +1,7 @@
-\newcommand{\colhead}[2]{\makebox[#1\linewidth]{\small\sffamily #2}}
+\newcommand{\colhead}[2]{\makebox[#1\linewidth]{\small\sffamily\shortstack{#2}}}
 \begin{figure*}[t]
 \centering
-\colhead{.2}{Observation}\colhead{.2}{Pretrained GDN}\colhead{.2}{Hybrid core}\colhead{.2}{Core + LightGBM}\colhead{.2}{Sharp reference}\par
+\colhead{.2}{Observation}\colhead{.2}{Pretrained GDN}\colhead{.2}{Ours\\Hybrid core}\colhead{.2}{Ours\\Core + LightGBM}\colhead{.2}{Sharp reference}\par
 \includegraphics[width=\linewidth]{synth-000470.png}\par
 \includegraphics[width=\linewidth]{synth-000117.png}\par
 \includegraphics[width=\linewidth]{synth-000505.png}
@@ -10,7 +10,7 @@
 \end{figure*}
 \begin{figure*}[t]
 \centering
-\colhead{.166}{Observation}\colhead{.166}{GDN}\colhead{.166}{Hybrid core}\colhead{.166}{Core + LightGBM}\colhead{.166}{GDN + sharpen.}\colhead{.166}{Core + sharpen.}\par
+\colhead{.166}{Observation}\colhead{.166}{Pretrained GDN}\colhead{.166}{Ours\\Hybrid core}\colhead{.166}{Ours\\Core + LightGBM}\colhead{.166}{GDN\\+ sharpening}\colhead{.166}{Ours\\Core + sharpening}\par
 \includegraphics[width=\linewidth]{real-090.png}\par
 \includegraphics[width=\linewidth]{real-032.png}\par
 \includegraphics[width=\linewidth]{real-100.png}
